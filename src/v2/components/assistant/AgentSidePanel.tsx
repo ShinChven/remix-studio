@@ -844,16 +844,14 @@ export function AgentSidePanel({
             open={openSections.approvals}
             onToggle={() => toggleSection('approvals')}
           >
-            <label className="v2-ap__row v2-ap__auto-row">
-              <span className="v2-ap__lead" data-active={autoMode ? '' : undefined}><Icon name="bolt" size={16} /></span>
-              <span className="v2-ap__auto-text">
-                <span className="v2-ap__row-label">{t('v2.assistant.autoMode.label', 'Auto mode')}</span>
-                <span className="v2-ap__row-sub">
-                  {autoMode
-                    ? t('v2.assistant.autoMode.onDesc', 'Write actions run without asking. Deletes still ask.')
-                    : t('v2.assistant.autoMode.offDesc', 'Run write actions without asking.')}
-                </span>
-              </span>
+            <label
+              className="v2-ap__row v2-ap__auto-row"
+              title={autoMode
+                ? t('v2.assistant.autoMode.onDesc', 'Write actions run without asking. Deletes still ask.')
+                : t('v2.assistant.autoMode.offDesc', 'Run write actions without asking.')}
+            >
+              <span className="v2-ap__lead" data-active={autoMode ? '' : undefined}><Icon name="bolt" size={15} /></span>
+              <span className="v2-ap__row-label v2-ellipsis">{t('v2.assistant.autoMode.label', 'Auto mode')}</span>
               <Switch
                 checked={autoMode}
                 aria-label={t('v2.assistant.autoMode.label', 'Auto mode')}

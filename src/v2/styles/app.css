@@ -6977,14 +6977,9 @@ button.v2-model-row__id:is(:hover, :focus-visible) .m3-icon { opacity: 1; }
   flex: 0 0 auto;
 }
 .v2-ap__auto-row { cursor: pointer; }
+/* Panel rows are 32px; the full-size M3 switch (52×32) dwarfs them. */
+.v2-ap__auto-row .m3-switch { zoom: 0.625; margin: 0; }
 .v2-ap__lead[data-active] { color: var(--md-sys-color-tertiary); }
-.v2-ap__auto-text {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-width: 0;
-}
-.v2-ap__auto-text .v2-ap__row-sub { overflow-wrap: anywhere; }
 .v2-ap__row-link {
   font: var(--md-sys-typescale-body-small);
   color: var(--md-sys-color-on-surface);
