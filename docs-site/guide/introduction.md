@@ -1,6 +1,6 @@
 # What Is Remix Studio
 
-Remix Studio 2.0 is a **self-hosted Material 3 Expressive AI workspace** for multi-agent orchestration, batch content generation, and social campaign planning. Work hands-on in the rebuilt Material 3 Studio, collaborate with the built-in **Multi-Agent Assistant** and inline **MCP Apps**, or connect external MCP clients using your own OpenAI, Claude, Google AI, Alibaba Cloud, Kimi, MiniMax, or APIMart providers.
+Remix Studio 2.0 is a **self-hosted, multi-agent orchestrated AI content generation studio** with full multimodal support across text, image, video, and audio. Work hands-on in the rebuilt **Project Studio**, collaborate with the built-in **Multi-Agent Assistant** and inline **MCP Apps**, or connect external MCP clients using your own OpenAI, Claude, Google AI, Alibaba Cloud, Kimi, MiniMax, or APIMart providers.
 
 Instead of prompting one asset at a time, you build workflows from reusable libraries plus direct text, image, video, and audio inputs, then expand those inputs into draft sets you can run as full combination sweeps or randomized samples.
 
@@ -28,7 +28,7 @@ The same shared tool layer and five `ui://` MCP App views also power external [M
 
 ## What Remix Studio Is For
 
-- Operate the completely rebuilt **Material 3 Expressive** interface with dynamic tonal palettes, customizable theme extraction, `Cmd/Ctrl+K` global search (with `@` settings jump), and virtualized queues.
+- Work in a completely rebuilt studio interface with customizable themes, `Cmd/Ctrl+K` global search (with `@` settings jump), and virtualized queues.
 - Orchestrate single-agent turns or `/agents` multi-agent teams with parallel specialist agents, a shared blackboard, interactive architecture graph, and multi-step task tracker.
 - View interactive **MCP Apps** (`media-grid`, `project-preview`, `generation-batch`, `queue-monitor`, `post-preview`) inline inside assistant conversations and compatible external MCP clients.
 - Run text, image, video, and audio generation projects from one workspace.

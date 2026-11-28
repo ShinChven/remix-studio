@@ -7336,7 +7336,7 @@ button.v2-model-row__id:is(:hover, :focus-visible) .m3-icon { opacity: 1; }
 .v2-worker-live { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
 .v2-worker-live > :first-child { flex: 0 0 18px; }
 
-.v2-earlier-multi-agents summary {
+.v2-earlier-multi-agent-runs summary {
   cursor: pointer;
   font: var(--md-sys-typescale-label-medium);
   color: var(--md-sys-color-on-surface-variant);

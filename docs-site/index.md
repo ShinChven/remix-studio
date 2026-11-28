@@ -3,8 +3,8 @@ layout: home
 
 hero:
   name: Remix Studio 2.0
-  text: Multi-agent AI studio & batch campaign workspace
-  tagline: A self-hosted Material 3 Expressive workspace powered by a Multi-Agent Assistant, interactive MCP Apps, reusable workflow libraries, and social campaign automation.
+  text: Multi-agent multimodal AI content generation studio
+  tagline: Self-hosted, multi-agent orchestrated AI content generation across text, image, video, and audio — powered by interactive MCP Apps, reusable workflow libraries, and campaign automation.
   image:
     light: /Screenshot-light.jpg
     dark: /Screenshot-dark.jpg
@@ -32,8 +32,8 @@ features:
     link: /integrations/mcp
     linkText: MCP & MCP Apps
   - icon: 🎨
-    title: Material 3 Expressive UI
-    details: Totally rebuilt single interface at / with dynamic tonal palettes from a seed color or uploaded image, expressive motion springs, virtualized job lists, and Cmd/Ctrl+K search with @ settings jump.
+    title: Rebuilt Studio UI
+    details: A completely rebuilt workspace with dynamic themes from a seed color or uploaded image, virtualized job lists, and Cmd/Ctrl+K search with @ settings jump.
     link: /guide/introduction
     linkText: Tour the studio
   - icon: 🧩
@@ -70,7 +70,7 @@ features:
 
 ## Multimodal by design
 
-Remix Studio 2.0 runs text, image, video, and audio generation projects — plus ComfyUI workflows you host and Civitai models — from one Material 3 Expressive workspace. It combines four layers in one product:
+Remix Studio 2.0 runs text, image, video, and audio generation projects — plus ComfyUI workflows you host and Civitai models — from one workspace. It combines four layers in one product:
 
 - A **Multi-Agent Assistant** with `/agents` multi-agent teams, inline **MCP Apps**, step tracking, web search, and batch auto-resume
 - A **project system** for composing workflows from library-backed and direct inputs

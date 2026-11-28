@@ -236,7 +236,7 @@ export function Composer({
               content: '/agents ',
               isCommand: true,
               commandIcon: 'hub',
-              commandHint: t('v2.assistant.multiAgent.commandHint', 'Run this task with Multi-agents'),
+              commandHint: t('v2.assistant.multiAgent.commandHint', 'Run this task in multi-agent mode'),
             }]
           : []),
         ...('search'.startsWith(skillQueryLower)
@@ -878,7 +878,7 @@ export function Composer({
           {onToggleMultiAgentMode && (
             <IconButton
               icon="hub"
-              label={t('v2.assistant.multiAgent.toggleHint', 'Enable Multi-agents')}
+              label={t('v2.assistant.multiAgent.toggleHint', 'Enable multi-agent mode')}
               tooltip
               size="xs"
               selected={multiAgentMode}
@@ -978,7 +978,7 @@ export function Composer({
             trailingText="/agents"
             onSelect={insertAgentsCommand}
           >
-            {t('v2.assistant.addMenu.multiAgent', 'Run with Multi-agents')}
+            {t('v2.assistant.addMenu.multiAgent', 'Run with multi-agent mode')}
           </MenuItem>
         </MenuButton>
         <textarea

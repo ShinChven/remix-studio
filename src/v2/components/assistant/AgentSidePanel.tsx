@@ -1229,7 +1229,7 @@ export function AgentSidePanel({
                 <Text variant="label-small" className="text-on-surface-variant">
                   {coordinatorModelLabel ? `${coordinatorModelLabel} · ` : ''}
                   {inspectedCoordinatorRun.agents.length}{' '}
-                  {t('v2.assistant.multiAgent.shortLabel', 'Multi-agents')}
+                  {t('v2.assistant.multiAgent.shortLabel', 'Multi-agent')}
                   {(totalIn > 0 || totalOut > 0) ? ` · ${formatTokens(totalIn)}↑ ${formatTokens(totalOut)}↓` : ''}
                 </Text>
               </div>

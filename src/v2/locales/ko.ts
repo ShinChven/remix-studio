@@ -1205,7 +1205,7 @@ const messages: V2Messages = {
       commandEnabled: '웹 검색이 활성화되었습니다. 질문을 입력하거나 메시지 앞에 /search를 붙여 보세요.',
     },
     multiAgent: {
-      shortLabel: 'Multi-agents',
+      shortLabel: 'Multi-agent',
       toggle: '멀티 에이전트',
       toggleHint: '멀티 에이전트 활성화',
       coordinator: '코디네이터',

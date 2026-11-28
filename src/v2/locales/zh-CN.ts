@@ -1207,7 +1207,7 @@ const messages: V2Messages = {
     multiAgent: {
       shortLabel: '多智能体',
       toggle: '多智能体',
-      toggleHint: '开启多智能体协作（Multi-agents）',
+      toggleHint: '开启多智能体协作（Multi-agent）',
       coordinator: '协调者',
       coordinatorRole: '协调者 · 已开启多智能体',
       soloRole: '单智能体模式',

@@ -8,13 +8,13 @@ Please open a ticket on [GitHub Issues](https://github.com/ShinChven/remix-studi
 
 ---
 
-## 2.0.0 — Rebuilt Material 3 Expressive UI, Multi-Agent Assistant, and MCP Apps
+## 2.0.0 — Rebuilt Studio UI, Multi-Agent Assistant, and MCP Apps
 
-*A major release: Remix Studio completes its total UI rebuild onto Material 3 Expressive at `/`, evolves the chat assistant into a Multi-Agent Assistant with `/agents` multi-agent teams and inline MCP Apps, tracks live generation batches with auto-resume, and refreshes the text model catalog.*
+*A major release: Remix Studio completes its total UI rebuild, evolves the chat assistant into a Multi-Agent Assistant with `/agents` multi-agent teams and inline MCP Apps, tracks live generation batches with auto-resume, and refreshes the text model catalog.*
 
 **Breaking Changes**
 
-- **Total UI rebuild (Material 3 Expressive only)** — The classic interface is retired and the Material 3 Expressive interface is now the sole UI served at `/`. Saved `/v2/...` bookmarks and login redirects forward automatically to the root path.
+- **Total UI rebuild** — The classic interface is retired and the rebuilt interface is now the sole UI served at `/`. Saved `/v2/...` bookmarks and login redirects forward automatically to the root path.
 - **Refreshed text model floor** — Bundled text models older than Gemini 3.5, GPT-6, and Claude 5 (along with Gemini 2.5 TTS, replaced by Gemini 3.8 TTS) are removed from bundled providers and APIMart. Existing generation projects fall back automatically to current defaults (`Gemini 3.8 Flash`, `GPT-6.1 Terra`, `Claude Sonnet 5.5`), while assistant chats prompt you to choose a current model. See [Model Profiles](/concepts/models).
 
 **Added**
@@ -33,7 +33,7 @@ Please open a ticket on [GitHub Issues](https://github.com/ShinChven/remix-studi
 
 - **Redesigned assistant thread & KV caching** — Conversations now use tonal user bubbles, full-width assistant replies, folded tool-call rows, a floating composer, and KV prompt caching across providers.
 - **List-pane Queue Monitor & wider Chat History** — Queue Monitor groups projects and providers into clean list panes with neutral stat tiles and an **Idle providers** summary; Chat History now spans full width.
-- **Material 3 Expressive polish** — Tuned input and button springs, hover physics, project viewer keyboard shortcuts, aligned expanded rail footer, and a pinned search field in the library picker.
+- **UI polish** — Tuned input and button springs, hover physics, project viewer keyboard shortcuts, aligned expanded rail footer, and a pinned search field in the library picker.
 
 **Fixed**
 

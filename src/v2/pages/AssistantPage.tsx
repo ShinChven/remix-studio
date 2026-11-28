@@ -1233,7 +1233,7 @@ export function AssistantPage() {
     if ((triggeredMultiAgentByCommand || triggeredSearchByCommand) && !trimmedText && contexts.length === 0 && images.length === 0) {
       if (triggeredMultiAgentByCommand) {
         handleToggleMultiAgentMode(true);
-        toast.success(t('v2.assistant.multiAgent.commandEnabled', 'Multi-agents enabled — enter your task or prefix any message with /agents.'));
+        toast.success(t('v2.assistant.multiAgent.commandEnabled', 'Multi-agent mode on — enter your task or prefix any message with /agents.'));
       }
       if (triggeredSearchByCommand) {
         setWebSearchMode(true);

@@ -1,4 +1,4 @@
-# Remix Studio 2.0 — Multi-Agent Content Operations for Humans and Agents
+# Remix Studio 2.0 — Multi-Agent Multimodal AI Content Generation Studio
 
 [![Latest Release](https://img.shields.io/github/v/release/ShinChven/remix-studio?style=flat-square&color=4f46e5)](https://github.com/ShinChven/remix-studio/releases)
 [![Documentation](https://img.shields.io/badge/docs-online-4f46e5?style=flat-square)](https://shinchven.github.io/remix-studio/)
@@ -6,7 +6,7 @@
 [![MCP](https://img.shields.io/badge/MCP-Apps%20%26%20Tools-6366f1?style=flat-square)](https://shinchven.github.io/remix-studio/integrations/mcp)
 [![License: MIT](https://img.shields.io/badge/license-MIT-7c3aed?style=flat-square)](LICENSE)
 
-Remix Studio 2.0 gives creators, teams, and AI agents a shared, self-hosted environment for multimodal generation and social campaigns. Operate the same live workspace through the rebuilt **Material 3 Expressive** studio, the built-in **Multi-Agent Assistant** with inline **MCP Apps**, or external MCP clients such as Claude and Codex.
+Remix Studio 2.0 is a self-hosted, multi-agent orchestrated AI content generation studio with full multimodal support across text, image, video, and audio. Operate the same live workspace through the rebuilt **Project Studio**, the built-in **Multi-Agent Assistant** with inline **MCP Apps**, or external MCP clients such as Claude and Codex.
 
 One account-scoped tool layer—and five interactive MCP App views—powers both AI control surfaces. Coordinators, parallel specialist agents, and connected MCP agents work directly with libraries, projects, workflows, albums, generation batches, models, storage, campaigns, and posts.
 
@@ -19,7 +19,7 @@ One account-scoped tool layer—and five interactive MCP App views—powers both
 
 | Control surface | Role |
 | --- | --- |
-| **Material 3 Studio** | Totally rebuilt Material 3 Expressive interface at `/` with live theme extraction, `Cmd/Ctrl+K` command palette (including `@` settings search), virtualized queues, and hands-on control over libraries, workflows, results, exports, and campaigns |
+| **Project Studio** | Rebuilt web workspace with dynamic theming, `Cmd/Ctrl+K` command palette (including `@` settings search), virtualized queues, and hands-on control over libraries, workflows, results, exports, and campaigns |
 | **Multi-Agent Assistant** | Persistent multimodal workspace supporting both single-agent turns and `/agents` coordinator + parallel specialist agent teams, shared blackboard, interactive architecture graph, step tracker, web search grounding, `ask_user` prompts, generation batch auto-resume, and inline MCP Apps |
 | **MCP Server & MCP Apps** | The same core tools and five sandboxed `ui://` MCP Apps views (`media-grid`, `queue-monitor`, `post-preview`, `project-preview`, `generation-batch`) exposed over streamable HTTP with OAuth 2.0 + PKCE or personal access tokens |
 
@@ -27,12 +27,12 @@ The assistant can bind projects, libraries, campaigns, and posts as `@` context,
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-dark.svg">
-  <img alt="Remix Studio 2.0 architecture: Material 3 Studio, the Multi-Agent Assistant, and MCP clients share one account-scoped tool layer and interactive MCP Apps views over a live workspace" src="assets/architecture-light.svg" width="100%">
+  <img alt="Remix Studio 2.0 architecture: Project Studio, the Multi-Agent Assistant, and MCP clients share one account-scoped tool layer and interactive MCP Apps views over a live workspace" src="assets/architecture-light.svg" width="100%">
 </picture>
 
 ## From Intent to Distribution
 
-- **Rebuild around Material 3 Expressive** — Dynamic tonal themes from a seed color or image palette, expressive motion springs, `Cmd/Ctrl+K` global search with `@` settings jump, responsive list panes, and image rescaling across model-normalized size tiers.
+- **Rebuilt studio interface** — Dynamic themes from a seed color or image palette, `Cmd/Ctrl+K` global search with `@` settings jump, responsive list panes, and image rescaling across model-normalized size tiers.
 - **Orchestrate multi-agent teams** — Run single-agent turns or launch `/agents` multi-agent teams with built-in presets (*Prompt Batch Shards*, *Campaign Copy & QA*, *Workspace Audit Team*), a flat Agent Side Panel, interactive agent architecture graph, and a live multi-step task tracker.
 - **See live results inline with MCP Apps** — Browse media grids, inspect projects, preview campaign posts, monitor queues, and watch tracked generation batches inside sandboxed interactive views directly in chat or in compatible MCP clients.
 - **Build reusable knowledge** — Organize prompts, images, video, and audio in typed libraries with titles, tags, search, import/export, browser capture, and mobile sharing, plus dedicated reusable assistant skills.

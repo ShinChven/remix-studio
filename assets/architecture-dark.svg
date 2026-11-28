@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="930" viewBox="0 0 1200 930" font-family="'Roboto Flex', Roboto, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-labelledby="title">
-<title id="title">Remix Studio 2.0 architecture: Material 3 Studio, the Multi-Agent Assistant, and MCP clients share one account-scoped tool layer and interactive MCP Apps views over a live workspace</title>
+<title id="title">Remix Studio 2.0 architecture: Project Studio, the Multi-Agent Assistant, and MCP clients share one account-scoped tool layer and interactive MCP Apps views over a live workspace</title>
 <defs>
 <marker id="hn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 z" fill="#65637a"/></marker>
 <marker id="ha" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 z" fill="#6366f1"/></marker>
@@ -10,8 +10,8 @@
 <rect x="40" y="72" width="320" height="152" rx="20" fill="#181822" stroke="#38374a" stroke-width="1"/>
 <rect x="62" y="94" width="38" height="38" rx="12" fill="#272736" stroke="none" stroke-width="0"/>
 <g transform="translate(71 103) scale(0.833)" fill="none" stroke="#e6e4f0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></g>
-<text x="114" y="111" font-size="18" font-weight="700" fill="#e6e4f0" text-anchor="start">Material 3 Studio</text>
-<text x="114" y="131" font-size="13" font-weight="400" fill="#b8b5c9" text-anchor="start">Rebuilt expressive UI · Cmd+K</text>
+<text x="114" y="111" font-size="18" font-weight="700" fill="#e6e4f0" text-anchor="start">Project Studio</text>
+<text x="114" y="131" font-size="13" font-weight="400" fill="#b8b5c9" text-anchor="start">Rebuilt web studio · Cmd+K</text>
 <rect x="60" y="174" width="85" height="26" rx="13" fill="#272736" stroke="none" stroke-width="0"/>
 <text x="102.5" y="191.5" font-size="12" font-weight="500" fill="#d9d7e8" text-anchor="middle">Libraries</text>
 <rect x="153" y="174" width="85" height="26" rx="13" fill="#272736" stroke="none" stroke-width="0"/>
@@ -22,9 +22,9 @@
 <rect x="406" y="94" width="38" height="38" rx="12" fill="#6366f1" stroke="none" stroke-width="0"/>
 <g transform="translate(415 103) scale(0.833)" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8.5 8.5 0 0 1-12.4 7.5L3 21l1.5-5.2A8.5 8.5 0 1 1 21 12z"/></g>
 <text x="458" y="111" font-size="18" font-weight="700" fill="#c4c0ff" text-anchor="start">Multi-Agent Assistant</text>
-<text x="458" y="131" font-size="13" font-weight="400" fill="#b8b5c9" text-anchor="start">Multi-agents · MCP Apps · any provider</text>
+<text x="458" y="131" font-size="13" font-weight="400" fill="#b8b5c9" text-anchor="start">Multi-agent · MCP Apps · any provider</text>
 <rect x="404" y="174" width="106" height="26" rx="13" fill="#2e2a68" stroke="none" stroke-width="0"/>
-<text x="457" y="191.5" font-size="12" font-weight="500" fill="#c4c0ff" text-anchor="middle">Multi-agents</text>
+<text x="457" y="191.5" font-size="12" font-weight="500" fill="#c4c0ff" text-anchor="middle">Multi-agent</text>
 <rect x="516" y="174" width="78" height="26" rx="13" fill="#2e2a68" stroke="none" stroke-width="0"/>
 <text x="555" y="191.5" font-size="12" font-weight="500" fill="#c4c0ff" text-anchor="middle">MCP Apps</text>
 <rect x="600" y="174" width="92" height="26" rx="13" fill="#2e2a68" stroke="none" stroke-width="0"/>

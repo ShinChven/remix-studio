@@ -1205,7 +1205,7 @@ const messages: V2Messages = {
       commandEnabled: 'ウェブ検索が有効になりました。質問を入力するか、メッセージの先頭に /search を付けてください。',
     },
     multiAgent: {
-      shortLabel: 'Multi-agents',
+      shortLabel: 'Multi-agent',
       toggle: 'マルチエージェント',
       toggleHint: 'マルチエージェントを有効化',
       coordinator: 'コーディネーター',

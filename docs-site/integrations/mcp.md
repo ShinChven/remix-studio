@@ -122,7 +122,7 @@ Clients that support the [MCP Apps](https://modelcontextprotocol.io/extensions/a
 | `get_queue_status` | `queue-monitor` | Queue totals, slot usage, and per-project or per-provider rows. Refreshes itself while jobs are running or queued. |
 | `get_post` | `post-preview` | The post's text, media, schedule, and per-account publishing status. |
 
-Each tool names its view in `_meta.ui.resourceUri` (a `ui://remix-studio/…` resource). Views follow the host's Material 3 theme and locale, and their links open through the host bridge. Paging, filters, and refresh call the same read-only tools again through the host.
+Each tool names its view in `_meta.ui.resourceUri` (a `ui://remix-studio/…` resource). Views follow the host's theme and locale, and their links open through the host bridge. Paging, filters, and refresh call the same read-only tools again through the host.
 
 Media in a view loads from presigned storage URLs. The server signs them into the result's `_meta`, which clients pass to the view but keep out of the model's context, and adds the storage origin to the view's content security policy. The browser displaying the view must be able to reach that origin, the same as when the app shows media, so set `S3_PUBLIC_ENDPOINT` when the internal endpoint is not public.
 
