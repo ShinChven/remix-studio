@@ -469,12 +469,18 @@ export function AssistantPage() {
   const [approvedToolsModalOpen, setApprovedToolsModalOpen] = useState(false);
 
   // Auto mode: per conversation, off by default. Turning it on asks first;
-  // turning it off is immediate.
+  // turning it off is immediate. On the new-chat screen the choice is held
+  // here and saved with the conversation when the first message creates it.
   const [autoMode, setAutoMode] = useState(false);
   const [autoModeConfirmOpen, setAutoModeConfirmOpen] = useState(false);
   useEffect(() => {
+    if (!activeConversationId) {
+      setAutoMode(false);
+      return;
+    }
+    // A chat just created from the new-chat screen already carries the choice.
+    if (justCreatedIdRef.current === activeConversationId) return;
     setAutoMode(false);
-    if (!activeConversationId) return;
     let cancelled = false;
     fetchAssistantConversationAutoMode(activeConversationId)
       .then((res) => { if (!cancelled) setAutoMode(res.enabled); })
@@ -483,7 +489,10 @@ export function AssistantPage() {
   }, [activeConversationId]);
 
   const saveAutoMode = useCallback(async (enabled: boolean) => {
-    if (!activeConversationId) return;
+    if (!activeConversationId) {
+      setAutoMode(enabled);
+      return;
+    }
     const previous = autoMode;
     setAutoMode(enabled);
     try {
@@ -1271,6 +1280,7 @@ export function AssistantPage() {
         const newConv = await createAssistantConversation({
           providerId: pId!,
           modelConfigId: mId!,
+          autoMode,
         });
         setConversations((prev) => [newConv.conversation, ...prev]);
         currentConversationId = newConv.conversation.id;
@@ -2212,7 +2222,7 @@ function parseBatchCompletedNotice(content: string): {
                 webSearchMode={webSearchMode}
                 onToggleWebSearchMode={setWebSearchMode}
                 autoMode={autoMode}
-                onDisableAutoMode={() => handleRequestAutoMode(false)}
+                onChangeAutoMode={handleRequestAutoMode}
                 onSend={handleSend}
                 onStop={handleStop}
                 placeholder={pendingQuestion && !isSending
@@ -2248,6 +2258,8 @@ function parseBatchCompletedNotice(content: string): {
               onToggleMultiAgentMode={handleToggleMultiAgentMode}
               webSearchMode={webSearchMode}
               onToggleWebSearchMode={setWebSearchMode}
+              autoMode={autoMode}
+              onChangeAutoMode={handleRequestAutoMode}
               onSend={handleSend}
               placeholder={t('assistant.typePlaceholder', 'Type a message...')}
             />

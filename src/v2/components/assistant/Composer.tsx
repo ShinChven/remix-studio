@@ -91,9 +91,10 @@ export interface ComposerProps {
   onToggleMultiAgentMode?: (enabled: boolean) => void;
   webSearchMode?: boolean;
   onToggleWebSearchMode?: (enabled: boolean) => void;
-  /** Auto mode is on for this chat; shows a chip that turns it off. */
+  /** Permission mode: Auto runs write actions without asking. */
   autoMode?: boolean;
-  onDisableAutoMode?: () => void;
+  /** Shows the mode picker next to the model chip. */
+  onChangeAutoMode?: (enabled: boolean) => void;
   onSend: (text: string, boundContexts: BoundContext[], attachedImages: AttachedImage[]) => void;
   onStop?: () => void;
   placeholder?: string;
@@ -189,7 +190,7 @@ export function Composer({
   webSearchMode = false,
   onToggleWebSearchMode,
   autoMode = false,
-  onDisableAutoMode,
+  onChangeAutoMode,
   onSend,
   onStop,
   placeholder,
@@ -815,6 +816,44 @@ export function Composer({
             ];
           })}
         </MenuButton>
+        {onChangeAutoMode && (
+          <MenuButton
+            placement="bottom-start"
+            aria-label={t('v2.assistant.autoMode.picker', 'Permission mode')}
+            trigger={(props) => (
+              <button
+                {...props}
+                type="button"
+                className="v2-model-chip v2-mode-chip m3-focus-ring"
+                data-auto={autoMode ? '' : undefined}
+                disabled={isSending}
+              >
+                <Icon name={autoMode ? 'bolt' : 'front_hand'} size={16} />
+                <span>{autoMode ? t('v2.assistant.autoMode.auto', 'Auto') : t('v2.assistant.autoMode.ask', 'Ask')}</span>
+                <Icon name="arrow_drop_down" size={18} />
+              </button>
+            )}
+          >
+            <MenuItem
+              icon="front_hand"
+              type="radio"
+              checked={!autoMode}
+              supportingText={t('v2.assistant.autoMode.askDesc', 'Confirm each write action.')}
+              onSelect={() => autoMode && onChangeAutoMode(false)}
+            >
+              {t('v2.assistant.autoMode.askLabel', 'Ask before writes')}
+            </MenuItem>
+            <MenuItem
+              icon="bolt"
+              type="radio"
+              checked={autoMode}
+              supportingText={t('v2.assistant.autoMode.autoDesc', 'Skip confirmations. Deletes still ask.')}
+              onSelect={() => !autoMode && onChangeAutoMode(true)}
+            >
+              {t('v2.assistant.autoMode.auto', 'Auto')}
+            </MenuItem>
+          </MenuButton>
+        )}
         <ContextUsage
           used={contextUsageTokens ?? 0}
           limit={selectedModel?.promptLimit?.value}
@@ -825,19 +864,6 @@ export function Composer({
         />
 
         <div className="ms-auto flex items-center gap-1">
-          {autoMode && onDisableAutoMode && (
-            <button
-              type="button"
-              className="v2-auto-chip m3-focus-ring"
-              onClick={onDisableAutoMode}
-              title={t('v2.assistant.autoMode.chipHint', 'Auto mode is on: write actions run without asking. Click to turn off.')}
-              aria-label={t('v2.assistant.autoMode.turnOff', 'Turn off auto mode')}
-            >
-              <Icon name="bolt" size={16} />
-              <span>{t('v2.assistant.autoMode.chip', 'Auto')}</span>
-              <Icon name="close" size={14} />
-            </button>
-          )}
           {onToggleWebSearchMode && (
             <IconButton
               icon="public"
