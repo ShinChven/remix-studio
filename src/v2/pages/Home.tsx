@@ -145,7 +145,7 @@ export function Home() {
   };
 
   return (
-    <Page className="v2-home">
+    <Page className="v2-home" width="full">
       {!isLoading && providers.length === 0 && (
         <section className="v2-setup-banner">
           <span className="v2-setup-banner__art" aria-hidden>
