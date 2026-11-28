@@ -15,6 +15,7 @@ import {
   deleteAssistantConversationResource,
   editAssistantMessage,
   fetchAssistantConversation,
+  fetchAssistantConversationAutoMode,
   fetchAssistantConversationBatches,
   fetchAssistantConversationResources,
   fetchAssistantConversations,
@@ -29,6 +30,7 @@ import {
   summarizeAssistantConversationTitle,
   updateAssistantBatchAutoResume,
   updateAssistantConversation,
+  updateAssistantConversationAutoMode,
   type AssistantActiveTurn,
   type AssistantConversation,
   type AssistantConversationResource,
@@ -465,6 +467,39 @@ export function AssistantPage() {
 
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [approvedToolsModalOpen, setApprovedToolsModalOpen] = useState(false);
+
+  // Auto mode: per conversation, off by default. Turning it on asks first;
+  // turning it off is immediate.
+  const [autoMode, setAutoMode] = useState(false);
+  const [autoModeConfirmOpen, setAutoModeConfirmOpen] = useState(false);
+  useEffect(() => {
+    setAutoMode(false);
+    if (!activeConversationId) return;
+    let cancelled = false;
+    fetchAssistantConversationAutoMode(activeConversationId)
+      .then((res) => { if (!cancelled) setAutoMode(res.enabled); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [activeConversationId]);
+
+  const saveAutoMode = useCallback(async (enabled: boolean) => {
+    if (!activeConversationId) return;
+    const previous = autoMode;
+    setAutoMode(enabled);
+    try {
+      const res = await updateAssistantConversationAutoMode(activeConversationId, enabled);
+      setAutoMode(res.enabled);
+    } catch {
+      setAutoMode(previous);
+      toast.error(t('v2.assistant.autoMode.saveFailed', 'Failed to update auto mode'));
+    }
+  }, [activeConversationId, autoMode, t, toast]);
+
+  const handleRequestAutoMode = useCallback((enabled: boolean) => {
+    if (enabled) setAutoModeConfirmOpen(true);
+    else void saveAutoMode(false);
+  }, [saveAutoMode]);
+
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editingMessageContent, setEditingMessageContent] = useState('');
 
@@ -2176,6 +2211,8 @@ function parseBatchCompletedNotice(content: string): {
                 onToggleMultiAgentMode={handleToggleMultiAgentMode}
                 webSearchMode={webSearchMode}
                 onToggleWebSearchMode={setWebSearchMode}
+                autoMode={autoMode}
+                onDisableAutoMode={() => handleRequestAutoMode(false)}
                 onSend={handleSend}
                 onStop={handleStop}
                 placeholder={pendingQuestion && !isSending
@@ -2265,6 +2302,8 @@ function parseBatchCompletedNotice(content: string): {
           onBlackboardDeleted={(entryId) => setBlackboardEntries((prev) => prev.filter((e) => e.id !== entryId))}
           onInsertComposerText={handleInsertComposerText}
           onOpenApprovedToolsDialog={() => setApprovedToolsModalOpen(true)}
+          autoMode={autoMode}
+          onRequestAutoMode={handleRequestAutoMode}
           onNavigate={() => {
             if (!docked) setRightPanelOpen(false);
           }}
@@ -2307,6 +2346,19 @@ function parseBatchCompletedNotice(content: string): {
         icon="delete"
         onConfirm={() => deleteTarget && handleDeleteConversation(deleteTarget)}
         onClose={() => setDeleteTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={autoModeConfirmOpen}
+        title={t('v2.assistant.autoMode.confirmTitle', 'Turn on auto mode?')}
+        message={t(
+          'v2.assistant.autoMode.confirmMessage',
+          'The assistant and its agents will run every write action in this chat without asking, including starting generation jobs. Deletes still ask first. You can turn it off any time.',
+        )}
+        confirmLabel={t('v2.assistant.autoMode.confirmAction', 'Turn on')}
+        icon="bolt"
+        onConfirm={() => saveAutoMode(true)}
+        onClose={() => setAutoModeConfirmOpen(false)}
       />
 
       <ApprovedToolsDialog open={approvedToolsModalOpen} conversationId={activeConversationId} onClose={() => setApprovedToolsModalOpen(false)} />

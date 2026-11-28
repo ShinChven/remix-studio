@@ -1183,6 +1183,18 @@ const messages: V2Messages = {
       search: 'Rechercher sur le Web',
       multiAgent: 'Lancer en Multi-agents',
     },
+    autoMode: {
+      label: 'Mode auto',
+      offDesc: 'Exécuter les actions d’écriture sans demander.',
+      onDesc: 'Les actions d’écriture s’exécutent sans demander. Les suppressions demandent toujours.',
+      chip: 'Auto',
+      chipHint: 'Le mode auto est activé : les actions d’écriture s’exécutent sans demander. Cliquez pour le désactiver.',
+      turnOff: 'Désactiver le mode auto',
+      confirmTitle: 'Activer le mode auto ?',
+      confirmMessage: 'L’assistant et ses agents exécuteront toutes les actions d’écriture de cette conversation sans demander, y compris le lancement de tâches de génération. Les suppressions demandent toujours confirmation. Vous pouvez le désactiver à tout moment.',
+      confirmAction: 'Activer',
+      saveFailed: 'Impossible de mettre à jour le mode auto',
+    },
     webSearch: {
       toggleHint: 'Activer la recherche Web',
       commandHint: 'Enrichir cette réponse avec une recherche Web en direct',

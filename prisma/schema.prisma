@@ -710,6 +710,9 @@ model AssistantConversation {
   // Tool names this conversation has pre-approved for auto-execution
   // without per-call confirmation. Only 'mutate' tools are eligible.
   approvedTools String[]  @default([])
+  // Auto mode: every 'mutate' tool runs without per-call confirmation.
+  // Destructive tools still ask. Off by default, per conversation.
+  autoMode      Boolean   @default(false)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @default(now()) @updatedAt
   archivedAt    DateTime?

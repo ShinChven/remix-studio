@@ -1182,6 +1182,18 @@ const en = {
       search: 'Search the web',
       multiAgent: 'Run with Multi-agents',
     },
+    autoMode: {
+      label: 'Auto mode',
+      offDesc: 'Run write actions without asking.',
+      onDesc: 'Write actions run without asking. Deletes still ask.',
+      chip: 'Auto',
+      chipHint: 'Auto mode is on: write actions run without asking. Click to turn off.',
+      turnOff: 'Turn off auto mode',
+      confirmTitle: 'Turn on auto mode?',
+      confirmMessage: 'The assistant and its agents will run every write action in this chat without asking, including starting generation jobs. Deletes still ask first. You can turn it off any time.',
+      confirmAction: 'Turn on',
+      saveFailed: 'Failed to update auto mode',
+    },
     webSearch: {
       toggleHint: 'Enable Web Search grounding',
       commandHint: 'Ground this reply with live Web Search',

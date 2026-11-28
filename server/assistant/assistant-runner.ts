@@ -294,6 +294,8 @@ export class AssistantRunner {
   private tools: AssistantToolDefinition[];
   private toolsByName: Map<string, AssistantToolDefinition>;
   private sessionApprovedToolsByConversation = new Map<string, Set<string>>();
+  /** Conversations in auto mode: every 'mutate' tool runs without asking. */
+  private autoModeConversations = new Set<string>();
   private storage: S3Storage;
   private multiAgentToolProvider: MultiAgentCoordinatorToolProvider | null = null;
 
@@ -462,7 +464,7 @@ export class AssistantRunner {
         return { kind: 'error', error: 'Conversation is missing a provider or model selection', partialMessage: partial };
       }
 
-      this.hydrateApprovedToolsCache(conversation.id, conversation.approvedTools);
+      this.hydrateApprovedToolsCache(conversation.id, conversation.approvedTools, conversation.autoMode);
 
       // Replying in the chat while questions are open answers them in prose:
       // close the call first so the history the model reads stays well-formed.
@@ -521,7 +523,7 @@ export class AssistantRunner {
         return errorResult('These questions were already answered');
       }
 
-      this.hydrateApprovedToolsCache(conversation.id, conversation.approvedTools);
+      this.hydrateApprovedToolsCache(conversation.id, conversation.approvedTools, conversation.autoMode);
 
       const payload = input.skipped
         ? ASK_USER_SKIPPED_RESULT
@@ -617,7 +619,7 @@ export class AssistantRunner {
         return { kind: 'error', error: 'Conversation is missing a provider or model selection', partialMessage: partial };
       }
 
-      this.hydrateApprovedToolsCache(conversation.id, conversation.approvedTools);
+      this.hydrateApprovedToolsCache(conversation.id, conversation.approvedTools, conversation.autoMode);
 
       const confirmation = await this.repo.getPendingConfirmation(input.confirmationId);
       if (!confirmation || confirmation.conversationId !== conversation.id) {
@@ -764,7 +766,7 @@ export class AssistantRunner {
   async runScopedLoop(options: ScopedLoopOptions): Promise<TurnResult> {
     const conversation = await this.repo.getConversation(options.userId, options.conversationId);
     if (conversation) {
-      this.hydrateApprovedToolsCache(conversation.id, conversation.approvedTools);
+      this.hydrateApprovedToolsCache(conversation.id, conversation.approvedTools, conversation.autoMode);
     }
     return this.runLoop(options);
   }
@@ -785,7 +787,7 @@ export class AssistantRunner {
     const agentId = confirmation.agentId ?? loopOptions.agentId ?? null;
     const conversation = await this.repo.getConversation(userId, conversationId);
     if (!conversation) return errorResult('Conversation not found');
-    this.hydrateApprovedToolsCache(conversation.id, conversation.approvedTools);
+    this.hydrateApprovedToolsCache(conversation.id, conversation.approvedTools, conversation.autoMode);
 
     if (confirmation.status !== 'pending') {
       return errorResult(`Confirmation already ${confirmation.status}`);
@@ -1465,12 +1467,32 @@ export class AssistantRunner {
 
   clearConversationSessionApproval(conversationId: string): void {
     this.sessionApprovedToolsByConversation.delete(conversationId);
+    this.autoModeConversations.delete(conversationId);
   }
 
   /** Replace the in-memory approval cache for a conversation with the values
    *  loaded from persistent storage. Called on conversation entry. */
-  private hydrateApprovedToolsCache(conversationId: string, approvedTools: string[]): void {
+  private hydrateApprovedToolsCache(conversationId: string, approvedTools: string[], autoMode: boolean): void {
     this.sessionApprovedToolsByConversation.set(conversationId, new Set(approvedTools));
+    this.setAutoModeCache(conversationId, autoMode);
+  }
+
+  private setAutoModeCache(conversationId: string, enabled: boolean): void {
+    if (enabled) this.autoModeConversations.add(conversationId);
+    else this.autoModeConversations.delete(conversationId);
+  }
+
+  /** Whether auto mode is on for this conversation. */
+  async getAutoMode(userId: string, conversationId: string): Promise<boolean> {
+    return this.repo.getAutoMode(userId, conversationId);
+  }
+
+  /** Turn auto mode on or off. Takes effect on the next tool call, including
+   *  calls from agents of a multi-agent run already in progress. */
+  async setAutoMode(userId: string, conversationId: string, enabled: boolean): Promise<boolean> {
+    const saved = await this.repo.setAutoMode(userId, conversationId, enabled);
+    this.setAutoModeCache(conversationId, saved);
+    return saved;
   }
 
   /** Returns the tool names this conversation has pre-approved for auto-execution. */
@@ -1755,6 +1777,7 @@ export class AssistantRunner {
     tool: Pick<AssistantToolDefinition, 'name' | 'category'>,
   ): boolean {
     if (tool.category !== 'mutate') return false;
+    if (this.autoModeConversations.has(conversationId)) return true;
     return this.sessionApprovedToolsByConversation.get(conversationId)?.has(tool.name) ?? false;
   }
 
