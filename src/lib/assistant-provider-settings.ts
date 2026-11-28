@@ -11,10 +11,10 @@ const EMPTY_SETTINGS: AssistantSettings = {
   enabledProviderIds: [],
   lastProviderId: null,
   lastModelId: null,
-  swarmEnabled: false,
-  swarmWorkerProviderId: null,
-  swarmWorkerModelId: null,
-  swarmPresets: [],
+  multiAgentEnabled: false,
+  multiAgentWorkerProviderId: null,
+  multiAgentWorkerModelId: null,
+  multiAgentPresets: [],
 };
 
 let cached: AssistantSettings | null = null;
@@ -106,17 +106,17 @@ export async function saveAssistantSettings(patch: Partial<AssistantSettings>): 
   if (patch.lastModelId !== undefined && (patch.lastModelId || null) !== current.lastModelId) {
     changed.lastModelId = patch.lastModelId || null;
   }
-  if (patch.swarmEnabled !== undefined && patch.swarmEnabled !== current.swarmEnabled) {
-    changed.swarmEnabled = patch.swarmEnabled;
+  if (patch.multiAgentEnabled !== undefined && patch.multiAgentEnabled !== current.multiAgentEnabled) {
+    changed.multiAgentEnabled = patch.multiAgentEnabled;
   }
-  if (patch.swarmWorkerProviderId !== undefined && (patch.swarmWorkerProviderId || null) !== current.swarmWorkerProviderId) {
-    changed.swarmWorkerProviderId = patch.swarmWorkerProviderId || null;
+  if (patch.multiAgentWorkerProviderId !== undefined && (patch.multiAgentWorkerProviderId || null) !== current.multiAgentWorkerProviderId) {
+    changed.multiAgentWorkerProviderId = patch.multiAgentWorkerProviderId || null;
   }
-  if (patch.swarmWorkerModelId !== undefined && (patch.swarmWorkerModelId || null) !== current.swarmWorkerModelId) {
-    changed.swarmWorkerModelId = patch.swarmWorkerModelId || null;
+  if (patch.multiAgentWorkerModelId !== undefined && (patch.multiAgentWorkerModelId || null) !== current.multiAgentWorkerModelId) {
+    changed.multiAgentWorkerModelId = patch.multiAgentWorkerModelId || null;
   }
-  if (patch.swarmPresets !== undefined) {
-    changed.swarmPresets = patch.swarmPresets;
+  if (patch.multiAgentPresets !== undefined) {
+    changed.multiAgentPresets = patch.multiAgentPresets;
   }
   if (Object.keys(changed).length === 0) return current;
   // Update the cache first so quick successive picks compare against the latest choice.

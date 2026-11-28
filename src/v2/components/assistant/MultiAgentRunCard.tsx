@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type {
-  AssistantSwarmAgentStatus,
-  AssistantSwarmBlackboardEntry,
-  AssistantSwarmRun,
+  AssistantAgentStatus,
+  AssistantMultiAgentBlackboardEntry,
+  AssistantMultiAgentRun,
 } from '../../../api';
 import { Icon, IconButton, LoadingIndicator } from '../../../m3';
 import { AgentGraph } from './AgentGraph';
 import type { LiveAgentActivity } from './AgentSidePanel';
 
-function statusIcon(status: AssistantSwarmAgentStatus): string {
+function statusIcon(status: AssistantAgentStatus): string {
   switch (status) {
     case 'completed':
       return 'check_circle';
@@ -27,14 +27,14 @@ function statusIcon(status: AssistantSwarmAgentStatus): string {
   }
 }
 
-export interface SwarmRunCardProps {
-  run: AssistantSwarmRun;
+export interface MultiAgentRunCardProps {
+  run: AssistantMultiAgentRun;
   coordinatorModelLabel?: string;
   liveAgentActivity?: Record<string, LiveAgentActivity>;
-  blackboardEntries?: AssistantSwarmBlackboardEntry[];
+  blackboardEntries?: AssistantMultiAgentBlackboardEntry[];
   onSelectAgent: (agentId: string) => void;
-  onSelectCoordinator?: (run: AssistantSwarmRun) => void;
-  onSelectBlackboard?: (run: AssistantSwarmRun, entries: AssistantSwarmBlackboardEntry[]) => void;
+  onSelectCoordinator?: (run: AssistantMultiAgentRun) => void;
+  onSelectBlackboard?: (run: AssistantMultiAgentRun, entries: AssistantMultiAgentBlackboardEntry[]) => void;
 }
 
 /**
@@ -42,7 +42,7 @@ export interface SwarmRunCardProps {
  * Auto-expands the live architecture graph while running; stays compact when
  * settled with a one-click toggle to inspect the Coordinator → Agents graph.
  */
-export function SwarmRunCard({
+export function MultiAgentRunCard({
   run,
   coordinatorModelLabel,
   liveAgentActivity,
@@ -50,28 +50,28 @@ export function SwarmRunCard({
   onSelectAgent,
   onSelectCoordinator,
   onSelectBlackboard,
-}: SwarmRunCardProps) {
+}: MultiAgentRunCardProps) {
   const { t } = useTranslation();
   const [graphToggled, setGraphToggled] = useState<boolean | null>(null);
   const showGraph = graphToggled ?? run.status === 'running';
 
   return (
-    <div className="v2-swarm-card" data-status={run.status}>
-      <div className="v2-swarm-strip" data-status={run.status} title={run.goal}>
-        <span className="v2-swarm-strip__label">
+    <div className="v2-multi-agent-card" data-status={run.status}>
+      <div className="v2-multi-agent-strip" data-status={run.status} title={run.goal}>
+        <span className="v2-multi-agent-strip__label">
           {run.status === 'running' ? (
             <LoadingIndicator size={14} aria-hidden />
           ) : (
             <Icon name="hub" size={15} />
           )}
-          <span>{t('v2.assistant.swarm.shortLabel', 'Multi-agents')}</span>
+          <span>{t('v2.assistant.multiAgent.shortLabel', 'Multi-agents')}</span>
         </span>
-        <div className="v2-swarm-strip__pills">
+        <div className="v2-multi-agent-strip__pills">
           {run.agents.map((agent) => (
             <button
               key={agent.id}
               type="button"
-              className="v2-swarm-pill m3-focus-ring"
+              className="v2-multi-agent-pill m3-focus-ring"
               data-status={agent.status}
               onClick={() => onSelectAgent(agent.id)}
               title={`${agent.name} (${agent.role}) — ${agent.status}`}
@@ -89,8 +89,8 @@ export function SwarmRunCard({
           size="xs"
           icon="account_tree"
           label={showGraph
-            ? t('v2.assistant.swarm.hideGraph', 'Hide graph')
-            : t('v2.assistant.swarm.viewGraph', 'Architecture graph')}
+            ? t('v2.assistant.multiAgent.hideGraph', 'Hide graph')
+            : t('v2.assistant.multiAgent.viewGraph', 'Architecture graph')}
           tooltip
           selected={showGraph}
           onClick={() => setGraphToggled(!showGraph)}

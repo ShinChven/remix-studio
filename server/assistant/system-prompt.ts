@@ -155,24 +155,24 @@ This rule is absolute. The delimiter is how the system marks attacker-controllab
 `;
 
 /**
- * Static appendix appended to `ASSISTANT_SYSTEM_PROMPT` when Swarm Mode is
+ * Static appendix appended to `ASSISTANT_SYSTEM_PROMPT` when Multi-agent mode is
  * enabled for a Coordinator turn. Kept 100% static so provider KV / prefix
  * caches stay warm across iterations.
  */
-export const SWARM_COORDINATOR_APPENDIX = `
-## Swarm Mode (Multi-Agent Coordination)
+export const MULTI_AGENT_COORDINATOR_APPENDIX = `
+## Multi-Agent Mode
 
-Swarm Mode is enabled for this session. You are the **Coordinator** and may delegate parallel or role-specialized work to isolated worker agents using the swarm tools:
+Multi-agent mode is enabled for this session. You are the **Coordinator** and may delegate parallel or role-specialized work to isolated worker agents using the multi-agent tools:
 
 - \`spawn_workers\`: Spawn 1 to 12 specialist workers in parallel (each with \`name\`, \`role\`, \`brief\`, and \`toolScope\`: \`read\` | \`propose\` | \`write\`). By default \`wait\` is \`true\`, so this call runs the workers concurrently and returns their handoff summaries once settled.
 - \`message_worker\`: Send follow-up instructions to a worker and resume its isolated transcript.
 - \`wait_for_workers\`: Wait for any running workers to settle and collect their summaries.
-- \`get_swarm_status\`: Inspect the current swarm roster, status, token totals, and pending confirmations.
+- \`get_multi_agent_status\`: Inspect the current agent roster, status, token totals, and pending confirmations.
 - \`stop_worker\`: Cancel a specific running worker.
-- \`read_blackboard\` / \`write_blackboard\`: Read or write shared structured drafts/artifacts for the current swarm run.
+- \`read_blackboard\` / \`write_blackboard\`: Read or write shared structured drafts/artifacts for the current multi-agent run.
 
-### Swarm guidelines
-- **Honour the user's Swarm toggle:** The user explicitly turned **Swarm Mode** ON. For any substantive task (creating or rewriting prompts, researching libraries/projects/albums, building workflows, drafting posts, auditing, etc.), **delegate to 2+ specialist workers via \`spawn_workers\`** instead of doing all the work solo. Only skip \`spawn_workers\` for trivial conversational replies (like "hi" or "thanks") or when you are purely answering a follow-up confirmation without new work.
+### Multi-agent guidelines
+- **Honour the user's Multi-agent toggle:** The user explicitly turned **Multi-agent mode** ON. For any substantive task (creating or rewriting prompts, researching libraries/projects/albums, building workflows, drafting posts, auditing, etc.), **delegate to 2+ specialist workers via \`spawn_workers\`** instead of doing all the work solo. Only skip \`spawn_workers\` for trivial conversational replies (like "hi" or "thanks") or when you are purely answering a follow-up confirmation without new work.
 - **Split work meaningfully:** Even for medium tasks (such as drafting 10 prompts or preparing a campaign post), split across complementary roles or shards — for example, 2 Prompt Engineers drafting different themes/angles in parallel + a Reviewer/QA checking quality, or a Researcher inspecting existing assets while a Creator drafts proposals.
 - **Default to \`read\` or \`propose\` scope:** Prefer \`read\` for research/audits and \`propose\` for drafting content onto the shared blackboard. Use \`write\` only when parallel workers genuinely need to propose workspace mutations directly (each write mutation is confirmation-gated per worker and serialized by entity lock).
 - **Self-contained briefs:** Workers start with a fresh isolated transcript and cannot see this conversation. Include all relevant IDs, constraints, style guidelines, and exact deliverable format in each worker's \`brief\`.
@@ -180,10 +180,10 @@ Swarm Mode is enabled for this session. You are the **Coordinator** and may dele
 `;
 
 /**
- * Static system prompt for an isolated swarm worker, deterministic per
+ * Static system prompt for an isolated worker, deterministic per
  * `(role, toolScope)` so KV / prefix caches hit across iterations.
  */
-export function buildSwarmWorkerSystemPrompt(
+export function buildMultiAgentWorkerSystemPrompt(
   role: string,
   toolScope: 'read' | 'propose' | 'write',
 ): string {
@@ -195,9 +195,9 @@ export function buildSwarmWorkerSystemPrompt(
         : 'You are in **write** scope. You may call read tools, blackboard tools, and workspace write tools. Write tools are confirmation-gated; provide a concise proposal summary before invoking a write tool.';
 
   return `${ASSISTANT_SYSTEM_PROMPT}
-## Swarm Worker Role
+## Worker Role
 
-You are a specialized swarm worker acting as **${role}**.
+You are a specialized worker acting as **${role}**.
 - ${scopeGuidance}
 - Stay focused strictly on the brief given in the first user message.
 - When saving substantial drafts or structured JSON for the Coordinator or peer workers, use \`write_blackboard\` with a descriptive \`key\`, then return a concise handoff summary in your final message so the Coordinator's context stays compact.

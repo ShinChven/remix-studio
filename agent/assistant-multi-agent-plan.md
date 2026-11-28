@@ -1,4 +1,4 @@
-# Built-in Assistant Multi-Agent Swarm — Design & Implementation Plan
+# Built-in Assistant Multi-Agent — Design & Implementation Plan
 
 Status: **Implemented (Phases 1–3)**
 Date: 2026-11-28
@@ -8,7 +8,7 @@ Related: [assistant-chat-plan.md](./assistant-chat-plan.md)
 
 ## 1. Goal
 
-Extend the built-in Remix Studio assistant (`server/assistant/`, `src/v2/pages/AssistantPage.tsx`) so a single user conversation can fan out and coordinate multiple specialized agents ("swarm") in parallel, while preserving:
+Extend the built-in Remix Studio assistant (`server/assistant/`, `src/v2/pages/AssistantPage.tsx`) so a single user conversation can fan out and coordinate multiple specialized agents  in parallel, while preserving:
 
 1. **Single conversational entry point** — the user still interacts with one Coordinator thread.
 2. **Existing safety guarantees** — confirmation gating for mutations, per-entity write safety, and bounded circuit breakers.
@@ -35,12 +35,12 @@ Extend the built-in Remix Studio assistant (`server/assistant/`, `src/v2/pages/A
 Start with a **Hub-and-Spoke (Coordinator + Specialist Workers)** model backed by a lightweight shared board, rather than unconstrained peer-to-peer messaging:
 
 - The user talks to the **Coordinator** (the main `AssistantConversation` transcript).
-- When Swarm Mode is enabled, the Coordinator receives swarm meta-tools:
+- When Multi-agent mode is enabled, the Coordinator receives multi-agent meta-tools:
   - `spawn_workers` — spawns 1..N workers in parallel with `{ name, role, brief, modelConfigId?, toolScope: 'read' | 'propose' | 'write' }`.
   - `message_worker` — sends follow-up instructions to a waiting/paused worker.
-  - `wait_for_workers` / `get_swarm_status` — collects worker results and live status.
+  - `wait_for_workers` / `get_multi_agent_status` — collects worker results and live status.
   - `stop_worker` — cancels a specific worker.
-- Workers run in isolated transcripts (`swarmAgentId`) and return concise handoff summaries to the Coordinator so the Coordinator's context window stays compact.
+- Workers run in isolated transcripts (`agentId`) and return concise handoff summaries to the Coordinator so the Coordinator's context window stays compact.
 
 ---
 
@@ -53,15 +53,15 @@ Avoid building a second LLM/tool loop. Parameterize `AssistantRunner` (`server/a
 - `systemPromptOverride?: string` — static base system prompt + role instructions (kept static per worker for KV cache hits).
 - `allowedToolNames?: Set<string>` / `toolScope?: 'read' | 'propose' | 'write'` — restricts worker capabilities (e.g., read-only for researchers/reviewers).
 - `providerOverride?: { providerId: string; modelConfigId: string }` — allows workers to run on a different configured provider/model than the Coordinator.
-- `swarmAgentId?: string` — isolates persisted messages and confirmations to that worker.
-- `abortSignal?: AbortSignal` — linked to the parent Coordinator turn so pressing **Stop** cancels the entire swarm cleanly.
+- `agentId?: string` — isolates persisted messages and confirmations to that worker.
+- `abortSignal?: AbortSignal` — linked to the parent Coordinator turn so pressing **Stop** cancels the entire multi-agent run cleanly.
 
-### 4.2 Add `SwarmOrchestrator` (`server/assistant/swarm-orchestrator.ts`)
+### 4.2 Add `MultiAgentOrchestrator` (`server/assistant/multi-agent-orchestrator.ts`)
 
 Responsibilities:
-- Manage the lifecycle of an `AssistantSwarmRun` and its `AssistantSwarmAgent` rows.
-- Enforce a **per-swarm concurrency pool** (e.g. `MAX_CONCURRENT_WORKERS = 4`, queuing extra shards) independent of `PER_USER_CONCURRENT = 2` so provider rate limits aren't tripped.
-- Enforce **aggregate swarm budgets** (total iterations, total tool calls, wall-clock timeout) across all workers combined.
+- Manage the lifecycle of an `AssistantMultiAgentRun` and its `AssistantAgent` rows.
+- Enforce a **per-multi-agent concurrency pool** (e.g. `MAX_CONCURRENT_WORKERS = 4`, queuing extra shards) independent of `PER_USER_CONCURRENT = 2` so provider rate limits aren't tripped.
+- Enforce **aggregate multi-agent budgets** (total iterations, total tool calls, wall-clock timeout) across all workers combined.
 - Maintain **per-entity write locks** (in-memory mutex keyed by `project:<id>`, `library:<id>`, `post:<id>`, `campaign:<id>`) to prevent concurrent mutation races—especially for full-replacement tools like `update_project` (`workflowItems`).
 - Forward worker status events to the parent conversation's `AssistantTurnHub` stream.
 
@@ -69,7 +69,7 @@ Responsibilities:
 
 ## 5. Solving Write Confirmations & Mutation Safety
 
-In single-agent mode, a confirmation-gated tool pauses the entire turn (`awaiting_confirmation`). In a swarm, naively pausing the whole swarm per tool call creates approval fatigue and race conditions.
+In single-agent mode, a confirmation-gated tool pauses the entire turn (`awaiting_confirmation`). In a multi-agent run, naively pausing the whole multi-agent run per tool call creates approval fatigue and race conditions.
 
 ### Strategy
 
@@ -87,12 +87,12 @@ In single-agent mode, a confirmation-gated tool pauses the entire turn (`awaitin
 
 > Always generate standard Prisma migrations (`prisma migrate dev`), never `prisma db push`.
 
-1. **`AssistantSwarmRun`** (child of `AssistantConversation`):
+1. **`AssistantMultiAgentRun`** (child of `AssistantConversation`):
    - `id`, `conversationId`, `goal`, `status` (`running` | `awaiting_confirmation` | `completed` | `stopped` | `failed`), `createdAt`, `completedAt`.
-2. **`AssistantSwarmAgent`** (child of `AssistantSwarmRun`):
-   - `id`, `swarmRunId`, `name` (e.g. `prompt-writer-1`), `role`, `brief`, `providerId`, `modelConfigId`, `toolScope`, `status` (`queued` | `running` | `waiting` | `awaiting_confirmation` | `completed` | `failed` | `stopped`), `summary`, `inputTokens`, `outputTokens`, `createdAt`, `updatedAt`.
-3. **Optional `swarmAgentId String?` foreign key** on existing tables:
-   - `AssistantMessage`: `swarmAgentId == null` stays on the Coordinator transcript; worker messages are isolated by `swarmAgentId` while keeping full persistence, MCP App frames, and token tracking.
+2. **`AssistantAgent`** (child of `AssistantMultiAgentRun`):
+   - `id`, `multiAgentRunId`, `name` (e.g. `prompt-writer-1`), `role`, `brief`, `providerId`, `modelConfigId`, `toolScope`, `status` (`queued` | `running` | `waiting` | `awaiting_confirmation` | `completed` | `failed` | `stopped`), `summary`, `inputTokens`, `outputTokens`, `createdAt`, `updatedAt`.
+3. **Optional `agentId String?` foreign key** on existing tables:
+   - `AssistantMessage`: `agentId == null` stays on the Coordinator transcript; worker messages are isolated by `agentId` while keeping full persistence, MCP App frames, and token tracking.
    - `AssistantPendingConfirmation`: links a pending confirmation to the specific worker that proposed it.
 
 ---
@@ -101,20 +101,20 @@ In single-agent mode, a confirmation-gated tool pauses the entire turn (`awaitin
 
 Keep the existing single NDJSON stream per `conversationId` so reloads and mobile disconnects continue to work via `?since=seq`:
 
-- Extend `AssistantStatusEvent` with optional `swarmRunId`, `agentId`, and `agentName` fields on existing events (`provider_call_started`, `tool_call_started`, `tool_call_finished`, `confirmation_required`).
-- Add swarm lifecycle events:
-  - `swarm_started`
+- Extend `AssistantStatusEvent` with optional `multiAgentRunId`, `agentId`, and `agentName` fields on existing events (`provider_call_started`, `tool_call_started`, `tool_call_finished`, `confirmation_required`).
+- Add multi-agent lifecycle events:
+  - `multi_agent_started`
   - `agent_spawned`
   - `agent_status_changed`
   - `agent_completed`
-  - `swarm_completed`
+  - `multi_agent_completed`
 - Increase `MAX_BUFFERED_FRAMES` if needed (or coalesce high-frequency worker thinking frames) so reconnecting clients can reconstruct the live roster state.
 
 ---
 
 ## 8. Frontend UX (`src/v2/pages/AssistantPage.tsx`)
 
-Transform the existing right sidebar from a chat-history list into a general-purpose **Agent Side Panel** (useful in both single-agent and swarm sessions), and move conversation history into a lightweight **Quick History Search Dialog**.
+Transform the existing right sidebar from a chat-history list into a general-purpose **Agent Side Panel** (useful in both single-agent and multi-agent sessions), and move conversation history into a lightweight **Quick History Search Dialog**.
 
 ### 8.1 Header Bar & Quick History Search Dialog (`ChatHistoryDialog`)
 
@@ -132,14 +132,14 @@ Transform the existing right sidebar from a chat-history list into a general-pur
 
 ### 8.2 Generalized Agent Side Panel (`AgentSidePanel`)
 
-Replace `conversationsPanel` inside the existing right `SideSheet` (`src/v2/components/assistant/AgentSidePanel.tsx`), widened from `300px` to `340px–360px` when docked (`≥1200px`) and modal on narrower viewports. Organize the panel into **3 M3 `Tabs`** so it provides value in every conversation, not only swarm runs:
+Replace `conversationsPanel` inside the existing right `SideSheet` (`src/v2/components/assistant/AgentSidePanel.tsx`), widened from `300px` to `340px–360px` when docked (`≥1200px`) and modal on narrower viewports. Organize the panel into **3 M3 `Tabs`** so it provides value in every conversation, not only multi-agent runs:
 
 1. **`Activity` (Default tab)**
-   - **Session & Agent Summary Card (always visible):** Active Coordinator provider/model, context window usage meter (`contextUsageTokens` + KV cache hit rate when available), and a quick **Swarm Mode** toggle.
-   - **Pending Approvals (pinned when > 0):** Surfaces single-agent or batched Phase 2 swarm confirmations tagged with the requesting worker's name, offering **Approve All** and per-item **Confirm / Approve Tool / Cancel** controls.
-   - **Live Execution & Swarm Roster:**
+   - **Session & Agent Summary Card (always visible):** Active Coordinator provider/model, context window usage meter (`contextUsageTokens` + KV cache hit rate when available), and a quick **Multi-agent mode** toggle.
+   - **Pending Approvals (pinned when > 0):** Surfaces single-agent or batched Phase 2 multi-agent confirmations tagged with the requesting worker's name, offering **Approve All** and per-item **Confirm / Approve Tool / Cancel** controls.
+   - **Live Execution & Agent Roster:**
      - *Single-agent mode:* Live step / recent tool call timeline for the active turn.
-     - *Swarm mode:* Coordinator status row + live Worker cards for the active `AssistantSwarmRun` (name, role, model badge, tool scope, status pill, live tool/thinking preview, token usage, and per-worker **Stop**), plus a collapsible section for earlier swarm runs in the same conversation.
+     - *Multi-agent mode:* Coordinator status row + live Worker cards for the active `AssistantMultiAgentRun` (name, role, model badge, tool scope, status pill, live tool/thinking preview, token usage, and per-worker **Stop**), plus a collapsible section for earlier multi-agent runs in the same conversation.
    - **In-Panel Worker Inspector (drill-down):** Clicking any worker card transitions the panel in-place (`← <worker-name>`) instead of stacking a second `SideSheet`. Renders the collapsible assignment brief, worker status/tokens/stop control, and the worker's isolated transcript (`ChatThoughtAccordion`, tool `<details>` + `JsonView`, `Markdown`, MCP App frames, and any per-worker pending confirmation).
 2. **`Resources` (with count badge)**
    - Houses the existing `ResourcePanel` (`src/v2/components/assistant/ResourcePanel.tsx`) showing Projects, Libraries, Campaigns, and Posts touched by the Coordinator or any worker, with quick preview, `@` mention, open link, and remove actions.
@@ -148,20 +148,20 @@ Replace `conversationsPanel` inside the existing right `SideSheet` (`src/v2/comp
    - **Session Auto-Approved Tools:** Inline list of tools auto-approved in this conversation with 1-click revoke (replaces/mirrors `ApprovedToolsDialog`).
    - **Connected MCP Servers:** Status indicators and active tool counts.
    - **Quick Skills:** Quick-insert list from `Assistant Skills` (`src/lib/assistant-skills.ts`) directly into the composer.
-   - **Swarm Worker Model:** Quick selector for the default worker model when Swarm Mode is enabled.
+   - **Worker Model:** Quick selector for the default worker model when Multi-agent mode is enabled.
    - **Full Settings Link:** `"Open full settings →"` navigating to `src/v2/pages/AssistantSettings.tsx` for full provider, skill, tool, and MCP management.
 
 ### 8.3 Main Transcript, Composer & i18n
 
-- **Compact Inline Swarm Card** in the Coordinator transcript: Shows goal, worker count, and clickable worker status pills that open/focus that worker directly in the Agent Side Panel.
-- **Opt-in Swarm Toggle** in `src/v2/components/assistant/Composer.tsx` (synced with the Agent Side Panel) + default **Worker Model** setting in `src/v2/pages/AssistantSettings.tsx` (e.g. strong Coordinator model + fast Worker model).
+- **Compact Inline Multi-agent Card** in the Coordinator transcript: Shows goal, worker count, and clickable worker status pills that open/focus that worker directly in the Agent Side Panel.
+- **Opt-in Multi-agent Toggle** in `src/v2/components/assistant/Composer.tsx` (synced with the Agent Side Panel) + default **Worker Model** setting in `src/v2/pages/AssistantSettings.tsx` (e.g. strong Coordinator model + fast Worker model).
 - Remember to update all 6 locales (`en`, `fr`, `ja`, `ko`, `zh-CN`, `zh-TW`) and verify with `npm run i18n:check`.
 
 ---
 
 ## 9. KV / Prompt Caching Prerequisite
 
-Multi-agent swarms multiply LLM calls per user request, making prefix/KV caching essential before rolling out swarms:
+Multi-agent runs multiply LLM calls per user request, making prefix/KV caching essential before rolling out multi-agent runs:
 
 - Keep `ASSISTANT_SYSTEM_PROMPT` (and worker system prompts) **100% static** — never interpolate changing timestamps into the system prompt.
 - Attach deterministic per-message timestamps (`m.createdAt`) on user messages so historical prefixes remain byte-identical across iterations and turns.
@@ -173,17 +173,17 @@ Multi-agent swarms multiply LLM calls per user request, making prefix/KV caching
 ## 10. Phased Rollout
 
 ### Phase 1 — Delegated Subagents (Read & Draft Only) & Agent Side Panel
-- Schema migration: `AssistantSwarmRun`, `AssistantSwarmAgent`, `AssistantMessage.swarmAgentId`.
-- Refactor `AssistantRunner` to support scoped worker runs + add `SwarmOrchestrator` with `read` / `propose` workers.
+- Schema migration: `AssistantMultiAgentRun`, `AssistantAgent`, `AssistantMessage.agentId`.
+- Refactor `AssistantRunner` to support scoped worker runs + add `MultiAgentOrchestrator` with `read` / `propose` workers.
 - Replace the right chat-history sidebar with the 3-tab `AgentSidePanel` (`Activity` | `Resources` | `Tools`, including in-panel Worker Inspector drill-down) and move history into `ChatHistoryDialog` from the header bar.
-- Extend `AssistantTurnHub` events and add the compact inline Swarm Card in the Coordinator transcript.
-- *Outcome:* Zero confirmation/locking complexity; immediate parallel speedup for research, bulk prompt drafting, and campaign copywriting, plus a permanently useful Agent Side Panel for both solo and swarm chats.
+- Extend `AssistantTurnHub` events and add the compact inline Multi-agent Card in the Coordinator transcript.
+- *Outcome:* Zero confirmation/locking complexity; immediate parallel speedup for research, bulk prompt drafting, and campaign copywriting, plus a permanently useful Agent Side Panel for both solo and multi-agent chats.
 
 ### Phase 2 — Write-Capable Workers + Batched Confirmations + Entity Locks
-- Add `AssistantPendingConfirmation.swarmAgentId`.
-- Per-worker pause/resume on confirmation + per-entity write mutex in `SwarmOrchestrator`.
+- Add `AssistantPendingConfirmation.agentId`.
+- Per-worker pause/resume on confirmation + per-entity write mutex in `MultiAgentOrchestrator`.
 - Pinned grouped approval controls in the `AgentSidePanel` `Activity` tab (and inline inside each worker's drill-down inspector).
 
-### Phase 3 — Shared Blackboard & Reusable Swarm Presets
-- Add a shared swarm scratchpad/artifact store surfaced under the `AgentSidePanel` `Resources` tab so workers can pass structured outputs directly without routing everything through the Coordinator.
-- Allow saving reusable swarm templates (roles, briefs, model pairings) alongside `src/lib/assistant-skills.ts`.
+### Phase 3 — Shared Blackboard & Reusable Multi-agent Presets
+- Add a shared shared scratchpad/artifact store surfaced under the `AgentSidePanel` `Resources` tab so workers can pass structured outputs directly without routing everything through the Coordinator.
+- Allow saving reusable multi-agent templates (roles, briefs, model pairings) alongside `src/lib/assistant-skills.ts`.

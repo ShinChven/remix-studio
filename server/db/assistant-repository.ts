@@ -49,7 +49,7 @@ export interface AssistantConversationRecord {
 export interface AssistantMessageRecord {
   id: string;
   conversationId: string;
-  swarmAgentId: string | null;
+  agentId: string | null;
   role: AssistantMessageRole;
   content: string;
   toolCalls: AssistantToolCall[] | null;
@@ -101,8 +101,8 @@ export type AssistantPendingConfirmationStatus = 'pending' | 'confirmed' | 'canc
 export interface AssistantPendingConfirmationRecord {
   id: string;
   conversationId: string;
-  swarmAgentId: string | null;
-  swarmAgentName?: string | null;
+  agentId: string | null;
+  agentName?: string | null;
   messageId: string;
   toolCallId: string;
   toolName: string;
@@ -113,14 +113,14 @@ export interface AssistantPendingConfirmationRecord {
   createdAt: number;
 }
 
-export type AssistantSwarmRunStatus =
+export type AssistantMultiAgentRunStatus =
   | 'running'
   | 'awaiting_confirmation'
   | 'completed'
   | 'stopped'
   | 'failed';
 
-export type AssistantSwarmAgentStatus =
+export type AssistantAgentStatus =
   | 'queued'
   | 'running'
   | 'waiting'
@@ -129,18 +129,18 @@ export type AssistantSwarmAgentStatus =
   | 'failed'
   | 'stopped';
 
-export type AssistantSwarmToolScope = 'read' | 'propose' | 'write';
+export type AssistantMultiAgentToolScope = 'read' | 'propose' | 'write';
 
-export interface AssistantSwarmAgentRecord {
+export interface AssistantAgentRecord {
   id: string;
-  swarmRunId: string;
+  multiAgentRunId: string;
   name: string;
   role: string;
   brief: string;
   providerId: string | null;
   modelConfigId: string | null;
-  toolScope: AssistantSwarmToolScope;
-  status: AssistantSwarmAgentStatus;
+  toolScope: AssistantMultiAgentToolScope;
+  status: AssistantAgentStatus;
   summary: string | null;
   inputTokens: number;
   outputTokens: number;
@@ -148,9 +148,9 @@ export interface AssistantSwarmAgentRecord {
   updatedAt: number;
 }
 
-export interface AssistantSwarmBlackboardEntryRecord {
+export interface AssistantMultiAgentBlackboardEntryRecord {
   id: string;
-  swarmRunId: string;
+  multiAgentRunId: string;
   conversationId: string;
   key: string;
   title: string | null;
@@ -162,32 +162,32 @@ export interface AssistantSwarmBlackboardEntryRecord {
   updatedAt: number;
 }
 
-export interface AssistantSwarmRunRecord {
+export interface AssistantMultiAgentRunRecord {
   id: string;
   conversationId: string;
   goal: string;
-  status: AssistantSwarmRunStatus;
+  status: AssistantMultiAgentRunStatus;
   createdAt: number;
   completedAt: number | null;
-  agents: AssistantSwarmAgentRecord[];
-  blackboardEntries: AssistantSwarmBlackboardEntryRecord[];
+  agents: AssistantAgentRecord[];
+  blackboardEntries: AssistantMultiAgentBlackboardEntryRecord[];
 }
 
-export interface AssistantSwarmPresetWorker {
+export interface AssistantMultiAgentPresetWorker {
   name: string;
   role: string;
   brief: string;
-  toolScope: AssistantSwarmToolScope;
+  toolScope: AssistantMultiAgentToolScope;
   providerId?: string | null;
   modelConfigId?: string | null;
 }
 
-export interface AssistantSwarmPreset {
+export interface AssistantMultiAgentPreset {
   id: string;
   name: string;
   description: string;
   goalTemplate: string;
-  workers: AssistantSwarmPresetWorker[];
+  workers: AssistantMultiAgentPresetWorker[];
 }
 
 export interface CreateConversationInput {
@@ -206,7 +206,7 @@ export interface UpdateConversationInput {
 
 export interface AppendMessageInput {
   conversationId: string;
-  swarmAgentId?: string | null;
+  agentId?: string | null;
   role: AssistantMessageRole;
   content?: string;
   toolCalls?: AssistantToolCall[];
@@ -223,7 +223,7 @@ export interface AppendMessageInput {
 
 export interface CreatePendingConfirmationInput {
   conversationId: string;
-  swarmAgentId?: string | null;
+  agentId?: string | null;
   messageId: string;
   toolCallId: string;
   toolName: string;
@@ -275,7 +275,7 @@ function toMessage(record: any): AssistantMessageRecord {
   return {
     id: record.id,
     conversationId: record.conversationId,
-    swarmAgentId: record.swarmAgentId ?? null,
+    agentId: record.agentId ?? null,
     role: record.role as AssistantMessageRole,
     content: record.content ?? '',
     toolCalls: Array.isArray(record.toolCalls) ? (record.toolCalls as AssistantToolCall[]) : null,
@@ -296,8 +296,8 @@ function toPendingConfirmation(record: any): AssistantPendingConfirmationRecord 
   return {
     id: record.id,
     conversationId: record.conversationId,
-    swarmAgentId: record.swarmAgentId ?? null,
-    swarmAgentName: record.swarmAgent?.name ?? null,
+    agentId: record.agentId ?? null,
+    agentName: record.agent?.name ?? null,
     messageId: record.messageId,
     toolCallId: record.toolCallId,
     toolName: record.toolName,
@@ -309,17 +309,17 @@ function toPendingConfirmation(record: any): AssistantPendingConfirmationRecord 
   };
 }
 
-function toSwarmAgent(record: any): AssistantSwarmAgentRecord {
+function toAgent(record: any): AssistantAgentRecord {
   return {
     id: record.id,
-    swarmRunId: record.swarmRunId,
+    multiAgentRunId: record.multiAgentRunId,
     name: record.name,
     role: record.role,
     brief: record.brief,
     providerId: record.providerId ?? null,
     modelConfigId: record.modelConfigId ?? null,
-    toolScope: (record.toolScope ?? 'read') as AssistantSwarmToolScope,
-    status: (record.status ?? 'queued') as AssistantSwarmAgentStatus,
+    toolScope: (record.toolScope ?? 'read') as AssistantMultiAgentToolScope,
+    status: (record.status ?? 'queued') as AssistantAgentStatus,
     summary: record.summary ?? null,
     inputTokens: record.inputTokens ?? 0,
     outputTokens: record.outputTokens ?? 0,
@@ -328,10 +328,10 @@ function toSwarmAgent(record: any): AssistantSwarmAgentRecord {
   };
 }
 
-function toBlackboardEntry(record: any): AssistantSwarmBlackboardEntryRecord {
+function toBlackboardEntry(record: any): AssistantMultiAgentBlackboardEntryRecord {
   return {
     id: record.id,
-    swarmRunId: record.swarmRunId,
+    multiAgentRunId: record.multiAgentRunId,
     conversationId: record.conversationId,
     key: record.key,
     title: record.title ?? null,
@@ -344,15 +344,15 @@ function toBlackboardEntry(record: any): AssistantSwarmBlackboardEntryRecord {
   };
 }
 
-function toSwarmRun(record: any): AssistantSwarmRunRecord {
+function toMultiAgentRun(record: any): AssistantMultiAgentRunRecord {
   return {
     id: record.id,
     conversationId: record.conversationId,
     goal: record.goal,
-    status: (record.status ?? 'running') as AssistantSwarmRunStatus,
+    status: (record.status ?? 'running') as AssistantMultiAgentRunStatus,
     createdAt: toDateMs(record.createdAt),
     completedAt: record.completedAt ? toDateMs(record.completedAt) : null,
-    agents: Array.isArray(record.agents) ? record.agents.map(toSwarmAgent) : [],
+    agents: Array.isArray(record.agents) ? record.agents.map(toAgent) : [],
     blackboardEntries: Array.isArray(record.blackboardEntries)
       ? record.blackboardEntries.map(toBlackboardEntry)
       : [],
@@ -382,10 +382,10 @@ export interface AssistantSettingsRecord {
   enabledProviderIds: string[];
   lastProviderId: string | null;
   lastModelId: string | null;
-  swarmEnabled: boolean;
-  swarmWorkerProviderId: string | null;
-  swarmWorkerModelId: string | null;
-  swarmPresets: AssistantSwarmPreset[];
+  multiAgentEnabled: boolean;
+  multiAgentWorkerProviderId: string | null;
+  multiAgentWorkerModelId: string | null;
+  multiAgentPresets: AssistantMultiAgentPreset[];
 }
 
 export type AssistantSettingsPatch = Partial<AssistantSettingsRecord>;
@@ -421,10 +421,10 @@ function toSettings(row: any): AssistantSettingsRecord {
     enabledProviderIds: row?.enabledProviderIds ?? [],
     lastProviderId: row?.lastProviderId ?? null,
     lastModelId: row?.lastModelId ?? null,
-    swarmEnabled: Boolean(row?.swarmEnabled),
-    swarmWorkerProviderId: row?.swarmWorkerProviderId ?? null,
-    swarmWorkerModelId: row?.swarmWorkerModelId ?? null,
-    swarmPresets: Array.isArray(row?.swarmPresetsJson) ? (row.swarmPresetsJson as AssistantSwarmPreset[]) : [],
+    multiAgentEnabled: Boolean(row?.multiAgentEnabled),
+    multiAgentWorkerProviderId: row?.multiAgentWorkerProviderId ?? null,
+    multiAgentWorkerModelId: row?.multiAgentWorkerModelId ?? null,
+    multiAgentPresets: Array.isArray(row?.multiAgentPresetsJson) ? (row.multiAgentPresetsJson as AssistantMultiAgentPreset[]) : [],
   };
 }
 
@@ -443,10 +443,10 @@ export class AssistantRepository {
     if (patch.enabledProviderIds !== undefined) data.enabledProviderIds = [...new Set(patch.enabledProviderIds)];
     if (patch.lastProviderId !== undefined) data.lastProviderId = patch.lastProviderId;
     if (patch.lastModelId !== undefined) data.lastModelId = patch.lastModelId;
-    if (patch.swarmEnabled !== undefined) data.swarmEnabled = patch.swarmEnabled;
-    if (patch.swarmWorkerProviderId !== undefined) data.swarmWorkerProviderId = patch.swarmWorkerProviderId;
-    if (patch.swarmWorkerModelId !== undefined) data.swarmWorkerModelId = patch.swarmWorkerModelId;
-    if (patch.swarmPresets !== undefined) data.swarmPresetsJson = patch.swarmPresets;
+    if (patch.multiAgentEnabled !== undefined) data.multiAgentEnabled = patch.multiAgentEnabled;
+    if (patch.multiAgentWorkerProviderId !== undefined) data.multiAgentWorkerProviderId = patch.multiAgentWorkerProviderId;
+    if (patch.multiAgentWorkerModelId !== undefined) data.multiAgentWorkerModelId = patch.multiAgentWorkerModelId;
+    if (patch.multiAgentPresets !== undefined) data.multiAgentPresetsJson = patch.multiAgentPresets;
     const row = await this.prisma.assistantSetting.upsert({
       where: { userId },
       create: { userId, ...data },
@@ -696,13 +696,13 @@ export class AssistantRepository {
 
   async listMessages(
     conversationId: string,
-    options: { limit?: number; swarmAgentId?: string | null } = {},
+    options: { limit?: number; agentId?: string | null } = {},
   ): Promise<AssistantMessageRecord[]> {
     const take = options.limit ? Math.min(Math.max(options.limit, 1), 500) : undefined;
-    // Default to Coordinator messages (swarmAgentId: null) unless a specific worker id is requested.
-    const swarmAgentId = options.swarmAgentId === undefined ? null : options.swarmAgentId;
+    // Default to Coordinator messages (agentId: null) unless a specific worker id is requested.
+    const agentId = options.agentId === undefined ? null : options.agentId;
     const records = await this.prisma.assistantMessage.findMany({
-      where: { conversationId, swarmAgentId },
+      where: { conversationId, agentId },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       ...(take ? { take } : {}),
     });
@@ -723,7 +723,7 @@ export class AssistantRepository {
     const record = await this.prisma.assistantMessage.create({
       data: {
         conversationId: input.conversationId,
-        swarmAgentId: input.swarmAgentId ?? null,
+        agentId: input.agentId ?? null,
         role: input.role,
         content: input.content ?? '',
         toolCalls: (input.toolCalls ?? undefined) as any,
@@ -754,7 +754,7 @@ export class AssistantRepository {
     const record = await this.prisma.assistantPendingConfirmation.create({
       data: {
         conversationId: input.conversationId,
-        swarmAgentId: input.swarmAgentId ?? null,
+        agentId: input.agentId ?? null,
         messageId: input.messageId,
         toolCallId: input.toolCallId,
         toolName: input.toolName,
@@ -762,7 +762,7 @@ export class AssistantRepository {
         summary: input.summary ?? null,
         expiresAt: input.expiresAt,
       },
-      include: { swarmAgent: { select: { name: true } } },
+      include: { agent: { select: { name: true } } },
     });
     return toPendingConfirmation(record);
   }
@@ -770,7 +770,7 @@ export class AssistantRepository {
   async getPendingConfirmation(id: string): Promise<AssistantPendingConfirmationRecord | null> {
     const record = await this.prisma.assistantPendingConfirmation.findUnique({
       where: { id },
-      include: { swarmAgent: { select: { name: true } } },
+      include: { agent: { select: { name: true } } },
     });
     return record ? toPendingConfirmation(record) : null;
   }
@@ -786,14 +786,14 @@ export class AssistantRepository {
     now: Date = new Date(),
   ): Promise<AssistantPendingConfirmationRecord | null> {
     const record = await this.prisma.assistantPendingConfirmation.findFirst({
-      where: { conversationId, swarmAgentId: null, status: 'pending', expiresAt: { gt: now } },
+      where: { conversationId, agentId: null, status: 'pending', expiresAt: { gt: now } },
       orderBy: { createdAt: 'desc' },
-      include: { swarmAgent: { select: { name: true } } },
+      include: { agent: { select: { name: true } } },
     });
     return record ? toPendingConfirmation(record) : null;
   }
 
-  /** All active pending confirmations across the Coordinator and every swarm worker. */
+  /** All active pending confirmations across the Coordinator and every worker. */
   async listActivePendingConfirmations(
     conversationId: string,
     now: Date = new Date(),
@@ -801,7 +801,7 @@ export class AssistantRepository {
     const records = await this.prisma.assistantPendingConfirmation.findMany({
       where: { conversationId, status: 'pending', expiresAt: { gt: now } },
       orderBy: { createdAt: 'asc' },
-      include: { swarmAgent: { select: { name: true } } },
+      include: { agent: { select: { name: true } } },
     });
     return records.map(toPendingConfirmation);
   }
@@ -903,10 +903,10 @@ export class AssistantRepository {
     }
   }
 
-  // ─── Swarm runs, agents & blackboard ───
+  // ─── Multi-agent runs, agents & blackboard ───
 
-  async createSwarmRun(input: { conversationId: string; goal: string }): Promise<AssistantSwarmRunRecord> {
-    const record = await this.prisma.assistantSwarmRun.create({
+  async createMultiAgentRun(input: { conversationId: string; goal: string }): Promise<AssistantMultiAgentRunRecord> {
+    const record = await this.prisma.assistantMultiAgentRun.create({
       data: {
         conversationId: input.conversationId,
         goal: input.goal,
@@ -917,29 +917,29 @@ export class AssistantRepository {
         blackboardEntries: { orderBy: { updatedAt: 'desc' } },
       },
     });
-    return toSwarmRun(record);
+    return toMultiAgentRun(record);
   }
 
-  async updateSwarmRun(
-    swarmRunId: string,
-    updates: { status?: AssistantSwarmRunStatus; completedAt?: Date | null },
-  ): Promise<AssistantSwarmRunRecord> {
+  async updateMultiAgentRun(
+    multiAgentRunId: string,
+    updates: { status?: AssistantMultiAgentRunStatus; completedAt?: Date | null },
+  ): Promise<AssistantMultiAgentRunRecord> {
     const data: Record<string, unknown> = {};
     if (updates.status !== undefined) data.status = updates.status;
     if (updates.completedAt !== undefined) data.completedAt = updates.completedAt;
-    const record = await this.prisma.assistantSwarmRun.update({
-      where: { id: swarmRunId },
+    const record = await this.prisma.assistantMultiAgentRun.update({
+      where: { id: multiAgentRunId },
       data,
       include: {
         agents: { orderBy: { createdAt: 'asc' } },
         blackboardEntries: { orderBy: { updatedAt: 'desc' } },
       },
     });
-    return toSwarmRun(record);
+    return toMultiAgentRun(record);
   }
 
-  async listSwarmRuns(conversationId: string, limit = 20): Promise<AssistantSwarmRunRecord[]> {
-    const records = await this.prisma.assistantSwarmRun.findMany({
+  async listMultiAgentRuns(conversationId: string, limit = 20): Promise<AssistantMultiAgentRunRecord[]> {
+    const records = await this.prisma.assistantMultiAgentRun.findMany({
       where: { conversationId },
       orderBy: { createdAt: 'desc' },
       take: Math.min(Math.max(limit, 1), 50),
@@ -948,33 +948,33 @@ export class AssistantRepository {
         blackboardEntries: { orderBy: { updatedAt: 'desc' } },
       },
     });
-    return records.map(toSwarmRun);
+    return records.map(toMultiAgentRun);
   }
 
-  async getSwarmRun(swarmRunId: string): Promise<AssistantSwarmRunRecord | null> {
-    const record = await this.prisma.assistantSwarmRun.findUnique({
-      where: { id: swarmRunId },
+  async getMultiAgentRun(multiAgentRunId: string): Promise<AssistantMultiAgentRunRecord | null> {
+    const record = await this.prisma.assistantMultiAgentRun.findUnique({
+      where: { id: multiAgentRunId },
       include: {
         agents: { orderBy: { createdAt: 'asc' } },
         blackboardEntries: { orderBy: { updatedAt: 'desc' } },
       },
     });
-    return record ? toSwarmRun(record) : null;
+    return record ? toMultiAgentRun(record) : null;
   }
 
-  async createSwarmAgent(input: {
-    swarmRunId: string;
+  async createAgent(input: {
+    multiAgentRunId: string;
     name: string;
     role: string;
     brief: string;
     providerId?: string | null;
     modelConfigId?: string | null;
-    toolScope?: AssistantSwarmToolScope;
-    status?: AssistantSwarmAgentStatus;
-  }): Promise<AssistantSwarmAgentRecord> {
-    const record = await this.prisma.assistantSwarmAgent.create({
+    toolScope?: AssistantMultiAgentToolScope;
+    status?: AssistantAgentStatus;
+  }): Promise<AssistantAgentRecord> {
+    const record = await this.prisma.assistantAgent.create({
       data: {
-        swarmRunId: input.swarmRunId,
+        multiAgentRunId: input.multiAgentRunId,
         name: input.name,
         role: input.role,
         brief: input.brief,
@@ -984,32 +984,32 @@ export class AssistantRepository {
         status: input.status ?? 'queued',
       },
     });
-    return toSwarmAgent(record);
+    return toAgent(record);
   }
 
-  async updateSwarmAgent(
+  async updateAgent(
     agentId: string,
     updates: {
-      status?: AssistantSwarmAgentStatus;
+      status?: AssistantAgentStatus;
       summary?: string | null;
       inputTokens?: number;
       outputTokens?: number;
     },
-  ): Promise<AssistantSwarmAgentRecord> {
+  ): Promise<AssistantAgentRecord> {
     const data: Record<string, unknown> = {};
     if (updates.status !== undefined) data.status = updates.status;
     if (updates.summary !== undefined) data.summary = updates.summary;
     if (updates.inputTokens !== undefined) data.inputTokens = updates.inputTokens;
     if (updates.outputTokens !== undefined) data.outputTokens = updates.outputTokens;
-    const record = await this.prisma.assistantSwarmAgent.update({
+    const record = await this.prisma.assistantAgent.update({
       where: { id: agentId },
       data,
     });
-    return toSwarmAgent(record);
+    return toAgent(record);
   }
 
-  async addSwarmAgentTokens(agentId: string, inputTokens: number, outputTokens: number): Promise<void> {
-    await this.prisma.assistantSwarmAgent.update({
+  async addAgentTokens(agentId: string, inputTokens: number, outputTokens: number): Promise<void> {
+    await this.prisma.assistantAgent.update({
       where: { id: agentId },
       data: {
         inputTokens: { increment: Math.max(0, inputTokens) },
@@ -1018,20 +1018,20 @@ export class AssistantRepository {
     });
   }
 
-  async getSwarmAgent(agentId: string): Promise<(AssistantSwarmAgentRecord & { conversationId: string }) | null> {
-    const record = await this.prisma.assistantSwarmAgent.findUnique({
+  async getAgent(agentId: string): Promise<(AssistantAgentRecord & { conversationId: string }) | null> {
+    const record = await this.prisma.assistantAgent.findUnique({
       where: { id: agentId },
-      include: { swarmRun: { select: { conversationId: true } } },
+      include: { multiAgentRun: { select: { conversationId: true } } },
     });
     if (!record) return null;
     return {
-      ...toSwarmAgent(record),
-      conversationId: record.swarmRun.conversationId,
+      ...toAgent(record),
+      conversationId: record.multiAgentRun.conversationId,
     };
   }
 
   async upsertBlackboardEntry(input: {
-    swarmRunId: string;
+    multiAgentRunId: string;
     conversationId: string;
     key: string;
     title?: string | null;
@@ -1039,16 +1039,16 @@ export class AssistantRepository {
     dataJson?: unknown;
     authorAgentId?: string | null;
     authorName: string;
-  }): Promise<AssistantSwarmBlackboardEntryRecord> {
-    const record = await this.prisma.assistantSwarmBlackboardEntry.upsert({
+  }): Promise<AssistantMultiAgentBlackboardEntryRecord> {
+    const record = await this.prisma.assistantMultiAgentBlackboardEntry.upsert({
       where: {
-        swarmRunId_key: {
-          swarmRunId: input.swarmRunId,
+        multiAgentRunId_key: {
+          multiAgentRunId: input.multiAgentRunId,
           key: input.key,
         },
       },
       create: {
-        swarmRunId: input.swarmRunId,
+        multiAgentRunId: input.multiAgentRunId,
         conversationId: input.conversationId,
         key: input.key,
         title: input.title ?? null,
@@ -1070,12 +1070,12 @@ export class AssistantRepository {
 
   async listBlackboardEntries(
     conversationId: string,
-    swarmRunId?: string,
-  ): Promise<AssistantSwarmBlackboardEntryRecord[]> {
-    const records = await this.prisma.assistantSwarmBlackboardEntry.findMany({
+    multiAgentRunId?: string,
+  ): Promise<AssistantMultiAgentBlackboardEntryRecord[]> {
+    const records = await this.prisma.assistantMultiAgentBlackboardEntry.findMany({
       where: {
         conversationId,
-        ...(swarmRunId ? { swarmRunId } : {}),
+        ...(multiAgentRunId ? { multiAgentRunId } : {}),
       },
       orderBy: { updatedAt: 'desc' },
       take: 100,
@@ -1084,7 +1084,7 @@ export class AssistantRepository {
   }
 
   async deleteBlackboardEntry(conversationId: string, entryId: string): Promise<void> {
-    const result = await this.prisma.assistantSwarmBlackboardEntry.deleteMany({
+    const result = await this.prisma.assistantMultiAgentBlackboardEntry.deleteMany({
       where: { id: entryId, conversationId },
     });
     if (result.count === 0) {

@@ -1144,7 +1144,7 @@ const messages: V2Messages = {
     confirmationRequired: 'Approbation',
     toolInputs: 'Entrées',
     noToolInputs: 'Aucune entrée requise.',
-    swarmTab: 'Multi-agents',
+    multiAgentTab: 'Multi-agents',
     openFullHistory: 'Ouvrir tout l’historique',
     searchHistoryPlaceholder: 'Rechercher dans les titres et messages…',
     noSearchResults: 'Aucune conversation correspondante.',
@@ -1181,14 +1181,14 @@ const messages: V2Messages = {
       resource: 'Mentionner une ressource',
       skill: 'Insérer une compétence',
       search: 'Rechercher sur le Web',
-      swarm: 'Lancer en Multi-agents',
+      multiAgent: 'Lancer en Multi-agents',
     },
     webSearch: {
       toggleHint: 'Activer la recherche Web',
       commandHint: 'Enrichir cette réponse avec une recherche Web en direct',
       commandEnabled: 'Recherche Web activée — posez une question ou commencez un message par /search.',
     },
-    swarm: {
+    multiAgent: {
       shortLabel: 'Multi-agents',
       toggle: 'Multi-agents',
       toggleHint: 'Activer le mode Multi-agents',

@@ -1144,7 +1144,7 @@ const messages: V2Messages = {
     confirmationRequired: '承認',
     toolInputs: '入力',
     noToolInputs: '入力は不要です。',
-    swarmTab: 'マルチエージェント',
+    multiAgentTab: 'マルチエージェント',
     openFullHistory: 'すべての履歴を開く',
     searchHistoryPlaceholder: 'タイトルやメッセージを検索…',
     noSearchResults: '一致する会話はありません。',
@@ -1181,14 +1181,14 @@ const messages: V2Messages = {
       resource: 'リソースをメンション',
       skill: 'スキルを挿入',
       search: 'ウェブ検索を使う',
-      swarm: 'マルチエージェントで実行',
+      multiAgent: 'マルチエージェントで実行',
     },
     webSearch: {
       toggleHint: 'ウェブ検索（グラウンディング）を有効化',
       commandHint: 'この返信にリアルタイムのウェブ検索を使用',
       commandEnabled: 'ウェブ検索が有効になりました。質問を入力するか、メッセージの先頭に /search を付けてください。',
     },
-    swarm: {
+    multiAgent: {
       shortLabel: 'Multi-agents',
       toggle: 'マルチエージェント',
       toggleHint: 'マルチエージェントを有効化',

@@ -12,7 +12,7 @@ import type { AssistantToolDefinition } from '../mcp/tool-definitions';
  * the questions, and the model is told so.
  *
  * Only the in-app assistant offers it: an external MCP client has its own way
- * to ask, and a swarm worker has nobody watching to answer.
+ * to ask, and a worker has nobody watching to answer.
  */
 
 export const ASK_USER_TOOL_NAME = 'ask_user';

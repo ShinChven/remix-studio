@@ -1144,7 +1144,7 @@ const messages: V2Messages = {
     confirmationRequired: '批准',
     toolInputs: '输入参数',
     noToolInputs: '无需输入参数。',
-    swarmTab: '多智能体',
+    multiAgentTab: '多智能体',
     openFullHistory: '打开完整历史',
     searchHistoryPlaceholder: '搜索标题和消息…',
     noSearchResults: '没有匹配的对话。',
@@ -1181,14 +1181,14 @@ const messages: V2Messages = {
       resource: '引用资源',
       skill: '插入技能',
       search: '单次联网搜索',
-      swarm: '单次多智能体协作',
+      multiAgent: '单次多智能体协作',
     },
     webSearch: {
       toggleHint: '开启联网搜索（Grounding）',
       commandHint: '使用实时联网搜索回答本次提问',
       commandEnabled: '联网搜索已开启 — 请输入问题，或在任意消息前加上 /search。',
     },
-    swarm: {
+    multiAgent: {
       shortLabel: '多智能体',
       toggle: '多智能体',
       toggleHint: '开启多智能体协作（Multi-agents）',

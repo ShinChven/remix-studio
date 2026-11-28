@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
-import { createAssistantSkill, deleteAssistantSkill, fetchAssistantProviders, fetchAssistantSkills, fetchAssistantTools, updateAssistantSkill, type AssistantSkill, type AssistantSwarmPreset, type AssistantSwarmToolScope, type AssistantToolMetadata } from '../../api';
+import { createAssistantSkill, deleteAssistantSkill, fetchAssistantProviders, fetchAssistantSkills, fetchAssistantTools, updateAssistantSkill, type AssistantSkill, type AssistantMultiAgentPreset, type AssistantMultiAgentToolScope, type AssistantToolMetadata } from '../../api';
 import { loadAssistantSettings, normalizeAssistantProviderSelection, resolveEnabledAssistantProviderIds, saveAssistantSettings } from '../../lib/assistant-provider-settings';
-import { DEFAULT_SWARM_PRESETS } from '../../lib/assistant-swarm-presets';
+import { DEFAULT_MULTI_AGENT_PRESETS } from '../../lib/assistant-multi-agent-presets';
 import { Button, ChipSet, Dialog, FilterChip, Icon, MenuButton, MenuDivider, MenuGroup, MenuItem, Switch, Tab, Tabs, Text, TextField } from '../../m3';
 import { getTextModelsForProvider, type Provider } from '../../types';
 import { McpConnections } from '../components/assistant/McpConnections';
@@ -17,7 +17,7 @@ import { ListSearch } from '../ui/ListSearch';
 import { StatTile, StatusPill } from '../ui/Stat';
 import { useToast } from '../ui/useToast';
 
-type AssistantSettingsTab = 'providers' | 'swarm' | 'skills' | 'tools' | 'mcp';
+type AssistantSettingsTab = 'providers' | 'multiAgent' | 'skills' | 'tools' | 'mcp';
 
 type SkillEditorState = {
   mode: 'create' | 'edit';
@@ -27,7 +27,7 @@ type SkillEditorState = {
 const SKILLS_PAGE_SIZE = 8;
 
 function isAssistantSettingsTab(value: string | null): value is AssistantSettingsTab {
-  return value === 'providers' || value === 'swarm' || value === 'skills' || value === 'tools' || value === 'mcp';
+  return value === 'providers' || value === 'multiAgent' || value === 'skills' || value === 'tools' || value === 'mcp';
 }
 
 function summarizeSkillContent(content: string) {
@@ -92,19 +92,19 @@ export function AssistantSettings() {
   const [isLoadingProviders, setIsLoadingProviders] = useState(true);
   const [isSavingProviders, setIsSavingProviders] = useState(false);
 
-  // Swarm settings & reusable presets
-  const [swarmEnabled, setSwarmEnabled] = useState(false);
-  const [swarmWorkerProviderId, setSwarmWorkerProviderId] = useState<string | null>(null);
-  const [swarmWorkerModelId, setSwarmWorkerModelId] = useState<string | null>(null);
-  const [swarmPresets, setSwarmPresets] = useState<AssistantSwarmPreset[]>([]);
+  // Multi-agent settings & reusable presets
+  const [multiAgentEnabled, setMultiAgentEnabled] = useState(false);
+  const [multiAgentWorkerProviderId, setMultiAgentWorkerProviderId] = useState<string | null>(null);
+  const [multiAgentWorkerModelId, setMultiAgentWorkerModelId] = useState<string | null>(null);
+  const [multiAgentPresets, setMultiAgentPresets] = useState<AssistantMultiAgentPreset[]>([]);
   const [presetDialogOpen, setPresetDialogOpen] = useState(false);
   const [presetName, setPresetName] = useState('');
   const [presetDesc, setPresetDesc] = useState('');
   const [presetGoal, setPresetGoal] = useState('');
   const [presetWorkerRole, setPresetWorkerRole] = useState('Prompt Engineer');
   const [presetWorkerBrief, setPresetWorkerBrief] = useState('');
-  const [presetWorkerScope, setPresetWorkerScope] = useState<AssistantSwarmToolScope>('propose');
-  const [deletePresetTarget, setDeletePresetTarget] = useState<AssistantSwarmPreset | null>(null);
+  const [presetWorkerScope, setPresetWorkerScope] = useState<AssistantMultiAgentToolScope>('propose');
+  const [deletePresetTarget, setDeletePresetTarget] = useState<AssistantMultiAgentPreset | null>(null);
 
   const [skillItems, setSkillItems] = useState<AssistantSkill[]>([]);
   const [skillPage, setSkillPage] = useState(1);
@@ -166,10 +166,10 @@ export function AssistantSettings() {
 
         setProviders(result.providers);
         setEnabledProviderIds(resolveEnabledAssistantProviderIds(result.providers, settings.enabledProviderIds));
-        setSwarmEnabled(settings.swarmEnabled);
-        setSwarmWorkerProviderId(settings.swarmWorkerProviderId);
-        setSwarmWorkerModelId(settings.swarmWorkerModelId);
-        setSwarmPresets(settings.swarmPresets);
+        setMultiAgentEnabled(settings.multiAgentEnabled);
+        setMultiAgentWorkerProviderId(settings.multiAgentWorkerProviderId);
+        setMultiAgentWorkerModelId(settings.multiAgentWorkerModelId);
+        setMultiAgentPresets(settings.multiAgentPresets);
       } catch (error) {
         console.error('Failed to load assistant providers:', error);
         toast.error(t('assistant.errorOccurred', { defaultValue: 'Something went wrong. Try again.' }));
@@ -392,7 +392,7 @@ export function AssistantSettings() {
       />
       <Tabs value={activeTab} onChange={(v) => handleTabChange(v as AssistantSettingsTab)} variant="secondary" scrollable className="mb-4">
         <Tab value="providers" icon="key" inlineIcon label={t('v2.assistant.providersTab', { defaultValue: 'Providers' })} />
-        <Tab value="swarm" icon="hub" inlineIcon label={t('v2.assistant.swarmTab', { defaultValue: 'Multi-agents' })} />
+        <Tab value="multi-agent" icon="hub" inlineIcon label={t('v2.assistant.multiAgentTab', { defaultValue: 'Multi-agents' })} />
         <Tab value="skills" icon="auto_awesome" inlineIcon label={t('v2.assistant.skillsTab', { defaultValue: 'Skills' })} />
         <Tab value="tools" icon="build" inlineIcon label={t('v2.assistant.toolsTab', { defaultValue: 'Tools' })} />
         <Tab value="mcp" icon="hub" inlineIcon label={t('sidebar.mcp', { defaultValue: 'MCP' })} />
@@ -456,26 +456,26 @@ export function AssistantSettings() {
         </Section>
       )}
 
-      {activeTab === 'swarm' && (
+      {activeTab === 'multiAgent' && (
         <>
           <Section
             variant="plain"
-            title={t('v2.assistant.swarm.settingsTitle', { defaultValue: 'Multi-agent Swarm defaults' })}
-            description={t('v2.assistant.swarm.settingsDescription', { defaultValue: 'Configure default Swarm Mode behavior and an optional faster/cheaper model for parallel workers.' })}
+            title={t('v2.assistant.multiAgent.settingsTitle', { defaultValue: 'Multi-agent defaults' })}
+            description={t('v2.assistant.multiAgent.settingsDescription', { defaultValue: 'Configure default Multi-agent mode behavior and an optional faster/cheaper model for parallel workers.' })}
           >
             <RowList>
               <Row
                 lead={<Icon name="hub" size={24} />}
-                title={t('v2.assistant.swarm.defaultEnabled', { defaultValue: 'Enable Swarm Mode by default' })}
-                meta={t('v2.assistant.swarm.defaultEnabledDesc', { defaultValue: 'Allow the Coordinator to spawn parallel specialist workers in new chats.' })}
+                title={t('v2.assistant.multiAgent.defaultEnabled', { defaultValue: 'Enable Multi-agent mode by default' })}
+                meta={t('v2.assistant.multiAgent.defaultEnabledDesc', { defaultValue: 'Allow the Coordinator to spawn parallel specialist workers in new chats.' })}
                 actions={
                   <Switch
-                    checked={swarmEnabled}
+                    checked={multiAgentEnabled}
                     onChange={async (e) => {
                       const next = e.target.checked;
-                      setSwarmEnabled(next);
+                      setMultiAgentEnabled(next);
                       try {
-                        await saveAssistantSettings({ swarmEnabled: next });
+                        await saveAssistantSettings({ multiAgentEnabled: next });
                       } catch {
                         toast.error(t('assistant.errorOccurred', { defaultValue: 'Something went wrong. Try again.' }));
                       }
@@ -485,19 +485,19 @@ export function AssistantSettings() {
               />
               <Row
                 lead={<Icon name="bolt" size={24} />}
-                title={t('v2.assistant.swarm.workerModel', { defaultValue: 'Swarm worker model' })}
-                meta={t('v2.assistant.swarm.workerModelDesc', { defaultValue: 'Pair a frontier Coordinator model with a fast worker model for parallel shards.' })}
+                title={t('v2.assistant.multiAgent.workerModel', { defaultValue: 'Worker model' })}
+                meta={t('v2.assistant.multiAgent.workerModelDesc', { defaultValue: 'Pair a frontier Coordinator model with a fast worker model for parallel shards.' })}
                 actions={
                   <MenuButton
                     placement="bottom-end"
-                    aria-label={t('v2.assistant.swarm.workerModel', { defaultValue: 'Swarm worker model' })}
+                    aria-label={t('v2.assistant.multiAgent.workerModel', { defaultValue: 'Worker model' })}
                     trigger={(props) => {
-                      const wp = providers.find((p) => p.id === swarmWorkerProviderId);
-                      const wm = wp ? getTextModelsForProvider(wp.type).find((m) => m.id === swarmWorkerModelId) : null;
+                      const wp = providers.find((p) => p.id === multiAgentWorkerProviderId);
+                      const wm = wp ? getTextModelsForProvider(wp.type).find((m) => m.id === multiAgentWorkerModelId) : null;
                       return (
                         <button {...props} type="button" className="v2-model-chip m3-focus-ring">
                           {wp ? <ProviderLogo type={wp.type} size={16} /> : <Icon name="sync" size={16} />}
-                          <span className="truncate">{wm?.name || t('v2.assistant.swarm.sameAsCoordinator', { defaultValue: 'Same as Coordinator' })}</span>
+                          <span className="truncate">{wm?.name || t('v2.assistant.multiAgent.sameAsCoordinator', { defaultValue: 'Same as Coordinator' })}</span>
                           <Icon name="arrow_drop_down" size={18} />
                         </button>
                       );
@@ -505,14 +505,14 @@ export function AssistantSettings() {
                   >
                     <MenuItem
                       icon="sync"
-                      selected={!swarmWorkerProviderId}
+                      selected={!multiAgentWorkerProviderId}
                       onSelect={async () => {
-                        setSwarmWorkerProviderId(null);
-                        setSwarmWorkerModelId(null);
-                        await saveAssistantSettings({ swarmWorkerProviderId: null, swarmWorkerModelId: null }).catch(() => {});
+                        setMultiAgentWorkerProviderId(null);
+                        setMultiAgentWorkerModelId(null);
+                        await saveAssistantSettings({ multiAgentWorkerProviderId: null, multiAgentWorkerModelId: null }).catch(() => {});
                       }}
                     >
-                      {t('v2.assistant.swarm.sameAsCoordinator', { defaultValue: 'Same as Coordinator' })}
+                      {t('v2.assistant.multiAgent.sameAsCoordinator', { defaultValue: 'Same as Coordinator' })}
                     </MenuItem>
                     {providerEntries.map(({ provider, models }) => {
                       if (models.length === 0) return null;
@@ -524,11 +524,11 @@ export function AssistantSettings() {
                               key={`${provider.id}::${model.id}`}
                               icon={<ProviderLogo type={provider.type} size={16} />}
                               type="radio"
-                              checked={provider.id === swarmWorkerProviderId && model.id === swarmWorkerModelId}
+                              checked={provider.id === multiAgentWorkerProviderId && model.id === multiAgentWorkerModelId}
                               onSelect={async () => {
-                                setSwarmWorkerProviderId(provider.id);
-                                setSwarmWorkerModelId(model.id);
-                                await saveAssistantSettings({ swarmWorkerProviderId: provider.id, swarmWorkerModelId: model.id }).catch(() => {});
+                                setMultiAgentWorkerProviderId(provider.id);
+                                setMultiAgentWorkerModelId(model.id);
+                                await saveAssistantSettings({ multiAgentWorkerProviderId: provider.id, multiAgentWorkerModelId: model.id }).catch(() => {});
                               }}
                             >
                               {model.name}
@@ -545,16 +545,16 @@ export function AssistantSettings() {
 
           <Section
             variant="plain"
-            title={t('v2.assistant.swarm.presetsTitle', { defaultValue: 'Swarm presets' })}
-            description={t('v2.assistant.swarm.presetsDescription', { defaultValue: 'Reusable team templates available from the Agent Side Panel Tools tab.' })}
+            title={t('v2.assistant.multiAgent.presetsTitle', { defaultValue: 'Multi-agent presets' })}
+            description={t('v2.assistant.multiAgent.presetsDescription', { defaultValue: 'Reusable team templates available from the Agent Side Panel Tools tab.' })}
             actions={
               <Button variant="filled" size="sm" icon="add" onClick={() => setPresetDialogOpen(true)}>
-                {t('v2.assistant.swarm.newPreset', { defaultValue: 'New preset' })}
+                {t('v2.assistant.multiAgent.newPreset', { defaultValue: 'New preset' })}
               </Button>
             }
           >
             <RowList>
-              {swarmPresets.map((preset) => (
+              {multiAgentPresets.map((preset) => (
                 <Row
                   key={preset.id}
                   lead={<Icon name="groups" size={22} />}
@@ -562,19 +562,19 @@ export function AssistantSettings() {
                   meta={`${preset.workers.length} · ${preset.description || preset.goalTemplate}`}
                   actions={
                     <Button variant="text" size="sm" icon="delete" onClick={() => setDeletePresetTarget(preset)}>
-                      {t('v2.assistant.swarm.delete', { defaultValue: 'Delete' })}
+                      {t('v2.assistant.multiAgent.delete', { defaultValue: 'Delete' })}
                     </Button>
                   }
                 />
               ))}
-              {DEFAULT_SWARM_PRESETS.map((preset) => (
+              {DEFAULT_MULTI_AGENT_PRESETS.map((preset) => (
                 <Row
                   key={preset.id}
                   lead={<Icon name="auto_awesome" size={22} />}
                   title={
                     <span className="flex items-center gap-2">
                       {preset.name}
-                      <span className="v2-info-chip">{t('v2.assistant.swarm.builtIn', { defaultValue: 'Built-in' })}</span>
+                      <span className="v2-info-chip">{t('v2.assistant.multiAgent.builtIn', { defaultValue: 'Built-in' })}</span>
                     </span>
                   }
                   meta={`${preset.workers.length} · ${preset.description}`}
@@ -587,7 +587,7 @@ export function AssistantSettings() {
             open={presetDialogOpen}
             onClose={() => setPresetDialogOpen(false)}
             icon="hub"
-            headline={t('v2.assistant.swarm.newPreset', { defaultValue: 'New preset' })}
+            headline={t('v2.assistant.multiAgent.newPreset', { defaultValue: 'New preset' })}
             maxWidth={560}
             actions={
               <>
@@ -599,7 +599,7 @@ export function AssistantSettings() {
                       toast.error(t('v2.assistant.skillValidation', { defaultValue: 'A title and prompt content are required.' }));
                       return;
                     }
-                    const nextPreset: AssistantSwarmPreset = {
+                    const nextPreset: AssistantMultiAgentPreset = {
                       id: crypto.randomUUID(),
                       name: presetName.trim(),
                       description: presetDesc.trim(),
@@ -613,34 +613,34 @@ export function AssistantSettings() {
                         },
                       ],
                     };
-                    const updated = [nextPreset, ...swarmPresets];
+                    const updated = [nextPreset, ...multiAgentPresets];
                     try {
-                      await saveAssistantSettings({ swarmPresets: updated });
-                      setSwarmPresets(updated);
+                      await saveAssistantSettings({ multiAgentPresets: updated });
+                      setMultiAgentPresets(updated);
                       setPresetDialogOpen(false);
                       setPresetName('');
                       setPresetDesc('');
                       setPresetGoal('');
                       setPresetWorkerBrief('');
-                      toast.success(t('v2.assistant.swarm.presetSaved', { defaultValue: 'Swarm preset saved.' }));
+                      toast.success(t('v2.assistant.multiAgent.presetSaved', { defaultValue: 'Multi-agent preset saved.' }));
                     } catch {
                       toast.error(t('assistant.errorOccurred', { defaultValue: 'Something went wrong. Try again.' }));
                     }
                   }}
                 >
-                  {t('v2.assistant.swarm.save', { defaultValue: 'Save' })}
+                  {t('v2.assistant.multiAgent.save', { defaultValue: 'Save' })}
                 </Button>
               </>
             }
           >
             <div className="flex flex-col gap-3">
-              <TextField label={t('v2.assistant.swarm.name', { defaultValue: 'Name' })} value={presetName} onChange={(e) => setPresetName(e.target.value)} />
-              <TextField label={t('v2.assistant.swarm.description', { defaultValue: 'Description' })} value={presetDesc} onChange={(e) => setPresetDesc(e.target.value)} />
-              <TextField label={t('v2.assistant.swarm.goalTemplate', { defaultValue: 'Goal template' })} value={presetGoal} onChange={(e) => setPresetGoal(e.target.value)} />
-              <TextField label={t('v2.assistant.swarm.workerRole', { defaultValue: 'Worker role' })} value={presetWorkerRole} onChange={(e) => setPresetWorkerRole(e.target.value)} />
-              <TextField multiline rows={3} label={t('v2.assistant.swarm.workerBrief', { defaultValue: 'Worker brief' })} value={presetWorkerBrief} onChange={(e) => setPresetWorkerBrief(e.target.value)} />
+              <TextField label={t('v2.assistant.multiAgent.name', { defaultValue: 'Name' })} value={presetName} onChange={(e) => setPresetName(e.target.value)} />
+              <TextField label={t('v2.assistant.multiAgent.description', { defaultValue: 'Description' })} value={presetDesc} onChange={(e) => setPresetDesc(e.target.value)} />
+              <TextField label={t('v2.assistant.multiAgent.goalTemplate', { defaultValue: 'Goal template' })} value={presetGoal} onChange={(e) => setPresetGoal(e.target.value)} />
+              <TextField label={t('v2.assistant.multiAgent.workerRole', { defaultValue: 'Worker role' })} value={presetWorkerRole} onChange={(e) => setPresetWorkerRole(e.target.value)} />
+              <TextField multiline rows={3} label={t('v2.assistant.multiAgent.workerBrief', { defaultValue: 'Worker brief' })} value={presetWorkerBrief} onChange={(e) => setPresetWorkerBrief(e.target.value)} />
               <ChipSet>
-                {(['read', 'propose', 'write'] as AssistantSwarmToolScope[]).map((scope) => (
+                {(['read', 'propose', 'write'] as AssistantMultiAgentToolScope[]).map((scope) => (
                   <FilterChip key={scope} label={scope} selected={presetWorkerScope === scope} onClick={() => setPresetWorkerScope(scope)} />
                 ))}
               </ChipSet>
@@ -649,17 +649,17 @@ export function AssistantSettings() {
 
           <ConfirmDialog
             open={!!deletePresetTarget}
-            title={t('v2.assistant.swarm.deletePresetTitle', { defaultValue: 'Delete swarm preset' })}
-            message={t('v2.assistant.swarm.deletePresetMessage', { defaultValue: 'Remove this saved swarm preset?' })}
+            title={t('v2.assistant.multiAgent.deletePresetTitle', { defaultValue: 'Delete multi-agent preset' })}
+            message={t('v2.assistant.multiAgent.deletePresetMessage', { defaultValue: 'Remove this saved multi-agent preset?' })}
             confirmLabel={t('confirmModal.confirm', { defaultValue: 'Confirm' })}
             tone="danger"
             icon="delete"
             onConfirm={async () => {
               if (!deletePresetTarget) return;
-              const updated = swarmPresets.filter((p) => p.id !== deletePresetTarget.id);
+              const updated = multiAgentPresets.filter((p) => p.id !== deletePresetTarget.id);
               try {
-                await saveAssistantSettings({ swarmPresets: updated });
-                setSwarmPresets(updated);
+                await saveAssistantSettings({ multiAgentPresets: updated });
+                setMultiAgentPresets(updated);
                 setDeletePresetTarget(null);
               } catch {
                 toast.error(t('assistant.errorOccurred', { defaultValue: 'Something went wrong. Try again.' }));

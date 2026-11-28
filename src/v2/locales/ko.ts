@@ -1144,7 +1144,7 @@ const messages: V2Messages = {
     confirmationRequired: '승인',
     toolInputs: '입력',
     noToolInputs: '입력이 필요하지 않습니다.',
-    swarmTab: '멀티 에이전트',
+    multiAgentTab: '멀티 에이전트',
     openFullHistory: '전체 기록 열기',
     searchHistoryPlaceholder: '제목 및 메시지 검색…',
     noSearchResults: '일치하는 대화가 없습니다.',
@@ -1181,14 +1181,14 @@ const messages: V2Messages = {
       resource: '리소스 멘션',
       skill: '스킬 삽입',
       search: '웹 검색 사용',
-      swarm: '멀티 에이전트로 실행',
+      multiAgent: '멀티 에이전트로 실행',
     },
     webSearch: {
       toggleHint: '웹 검색 그라운딩 활성화',
       commandHint: '이 응답에 실시간 웹 검색 적용',
       commandEnabled: '웹 검색이 활성화되었습니다. 질문을 입력하거나 메시지 앞에 /search를 붙여 보세요.',
     },
-    swarm: {
+    multiAgent: {
       shortLabel: 'Multi-agents',
       toggle: '멀티 에이전트',
       toggleHint: '멀티 에이전트 활성화',

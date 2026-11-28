@@ -4,20 +4,20 @@ import { Link } from 'react-router-dom';
 import {
   deleteAssistantBlackboardEntry,
   fetchAssistantConversationApprovedTools,
-  fetchAssistantSwarmAgentTranscript,
+  fetchAssistantAgentTranscript,
   fetchAssistantSkills,
-  stopAssistantSwarmAgent,
+  stopAssistantAgent,
   updateAssistantConversationApprovedTools,
   type AssistantConversationResource,
   type AssistantJobBatch,
   type AssistantMessage,
   type AssistantPendingConfirmation,
-  type AssistantSwarmAgent,
-  type AssistantSwarmBlackboardEntry,
-  type AssistantSwarmPreset,
-  type AssistantSwarmRun,
+  type AssistantAgent,
+  type AssistantMultiAgentBlackboardEntry,
+  type AssistantMultiAgentPreset,
+  type AssistantMultiAgentRun,
 } from '../../../api';
-import { DEFAULT_SWARM_PRESETS, formatSwarmPresetPrompt } from '../../../lib/assistant-swarm-presets';
+import { DEFAULT_MULTI_AGENT_PRESETS, formatMultiAgentPresetPrompt } from '../../../lib/assistant-multi-agent-presets';
 import {
   Button,
   ChatThoughtAccordion,
@@ -61,19 +61,19 @@ export interface AgentSidePanelProps {
   selectedProviderId: string;
   selectedModelId: string;
   contextUsageTokens: number;
-  swarmMode: boolean;
-  onToggleSwarmMode: (enabled: boolean) => void;
+  multiAgentMode: boolean;
+  onToggleMultiAgentMode: (enabled: boolean) => void;
   workerProviderId: string | null;
   workerModelId: string | null;
   onChangeWorkerModel: (providerId: string | null, modelId: string | null) => void;
-  swarmPresets: AssistantSwarmPreset[];
+  multiAgentPresets: AssistantMultiAgentPreset[];
   isSending: boolean;
   currentThinkingTitle: string;
   currentToolTitle: string;
   liveSteps: LiveStepEntry[];
   liveAgentActivity: Record<string, LiveAgentActivity>;
-  swarmRuns: AssistantSwarmRun[];
-  blackboardEntries: AssistantSwarmBlackboardEntry[];
+  multiAgentRuns: AssistantMultiAgentRun[];
+  blackboardEntries: AssistantMultiAgentBlackboardEntry[];
   jobBatches: AssistantJobBatch[];
   resources: AssistantConversationResource[];
   pendingConfirmations: AssistantPendingConfirmation[];
@@ -90,7 +90,7 @@ export interface AgentSidePanelProps {
   onMentionResource: (resource: AssistantConversationResource) => void;
   onRemoveResource: (resource: AssistantConversationResource) => void;
   onBlackboardDeleted: (entryId: string) => void;
-  onInsertComposerText: (text: string, enableSwarm?: boolean) => void;
+  onInsertComposerText: (text: string, enableMultiAgent?: boolean) => void;
   onOpenApprovedToolsDialog: () => void;
   onNavigate?: () => void;
   settingsPath: string;
@@ -222,13 +222,13 @@ export function AgentSidePanel({
   workerProviderId,
   workerModelId,
   onChangeWorkerModel,
-  swarmPresets,
+  multiAgentPresets,
   isSending,
   currentThinkingTitle,
   currentToolTitle,
   liveSteps,
   liveAgentActivity,
-  swarmRuns,
+  multiAgentRuns,
   blackboardEntries,
   jobBatches,
   resources,
@@ -259,7 +259,7 @@ export function AgentSidePanel({
   const [busyBatch, setBusyBatch] = useState(false);
 
   // Worker Inspector state
-  const [inspectedAgent, setInspectedAgent] = useState<AssistantSwarmAgent | null>(null);
+  const [inspectedAgent, setInspectedAgent] = useState<AssistantAgent | null>(null);
   const [inspectedMessages, setInspectedMessages] = useState<AssistantMessage[]>([]);
   const [inspectedPending, setInspectedPending] = useState<AssistantPendingConfirmation[]>([]);
   const [loadingInspector, setLoadingInspector] = useState(false);
@@ -283,13 +283,13 @@ export function AgentSidePanel({
   // Session approved tools & quick skills
   const [approvedTools, setApprovedTools] = useState<string[]>([]);
   const [skills, setSkills] = useState<Array<{ id: string; title: string; content: string }>>([]);
-  const [previewBoardEntry, setPreviewBoardEntry] = useState<AssistantSwarmBlackboardEntry | null>(null);
+  const [previewBoardEntry, setPreviewBoardEntry] = useState<AssistantMultiAgentBlackboardEntry | null>(null);
   const [selectedBoardEntryId, setSelectedBoardEntryId] = useState<string | null>(null);
-  const [previewPreset, setPreviewPreset] = useState<AssistantSwarmPreset | null>(null);
-  const [deleteBoardTarget, setDeleteBoardTarget] = useState<AssistantSwarmBlackboardEntry | null>(null);
+  const [previewPreset, setPreviewPreset] = useState<AssistantMultiAgentPreset | null>(null);
+  const [deleteBoardTarget, setDeleteBoardTarget] = useState<AssistantMultiAgentBlackboardEntry | null>(null);
   const [graphDialogOpen, setGraphDialogOpen] = useState(false);
 
-  // Return targets so nested swarm dialogs (Graph → Coordinator / Blackboard / Worker) can navigate back.
+  // Return targets so nested multi-agent dialogs (Graph → Coordinator / Blackboard / Worker) can navigate back.
   type ReturnTarget =
     | { kind: 'graph' }
     | { kind: 'coordinator'; runId: string };
@@ -315,8 +315,8 @@ export function AgentSidePanel({
   }, [onSelectAgent, onSelectBlackboardRun, onSelectCoordinatorRun]);
 
   const returnTargetLabel = (target: ReturnTarget) => {
-    if (target.kind === 'graph') return t('v2.assistant.swarm.viewGraph', 'Architecture graph');
-    return t('v2.assistant.swarm.coordinator', 'Coordinator');
+    if (target.kind === 'graph') return t('v2.assistant.multiAgent.viewGraph', 'Architecture graph');
+    return t('v2.assistant.multiAgent.coordinator', 'Coordinator');
   };
 
   const workerProvider = providers.find((p) => p.id === workerProviderId);
@@ -325,20 +325,20 @@ export function AgentSidePanel({
     : null;
 
   const allPresets = useMemo(
-    () => (swarmPresets.length > 0 ? [...swarmPresets, ...DEFAULT_SWARM_PRESETS] : DEFAULT_SWARM_PRESETS),
-    [swarmPresets],
+    () => (multiAgentPresets.length > 0 ? [...multiAgentPresets, ...DEFAULT_MULTI_AGENT_PRESETS] : DEFAULT_MULTI_AGENT_PRESETS),
+    [multiAgentPresets],
   );
 
   const loadWorkerTranscript = useCallback(async (agentId: string) => {
     if (!conversationId) return;
     setLoadingInspector(true);
     try {
-      const data = await fetchAssistantSwarmAgentTranscript(conversationId, agentId);
+      const data = await fetchAssistantAgentTranscript(conversationId, agentId);
       setInspectedAgent(data.agent);
       setInspectedMessages(data.messages);
       setInspectedPending(data.pendingConfirmations);
     } catch (e) {
-      toast.error((e as Error)?.message || t('v2.assistant.swarm.loadWorkerFailed', 'Failed to load worker details'));
+      toast.error((e as Error)?.message || t('v2.assistant.multiAgent.loadWorkerFailed', 'Failed to load worker details'));
     } finally {
       setLoadingInspector(false);
     }
@@ -352,7 +352,7 @@ export function AgentSidePanel({
       return;
     }
     void loadWorkerTranscript(inspectedAgentId);
-  }, [inspectedAgentId, loadWorkerTranscript, swarmRuns]);
+  }, [inspectedAgentId, loadWorkerTranscript, multiAgentRuns]);
 
   useEffect(() => {
     let cancelled = false;
@@ -395,13 +395,13 @@ export function AgentSidePanel({
   const handleStopWorker = async (agentId: string) => {
     if (!conversationId) return;
     try {
-      await stopAssistantSwarmAgent(conversationId, agentId);
+      await stopAssistantAgent(conversationId, agentId);
     } catch (e) {
-      toast.error((e as Error)?.message || t('v2.assistant.swarm.stopWorkerFailed', 'Failed to stop worker'));
+      toast.error((e as Error)?.message || t('v2.assistant.multiAgent.stopWorkerFailed', 'Failed to stop worker'));
     }
   };
 
-  const handleDeleteBoardEntry = async (entry: AssistantSwarmBlackboardEntry) => {
+  const handleDeleteBoardEntry = async (entry: AssistantMultiAgentBlackboardEntry) => {
     if (!conversationId) return;
     try {
       await deleteAssistantBlackboardEntry(conversationId, entry.id);
@@ -413,8 +413,8 @@ export function AgentSidePanel({
     }
   };
 
-  const latestSwarmRun = swarmRuns[0] ?? null;
-  const earlierSwarmRuns = swarmRuns.slice(1);
+  const latestMultiAgentRun = multiAgentRuns[0] ?? null;
+  const earlierMultiAgentRuns = multiAgentRuns.slice(1);
   const visibleResources = showAllResources ? resources : resources.slice(0, 5);
   const visiblePresets = showAllPresets ? allPresets : allPresets.slice(0, 3);
   const visibleSkills = showAllSkills ? skills : skills.slice(0, 3);
@@ -426,13 +426,13 @@ export function AgentSidePanel({
   }, [providers, selectedProviderId, selectedModelId]);
 
   const inspectedCoordinatorRun = useMemo(
-    () => (inspectedCoordinatorRunId ? swarmRuns.find((r) => r.id === inspectedCoordinatorRunId) ?? null : null),
-    [inspectedCoordinatorRunId, swarmRuns],
+    () => (inspectedCoordinatorRunId ? multiAgentRuns.find((r) => r.id === inspectedCoordinatorRunId) ?? null : null),
+    [inspectedCoordinatorRunId, multiAgentRuns],
   );
 
   const inspectedBlackboardRun = useMemo(
-    () => (inspectedBlackboardRunId ? swarmRuns.find((r) => r.id === inspectedBlackboardRunId) ?? null : null),
-    [inspectedBlackboardRunId, swarmRuns],
+    () => (inspectedBlackboardRunId ? multiAgentRuns.find((r) => r.id === inspectedBlackboardRunId) ?? null : null),
+    [inspectedBlackboardRunId, multiAgentRuns],
   );
 
   const inspectedBlackboardEntries = useMemo(() => {
@@ -440,7 +440,7 @@ export function AgentSidePanel({
     const agentNames = new Set(inspectedBlackboardRun.agents.map((a) => a.name));
     return blackboardEntries.filter(
       (entry) =>
-        (entry.swarmRunId && entry.swarmRunId === inspectedBlackboardRun.id) ||
+        (entry.multiAgentRunId && entry.multiAgentRunId === inspectedBlackboardRun.id) ||
         agentNames.has(entry.authorName),
     );
   }, [blackboardEntries, inspectedBlackboardRun]);
@@ -456,7 +456,7 @@ export function AgentSidePanel({
     return activeBoardEntries.find((e) => e.id === selectedBoardEntryId) ?? activeBoardEntries[0];
   }, [activeBoardEntries, selectedBoardEntryId]);
 
-  const closeSwarmModal = useCallback(() => {
+  const closeMultiAgentModal = useCallback(() => {
     setGraphDialogOpen(false);
     setPreviewBoardEntry(null);
     setSelectedBoardEntryId(null);
@@ -471,7 +471,7 @@ export function AgentSidePanel({
   // ─── Worker Inspector Dialog data ───
   const inspectedLive = inspectedAgentId ? liveAgentActivity[inspectedAgentId] : undefined;
   const activeInspectedAgent = inspectedAgentId
-    ? (inspectedAgent ?? swarmRuns.flatMap((r) => r.agents).find((a) => a.id === inspectedAgentId) ?? null)
+    ? (inspectedAgent ?? multiAgentRuns.flatMap((r) => r.agents).find((a) => a.id === inspectedAgentId) ?? null)
     : null;
   const inspectedIsRunning = activeInspectedAgent?.status === 'running' || activeInspectedAgent?.status === 'queued';
   const inspectedToolByCallId = useMemo(() => {
@@ -485,20 +485,20 @@ export function AgentSidePanel({
   return (
     <div className="v2-ap">
       <div className="v2-ap__scroll">
-        {/* ─── Swarm Worker Model ─── */}
+        {/* ─── Worker Model ─── */}
         <section className="v2-ap__section">
-          <div className="v2-ap__section-title">{t('v2.assistant.swarm.workerModel', 'Swarm worker model')}</div>
+          <div className="v2-ap__section-title">{t('v2.assistant.multiAgent.workerModel', 'Worker model')}</div>
 
           <MenuButton
             placement="bottom-start"
-            aria-label={t('v2.assistant.swarm.workerModel', 'Swarm worker model')}
+            aria-label={t('v2.assistant.multiAgent.workerModel', 'Worker model')}
             trigger={(props) => (
               <button {...props} type="button" className="v2-ap__row v2-ap__row--interactive m3-focus-ring">
                 <span className="v2-ap__lead">
                   {workerProvider ? <ProviderLogo type={workerProvider.type} size={16} /> : <Icon name="hub" size={16} />}
                 </span>
                 <span className="v2-ap__row-label v2-ellipsis">
-                  {workerModel?.name || t('v2.assistant.swarm.sameAsCoordinator', 'Same as Coordinator')}
+                  {workerModel?.name || t('v2.assistant.multiAgent.sameAsCoordinator', 'Same as Coordinator')}
                 </span>
                 <Icon name="unfold_more" size={15} className="v2-ap__trail-icon" />
               </button>
@@ -509,7 +509,7 @@ export function AgentSidePanel({
               selected={!workerProviderId}
               onSelect={() => onChangeWorkerModel(null, null)}
             >
-              {t('v2.assistant.swarm.sameAsCoordinator', 'Same as Coordinator')}
+              {t('v2.assistant.multiAgent.sameAsCoordinator', 'Same as Coordinator')}
             </MenuItem>
             {providers.map((provider) => {
               const models = getTextModelsForProvider(provider.type);
@@ -534,20 +534,20 @@ export function AgentSidePanel({
           </MenuButton>
         </section>
 
-        {/* ─── Swarm Roster or Live Activity ─── */}
-        {(latestSwarmRun || isSending || liveSteps.length > 0) && (
+        {/* ─── Agent Roster or Live Activity ─── */}
+        {(latestMultiAgentRun || isSending || liveSteps.length > 0) && (
           <CollapsibleSection
-            title={latestSwarmRun
-              ? t('v2.assistant.swarm.roster', 'Active agents')
+            title={latestMultiAgentRun
+              ? t('v2.assistant.multiAgent.roster', 'Active agents')
               : t('v2.assistant.agentPanel.activity', 'Activity')}
-            count={latestSwarmRun ? latestSwarmRun.agents.length : (liveSteps.length || undefined)}
-            trailing={latestSwarmRun ? (
+            count={latestMultiAgentRun ? latestMultiAgentRun.agents.length : (liveSteps.length || undefined)}
+            trailing={latestMultiAgentRun ? (
               <span className="flex items-center gap-1">
-                <span className="v2-ap__row-sub">{latestSwarmRun.status}</span>
+                <span className="v2-ap__row-sub">{latestMultiAgentRun.status}</span>
                 <IconButton
                   size="xs"
                   icon="account_tree"
-                  label={t('v2.assistant.swarm.viewGraph', 'Architecture graph')}
+                  label={t('v2.assistant.multiAgent.viewGraph', 'Architecture graph')}
                   tooltip
                   onClick={() => setGraphDialogOpen(true)}
                 />
@@ -556,9 +556,9 @@ export function AgentSidePanel({
             open={openSections.roster}
             onToggle={() => toggleSection('roster')}
           >
-            {latestSwarmRun ? (
+            {latestMultiAgentRun ? (
               <>
-                {latestSwarmRun.agents.map((agent) => {
+                {latestMultiAgentRun.agents.map((agent) => {
                   const live = liveAgentActivity[agent.id];
                   const isRunning = agent.status === 'running' || agent.status === 'queued';
                   return (
@@ -589,7 +589,7 @@ export function AgentSidePanel({
                           <IconButton
                             size="xs"
                             icon="stop_circle"
-                            label={t('v2.assistant.swarm.stopWorker', 'Stop worker')}
+                            label={t('v2.assistant.multiAgent.stopWorker', 'Stop worker')}
                             onClick={() => void handleStopWorker(agent.id)}
                           />
                         </span>
@@ -600,7 +600,7 @@ export function AgentSidePanel({
                   );
                 })}
 
-                {earlierSwarmRuns.length > 0 && (
+                {earlierMultiAgentRuns.length > 0 && (
                   <>
                     <button
                       type="button"
@@ -609,12 +609,12 @@ export function AgentSidePanel({
                     >
                       {showEarlierRuns
                         ? t('v2.assistant.agentPanel.showLess', 'Show less')
-                        : t('v2.assistant.swarm.earlierRuns', {
-                            defaultValue: 'Earlier swarm runs ({{count}})',
-                            count: earlierSwarmRuns.length,
+                        : t('v2.assistant.multiAgent.earlierRuns', {
+                            defaultValue: 'Earlier multi-agent runs ({{count}})',
+                            count: earlierMultiAgentRuns.length,
                           })}
                     </button>
-                    {showEarlierRuns && earlierSwarmRuns.flatMap((run) =>
+                    {showEarlierRuns && earlierMultiAgentRuns.flatMap((run) =>
                       run.agents.map((a) => (
                         <button
                           key={a.id}
@@ -804,7 +804,7 @@ export function AgentSidePanel({
         {/* ─── Shared Blackboard (only when entries exist) ─── */}
         {blackboardEntries.length > 0 && (
           <CollapsibleSection
-            title={t('v2.assistant.swarm.blackboardTitle', 'Shared blackboard & drafts')}
+            title={t('v2.assistant.multiAgent.blackboardTitle', 'Shared blackboard & drafts')}
             count={blackboardEntries.length}
             open={openSections.blackboard}
             onToggle={() => toggleSection('blackboard')}
@@ -831,7 +831,7 @@ export function AgentSidePanel({
             count={approvedTools.length}
             trailing={
               <button type="button" className="v2-ap__text-action m3-focus-ring" onClick={onOpenApprovedToolsDialog}>
-                {t('v2.assistant.swarm.manage', 'Manage')}
+                {t('v2.assistant.multiAgent.manage', 'Manage')}
               </button>
             }
             open={openSections.approvals}
@@ -860,9 +860,9 @@ export function AgentSidePanel({
           </CollapsibleSection>
         )}
 
-        {/* ─── Swarm Presets ─── */}
+        {/* ─── Multi-agent Presets ─── */}
         <CollapsibleSection
-          title={t('v2.assistant.swarm.presetsTitle', 'Swarm presets')}
+          title={t('v2.assistant.multiAgent.presetsTitle', 'Multi-agent presets')}
           count={allPresets.length}
           open={openSections.presets}
           onToggle={() => toggleSection('presets')}
@@ -931,8 +931,8 @@ export function AgentSidePanel({
       </div>
 
       <Dialog
-        open={Boolean(inspectedAgentId || inspectedCoordinatorRun || activeBoardEntry || (graphDialogOpen && latestSwarmRun))}
-        onClose={closeSwarmModal}
+        open={Boolean(inspectedAgentId || inspectedCoordinatorRun || activeBoardEntry || (graphDialogOpen && latestMultiAgentRun))}
+        onClose={closeMultiAgentModal}
         fullScreen="compact"
         showCloseButton
         describeContent={false}
@@ -941,19 +941,19 @@ export function AgentSidePanel({
           inspectedAgentId
             ? (activeInspectedAgent?.name || 'Agent')
             : inspectedCoordinatorRun
-              ? t('v2.assistant.swarm.coordinator', 'Coordinator')
+              ? t('v2.assistant.multiAgent.coordinator', 'Coordinator')
               : activeBoardEntry
                 ? (
                     activeBoardEntries.length > 1
-                      ? t('v2.assistant.swarm.blackboardShort', 'Shared blackboard')
+                      ? t('v2.assistant.multiAgent.blackboardShort', 'Shared blackboard')
                       : (activeBoardEntry.title || activeBoardEntry.key)
                   )
-                : t('v2.assistant.swarm.graphTitle', 'Agent architecture')
+                : t('v2.assistant.multiAgent.graphTitle', 'Agent architecture')
         }
         confirmAction={
           inspectedAgentId && inspectedIsRunning ? (
             <Button variant="text" size="sm" onClick={() => void handleStopWorker(inspectedAgentId)}>
-              {t('v2.assistant.swarm.stopWorker', 'Stop worker')}
+              {t('v2.assistant.multiAgent.stopWorker', 'Stop worker')}
             </Button>
           ) : !inspectedAgentId && !inspectedCoordinatorRun && activeBoardEntry ? (
             <Button
@@ -961,11 +961,11 @@ export function AgentSidePanel({
               size="sm"
               onClick={() => {
                 onInsertComposerText(activeBoardEntry.content);
-                closeSwarmModal();
+                closeMultiAgentModal();
                 onNavigate?.();
               }}
             >
-              {t('v2.assistant.swarm.insertIntoComposer', 'Insert into composer')}
+              {t('v2.assistant.multiAgent.insertIntoComposer', 'Insert into composer')}
             </Button>
           ) : undefined
         }
@@ -981,7 +981,7 @@ export function AgentSidePanel({
                 >
                   {returnTargetLabel(agentReturnTarget)}
                 </Button>
-              ) : latestSwarmRun ? (
+              ) : latestMultiAgentRun ? (
                 <Button
                   variant="text"
                   size="sm"
@@ -991,16 +991,16 @@ export function AgentSidePanel({
                     onSelectAgent(null);
                   }}
                 >
-                  {t('v2.assistant.swarm.viewGraph', 'Architecture graph')}
+                  {t('v2.assistant.multiAgent.viewGraph', 'Architecture graph')}
                 </Button>
               ) : null}
               {inspectedIsRunning && (
                 <Button variant="tonal" size="sm" icon="stop_circle" onClick={() => void handleStopWorker(inspectedAgentId)}>
-                  {t('v2.assistant.swarm.stopWorker', 'Stop worker')}
+                  {t('v2.assistant.multiAgent.stopWorker', 'Stop worker')}
                 </Button>
               )}
               <Button variant="text" size="sm" icon="refresh" onClick={() => void loadWorkerTranscript(inspectedAgentId)}>
-                {t('v2.assistant.swarm.refresh', 'Refresh')}
+                {t('v2.assistant.multiAgent.refresh', 'Refresh')}
               </Button>
             </>
           ) : inspectedCoordinatorRun ? (
@@ -1032,11 +1032,11 @@ export function AgentSidePanel({
                 icon="delete"
                 onClick={() => {
                   const target = activeBoardEntry;
-                  closeSwarmModal();
+                  closeMultiAgentModal();
                   setDeleteBoardTarget(target);
                 }}
               >
-                {t('v2.assistant.swarm.delete', 'Delete')}
+                {t('v2.assistant.multiAgent.delete', 'Delete')}
               </Button>
               <Button
                 variant="tonal"
@@ -1052,22 +1052,22 @@ export function AgentSidePanel({
                 icon="input"
                 onClick={() => {
                   onInsertComposerText(activeBoardEntry.content);
-                  closeSwarmModal();
+                  closeMultiAgentModal();
                   onNavigate?.();
                 }}
               >
-                {t('v2.assistant.swarm.insertIntoComposer', 'Insert into composer')}
+                {t('v2.assistant.multiAgent.insertIntoComposer', 'Insert into composer')}
               </Button>
             </>
           ) : undefined
         }
       >
         {inspectedAgentId ? (
-        <div key={`agent-${inspectedAgentId}`} className="v2-swarm-dialog-view flex flex-col gap-3">
+        <div key={`agent-${inspectedAgentId}`} className="v2-multi-agent-dialog-view flex flex-col gap-3">
           {activeInspectedAgent && (
             <>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="v2-swarm-status-pill" data-status={activeInspectedAgent.status}>
+                <span className="v2-multi-agent-status-pill" data-status={activeInspectedAgent.status}>
                   {activeInspectedAgent.status}
                 </span>
                 <Text variant="label-small" className="text-on-surface-variant">
@@ -1079,7 +1079,7 @@ export function AgentSidePanel({
               </div>
               <details className="v2-ap__disclosure">
                 <summary className="v2-ap__section-title m3-focus-ring">
-                  {t('v2.assistant.swarm.assignmentBrief', 'Assignment brief')}
+                  {t('v2.assistant.multiAgent.assignmentBrief', 'Assignment brief')}
                 </summary>
                 <p className="v2-ap__brief">{activeInspectedAgent.brief}</p>
               </details>
@@ -1196,33 +1196,33 @@ export function AgentSidePanel({
           const agentNames = new Set(inspectedCoordinatorRun.agents.map((a) => a.name));
           const runDrafts = blackboardEntries.filter(
             (entry) =>
-              (entry.swarmRunId && entry.swarmRunId === inspectedCoordinatorRun.id) ||
+              (entry.multiAgentRunId && entry.multiAgentRunId === inspectedCoordinatorRun.id) ||
               agentNames.has(entry.authorName),
           );
           return (
-            <div key={`coord-${inspectedCoordinatorRun.id}`} className="v2-swarm-dialog-view flex flex-col gap-3">
+            <div key={`coord-${inspectedCoordinatorRun.id}`} className="v2-multi-agent-dialog-view flex flex-col gap-3">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="v2-swarm-status-pill" data-status={inspectedCoordinatorRun.status}>
+                <span className="v2-multi-agent-status-pill" data-status={inspectedCoordinatorRun.status}>
                   {inspectedCoordinatorRun.status}
                 </span>
                 <Text variant="label-small" className="text-on-surface-variant">
                   {coordinatorModelLabel ? `${coordinatorModelLabel} · ` : ''}
                   {inspectedCoordinatorRun.agents.length}{' '}
-                  {t('v2.assistant.swarm.shortLabel', 'Multi-agents')}
+                  {t('v2.assistant.multiAgent.shortLabel', 'Multi-agents')}
                   {(totalIn > 0 || totalOut > 0) ? ` · ${formatTokens(totalIn)}↑ ${formatTokens(totalOut)}↓` : ''}
                 </Text>
               </div>
               {inspectedCoordinatorRun.goal && (
                 <div>
                   <Text variant="label-small" className="text-on-surface-variant">
-                    {t('v2.assistant.swarm.coordinatorGoal', 'Goal')}
+                    {t('v2.assistant.multiAgent.coordinatorGoal', 'Goal')}
                   </Text>
                   <p className="v2-ap__brief">{inspectedCoordinatorRun.goal}</p>
                 </div>
               )}
               <div className="flex flex-col gap-1">
                 <Text variant="label-small" className="text-on-surface-variant">
-                  {t('v2.assistant.swarm.coordinatorAgents', 'Delegated agents')}
+                  {t('v2.assistant.multiAgent.coordinatorAgents', 'Delegated agents')}
                 </Text>
                 {inspectedCoordinatorRun.agents.map((agent) => (
                   <button
@@ -1252,7 +1252,7 @@ export function AgentSidePanel({
               {runDrafts.length > 0 && (
                 <div className="flex flex-col gap-1">
                   <Text variant="label-small" className="text-on-surface-variant">
-                    {t('v2.assistant.swarm.blackboardShort', 'Shared blackboard')}
+                    {t('v2.assistant.multiAgent.blackboardShort', 'Shared blackboard')}
                   </Text>
                   {runDrafts.map((entry) => (
                     <button
@@ -1276,7 +1276,7 @@ export function AgentSidePanel({
             </div>
           );
         })() : activeBoardEntry ? (
-          <div key={`board-${inspectedBlackboardRun?.id ?? activeBoardEntry.id}`} className="v2-swarm-dialog-view flex flex-col gap-3">
+          <div key={`board-${inspectedBlackboardRun?.id ?? activeBoardEntry.id}`} className="v2-multi-agent-dialog-view flex flex-col gap-3">
             {activeBoardEntries.length > 1 && (
               <div className="v2-board-tabs" role="tablist">
                 {activeBoardEntries.map((entry) => {
@@ -1305,22 +1305,22 @@ export function AgentSidePanel({
               <details className="v2-ap__disclosure v2-ap__json-disclosure">
                 <summary className="v2-ap__json-summary m3-focus-ring">
                   <Icon name="data_object" size={16} />
-                  <span>{t('v2.assistant.swarm.structuredData', 'Structured data (JSON)')}</span>
+                  <span>{t('v2.assistant.multiAgent.structuredData', 'Structured data (JSON)')}</span>
                   <Icon name="chevron_right" size={18} className="v2-ap__json-chevron" />
                 </summary>
                 <JsonView data={activeBoardEntry.dataJson} className="v2-json--unbounded" />
               </details>
             )}
           </div>
-        ) : latestSwarmRun ? (
-          <div key={`graph-${latestSwarmRun.id}`} className="v2-swarm-dialog-view flex flex-col gap-3">
-            {latestSwarmRun.goal && (
+        ) : latestMultiAgentRun ? (
+          <div key={`graph-${latestMultiAgentRun.id}`} className="v2-multi-agent-dialog-view flex flex-col gap-3">
+            {latestMultiAgentRun.goal && (
               <Text variant="body-small" className="text-on-surface-variant">
-                {latestSwarmRun.goal}
+                {latestMultiAgentRun.goal}
               </Text>
             )}
             <AgentGraph
-              run={latestSwarmRun}
+              run={latestMultiAgentRun}
               coordinatorModelLabel={coordinatorModelLabel}
               liveAgentActivity={liveAgentActivity}
               blackboardEntries={blackboardEntries}
@@ -1358,12 +1358,12 @@ export function AgentSidePanel({
               variant="text"
               size="sm"
               onClick={() => {
-                onInsertComposerText(formatSwarmPresetPrompt(previewPreset), true);
+                onInsertComposerText(formatMultiAgentPresetPrompt(previewPreset), true);
                 setPreviewPreset(null);
                 onNavigate?.();
               }}
             >
-              {t('v2.assistant.swarm.insertIntoComposer', 'Insert into composer')}
+              {t('v2.assistant.multiAgent.insertIntoComposer', 'Insert into composer')}
             </Button>
           ) : undefined
         }
@@ -1378,12 +1378,12 @@ export function AgentSidePanel({
                 size="sm"
                 icon="input"
                 onClick={() => {
-                  onInsertComposerText(formatSwarmPresetPrompt(previewPreset), true);
+                  onInsertComposerText(formatMultiAgentPresetPrompt(previewPreset), true);
                   setPreviewPreset(null);
                   onNavigate?.();
                 }}
               >
-                {t('v2.assistant.swarm.insertIntoComposer', 'Insert into composer')}
+                {t('v2.assistant.multiAgent.insertIntoComposer', 'Insert into composer')}
               </Button>
             </>
           ) : undefined
@@ -1399,7 +1399,7 @@ export function AgentSidePanel({
             {previewPreset.goalTemplate && (
               <div>
                 <Text variant="label-small" className="text-on-surface-variant">
-                  {t('v2.assistant.swarm.goalTemplate', 'Goal template')}
+                  {t('v2.assistant.multiAgent.goalTemplate', 'Goal template')}
                 </Text>
                 <Text variant="body-small">{previewPreset.goalTemplate}</Text>
               </div>
@@ -1423,8 +1423,8 @@ export function AgentSidePanel({
 
       <ConfirmDialog
         open={!!deleteBoardTarget}
-        title={t('v2.assistant.swarm.deleteDraftTitle', 'Delete blackboard draft')}
-        message={t('v2.assistant.swarm.deleteDraftMessage', 'Remove this draft from the conversation blackboard?')}
+        title={t('v2.assistant.multiAgent.deleteDraftTitle', 'Delete blackboard draft')}
+        message={t('v2.assistant.multiAgent.deleteDraftMessage', 'Remove this draft from the conversation blackboard?')}
         confirmLabel={t('confirmModal.confirm', 'Confirm')}
         tone="danger"
         icon="delete"

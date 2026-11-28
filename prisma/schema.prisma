@@ -10,21 +10,21 @@ datasource db {
 }
 
 model User {
-  id                      String    @id @default(uuid())
-  email                   String    @unique
-  passwordHash            String?
-  role                    String    @default("user")
-  status                  String    @default("disabled")
-  createdByUserId         String?
-  sessionVersion          Int       @default(0)
-  storageLimit            BigInt    @default(5368709120) // 5GB in bytes
-  twoFactorEnabled        Boolean   @default(false)
-  twoFactorSecret         String?
-  twoFactorTempSecret     String?
-  twoFactorTempExpiresAt  DateTime?
-  createdAt               DateTime  @default(now())
-  updatedAt               DateTime  @updatedAt
-  lastLoginAt             DateTime?
+  id                     String    @id @default(uuid())
+  email                  String    @unique
+  passwordHash           String?
+  role                   String    @default("user")
+  status                 String    @default("disabled")
+  createdByUserId        String?
+  sessionVersion         Int       @default(0)
+  storageLimit           BigInt    @default(5368709120) // 5GB in bytes
+  twoFactorEnabled       Boolean   @default(false)
+  twoFactorSecret        String?
+  twoFactorTempSecret    String?
+  twoFactorTempExpiresAt DateTime?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+  lastLoginAt            DateTime?
 
   providers               Provider[]
   libraries               Library[]
@@ -66,13 +66,13 @@ model User {
 }
 
 model UserSession {
-  id        String   @id @default(uuid())
-  userId    String
-  tokenHash String   @unique
-  userAgent String?
-  ipAddress String?
-  expiresAt DateTime
-  createdAt DateTime @default(now())
+  id          String    @id @default(uuid())
+  userId      String
+  tokenHash   String    @unique
+  userAgent   String?
+  ipAddress   String?
+  expiresAt   DateTime
+  createdAt   DateTime  @default(now())
   // Refresh-token rotation tracking. A rotated session is kept as a tombstone
   // (`rotatedAt` set, `rotatedToId` pointing at its successor) instead of being
   // deleted, so a client whose rotation response was lost can be recovered
@@ -487,10 +487,14 @@ model ProjectImportTask {
   userId      String
   fileName    String?
   status      String    @default("pending")
-  /** Project created by a finished import. */
+  /**
+   * Project created by a finished import.
+   */
   projectId   String?
   projectName String?
-  /** Media files unpacked so far, out of `total`. */
+  /**
+   * Media files unpacked so far, out of `total`.
+   */
   current     Int       @default(0)
   total       Int       @default(0)
   size        BigInt?
@@ -511,28 +515,28 @@ model ProjectImportTask {
 }
 
 model DeliveryTask {
-  id                String   @id @default(uuid())
+  id                String    @id @default(uuid())
   userId            String
   exportTaskId      String
-  destination       String   @default("drive") // "drive" | "gumroad"
+  destination       String    @default("drive") // "drive" | "gumroad"
   productId         String?
   // Which connected drive this release goes to. Null on legacy rows and on
   // storefront deliveries (those are addressed by `productId` instead).
   driveConnectionId String?
-  status           String    @default("pending")
-  phase            String? // For multi-step deliveries (e.g. "uploading", "creating", "covers", "publishing")
-  bytesTransferred BigInt    @default(0)
-  totalBytes       BigInt?
-  externalId       String?
-  externalUrl      String?
-  error            String?   @db.Text
-  createdAt        DateTime  @default(now())
-  expiresAt        DateTime?
+  status            String    @default("pending")
+  phase             String? // For multi-step deliveries (e.g. "uploading", "creating", "covers", "publishing")
+  bytesTransferred  BigInt    @default(0)
+  totalBytes        BigInt?
+  externalId        String?
+  externalUrl       String?
+  error             String?   @db.Text
+  createdAt         DateTime  @default(now())
+  expiresAt         DateTime?
   // Queue fields
-  claimedAt        DateTime?
-  workerId         String?
-  heartbeatAt      DateTime?
-  attempts         Int       @default(0)
+  claimedAt         DateTime?
+  workerId          String?
+  heartbeatAt       DateTime?
+  attempts          Int       @default(0)
 
   user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   exportTask      ExportTask       @relation(fields: [exportTaskId], references: [id], onDelete: Cascade)
@@ -710,11 +714,11 @@ model AssistantConversation {
   updatedAt     DateTime  @default(now()) @updatedAt
   archivedAt    DateTime?
 
-  user                 User                           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                 User                            @relation(fields: [userId], references: [id], onDelete: Cascade)
   messages             AssistantMessage[]
   pendingConfirmations AssistantPendingConfirmation[]
   resources            AssistantConversationResource[]
-  swarmRuns            AssistantSwarmRun[]
+  multiAgentRuns       AssistantMultiAgentRun[]
   jobBatches           JobBatch[]
 
   @@index([userId])
@@ -755,8 +759,8 @@ model AssistantConversationResource {
 model AssistantMessage {
   id             String   @id @default(uuid())
   conversationId String
-  // Null on Coordinator transcript messages; set when isolated to a swarm worker.
-  swarmAgentId   String?
+  // Null on Coordinator transcript messages; set when isolated to a worker.
+  agentId        String?
   // 'system' | 'user' | 'assistant' | 'tool'
   role           String
   content        String   @default("") @db.Text
@@ -779,18 +783,18 @@ model AssistantMessage {
   createdAt      DateTime @default(now())
 
   conversation AssistantConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  swarmAgent   AssistantSwarmAgent?  @relation(fields: [swarmAgentId], references: [id], onDelete: Cascade)
+  agent        AssistantAgent?       @relation(fields: [agentId], references: [id], onDelete: Cascade)
 
   @@index([conversationId])
   @@index([conversationId, createdAt])
-  @@index([swarmAgentId, createdAt])
+  @@index([agentId, createdAt])
 }
 
 model AssistantPendingConfirmation {
   id             String   @id @default(uuid())
   conversationId String
-  // Null when proposed by the Coordinator; set when proposed by a write-capable swarm worker.
-  swarmAgentId   String?
+  // Null when proposed by the Coordinator; set when proposed by a write-capable worker.
+  agentId        String?
   // The assistant message that proposed this call.
   messageId      String
   // Matches one entry in AssistantMessage.toolCalls.
@@ -805,15 +809,15 @@ model AssistantPendingConfirmation {
   createdAt      DateTime @default(now())
 
   conversation AssistantConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  swarmAgent   AssistantSwarmAgent?  @relation(fields: [swarmAgentId], references: [id], onDelete: Cascade)
+  agent        AssistantAgent?       @relation(fields: [agentId], references: [id], onDelete: Cascade)
 
   @@index([conversationId])
   @@index([conversationId, status])
-  @@index([swarmAgentId, status])
+  @@index([agentId, status])
 }
 
-/// One multi-agent swarm run spawned inside an assistant conversation.
-model AssistantSwarmRun {
+/// One multi-agent run spawned inside an assistant conversation.
+model AssistantMultiAgentRun {
   id             String    @id @default(uuid())
   conversationId String
   goal           String    @db.Text
@@ -822,56 +826,56 @@ model AssistantSwarmRun {
   createdAt      DateTime  @default(now())
   completedAt    DateTime?
 
-  conversation      AssistantConversation           @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  agents            AssistantSwarmAgent[]
-  blackboardEntries AssistantSwarmBlackboardEntry[]
+  conversation      AssistantConversation                @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  agents            AssistantAgent[]
+  blackboardEntries AssistantMultiAgentBlackboardEntry[]
 
   @@index([conversationId, createdAt])
 }
 
-/// An isolated worker agent belonging to a swarm run.
-model AssistantSwarmAgent {
-  id            String   @id @default(uuid())
-  swarmRunId    String
-  name          String
-  role          String
-  brief         String   @db.Text
-  providerId    String?
-  modelConfigId String?
+/// An isolated worker agent belonging to a multi-agent run.
+model AssistantAgent {
+  id              String   @id @default(uuid())
+  multiAgentRunId String
+  name            String
+  role            String
+  brief           String   @db.Text
+  providerId      String?
+  modelConfigId   String?
   /// 'read' | 'propose' | 'write'
-  toolScope     String   @default("read")
+  toolScope       String   @default("read")
   /// 'queued' | 'running' | 'waiting' | 'awaiting_confirmation' | 'completed' | 'failed' | 'stopped'
-  status        String   @default("queued")
-  summary       String?  @db.Text
-  inputTokens   Int      @default(0)
-  outputTokens  Int      @default(0)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @default(now()) @updatedAt
+  status          String   @default("queued")
+  summary         String?  @db.Text
+  inputTokens     Int      @default(0)
+  outputTokens    Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @default(now()) @updatedAt
 
-  swarmRun             AssistantSwarmRun              @relation(fields: [swarmRunId], references: [id], onDelete: Cascade)
+  multiAgentRun        AssistantMultiAgentRun         @relation(fields: [multiAgentRunId], references: [id], onDelete: Cascade)
   messages             AssistantMessage[]
   pendingConfirmations AssistantPendingConfirmation[]
 
-  @@index([swarmRunId, createdAt])
+  @@index([multiAgentRunId, createdAt])
 }
 
-/// Shared blackboard / draft entry written by a swarm worker or Coordinator.
-model AssistantSwarmBlackboardEntry {
-  id             String   @id @default(uuid())
-  swarmRunId     String
-  conversationId String
-  key            String
-  title          String?
-  content        String   @db.Text
-  dataJson       Json?
-  authorAgentId  String?
-  authorName     String
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @default(now()) @updatedAt
+/// Shared blackboard / draft entry written by a worker or Coordinator.
+model AssistantMultiAgentBlackboardEntry {
+  id              String   @id @default(uuid())
+  multiAgentRunId String
+  conversationId  String
+  key             String
+  title           String?
+  content         String   @db.Text
+  dataJson        Json?
+  authorAgentId   String?
+  authorName      String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @default(now()) @updatedAt
 
-  swarmRun AssistantSwarmRun @relation(fields: [swarmRunId], references: [id], onDelete: Cascade)
+  multiAgentRun AssistantMultiAgentRun @relation(fields: [multiAgentRunId], references: [id], onDelete: Cascade)
 
-  @@unique([swarmRunId, key])
+  @@unique([multiAgentRunId, key])
   @@index([conversationId, updatedAt])
 }
 
@@ -990,22 +994,22 @@ model PostWatermarkSetting {
 // auto-tagging off rather than deleting the setting.
 /// Per-user chat assistant preferences, so they follow the account across browsers.
 model AssistantSetting {
-  id                    String   @id @default(uuid())
-  userId                String   @unique
+  id                         String   @id @default(uuid())
+  userId                     String   @unique
   /// Providers enabled for chat. Empty means every chat-capable provider.
-  enabledProviderIds    String[] @default([])
+  enabledProviderIds         String[] @default([])
   /// Last provider and model picked in the composer.
-  lastProviderId        String?
-  lastModelId           String?
-  /// Whether multi-agent Swarm Mode is enabled by default for this user.
-  swarmEnabled          Boolean  @default(false)
-  /// Optional default provider/model override for spawned swarm workers.
-  swarmWorkerProviderId String?
-  swarmWorkerModelId    String?
-  /// Reusable swarm presets (templates of roles, briefs, model pairings).
-  swarmPresetsJson      Json?
-  createdAt             DateTime @default(now())
-  updatedAt             DateTime @updatedAt
+  lastProviderId             String?
+  lastModelId                String?
+  /// Whether multi-agent mode is enabled by default for this user.
+  multiAgentEnabled          Boolean  @default(false)
+  /// Optional default provider/model override for spawned workers.
+  multiAgentWorkerProviderId String?
+  multiAgentWorkerModelId    String?
+  /// Reusable multi-agent presets (templates of roles, briefs, model pairings).
+  multiAgentPresetsJson      Json?
+  createdAt                  DateTime @default(now())
+  updatedAt                  DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
