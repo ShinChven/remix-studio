@@ -420,7 +420,7 @@ export function AssistantPage() {
   const handoffModesRef = useRef(location.state as AssistantNavigationState | null);
   const handoffModes = handoffModesRef.current;
   const [multiAgentMode, setMultiAgentMode] = useState<boolean>(() => handoffModes?.multiAgentMode ?? getCachedAssistantSettings()?.multiAgentEnabled ?? false);
-  const [webSearchMode, setWebSearchMode] = useState<boolean>(() => handoffModes?.webSearchMode ?? false);
+  const [webSearchMode, setWebSearchMode] = useState<boolean>(() => handoffModes?.webSearchMode ?? getCachedAssistantSettings()?.webSearchEnabled ?? false);
   const [workerProviderId, setWorkerProviderId] = useState<string | null>(() => getCachedAssistantSettings()?.multiAgentWorkerProviderId ?? null);
   const [workerModelId, setWorkerModelId] = useState<string | null>(() => getCachedAssistantSettings()?.multiAgentWorkerModelId ?? null);
   const [multiAgentPresets, setMultiAgentPresets] = useState<AssistantMultiAgentPreset[]>(() => getCachedAssistantSettings()?.multiAgentPresets ?? []);
@@ -483,7 +483,9 @@ export function AssistantPage() {
   // Auto mode: per conversation, off by default. Turning it on asks first;
   // turning it off is immediate. On the new-chat screen the choice is held
   // here and saved with the conversation when the first message creates it.
-  const [autoMode, setAutoMode] = useState(() => handoffModes?.autoMode ?? false);
+  // New chats start with the last Ask/Auto choice; an open chat loads its own.
+  const rememberedAutoMode = () => getCachedAssistantSettings()?.autoModeEnabled ?? false;
+  const [autoMode, setAutoMode] = useState(() => handoffModes?.autoMode ?? (activeConversationId ? false : rememberedAutoMode()));
   // Previous conversation id, so "new chat → Ask" only happens on a real
   // switch away from a chat, not on mount (StrictMode runs effects twice,
   // which would otherwise wipe a mode handed over from Home).
@@ -492,7 +494,7 @@ export function AssistantPage() {
     const previous = autoModeConversationRef.current;
     autoModeConversationRef.current = activeConversationId;
     if (!activeConversationId) {
-      if (previous) setAutoMode(false);
+      if (previous) setAutoMode(rememberedAutoMode());
       return;
     }
     // A chat just created from the new-chat screen already carries the choice.
@@ -506,6 +508,7 @@ export function AssistantPage() {
   }, [activeConversationId]);
 
   const saveAutoMode = useCallback(async (enabled: boolean) => {
+    void saveAssistantSettings({ autoModeEnabled: enabled }).catch(() => {});
     if (!activeConversationId) {
       setAutoMode(enabled);
       return;
@@ -784,6 +787,8 @@ export function AssistantPage() {
         setSelectedProviderId((current) => current || settings.lastProviderId || '');
         setSelectedModelId((current) => current || settings.lastModelId || '');
         if (handoffModesRef.current?.multiAgentMode === undefined) setMultiAgentMode(settings.multiAgentEnabled);
+        if (handoffModesRef.current?.webSearchMode === undefined) setWebSearchMode(settings.webSearchEnabled);
+        if (handoffModesRef.current?.autoMode === undefined && !activeConversationIdRef.current) setAutoMode(settings.autoModeEnabled);
         setWorkerProviderId(settings.multiAgentWorkerProviderId);
         setWorkerModelId(settings.multiAgentWorkerModelId);
         setMultiAgentPresets(settings.multiAgentPresets);
@@ -795,6 +800,11 @@ export function AssistantPage() {
   const handleToggleMultiAgentMode = useCallback((enabled: boolean) => {
     setMultiAgentMode(enabled);
     void saveAssistantSettings({ multiAgentEnabled: enabled }).catch(() => {});
+  }, []);
+
+  const handleToggleWebSearchMode = useCallback((enabled: boolean) => {
+    setWebSearchMode(enabled);
+    void saveAssistantSettings({ webSearchEnabled: enabled }).catch(() => {});
   }, []);
 
   const handleChangeWorkerModel = useCallback((providerId: string | null, modelId: string | null) => {
@@ -1272,7 +1282,7 @@ export function AssistantPage() {
         toast.success(t('v2.assistant.multiAgent.commandEnabled', 'Multi-agent mode on — enter your task or prefix any message with /agents.'));
       }
       if (triggeredSearchByCommand) {
-        setWebSearchMode(true);
+        handleToggleWebSearchMode(true);
         toast.success(t('v2.assistant.webSearch.commandEnabled', 'Web Search enabled — ask a question or prefix any message with /search.'));
       }
       return;
@@ -2258,7 +2268,7 @@ function parseBatchCompletedNotice(content: string): {
                 multiAgentMode={multiAgentMode}
                 onToggleMultiAgentMode={handleToggleMultiAgentMode}
                 webSearchMode={webSearchMode}
-                onToggleWebSearchMode={setWebSearchMode}
+                onToggleWebSearchMode={handleToggleWebSearchMode}
                 autoMode={autoMode}
                 onChangeAutoMode={handleRequestAutoMode}
                 onSend={handleSend}
@@ -2295,7 +2305,7 @@ function parseBatchCompletedNotice(content: string): {
               multiAgentMode={multiAgentMode}
               onToggleMultiAgentMode={handleToggleMultiAgentMode}
               webSearchMode={webSearchMode}
-              onToggleWebSearchMode={setWebSearchMode}
+              onToggleWebSearchMode={handleToggleWebSearchMode}
               autoMode={autoMode}
               onChangeAutoMode={handleRequestAutoMode}
               onSend={handleSend}

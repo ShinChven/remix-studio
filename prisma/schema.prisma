@@ -1011,6 +1011,10 @@ model AssistantSetting {
   multiAgentWorkerModelId    String?
   /// Reusable multi-agent presets (templates of roles, briefs, model pairings).
   multiAgentPresetsJson      Json?
+  /// Composer web search, remembered across chats.
+  webSearchEnabled           Boolean  @default(false)
+  /// Last Ask/Auto choice; new chats start with it.
+  autoModeEnabled            Boolean  @default(false)
   createdAt                  DateTime @default(now())
   updatedAt                  DateTime @updatedAt
 

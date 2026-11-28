@@ -2480,6 +2480,8 @@ export interface AssistantSettings {
   multiAgentWorkerProviderId: string | null;
   multiAgentWorkerModelId: string | null;
   multiAgentPresets: AssistantMultiAgentPreset[];
+  webSearchEnabled: boolean;
+  autoModeEnabled: boolean;
 }
 
 export async function fetchAssistantSettings(): Promise<AssistantSettings> {

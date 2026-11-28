@@ -46,14 +46,23 @@ export function Home() {
   const [providers, setProviders] = useState<Provider[]>([]);
   const [selectedProviderId, setSelectedProviderId] = useState(() => getCachedAssistantSettings()?.lastProviderId || '');
   const [selectedModelId, setSelectedModelId] = useState(() => getCachedAssistantSettings()?.lastModelId || '');
-  // Same composer modes as the assistant page; handed over with the first message.
+  // Same composer modes as the assistant page, remembered in the account
+  // settings and handed over with the first message.
   const [multiAgentMode, setMultiAgentMode] = useState(() => getCachedAssistantSettings()?.multiAgentEnabled ?? false);
-  const [webSearchMode, setWebSearchMode] = useState(false);
-  const [autoMode, setAutoMode] = useState(false);
-  const { requestAutoMode, confirmDialog: autoModeConfirmDialog } = useAutoModeConfirm(setAutoMode);
+  const [webSearchMode, setWebSearchMode] = useState(() => getCachedAssistantSettings()?.webSearchEnabled ?? false);
+  const [autoMode, setAutoMode] = useState(() => getCachedAssistantSettings()?.autoModeEnabled ?? false);
+  const handleChangeAutoMode = (enabled: boolean) => {
+    setAutoMode(enabled);
+    void saveAssistantSettings({ autoModeEnabled: enabled }).catch(() => {});
+  };
+  const { requestAutoMode, confirmDialog: autoModeConfirmDialog } = useAutoModeConfirm(handleChangeAutoMode);
   const handleToggleMultiAgentMode = (enabled: boolean) => {
     setMultiAgentMode(enabled);
     void saveAssistantSettings({ multiAgentEnabled: enabled }).catch(() => {});
+  };
+  const handleToggleWebSearchMode = (enabled: boolean) => {
+    setWebSearchMode(enabled);
+    void saveAssistantSettings({ webSearchEnabled: enabled }).catch(() => {});
   };
 
   useEffect(() => {
@@ -75,6 +84,8 @@ export function Home() {
         if (!mounted) return;
         const enabled = filterEnabledAssistantProviders(provRes.providers, settings.enabledProviderIds);
         setMultiAgentMode(settings.multiAgentEnabled);
+        setWebSearchMode(settings.webSearchEnabled);
+        setAutoMode(settings.autoModeEnabled);
         setProjects(projRes.items);
         setLibraries(libRes.items);
         setProviders(enabled);
@@ -175,7 +186,7 @@ export function Home() {
           multiAgentMode={multiAgentMode}
           onToggleMultiAgentMode={handleToggleMultiAgentMode}
           webSearchMode={webSearchMode}
-          onToggleWebSearchMode={setWebSearchMode}
+          onToggleWebSearchMode={handleToggleWebSearchMode}
           autoMode={autoMode}
           onChangeAutoMode={requestAutoMode}
           onSend={handleStartChat}

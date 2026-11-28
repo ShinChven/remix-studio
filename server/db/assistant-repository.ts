@@ -389,6 +389,8 @@ export interface AssistantSettingsRecord {
   multiAgentWorkerProviderId: string | null;
   multiAgentWorkerModelId: string | null;
   multiAgentPresets: AssistantMultiAgentPreset[];
+  webSearchEnabled: boolean;
+  autoModeEnabled: boolean;
 }
 
 export type AssistantSettingsPatch = Partial<AssistantSettingsRecord>;
@@ -428,6 +430,8 @@ function toSettings(row: any): AssistantSettingsRecord {
     multiAgentWorkerProviderId: row?.multiAgentWorkerProviderId ?? null,
     multiAgentWorkerModelId: row?.multiAgentWorkerModelId ?? null,
     multiAgentPresets: Array.isArray(row?.multiAgentPresetsJson) ? (row.multiAgentPresetsJson as AssistantMultiAgentPreset[]) : [],
+    webSearchEnabled: Boolean(row?.webSearchEnabled),
+    autoModeEnabled: Boolean(row?.autoModeEnabled),
   };
 }
 
@@ -450,6 +454,8 @@ export class AssistantRepository {
     if (patch.multiAgentWorkerProviderId !== undefined) data.multiAgentWorkerProviderId = patch.multiAgentWorkerProviderId;
     if (patch.multiAgentWorkerModelId !== undefined) data.multiAgentWorkerModelId = patch.multiAgentWorkerModelId;
     if (patch.multiAgentPresets !== undefined) data.multiAgentPresetsJson = patch.multiAgentPresets;
+    if (patch.webSearchEnabled !== undefined) data.webSearchEnabled = patch.webSearchEnabled;
+    if (patch.autoModeEnabled !== undefined) data.autoModeEnabled = patch.autoModeEnabled;
     const row = await this.prisma.assistantSetting.upsert({
       where: { userId },
       create: { userId, ...data },

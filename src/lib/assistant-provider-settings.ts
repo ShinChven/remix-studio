@@ -15,6 +15,8 @@ const EMPTY_SETTINGS: AssistantSettings = {
   multiAgentWorkerProviderId: null,
   multiAgentWorkerModelId: null,
   multiAgentPresets: [],
+  webSearchEnabled: false,
+  autoModeEnabled: false,
 };
 
 let cached: AssistantSettings | null = null;
@@ -117,6 +119,12 @@ export async function saveAssistantSettings(patch: Partial<AssistantSettings>): 
   }
   if (patch.multiAgentPresets !== undefined) {
     changed.multiAgentPresets = patch.multiAgentPresets;
+  }
+  if (patch.webSearchEnabled !== undefined && patch.webSearchEnabled !== current.webSearchEnabled) {
+    changed.webSearchEnabled = patch.webSearchEnabled;
+  }
+  if (patch.autoModeEnabled !== undefined && patch.autoModeEnabled !== current.autoModeEnabled) {
+    changed.autoModeEnabled = patch.autoModeEnabled;
   }
   if (Object.keys(changed).length === 0) return current;
   // Update the cache first so quick successive picks compare against the latest choice.
