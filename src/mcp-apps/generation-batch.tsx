@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { RefreshCw, Send, Sparkles, X } from 'lucide-react';
+import { Music, RefreshCw, Send, Sparkles, X } from 'lucide-react';
 import { useToolView } from './shared/runtime';
 import { Header, StateMessage, Waiting, formatNumber, formatTime, mount } from './shared/ui';
 import './generation-batch.css';
@@ -52,9 +52,17 @@ const TOOL = 'get_generation_batch';
 const POLL_MS = 4_000;
 const MAX_POLLS = 150;
 
-function isVideoKey(key: string | null, projectType?: string): boolean {
-  if (projectType === 'video') return true;
-  return Boolean(key && /\.(mp4|webm|mov)(\?|$)/i.test(key));
+type MediaKind = 'image' | 'video' | 'audio';
+
+const VIDEO_FORMATS = new Set(['mp4', 'webm', 'mov']);
+const AUDIO_FORMATS = new Set(['wav', 'mp3', 'm4a', 'aac', 'ogg', 'flac']);
+
+function mediaKind(item: BatchItem, projectType?: string): MediaKind {
+  if (projectType === 'video' || projectType === 'audio') return projectType;
+  const ext = (item.format || item.storageKey?.match(/\.([a-z0-9]+)(\?|$)/i)?.[1] || '').toLowerCase();
+  if (VIDEO_FORMATS.has(ext)) return 'video';
+  if (AUDIO_FORMATS.has(ext)) return 'audio';
+  return 'image';
 }
 
 function GenerationBatch() {
@@ -209,9 +217,11 @@ function GenerationBatch() {
               </h2>
               <div className="gb-grid">
                 {items.map((item) => {
-                  const thumbKey = item.thumbnailKey || item.optimizedKey || item.storageKey;
+                  const kind = mediaKind(item, data.projectType);
+                  const thumbKey = kind === 'audio'
+                    ? item.thumbnailKey
+                    : item.thumbnailKey || item.optimizedKey || item.storageKey;
                   const src = thumbKey ? mediaUrls[thumbKey] : undefined;
-                  const video = isVideoKey(item.storageKey, data.projectType);
                   return (
                     <button
                       key={item.id}
@@ -220,8 +230,14 @@ function GenerationBatch() {
                       onClick={() => setSelectedItem(item)}
                       title={item.prompt || item.id}
                     >
-                      {src ? (
-                        video ? <video src={src} muted playsInline /> : <img src={src} alt={item.prompt || ''} loading="lazy" />
+                      {kind === 'audio' && item.storageKey ? (
+                        <div className="gb-tile-audio">
+                          {src ? <img src={src} alt="" loading="lazy" /> : null}
+                          <span className="gb-tile-audio-icon"><Music size={20} aria-hidden /></span>
+                          {!src && item.prompt ? <span className="gb-tile-audio-label">{item.prompt}</span> : null}
+                        </div>
+                      ) : src ? (
+                        kind === 'video' ? <video src={src} muted playsInline /> : <img src={src} alt={item.prompt || ''} loading="lazy" />
                       ) : (
                         <div className="gb-tile-text">{item.textContent || item.prompt || item.id}</div>
                       )}
@@ -264,9 +280,11 @@ function GenerationBatch() {
       )}
 
       {selectedItem ? (() => {
-        const fullKey = selectedItem.optimizedKey || selectedItem.storageKey || selectedItem.thumbnailKey;
+        const kind = mediaKind(selectedItem, data.projectType);
+        const fullKey = kind === 'image'
+          ? selectedItem.optimizedKey || selectedItem.storageKey || selectedItem.thumbnailKey
+          : selectedItem.storageKey || selectedItem.optimizedKey;
         const src = fullKey ? mediaUrls[fullKey] : undefined;
-        const video = isVideoKey(selectedItem.storageKey, data.projectType);
         return (
           <div className="gb-lightbox" role="dialog" aria-modal="true" onClick={() => setSelectedItem(null)}>
             <button
@@ -278,7 +296,12 @@ function GenerationBatch() {
               <X size={16} aria-hidden />
             </button>
             {src ? (
-              video ? (
+              kind === 'audio' ? (
+                <div className="gb-lightbox-audio" onClick={(e) => e.stopPropagation()}>
+                  <Music size={36} aria-hidden />
+                  <audio key={selectedItem.id} src={src} controls autoPlay />
+                </div>
+              ) : kind === 'video' ? (
                 <video src={src} controls autoPlay onClick={(e) => e.stopPropagation()} />
               ) : (
                 <img src={src} alt={selectedItem.prompt || ''} onClick={(e) => e.stopPropagation()} />
