@@ -38,7 +38,7 @@ export interface MultiAgentRunCardProps {
 }
 
 /**
- * Inline Multi-agents run card rendered inside the Coordinator transcript.
+ * Inline multi-agent run card rendered inside the Coordinator transcript.
  * Auto-expands the live architecture graph while running; stays compact when
  * settled with a one-click toggle to inspect the Coordinator → Agents graph.
  */
@@ -64,7 +64,7 @@ export function MultiAgentRunCard({
           ) : (
             <Icon name="hub" size={15} />
           )}
-          <span>{t('v2.assistant.multiAgent.shortLabel', 'Multi-agents')}</span>
+          <span>{t('v2.assistant.multiAgent.shortLabel', 'Multi-agent')}</span>
         </span>
         <div className="v2-multi-agent-strip__pills">
           {run.agents.map((agent) => (

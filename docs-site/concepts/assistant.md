@@ -22,9 +22,9 @@ Your default assistant provider and model are saved on your account, while each 
 
 ## Single-Agent Turns and Multi-Agent Teams
 
-Work directly with a single coordinator turn, or switch on **Multi-agents** when a task benefits from parallel specialist agents:
+Work directly with a single coordinator turn, or switch on **Multi-agent** mode when a task benefits from parallel specialist agents:
 
-- **Slash command & Presets** — Type `/agents` in the composer, toggle **Multi-agents**, or pick a built-in team preset such as **Prompt Batch Shards**, **Campaign Copy & QA**, or **Workspace Audit Team**.
+- **Slash command & Presets** — Type `/agents` in the composer, toggle **Multi-agent** mode, or pick a built-in team preset such as **Prompt Batch Shards**, **Campaign Copy & QA**, or **Workspace Audit Team**.
 - **Coordinator & Parallel Specialist Agents** — The Coordinator assigns scoped briefs to named specialist agents that run concurrently and share intermediate drafts on a conversation **blackboard**.
 - **Scoped Agent Permissions** — Each specialist agent runs with an explicit tool scope (`read` for read-only inspection, `propose` for drafting and proposing changes) so parallel agents stay safe and predictable.
 - **Agent Side Panel & Interactive Architecture Graph** — Inspect active and completed multi-agent runs in the flat **Agent Side Panel**. An interactive **Multi-Agent Architecture Graph** visualizes the Coordinator, specialist agents, and live states; click any node to open its Dialog inspector with brief, scope, tool calls, and output.
@@ -42,7 +42,7 @@ Tool results that carry an [MCP App](/integrations/mcp#interactive-views-mcp-app
 | **Queue Monitor** (`queue-monitor`) | `get_queue_status` | Live queue totals, provider slot usage, and per-project/provider rows |
 | **Post Preview** (`post-preview`) | `get_post` | Campaign post text, media, schedule, and per-account publishing status |
 
-The view bridge synchronizes your Material 3 theme colors, light/dark mode, and locale automatically. When reopening older conversations, stored tool results are replayed with freshly signed presigned media URLs.
+The view bridge synchronizes your theme colors, light/dark mode, and locale automatically. When reopening older conversations, stored tool results are replayed with freshly signed presigned media URLs.
 
 ## Generation Batch Tracking & Auto-Resume
 

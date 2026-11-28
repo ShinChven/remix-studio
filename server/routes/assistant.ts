@@ -223,6 +223,7 @@ export function createAssistantRouter(
         title,
         providerId,
         modelConfigId,
+        autoMode: body?.autoMode === true,
       });
       return c.json({ conversation }, 201);
     } catch (e) {
@@ -723,6 +724,8 @@ export function createAssistantRouter(
     multiAgentWorkerProviderId: z.string().max(200).nullable().optional(),
     multiAgentWorkerModelId: z.string().max(200).nullable().optional(),
     multiAgentPresets: z.array(multiAgentPresetSchema).max(50).optional(),
+    webSearchEnabled: z.boolean().optional(),
+    autoModeEnabled: z.boolean().optional(),
   }).strict();
 
   router.get('/api/assistant/settings', authMiddleware, async (c) => {

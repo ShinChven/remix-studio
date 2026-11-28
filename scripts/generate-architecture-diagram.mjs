@@ -73,10 +73,10 @@ function build(t) {
   // Row 1 — control surfaces
   label(40, 56, 'CONTROL SURFACES · v2.0');
   text(1160, 56, 'Humans, multi-agent teams, and MCP clients drive one workspace', { size: 12.5, fill: t.label, anchor: 'end' });
-  card(40, 72, 320, 152, 'person', 'Material 3 Studio', 'Rebuilt expressive UI · Cmd+K');
+  card(40, 72, 320, 152, 'person', 'Project Studio', 'Rebuilt web studio · Cmd+K');
   chips(60, 174, ['Libraries', 'Workflows', 'Campaigns']);
-  card(384, 72, 400, 152, 'chat', 'Multi-Agent Assistant', 'Multi-agents · MCP Apps · any provider', { accent: true });
-  chips(404, 174, ['Multi-agents', 'MCP Apps', 'Web Search', 'Skills'], { fill: t.accentChip, color: t.accentText, gap: 6 });
+  card(384, 72, 400, 152, 'chat', 'Multi-Agent Assistant', 'Multi-agent · MCP Apps · any provider', { accent: true });
+  chips(404, 174, ['Multi-agent', 'MCP Apps', 'Web Search', 'Skills'], { fill: t.accentChip, color: t.accentText, gap: 6 });
   card(808, 72, 352, 152, 'plug', 'MCP Clients', 'Claude · Codex · any agent', { accent: true });
   chips(830, 174, ['Streamable HTTP', 'MCP Apps', 'OAuth 2.0'], { fill: t.accentChip, color: t.accentText });
 
@@ -137,7 +137,7 @@ function build(t) {
   chips(1160 - 24 - outW, 853, outChips);
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${FONT}" role="img" aria-labelledby="title">
-<title id="title">Remix Studio 2.0 architecture: Material 3 Studio, the Multi-Agent Assistant, and MCP clients share one account-scoped tool layer and interactive MCP Apps views over a live workspace</title>
+<title id="title">Remix Studio 2.0 architecture: Project Studio, the Multi-Agent Assistant, and MCP clients share one account-scoped tool layer and interactive MCP Apps views over a live workspace</title>
 <defs>
 <marker id="hn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 z" fill="${t.arrow}"/></marker>
 <marker id="ha" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 z" fill="${t.accent}"/></marker>

@@ -1,5 +1,5 @@
 {
   "name": "Remix Studio",
-  "description": "A local-first multimodal AI workspace for saving prompts in libraries, generating prompt combinations in bulk, and running concurrent batches instead of one-by-one generation.",
+  "description": "Self-hosted, multi-agent orchestrated AI content generation studio with full multimodal support across text, image, video, and audio.",
   "requestFramePermissions": []
 }

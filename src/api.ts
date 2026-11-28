@@ -2132,6 +2132,7 @@ export async function createAssistantConversation(data: {
   providerId?: string;
   modelConfigId?: string;
   title?: string;
+  autoMode?: boolean;
 }): Promise<{ conversation: AssistantConversation }> {
   const res = await apiFetch('/api/assistant/conversations', {
     method: 'POST',
@@ -2479,6 +2480,8 @@ export interface AssistantSettings {
   multiAgentWorkerProviderId: string | null;
   multiAgentWorkerModelId: string | null;
   multiAgentPresets: AssistantMultiAgentPreset[];
+  webSearchEnabled: boolean;
+  autoModeEnabled: boolean;
 }
 
 export async function fetchAssistantSettings(): Promise<AssistantSettings> {

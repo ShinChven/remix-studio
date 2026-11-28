@@ -26,7 +26,7 @@ Remix Studio 2.0 is a single product made of cooperating subsystems. This page i
    ┌────────────────┴─────────────────┐
    ▼                                  ▼
 Multi-Agent Assistant         External Agent / MCP Client
-   │  (Multi-agents · Step Tracker    │  OAuth 2.0 + PKCE / PAT
+   │  (Multi-agent · Step Tracker     │  OAuth 2.0 + PKCE / PAT
    │   ask_user · Inline MCP Apps)    ▼
    │                            MCP Protocol (/mcp + ui:// Apps)
    └────────────────┬─────────────────┘

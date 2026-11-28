@@ -4,7 +4,7 @@ import { defineConfig } from 'vitepress'
 export default defineConfig({
   title: 'Remix Studio',
   description:
-    'Self-hosted Material 3 Expressive AI workspace with a Multi-Agent Assistant, interactive MCP Apps, batch content generation, and social campaign planning.',
+    'Self-hosted, multi-agent orchestrated AI content generation studio with full multimodal support across text, image, video, and audio — powered by interactive MCP Apps, reusable libraries, and campaign automation.',
   lang: 'en-US',
   // Served from a sub-path on GitHub Pages (e.g. /remix-studio/).
   // CI sets DOCS_BASE; local builds and root-domain hosts default to '/'.
@@ -32,7 +32,7 @@ export default defineConfig({
       {
         property: 'og:description',
         content:
-          'A self-hosted Material 3 Expressive AI workspace with a Multi-Agent Assistant, interactive MCP Apps, batch content generation, and social campaigns.',
+          'Self-hosted, multi-agent orchestrated AI content generation studio with full multimodal support across text, image, video, and audio — powered by interactive MCP Apps, reusable libraries, and campaign automation.',
       },
     ],
   ],

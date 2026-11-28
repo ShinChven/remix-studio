@@ -14,10 +14,10 @@ import { EmptyState, LoadingState, Page, PageHeader, Section } from '../ui/Page'
 import { PagedFooter } from '../ui/PagedFooter';
 import { Row, RowList } from '../ui/Rows';
 import { ListSearch } from '../ui/ListSearch';
-import { StatTile, StatusPill } from '../ui/Stat';
+import { StatusPill } from '../ui/Stat';
 import { useToast } from '../ui/useToast';
 
-type AssistantSettingsTab = 'providers' | 'multiAgent' | 'skills' | 'tools' | 'mcp';
+type AssistantSettingsTab = 'providers' | 'multi-agent' | 'skills' | 'tools' | 'mcp';
 
 type SkillEditorState = {
   mode: 'create' | 'edit';
@@ -27,7 +27,7 @@ type SkillEditorState = {
 const SKILLS_PAGE_SIZE = 8;
 
 function isAssistantSettingsTab(value: string | null): value is AssistantSettingsTab {
-  return value === 'providers' || value === 'multiAgent' || value === 'skills' || value === 'tools' || value === 'mcp';
+  return value === 'providers' || value === 'multi-agent' || value === 'skills' || value === 'tools' || value === 'mcp';
 }
 
 function summarizeSkillContent(content: string) {
@@ -63,6 +63,12 @@ function formatSchemaType(schema: Record<string, unknown>) {
   if (typeof schema.type === 'string') return schema.type;
   return 'value';
 }
+
+const TOOL_CATEGORY_ICONS: Record<string, string> = {
+  read: 'visibility',
+  mutate: 'edit',
+  destructive: 'delete',
+};
 
 function getToolCategoryLabel(category: AssistantToolMetadata['category']) {
   switch (category) {
@@ -123,6 +129,8 @@ export function AssistantSettings() {
   const [isLoadingTools, setIsLoadingTools] = useState(false);
   const [toolSearch, setToolSearch] = useState('');
   const [toolCategory, setToolCategory] = useState<'all' | AssistantToolMetadata['category']>('all');
+  const [inspectedTool, setInspectedTool] = useState<AssistantToolMetadata | null>(null);
+  const inspectedProperties = useMemo(() => (inspectedTool ? getToolProperties(inspectedTool) : []), [inspectedTool]);
 
   const returnPath = returnTo || '/assistant';
 
@@ -139,7 +147,6 @@ export function AssistantSettings() {
     read: tools.filter((tool) => tool.category === 'read').length,
     mutate: tools.filter((tool) => tool.category === 'mutate').length,
     destructive: tools.filter((tool) => tool.category === 'destructive').length,
-    confirmation: tools.filter((tool) => tool.requiresConfirmation).length,
   }), [tools]);
 
   const visibleTools = useMemo(() => {
@@ -392,7 +399,7 @@ export function AssistantSettings() {
       />
       <Tabs value={activeTab} onChange={(v) => handleTabChange(v as AssistantSettingsTab)} variant="secondary" scrollable className="mb-4">
         <Tab value="providers" icon="key" inlineIcon label={t('v2.assistant.providersTab', { defaultValue: 'Providers' })} />
-        <Tab value="multi-agent" icon="hub" inlineIcon label={t('v2.assistant.multiAgentTab', { defaultValue: 'Multi-agents' })} />
+        <Tab value="multi-agent" icon="hub" inlineIcon label={t('v2.assistant.multiAgentTab', { defaultValue: 'Multi-agent' })} />
         <Tab value="skills" icon="auto_awesome" inlineIcon label={t('v2.assistant.skillsTab', { defaultValue: 'Skills' })} />
         <Tab value="tools" icon="build" inlineIcon label={t('v2.assistant.toolsTab', { defaultValue: 'Tools' })} />
         <Tab value="mcp" icon="hub" inlineIcon label={t('sidebar.mcp', { defaultValue: 'MCP' })} />
@@ -456,7 +463,7 @@ export function AssistantSettings() {
         </Section>
       )}
 
-      {activeTab === 'multiAgent' && (
+      {activeTab === 'multi-agent' && (
         <>
           <Section
             variant="plain"
@@ -721,24 +728,23 @@ export function AssistantSettings() {
       {activeTab === 'tools' && (
         <Section variant="plain" title={t('v2.assistant.toolsTitle', { defaultValue: 'Available MCP tools' })} description={t('v2.assistant.toolsDescription', { defaultValue: 'These are the actions the assistant can call during chat. Write actions pause for approval before they run.' })}>
           <div className="flex flex-col gap-3">
-            <div className="v2-stat-grid">
-              <StatTile icon="build" label={t('v2.assistant.toolsTotal', { defaultValue: 'Total tools' })} value={toolCounts.total} tone="primary" />
-              <StatTile icon="database" label={t('v2.assistant.toolsReadOnly', { defaultValue: 'Read-only' })} value={toolCounts.read} tone="tertiary" />
-              <StatTile icon="checklist" label={t('v2.assistant.toolsWriteActions', { defaultValue: 'Write actions' })} value={toolCounts.mutate} tone="success" />
-              <StatTile icon="verified_user" label={t('v2.assistant.toolsNeedApproval', { defaultValue: 'Need approval' })} value={toolCounts.confirmation} tone="warning" />
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="v2-tool-toolbar">
               <ListSearch value={toolSearch} onChange={setToolSearch} label={t('v2.assistant.searchTools', { defaultValue: 'Search tools' })} />
               <ChipSet>
                 {(
                   [
-                    ['all', t('v2.assistant.toolsAll', { defaultValue: 'All' })],
-                    ['read', t('v2.assistant.toolsRead', { defaultValue: 'Read' })],
-                    ['mutate', t('v2.assistant.toolsWrite', { defaultValue: 'Write' })],
-                    ['destructive', t('v2.assistant.toolsDestructive', { defaultValue: 'Destructive' })],
+                    ['all', t('v2.assistant.toolsAll', { defaultValue: 'All' }), toolCounts.total],
+                    ['read', t('v2.assistant.toolsRead', { defaultValue: 'Read' }), toolCounts.read],
+                    ['mutate', t('v2.assistant.toolsWrite', { defaultValue: 'Write' }), toolCounts.mutate],
+                    ['destructive', t('v2.assistant.toolsDestructive', { defaultValue: 'Destructive' }), toolCounts.destructive],
                   ] as const
-                ).map(([value, label]) => (
-                  <FilterChip key={value} label={label} selected={toolCategory === value} onClick={() => setToolCategory(value as typeof toolCategory)} />
+                ).map(([value, label, count]) => (
+                  <FilterChip
+                    key={value}
+                    label={<>{label}<span className="v2-tool-count">{count}</span></>}
+                    selected={toolCategory === value}
+                    onClick={() => setToolCategory(value as typeof toolCategory)}
+                  />
                 ))}
               </ChipSet>
             </div>
@@ -747,61 +753,96 @@ export function AssistantSettings() {
             ) : visibleTools.length === 0 ? (
               <EmptyState icon="build" size="inline" title={t('v2.assistant.noToolsFound', { defaultValue: 'No tools found' })} description={t('v2.assistant.noToolsFoundDescription', { defaultValue: 'Try a different search term or category filter.' })} />
             ) : (
-              <div className="v2-tool-grid">
-                {visibleTools.map((tool) => {
-                  const properties = getToolProperties(tool);
-                  return (
-                    <article key={tool.name} className="v2-tool-card">
-                      <span className="flex flex-wrap gap-1">
-                        <StatusPill tone={tool.category === 'read' ? 'tertiary' : tool.category === 'mutate' ? 'success' : 'error'}>{getToolCategoryLabel(tool.category)}</StatusPill>
-                        {tool.requiresConfirmation && (
-                          <StatusPill tone="warning" icon="verified_user">
-                            {t('v2.assistant.confirmationRequired', { defaultValue: 'Approval' })}
-                          </StatusPill>
-                        )}
+              <RowList>
+                {visibleTools.map((tool) => (
+                  <Row
+                    key={tool.name}
+                    className="v2-tool-row"
+                    lead={
+                      <span className="v2-tool-row__icon" data-category={tool.category}>
+                        <Icon name={TOOL_CATEGORY_ICONS[tool.category] ?? 'build'} size={20} />
                       </span>
-                      <Text as="h3" variant="title-small" emphasized>
-                        {tool.title}
-                      </Text>
-                      <Text variant="label-small" className="font-mono text-on-surface-variant">
-                        {tool.name}
-                      </Text>
-                      <Text variant="body-small" className="text-on-surface-variant">
-                        {tool.description}
-                      </Text>
-                      <Text variant="label-small" className="uppercase tracking-widest text-on-surface-variant">
-                        {t('v2.assistant.toolInputs', { defaultValue: 'Inputs' })}
-                      </Text>
-                      {properties.length === 0 ? (
-                        <Text variant="body-small" className="italic text-on-surface-variant">
-                          {t('v2.assistant.noToolInputs', { defaultValue: 'No inputs required.' })}
-                        </Text>
-                      ) : (
-                        <div className="v2-param-table">
-                          {properties.map((p) => (
-                            <div key={p.name} className="v2-param-table__row flex-col !gap-1">
-                              <span className="flex flex-wrap items-center gap-2">
-                                <code className="font-mono font-semibold">{p.name}</code>
-                                <span className="v2-info-chip">{p.type}</span>
-                                <span className="v2-info-chip" data-tone={p.required ? 'error' : undefined}>
-                                  {p.required ? t('v2.assistant.requiredInput', { defaultValue: 'Required' }) : t('v2.assistant.optionalInput', { defaultValue: 'Optional' })}
-                                </span>
-                              </span>
-                              {p.description && <span className="text-on-surface-variant">{p.description}</span>}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </article>
-                  );
-                })}
-              </div>
+                    }
+                    title={tool.title}
+                    meta={<span className="v2-tool-row__desc">{tool.description}</span>}
+                    actions={
+                      <>
+                        {tool.requiresConfirmation && (
+                          <span
+                            className="v2-tool-row__approval"
+                            title={t('v2.assistant.toolNeedsApproval', { defaultValue: 'Asks for approval before it runs' })}
+                          >
+                            <Icon name="verified_user" size={18} />
+                          </span>
+                        )}
+                        <Icon name="chevron_right" size={20} className="text-on-surface-variant" />
+                      </>
+                    }
+                    onClick={() => setInspectedTool(tool)}
+                  />
+                ))}
+              </RowList>
             )}
           </div>
         </Section>
       )}
 
       {activeTab === 'mcp' && <McpConnections />}
+
+      <Dialog
+        open={!!inspectedTool}
+        onClose={() => setInspectedTool(null)}
+        icon={inspectedTool ? TOOL_CATEGORY_ICONS[inspectedTool.category] ?? 'build' : 'build'}
+        headline={inspectedTool?.title}
+        maxWidth={640}
+        actions={
+          <Button variant="text" onClick={() => setInspectedTool(null)}>
+            {t('projectViewer.common.close', { defaultValue: 'Close' })}
+          </Button>
+        }
+      >
+        {inspectedTool && (
+          <div className="v2-tool-detail">
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusPill tone={inspectedTool.category === 'read' ? 'tertiary' : inspectedTool.category === 'mutate' ? 'success' : 'error'}>
+                {getToolCategoryLabel(inspectedTool.category)}
+              </StatusPill>
+              {inspectedTool.requiresConfirmation && (
+                <StatusPill tone="warning" icon="verified_user">
+                  {t('v2.assistant.confirmationRequired', { defaultValue: 'Approval' })}
+                </StatusPill>
+              )}
+              <code className="v2-tool-detail__name">{inspectedTool.name}</code>
+            </div>
+            <Text variant="body-medium" className="text-on-surface-variant">
+              {inspectedTool.description}
+            </Text>
+            <Text variant="title-small" emphasized>
+              {t('v2.assistant.toolInputs', { defaultValue: 'Inputs' })}
+            </Text>
+            {inspectedProperties.length === 0 ? (
+              <Text variant="body-small" className="text-on-surface-variant">
+                {t('v2.assistant.noToolInputs', { defaultValue: 'No inputs required.' })}
+              </Text>
+            ) : (
+              <ul className="v2-tool-inputs">
+                {inspectedProperties.map((p) => (
+                  <li key={p.name} className="v2-tool-inputs__item">
+                    <span className="v2-tool-inputs__head">
+                      <code className="v2-tool-inputs__name">{p.name}</code>
+                      <span className="v2-info-chip">{p.type}</span>
+                      <span className="v2-info-chip" data-tone={p.required ? 'error' : undefined}>
+                        {p.required ? t('v2.assistant.requiredInput', { defaultValue: 'Required' }) : t('v2.assistant.optionalInput', { defaultValue: 'Optional' })}
+                      </span>
+                    </span>
+                    {p.description && <span className="v2-tool-inputs__desc">{p.description}</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </Dialog>
 
       <Dialog
         open={!!editorState}

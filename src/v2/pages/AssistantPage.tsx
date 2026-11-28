@@ -68,6 +68,7 @@ import type { Library, Project, Provider } from '../../types';
 import { getTextModelsForProvider } from '../../types';
 import { AgentSidePanel, type LiveAgentActivity, type LiveStepEntry } from '../components/assistant/AgentSidePanel';
 import { ApprovedToolsDialog } from '../components/assistant/ApprovedToolsDialog';
+import { useAutoModeConfirm } from '../components/assistant/useAutoModeConfirm';
 import { ChatHistoryDialog } from '../components/assistant/ChatHistoryDialog';
 import { McpAppFrame } from '../components/assistant/McpAppFrame';
 import { Composer, type AttachedImage, type BoundContext, type ComposerHandle } from '../components/assistant/Composer';
@@ -96,7 +97,14 @@ type AssistantNavigationState = {
   draftMessage?: string;
   draftBoundContexts?: BoundContext[];
   draftAttachedImages?: AttachedImage[];
+  /** Composer modes picked on another page (Home) for the first message. */
+  multiAgentMode?: boolean;
+  webSearchMode?: boolean;
+  autoMode?: boolean;
 };
+
+/** Per-message mode overrides, for a message sent before state has caught up. */
+type SendModes = { multiAgent?: boolean; webSearch?: boolean; autoMode?: boolean };
 
 const BOUND_CONTEXT_LABELS: Record<BoundContext['type'], string> = {
   project: 'Project',
@@ -407,8 +415,12 @@ export function AssistantPage() {
   const [inspectedBlackboardRunId, setInspectedBlackboardRunId] = useState<string | null>(null);
   const [historyDialogOpen, setHistoryDialogOpen] = useState(false);
 
-  const [multiAgentMode, setMultiAgentMode] = useState<boolean>(() => getCachedAssistantSettings()?.multiAgentEnabled ?? false);
-  const [webSearchMode, setWebSearchMode] = useState<boolean>(false);
+  // Modes handed over from another page (Home) with the first message. Read
+  // once at mount: they seed the state below and win over async defaults.
+  const handoffModesRef = useRef(location.state as AssistantNavigationState | null);
+  const handoffModes = handoffModesRef.current;
+  const [multiAgentMode, setMultiAgentMode] = useState<boolean>(() => handoffModes?.multiAgentMode ?? getCachedAssistantSettings()?.multiAgentEnabled ?? false);
+  const [webSearchMode, setWebSearchMode] = useState<boolean>(() => handoffModes?.webSearchMode ?? getCachedAssistantSettings()?.webSearchEnabled ?? false);
   const [workerProviderId, setWorkerProviderId] = useState<string | null>(() => getCachedAssistantSettings()?.multiAgentWorkerProviderId ?? null);
   const [workerModelId, setWorkerModelId] = useState<string | null>(() => getCachedAssistantSettings()?.multiAgentWorkerModelId ?? null);
   const [multiAgentPresets, setMultiAgentPresets] = useState<AssistantMultiAgentPreset[]>(() => getCachedAssistantSettings()?.multiAgentPresets ?? []);
@@ -469,12 +481,25 @@ export function AssistantPage() {
   const [approvedToolsModalOpen, setApprovedToolsModalOpen] = useState(false);
 
   // Auto mode: per conversation, off by default. Turning it on asks first;
-  // turning it off is immediate.
-  const [autoMode, setAutoMode] = useState(false);
-  const [autoModeConfirmOpen, setAutoModeConfirmOpen] = useState(false);
+  // turning it off is immediate. On the new-chat screen the choice is held
+  // here and saved with the conversation when the first message creates it.
+  // New chats start with the last Ask/Auto choice; an open chat loads its own.
+  const rememberedAutoMode = () => getCachedAssistantSettings()?.autoModeEnabled ?? false;
+  const [autoMode, setAutoMode] = useState(() => handoffModes?.autoMode ?? (activeConversationId ? false : rememberedAutoMode()));
+  // Previous conversation id, so "new chat → Ask" only happens on a real
+  // switch away from a chat, not on mount (StrictMode runs effects twice,
+  // which would otherwise wipe a mode handed over from Home).
+  const autoModeConversationRef = useRef<string | null | undefined>(undefined);
   useEffect(() => {
+    const previous = autoModeConversationRef.current;
+    autoModeConversationRef.current = activeConversationId;
+    if (!activeConversationId) {
+      if (previous) setAutoMode(rememberedAutoMode());
+      return;
+    }
+    // A chat just created from the new-chat screen already carries the choice.
+    if (justCreatedIdRef.current === activeConversationId) return;
     setAutoMode(false);
-    if (!activeConversationId) return;
     let cancelled = false;
     fetchAssistantConversationAutoMode(activeConversationId)
       .then((res) => { if (!cancelled) setAutoMode(res.enabled); })
@@ -483,7 +508,11 @@ export function AssistantPage() {
   }, [activeConversationId]);
 
   const saveAutoMode = useCallback(async (enabled: boolean) => {
-    if (!activeConversationId) return;
+    void saveAssistantSettings({ autoModeEnabled: enabled }).catch(() => {});
+    if (!activeConversationId) {
+      setAutoMode(enabled);
+      return;
+    }
     const previous = autoMode;
     setAutoMode(enabled);
     try {
@@ -495,10 +524,7 @@ export function AssistantPage() {
     }
   }, [activeConversationId, autoMode, t, toast]);
 
-  const handleRequestAutoMode = useCallback((enabled: boolean) => {
-    if (enabled) setAutoModeConfirmOpen(true);
-    else void saveAutoMode(false);
-  }, [saveAutoMode]);
+  const { requestAutoMode: handleRequestAutoMode, confirmDialog: autoModeConfirmDialog } = useAutoModeConfirm(saveAutoMode);
 
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editingMessageContent, setEditingMessageContent] = useState('');
@@ -760,7 +786,9 @@ export function AssistantPage() {
         // An open conversation sets its own model; otherwise start from the account's last pick.
         setSelectedProviderId((current) => current || settings.lastProviderId || '');
         setSelectedModelId((current) => current || settings.lastModelId || '');
-        setMultiAgentMode(settings.multiAgentEnabled);
+        if (handoffModesRef.current?.multiAgentMode === undefined) setMultiAgentMode(settings.multiAgentEnabled);
+        if (handoffModesRef.current?.webSearchMode === undefined) setWebSearchMode(settings.webSearchEnabled);
+        if (handoffModesRef.current?.autoMode === undefined && !activeConversationIdRef.current) setAutoMode(settings.autoModeEnabled);
         setWorkerProviderId(settings.multiAgentWorkerProviderId);
         setWorkerModelId(settings.multiAgentWorkerModelId);
         setMultiAgentPresets(settings.multiAgentPresets);
@@ -772,6 +800,11 @@ export function AssistantPage() {
   const handleToggleMultiAgentMode = useCallback((enabled: boolean) => {
     setMultiAgentMode(enabled);
     void saveAssistantSettings({ multiAgentEnabled: enabled }).catch(() => {});
+  }, []);
+
+  const handleToggleWebSearchMode = useCallback((enabled: boolean) => {
+    setWebSearchMode(enabled);
+    void saveAssistantSettings({ webSearchEnabled: enabled }).catch(() => {});
   }, []);
 
   const handleChangeWorkerModel = useCallback((providerId: string | null, modelId: string | null) => {
@@ -970,8 +1003,12 @@ export function AssistantPage() {
       const { initialMessage, providerId, modelId, boundContexts: initialContexts, attachedImages: initialImages } = state;
       if (providerId) setSelectedProviderId(providerId);
       if (modelId) setSelectedModelId(modelId);
+      const modes: SendModes = { multiAgent: state.multiAgentMode, webSearch: state.webSearchMode, autoMode: state.autoMode };
+      if (modes.multiAgent !== undefined) setMultiAgentMode(modes.multiAgent);
+      if (modes.webSearch !== undefined) setWebSearchMode(modes.webSearch);
+      if (modes.autoMode !== undefined) setAutoMode(modes.autoMode);
       // Removed initial contexts/images setters as they are now managed by Composer
-      handleSend(initialMessage || '', initialContexts || [], initialImages || [], providerId, modelId);
+      handleSend(initialMessage || '', initialContexts || [], initialImages || [], providerId, modelId, modes);
       navigate(location.pathname, { replace: true, state: {} });
     }
   }, [location, navigate]);
@@ -1174,7 +1211,25 @@ export function AssistantPage() {
   }, [activeConversationId, loadConversation]);
 
   // ─── Auto-scroll ───
+  // Follow new content only while the reader is at the bottom. A transcript
+  // refetch (window focus, live updates) must not yank someone reading
+  // history back down. Scrolling up stops following; returning near the
+  // bottom, sending a message, or opening another chat resumes it. Only
+  // upward movement counts, so our own smooth scroll never cancels itself.
+  const followBottomRef = useRef(true);
+  const lastScrollTopRef = useRef(0);
+  const handleChatScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 160;
+    if (nearBottom) followBottomRef.current = true;
+    else if (el.scrollTop < lastScrollTopRef.current) followBottomRef.current = false;
+    lastScrollTopRef.current = el.scrollTop;
+  }, []);
   useEffect(() => {
+    followBottomRef.current = true;
+  }, [activeConversationId]);
+  useEffect(() => {
+    if (!followBottomRef.current) return;
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isSending, liveTrackerSteps]);
 
@@ -1208,7 +1263,7 @@ export function AssistantPage() {
   };
 
   // ─── Send message ───
-  const handleSend = async (text: string, contexts: BoundContext[], images: AttachedImage[], overrideProviderId?: string, overrideModelId?: string) => {
+  const handleSend = async (text: string, contexts: BoundContext[], images: AttachedImage[], overrideProviderId?: string, overrideModelId?: string, modes?: SendModes) => {
     let remainingText = text.trim();
     let triggeredMultiAgentByCommand = false;
     let triggeredSearchByCommand = false;
@@ -1224,18 +1279,18 @@ export function AssistantPage() {
     if ((triggeredMultiAgentByCommand || triggeredSearchByCommand) && !trimmedText && contexts.length === 0 && images.length === 0) {
       if (triggeredMultiAgentByCommand) {
         handleToggleMultiAgentMode(true);
-        toast.success(t('v2.assistant.multiAgent.commandEnabled', 'Multi-agents enabled — enter your task or prefix any message with /agents.'));
+        toast.success(t('v2.assistant.multiAgent.commandEnabled', 'Multi-agent mode on — enter your task or prefix any message with /agents.'));
       }
       if (triggeredSearchByCommand) {
-        setWebSearchMode(true);
+        handleToggleWebSearchMode(true);
         toast.success(t('v2.assistant.webSearch.commandEnabled', 'Web Search enabled — ask a question or prefix any message with /search.'));
       }
       return;
     }
     if ((!trimmedText && contexts.length === 0 && images.length === 0) || isSending) return;
 
-    const useMultiAgentForTurn = multiAgentMode || triggeredMultiAgentByCommand;
-    const useWebSearchForTurn = webSearchMode || triggeredSearchByCommand;
+    const useMultiAgentForTurn = (modes?.multiAgent ?? multiAgentMode) || triggeredMultiAgentByCommand;
+    const useWebSearchForTurn = (modes?.webSearch ?? webSearchMode) || triggeredSearchByCommand;
 
     let finalContent = trimmedText;
     // Embed images as [IMAGE_ATTACHMENTS] block at the start
@@ -1271,6 +1326,7 @@ export function AssistantPage() {
         const newConv = await createAssistantConversation({
           providerId: pId!,
           modelConfigId: mId!,
+          autoMode: modes?.autoMode ?? autoMode,
         });
         setConversations((prev) => [newConv.conversation, ...prev]);
         currentConversationId = newConv.conversation.id;
@@ -1302,6 +1358,7 @@ export function AssistantPage() {
       errorText: null,
       createdAt: Date.now(),
     };
+    followBottomRef.current = true;
     setMessages((prev) => [...prev, optimisticUserMsg]);
 
     turnSeqRef.current = 0;
@@ -1616,7 +1673,8 @@ export function AssistantPage() {
           ...messages[msgIndex],
           content: text
        };
-       setMessages([...priorMessages, optimisticMsg]);
+       followBottomRef.current = true;
+      setMessages([...priorMessages, optimisticMsg]);
     }
 
     turnSeqRef.current = 0;
@@ -2159,7 +2217,7 @@ function parseBatchCompletedNotice(content: string): {
 
         {activeConversationId ? (
           <>
-            <div className="v2-chat__scroll">
+            <div className="v2-chat__scroll" onScroll={handleChatScroll}>
               <div className="v2-chat__thread">
                 {renderThread(visibleMessages)}
                 {multiAgentRuns[0]?.status === 'running' && (
@@ -2210,9 +2268,9 @@ function parseBatchCompletedNotice(content: string): {
                 multiAgentMode={multiAgentMode}
                 onToggleMultiAgentMode={handleToggleMultiAgentMode}
                 webSearchMode={webSearchMode}
-                onToggleWebSearchMode={setWebSearchMode}
+                onToggleWebSearchMode={handleToggleWebSearchMode}
                 autoMode={autoMode}
-                onDisableAutoMode={() => handleRequestAutoMode(false)}
+                onChangeAutoMode={handleRequestAutoMode}
                 onSend={handleSend}
                 onStop={handleStop}
                 placeholder={pendingQuestion && !isSending
@@ -2247,7 +2305,9 @@ function parseBatchCompletedNotice(content: string): {
               multiAgentMode={multiAgentMode}
               onToggleMultiAgentMode={handleToggleMultiAgentMode}
               webSearchMode={webSearchMode}
-              onToggleWebSearchMode={setWebSearchMode}
+              onToggleWebSearchMode={handleToggleWebSearchMode}
+              autoMode={autoMode}
+              onChangeAutoMode={handleRequestAutoMode}
               onSend={handleSend}
               placeholder={t('assistant.typePlaceholder', 'Type a message...')}
             />
@@ -2348,18 +2408,7 @@ function parseBatchCompletedNotice(content: string): {
         onClose={() => setDeleteTarget(null)}
       />
 
-      <ConfirmDialog
-        open={autoModeConfirmOpen}
-        title={t('v2.assistant.autoMode.confirmTitle', 'Turn on auto mode?')}
-        message={t(
-          'v2.assistant.autoMode.confirmMessage',
-          'The assistant and its agents will run every write action in this chat without asking, including starting generation jobs. Deletes still ask first. You can turn it off any time.',
-        )}
-        confirmLabel={t('v2.assistant.autoMode.confirmAction', 'Turn on')}
-        icon="bolt"
-        onConfirm={() => saveAutoMode(true)}
-        onClose={() => setAutoModeConfirmOpen(false)}
-      />
+      {autoModeConfirmDialog}
 
       <ApprovedToolsDialog open={approvedToolsModalOpen} conversationId={activeConversationId} onClose={() => setApprovedToolsModalOpen(false)} />
 
