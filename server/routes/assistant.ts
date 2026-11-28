@@ -223,6 +223,7 @@ export function createAssistantRouter(
         title,
         providerId,
         modelConfigId,
+        autoMode: body?.autoMode === true,
       });
       return c.json({ conversation }, 201);
     } catch (e) {

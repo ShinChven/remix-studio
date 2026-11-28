@@ -196,6 +196,7 @@ export interface CreateConversationInput {
   title?: string;
   providerId?: string | null;
   modelConfigId?: string | null;
+  autoMode?: boolean;
 }
 
 export interface UpdateConversationInput {
@@ -586,6 +587,7 @@ export class AssistantRepository {
         title: input.title ?? 'New chat',
         providerId: input.providerId ?? null,
         modelConfigId: input.modelConfigId ?? null,
+        autoMode: input.autoMode === true,
       },
     });
     return toConversation(record);
