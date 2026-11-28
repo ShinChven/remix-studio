@@ -3,11 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { deleteProject, fetchAssistantProviders, fetchCampaigns, fetchLibraries, fetchProjects } from '../../api';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
-import { filterEnabledAssistantProviders, getCachedAssistantSettings, loadAssistantSettings, normalizeAssistantProviderSelection, rememberAssistantModel } from '../../lib/assistant-provider-settings';
+import { filterEnabledAssistantProviders, getCachedAssistantSettings, loadAssistantSettings, normalizeAssistantProviderSelection, rememberAssistantModel, saveAssistantSettings } from '../../lib/assistant-provider-settings';
 import { Button, Icon, IconButton, Shape, Text } from '../../m3';
 import type { Library, Project, Provider } from '../../types';
 import type { AttachedImage, BoundContext } from '../components/assistant/Composer';
 import { AssistantHero } from '../components/assistant/Hero';
+import { useAutoModeConfirm } from '../components/assistant/useAutoModeConfirm';
 import { CampaignCard, LibraryCard, ProjectCard } from '../components/EntityCards';
 import { ProjectFormDialog } from '../components/ProjectFormDialog';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
@@ -45,6 +46,15 @@ export function Home() {
   const [providers, setProviders] = useState<Provider[]>([]);
   const [selectedProviderId, setSelectedProviderId] = useState(() => getCachedAssistantSettings()?.lastProviderId || '');
   const [selectedModelId, setSelectedModelId] = useState(() => getCachedAssistantSettings()?.lastModelId || '');
+  // Same composer modes as the assistant page; handed over with the first message.
+  const [multiAgentMode, setMultiAgentMode] = useState(() => getCachedAssistantSettings()?.multiAgentEnabled ?? false);
+  const [webSearchMode, setWebSearchMode] = useState(false);
+  const [autoMode, setAutoMode] = useState(false);
+  const { requestAutoMode, confirmDialog: autoModeConfirmDialog } = useAutoModeConfirm(setAutoMode);
+  const handleToggleMultiAgentMode = (enabled: boolean) => {
+    setMultiAgentMode(enabled);
+    void saveAssistantSettings({ multiAgentEnabled: enabled }).catch(() => {});
+  };
 
   useEffect(() => {
     rememberAssistantModel(selectedProviderId, selectedModelId);
@@ -64,6 +74,7 @@ export function Home() {
         const settings = await loadAssistantSettings();
         if (!mounted) return;
         const enabled = filterEnabledAssistantProviders(provRes.providers, settings.enabledProviderIds);
+        setMultiAgentMode(settings.multiAgentEnabled);
         setProjects(projRes.items);
         setLibraries(libRes.items);
         setProviders(enabled);
@@ -120,7 +131,16 @@ export function Home() {
     if (!trimmed && contexts.length === 0 && images.length === 0) return;
     localStorage.removeItem('assistant_last_conversation');
     navigate('/assistant', {
-      state: { initialMessage: trimmed, providerId: selectedProviderId, modelId: selectedModelId, boundContexts: contexts, attachedImages: images },
+      state: {
+        initialMessage: trimmed,
+        providerId: selectedProviderId,
+        modelId: selectedModelId,
+        boundContexts: contexts,
+        attachedImages: images,
+        multiAgentMode,
+        webSearchMode,
+        autoMode,
+      },
     });
   };
 
@@ -152,9 +172,16 @@ export function Home() {
           setSelectedModelId={setSelectedModelId}
           providers={providers}
           isSending={false}
+          multiAgentMode={multiAgentMode}
+          onToggleMultiAgentMode={handleToggleMultiAgentMode}
+          webSearchMode={webSearchMode}
+          onToggleWebSearchMode={setWebSearchMode}
+          autoMode={autoMode}
+          onChangeAutoMode={requestAutoMode}
           onSend={handleStartChat}
           placeholder={t('assistant.typePlaceholder', 'Type a message...')}
         />
+        {autoModeConfirmDialog}
       </section>
 
       {isLoading ? (

@@ -68,6 +68,7 @@ import type { Library, Project, Provider } from '../../types';
 import { getTextModelsForProvider } from '../../types';
 import { AgentSidePanel, type LiveAgentActivity, type LiveStepEntry } from '../components/assistant/AgentSidePanel';
 import { ApprovedToolsDialog } from '../components/assistant/ApprovedToolsDialog';
+import { useAutoModeConfirm } from '../components/assistant/useAutoModeConfirm';
 import { ChatHistoryDialog } from '../components/assistant/ChatHistoryDialog';
 import { McpAppFrame } from '../components/assistant/McpAppFrame';
 import { Composer, type AttachedImage, type BoundContext, type ComposerHandle } from '../components/assistant/Composer';
@@ -96,7 +97,14 @@ type AssistantNavigationState = {
   draftMessage?: string;
   draftBoundContexts?: BoundContext[];
   draftAttachedImages?: AttachedImage[];
+  /** Composer modes picked on another page (Home) for the first message. */
+  multiAgentMode?: boolean;
+  webSearchMode?: boolean;
+  autoMode?: boolean;
 };
+
+/** Per-message mode overrides, for a message sent before state has caught up. */
+type SendModes = { multiAgent?: boolean; webSearch?: boolean; autoMode?: boolean };
 
 const BOUND_CONTEXT_LABELS: Record<BoundContext['type'], string> = {
   project: 'Project',
@@ -472,7 +480,6 @@ export function AssistantPage() {
   // turning it off is immediate. On the new-chat screen the choice is held
   // here and saved with the conversation when the first message creates it.
   const [autoMode, setAutoMode] = useState(false);
-  const [autoModeConfirmOpen, setAutoModeConfirmOpen] = useState(false);
   useEffect(() => {
     if (!activeConversationId) {
       setAutoMode(false);
@@ -504,10 +511,7 @@ export function AssistantPage() {
     }
   }, [activeConversationId, autoMode, t, toast]);
 
-  const handleRequestAutoMode = useCallback((enabled: boolean) => {
-    if (enabled) setAutoModeConfirmOpen(true);
-    else void saveAutoMode(false);
-  }, [saveAutoMode]);
+  const { requestAutoMode: handleRequestAutoMode, confirmDialog: autoModeConfirmDialog } = useAutoModeConfirm(saveAutoMode);
 
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editingMessageContent, setEditingMessageContent] = useState('');
@@ -979,8 +983,12 @@ export function AssistantPage() {
       const { initialMessage, providerId, modelId, boundContexts: initialContexts, attachedImages: initialImages } = state;
       if (providerId) setSelectedProviderId(providerId);
       if (modelId) setSelectedModelId(modelId);
+      const modes: SendModes = { multiAgent: state.multiAgentMode, webSearch: state.webSearchMode, autoMode: state.autoMode };
+      if (modes.multiAgent !== undefined) setMultiAgentMode(modes.multiAgent);
+      if (modes.webSearch !== undefined) setWebSearchMode(modes.webSearch);
+      if (modes.autoMode !== undefined) setAutoMode(modes.autoMode);
       // Removed initial contexts/images setters as they are now managed by Composer
-      handleSend(initialMessage || '', initialContexts || [], initialImages || [], providerId, modelId);
+      handleSend(initialMessage || '', initialContexts || [], initialImages || [], providerId, modelId, modes);
       navigate(location.pathname, { replace: true, state: {} });
     }
   }, [location, navigate]);
@@ -1217,7 +1225,7 @@ export function AssistantPage() {
   };
 
   // ─── Send message ───
-  const handleSend = async (text: string, contexts: BoundContext[], images: AttachedImage[], overrideProviderId?: string, overrideModelId?: string) => {
+  const handleSend = async (text: string, contexts: BoundContext[], images: AttachedImage[], overrideProviderId?: string, overrideModelId?: string, modes?: SendModes) => {
     let remainingText = text.trim();
     let triggeredMultiAgentByCommand = false;
     let triggeredSearchByCommand = false;
@@ -1243,8 +1251,8 @@ export function AssistantPage() {
     }
     if ((!trimmedText && contexts.length === 0 && images.length === 0) || isSending) return;
 
-    const useMultiAgentForTurn = multiAgentMode || triggeredMultiAgentByCommand;
-    const useWebSearchForTurn = webSearchMode || triggeredSearchByCommand;
+    const useMultiAgentForTurn = (modes?.multiAgent ?? multiAgentMode) || triggeredMultiAgentByCommand;
+    const useWebSearchForTurn = (modes?.webSearch ?? webSearchMode) || triggeredSearchByCommand;
 
     let finalContent = trimmedText;
     // Embed images as [IMAGE_ATTACHMENTS] block at the start
@@ -1280,7 +1288,7 @@ export function AssistantPage() {
         const newConv = await createAssistantConversation({
           providerId: pId!,
           modelConfigId: mId!,
-          autoMode,
+          autoMode: modes?.autoMode ?? autoMode,
         });
         setConversations((prev) => [newConv.conversation, ...prev]);
         currentConversationId = newConv.conversation.id;
@@ -2360,18 +2368,7 @@ function parseBatchCompletedNotice(content: string): {
         onClose={() => setDeleteTarget(null)}
       />
 
-      <ConfirmDialog
-        open={autoModeConfirmOpen}
-        title={t('v2.assistant.autoMode.confirmTitle', 'Turn on auto mode?')}
-        message={t(
-          'v2.assistant.autoMode.confirmMessage',
-          'The assistant and its agents will run every write action in this chat without asking, including starting generation jobs. Deletes still ask first. You can turn it off any time.',
-        )}
-        confirmLabel={t('v2.assistant.autoMode.confirmAction', 'Turn on')}
-        icon="bolt"
-        onConfirm={() => saveAutoMode(true)}
-        onClose={() => setAutoModeConfirmOpen(false)}
-      />
+      {autoModeConfirmDialog}
 
       <ApprovedToolsDialog open={approvedToolsModalOpen} conversationId={activeConversationId} onClose={() => setApprovedToolsModalOpen(false)} />
 
