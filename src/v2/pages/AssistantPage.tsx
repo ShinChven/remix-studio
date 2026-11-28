@@ -415,8 +415,12 @@ export function AssistantPage() {
   const [inspectedBlackboardRunId, setInspectedBlackboardRunId] = useState<string | null>(null);
   const [historyDialogOpen, setHistoryDialogOpen] = useState(false);
 
-  const [multiAgentMode, setMultiAgentMode] = useState<boolean>(() => getCachedAssistantSettings()?.multiAgentEnabled ?? false);
-  const [webSearchMode, setWebSearchMode] = useState<boolean>(false);
+  // Modes handed over from another page (Home) with the first message. Read
+  // once at mount: they seed the state below and win over async defaults.
+  const handoffModesRef = useRef(location.state as AssistantNavigationState | null);
+  const handoffModes = handoffModesRef.current;
+  const [multiAgentMode, setMultiAgentMode] = useState<boolean>(() => handoffModes?.multiAgentMode ?? getCachedAssistantSettings()?.multiAgentEnabled ?? false);
+  const [webSearchMode, setWebSearchMode] = useState<boolean>(() => handoffModes?.webSearchMode ?? false);
   const [workerProviderId, setWorkerProviderId] = useState<string | null>(() => getCachedAssistantSettings()?.multiAgentWorkerProviderId ?? null);
   const [workerModelId, setWorkerModelId] = useState<string | null>(() => getCachedAssistantSettings()?.multiAgentWorkerModelId ?? null);
   const [multiAgentPresets, setMultiAgentPresets] = useState<AssistantMultiAgentPreset[]>(() => getCachedAssistantSettings()?.multiAgentPresets ?? []);
@@ -479,10 +483,16 @@ export function AssistantPage() {
   // Auto mode: per conversation, off by default. Turning it on asks first;
   // turning it off is immediate. On the new-chat screen the choice is held
   // here and saved with the conversation when the first message creates it.
-  const [autoMode, setAutoMode] = useState(false);
+  const [autoMode, setAutoMode] = useState(() => handoffModes?.autoMode ?? false);
+  // Previous conversation id, so "new chat → Ask" only happens on a real
+  // switch away from a chat, not on mount (StrictMode runs effects twice,
+  // which would otherwise wipe a mode handed over from Home).
+  const autoModeConversationRef = useRef<string | null | undefined>(undefined);
   useEffect(() => {
+    const previous = autoModeConversationRef.current;
+    autoModeConversationRef.current = activeConversationId;
     if (!activeConversationId) {
-      setAutoMode(false);
+      if (previous) setAutoMode(false);
       return;
     }
     // A chat just created from the new-chat screen already carries the choice.
@@ -773,7 +783,7 @@ export function AssistantPage() {
         // An open conversation sets its own model; otherwise start from the account's last pick.
         setSelectedProviderId((current) => current || settings.lastProviderId || '');
         setSelectedModelId((current) => current || settings.lastModelId || '');
-        setMultiAgentMode(settings.multiAgentEnabled);
+        if (handoffModesRef.current?.multiAgentMode === undefined) setMultiAgentMode(settings.multiAgentEnabled);
         setWorkerProviderId(settings.multiAgentWorkerProviderId);
         setWorkerModelId(settings.multiAgentWorkerModelId);
         setMultiAgentPresets(settings.multiAgentPresets);
