@@ -897,6 +897,34 @@ export function createAssistantRouter(
     }
   });
 
+  router.get('/api/assistant/conversations/:id/auto-mode', authMiddleware, async (c) => {
+    try {
+      const user = c.get('user') as JwtPayload;
+      const enabled = await runner.getAutoMode(user.userId, c.req.param('id'));
+      return c.json({ enabled });
+    } catch (e: any) {
+      if (e?.message === 'Conversation not found') return c.json({ error: 'Conversation not found' }, 404);
+      console.error('[GET /api/assistant/conversations/:id/auto-mode]', e);
+      return c.json({ error: 'Failed to load auto mode' }, 500);
+    }
+  });
+
+  router.put('/api/assistant/conversations/:id/auto-mode', authMiddleware, async (c) => {
+    try {
+      const user = c.get('user') as JwtPayload;
+      const body = await c.req.json().catch(() => null);
+      if (typeof body?.enabled !== 'boolean') {
+        return c.json({ error: 'enabled must be a boolean' }, 400);
+      }
+      const enabled = await runner.setAutoMode(user.userId, c.req.param('id'), body.enabled);
+      return c.json({ enabled });
+    } catch (e: any) {
+      if (e?.message === 'Conversation not found') return c.json({ error: 'Conversation not found' }, 404);
+      console.error('[PUT /api/assistant/conversations/:id/auto-mode]', e);
+      return c.json({ error: 'Failed to update auto mode' }, 500);
+    }
+  });
+
   // ─── Resources referenced by a conversation ───
   router.get('/api/assistant/conversations/:id/resources', authMiddleware, async (c) => {
     try {

@@ -41,6 +41,7 @@ export interface AssistantConversationRecord {
   providerId: string | null;
   modelConfigId: string | null;
   approvedTools: string[];
+  autoMode: boolean;
   createdAt: number;
   updatedAt: number;
   archivedAt: number | null;
@@ -265,6 +266,7 @@ function toConversation(record: any): AssistantConversationRecord {
     providerId: record.providerId ?? null,
     modelConfigId: record.modelConfigId ?? null,
     approvedTools: Array.isArray(record.approvedTools) ? record.approvedTools : [],
+    autoMode: record.autoMode === true,
     createdAt: toDateMs(record.createdAt),
     updatedAt: toDateMs(record.updatedAt),
     archivedAt: record.archivedAt ? toDateMs(record.archivedAt) : null,
@@ -652,6 +654,28 @@ export class AssistantRepository {
       throw new Error('Conversation not found');
     }
     return tools;
+  }
+
+  /** Whether auto mode is on for this conversation. */
+  async getAutoMode(userId: string, conversationId: string): Promise<boolean> {
+    const record = await this.prisma.assistantConversation.findFirst({
+      where: { id: conversationId, userId },
+      select: { autoMode: true },
+    });
+    if (!record) throw new Error('Conversation not found');
+    return record.autoMode === true;
+  }
+
+  /** Turn auto mode on or off for this conversation. */
+  async setAutoMode(userId: string, conversationId: string, enabled: boolean): Promise<boolean> {
+    const result = await this.prisma.assistantConversation.updateMany({
+      where: { id: conversationId, userId },
+      data: { autoMode: enabled },
+    });
+    if (result.count === 0) {
+      throw new Error('Conversation not found');
+    }
+    return enabled;
   }
 
   /** Append a tool name to the approved list if not already present. */

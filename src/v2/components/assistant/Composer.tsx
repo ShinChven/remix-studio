@@ -91,6 +91,9 @@ export interface ComposerProps {
   onToggleMultiAgentMode?: (enabled: boolean) => void;
   webSearchMode?: boolean;
   onToggleWebSearchMode?: (enabled: boolean) => void;
+  /** Auto mode is on for this chat; shows a chip that turns it off. */
+  autoMode?: boolean;
+  onDisableAutoMode?: () => void;
   onSend: (text: string, boundContexts: BoundContext[], attachedImages: AttachedImage[]) => void;
   onStop?: () => void;
   placeholder?: string;
@@ -185,6 +188,8 @@ export function Composer({
   onToggleMultiAgentMode,
   webSearchMode = false,
   onToggleWebSearchMode,
+  autoMode = false,
+  onDisableAutoMode,
   onSend,
   onStop,
   placeholder,
@@ -820,6 +825,19 @@ export function Composer({
         />
 
         <div className="ms-auto flex items-center gap-1">
+          {autoMode && onDisableAutoMode && (
+            <button
+              type="button"
+              className="v2-auto-chip m3-focus-ring"
+              onClick={onDisableAutoMode}
+              title={t('v2.assistant.autoMode.chipHint', 'Auto mode is on: write actions run without asking. Click to turn off.')}
+              aria-label={t('v2.assistant.autoMode.turnOff', 'Turn off auto mode')}
+            >
+              <Icon name="bolt" size={16} />
+              <span>{t('v2.assistant.autoMode.chip', 'Auto')}</span>
+              <Icon name="close" size={14} />
+            </button>
+          )}
           {onToggleWebSearchMode && (
             <IconButton
               icon="public"

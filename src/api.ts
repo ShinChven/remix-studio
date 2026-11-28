@@ -2606,6 +2606,27 @@ export async function updateAssistantConversationApprovedTools(
   return handleResponse<{ tools: string[] }>(res, 'Failed to update approved tools');
 }
 
+export async function fetchAssistantConversationAutoMode(
+  conversationId: string,
+): Promise<{ enabled: boolean }> {
+  const res = await apiFetch(`/api/assistant/conversations/${conversationId}/auto-mode`, {
+    headers: getHeaders(false),
+  });
+  return handleResponse<{ enabled: boolean }>(res, 'Failed to load auto mode');
+}
+
+export async function updateAssistantConversationAutoMode(
+  conversationId: string,
+  enabled: boolean,
+): Promise<{ enabled: boolean }> {
+  const res = await apiFetch(`/api/assistant/conversations/${conversationId}/auto-mode`, {
+    method: 'PUT',
+    headers: getHeaders(),
+    body: JSON.stringify({ enabled }),
+  });
+  return handleResponse<{ enabled: boolean }>(res, 'Failed to update auto mode');
+}
+
 export async function transcribeAssistantAudio(input: {
   providerId: string;
   audioBase64: string;

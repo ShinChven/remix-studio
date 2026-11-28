@@ -1183,6 +1183,18 @@ const messages: V2Messages = {
       search: '单次联网搜索',
       multiAgent: '单次多智能体协作',
     },
+    autoMode: {
+      label: '自动模式',
+      offDesc: '无需确认即可执行写入操作。',
+      onDesc: '写入操作将直接执行，删除仍需确认。',
+      chip: '自动',
+      chipHint: '自动模式已开启：写入操作将直接执行。点击关闭。',
+      turnOff: '关闭自动模式',
+      confirmTitle: '开启自动模式？',
+      confirmMessage: '助手及其智能体将在此对话中直接执行所有写入操作（包括启动生成任务），无需确认。删除仍会先确认。你可以随时关闭。',
+      confirmAction: '开启',
+      saveFailed: '无法更新自动模式',
+    },
     webSearch: {
       toggleHint: '开启联网搜索（Grounding）',
       commandHint: '使用实时联网搜索回答本次提问',

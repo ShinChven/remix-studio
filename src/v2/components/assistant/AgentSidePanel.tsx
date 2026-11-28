@@ -29,6 +29,7 @@ import {
   MenuDivider,
   MenuGroup,
   MenuItem,
+  Switch,
   Text,
 } from '../../../m3';
 import { getTextModelsForProvider, type Provider } from '../../../types';
@@ -92,6 +93,10 @@ export interface AgentSidePanelProps {
   onBlackboardDeleted: (entryId: string) => void;
   onInsertComposerText: (text: string, enableMultiAgent?: boolean) => void;
   onOpenApprovedToolsDialog: () => void;
+  /** Auto mode for this chat: write actions run without asking. */
+  autoMode: boolean;
+  /** Asks to turn auto mode on (confirmed by the page) or off. */
+  onRequestAutoMode: (enabled: boolean) => void;
   onNavigate?: () => void;
   settingsPath: string;
 }
@@ -248,6 +253,8 @@ export function AgentSidePanel({
   onBlackboardDeleted,
   onInsertComposerText,
   onOpenApprovedToolsDialog,
+  autoMode,
+  onRequestAutoMode,
   onNavigate,
   settingsPath,
 }: AgentSidePanelProps) {
@@ -837,7 +844,23 @@ export function AgentSidePanel({
             open={openSections.approvals}
             onToggle={() => toggleSection('approvals')}
           >
-            {approvedTools.length === 0 ? (
+            <label className="v2-ap__row v2-ap__auto-row">
+              <span className="v2-ap__lead" data-active={autoMode ? '' : undefined}><Icon name="bolt" size={16} /></span>
+              <span className="v2-ap__auto-text">
+                <span className="v2-ap__row-label">{t('v2.assistant.autoMode.label', 'Auto mode')}</span>
+                <span className="v2-ap__row-sub">
+                  {autoMode
+                    ? t('v2.assistant.autoMode.onDesc', 'Write actions run without asking. Deletes still ask.')
+                    : t('v2.assistant.autoMode.offDesc', 'Run write actions without asking.')}
+                </span>
+              </span>
+              <Switch
+                checked={autoMode}
+                aria-label={t('v2.assistant.autoMode.label', 'Auto mode')}
+                onChange={(e) => onRequestAutoMode(e.target.checked)}
+              />
+            </label>
+            {autoMode ? null : approvedTools.length === 0 ? (
               <Text variant="body-small" className="v2-ap__muted-line text-on-surface-variant">
                 {t('v2.assistant.agentPanel.noAutoApproved', 'All write actions ask for confirmation first.')}
               </Text>

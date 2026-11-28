@@ -1183,6 +1183,18 @@ const messages: V2Messages = {
       search: '웹 검색 사용',
       multiAgent: '멀티 에이전트로 실행',
     },
+    autoMode: {
+      label: '자동 모드',
+      offDesc: '쓰기 작업을 묻지 않고 실행합니다.',
+      onDesc: '쓰기 작업이 묻지 않고 실행됩니다. 삭제는 계속 확인합니다.',
+      chip: '자동',
+      chipHint: '자동 모드 켜짐: 쓰기 작업이 묻지 않고 실행됩니다. 클릭하면 꺼집니다.',
+      turnOff: '자동 모드 끄기',
+      confirmTitle: '자동 모드를 켤까요?',
+      confirmMessage: '어시스턴트와 에이전트가 이 채팅의 모든 쓰기 작업(생성 작업 시작 포함)을 묻지 않고 실행합니다. 삭제는 계속 먼저 확인합니다. 언제든지 끌 수 있습니다.',
+      confirmAction: '켜기',
+      saveFailed: '자동 모드를 업데이트하지 못했습니다',
+    },
     webSearch: {
       toggleHint: '웹 검색 그라운딩 활성화',
       commandHint: '이 응답에 실시간 웹 검색 적용',
