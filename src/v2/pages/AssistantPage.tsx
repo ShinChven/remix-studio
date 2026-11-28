@@ -19,7 +19,7 @@ import {
   fetchAssistantConversationResources,
   fetchAssistantConversations,
   fetchAssistantProviders,
-  fetchAssistantSwarmState,
+  fetchAssistantMultiAgentState,
   fetchAssistantTools,
   fetchLibrary,
   fetchProject,
@@ -39,9 +39,9 @@ import {
   type AssistantStatusEvent,
   type AssistantStepItem,
   type AssistantStepStatus,
-  type AssistantSwarmBlackboardEntry,
-  type AssistantSwarmPreset,
-  type AssistantSwarmRun,
+  type AssistantMultiAgentBlackboardEntry,
+  type AssistantMultiAgentPreset,
+  type AssistantMultiAgentRun,
   type AssistantToolCallData,
   type AssistantTurnResult,
 } from '../../api';
@@ -71,7 +71,7 @@ import { McpAppFrame } from '../components/assistant/McpAppFrame';
 import { Composer, type AttachedImage, type BoundContext, type ComposerHandle } from '../components/assistant/Composer';
 import { AssistantHero } from '../components/assistant/Hero';
 import type { ConversationUsage } from '../components/assistant/ContextUsage';
-import { SwarmRunCard } from '../components/assistant/SwarmRunCard';
+import { MultiAgentRunCard } from '../components/assistant/MultiAgentRunCard';
 import { StepTracker } from '../components/assistant/StepTracker';
 import { QuestionPanel, QuestionSummary, type QuestionReply } from '../components/assistant/QuestionPanel';
 import { Lightbox } from '../components/Lightbox';
@@ -395,8 +395,8 @@ export function AssistantPage() {
   const [jobBatches, setJobBatches] = useState<AssistantJobBatch[]>([]);
   const [pendingConfirmation, setPendingConfirmation] = useState<AssistantPendingConfirmation | null>(null);
   const [pendingConfirmations, setPendingConfirmations] = useState<AssistantPendingConfirmation[]>([]);
-  const [swarmRuns, setSwarmRuns] = useState<AssistantSwarmRun[]>([]);
-  const [blackboardEntries, setBlackboardEntries] = useState<AssistantSwarmBlackboardEntry[]>([]);
+  const [multiAgentRuns, setMultiAgentRuns] = useState<AssistantMultiAgentRun[]>([]);
+  const [blackboardEntries, setBlackboardEntries] = useState<AssistantMultiAgentBlackboardEntry[]>([]);
   const [liveSteps, setLiveSteps] = useState<LiveStepEntry[]>([]);
   const [liveTrackerSteps, setLiveTrackerSteps] = useState<AssistantStepItem[] | null>(null);
   const [liveAgentActivity, setLiveAgentActivity] = useState<Record<string, LiveAgentActivity>>({});
@@ -405,11 +405,11 @@ export function AssistantPage() {
   const [inspectedBlackboardRunId, setInspectedBlackboardRunId] = useState<string | null>(null);
   const [historyDialogOpen, setHistoryDialogOpen] = useState(false);
 
-  const [swarmMode, setSwarmMode] = useState<boolean>(() => getCachedAssistantSettings()?.swarmEnabled ?? false);
+  const [multiAgentMode, setMultiAgentMode] = useState<boolean>(() => getCachedAssistantSettings()?.multiAgentEnabled ?? false);
   const [webSearchMode, setWebSearchMode] = useState<boolean>(false);
-  const [workerProviderId, setWorkerProviderId] = useState<string | null>(() => getCachedAssistantSettings()?.swarmWorkerProviderId ?? null);
-  const [workerModelId, setWorkerModelId] = useState<string | null>(() => getCachedAssistantSettings()?.swarmWorkerModelId ?? null);
-  const [swarmPresets, setSwarmPresets] = useState<AssistantSwarmPreset[]>(() => getCachedAssistantSettings()?.swarmPresets ?? []);
+  const [workerProviderId, setWorkerProviderId] = useState<string | null>(() => getCachedAssistantSettings()?.multiAgentWorkerProviderId ?? null);
+  const [workerModelId, setWorkerModelId] = useState<string | null>(() => getCachedAssistantSettings()?.multiAgentWorkerModelId ?? null);
+  const [multiAgentPresets, setMultiAgentPresets] = useState<AssistantMultiAgentPreset[]>(() => getCachedAssistantSettings()?.multiAgentPresets ?? []);
 
   const [providers, setProviders] = useState<Provider[]>([]);
   const [selectedProviderId, setSelectedProviderId] = useState<string>(() => getCachedAssistantSettings()?.lastProviderId || '');
@@ -490,18 +490,18 @@ export function AssistantPage() {
   isSendingRef.current = isSending;
 
   const transcriptRefreshRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const swarmRefreshRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const multiAgentRefreshRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const scheduleSwarmRefresh = useCallback(() => {
+  const scheduleMultiAgentRefresh = useCallback(() => {
     const conversationId = streamingConversationRef.current ?? activeConversationIdRef.current;
-    if (!conversationId || swarmRefreshRef.current) return;
-    swarmRefreshRef.current = setTimeout(async () => {
-      swarmRefreshRef.current = null;
+    if (!conversationId || multiAgentRefreshRef.current) return;
+    multiAgentRefreshRef.current = setTimeout(async () => {
+      multiAgentRefreshRef.current = null;
       if (activeConversationIdRef.current !== conversationId) return;
       try {
-        const data = await fetchAssistantSwarmState(conversationId);
+        const data = await fetchAssistantMultiAgentState(conversationId);
         if (activeConversationIdRef.current !== conversationId) return;
-        setSwarmRuns(data.swarmRuns);
+        setMultiAgentRuns(data.multiAgentRuns);
         setBlackboardEntries(data.blackboardEntries);
         setPendingConfirmations(data.pendingConfirmations);
       } catch {
@@ -529,7 +529,7 @@ export function AssistantPage() {
         setMessages(data.messages);
         setResources(data.resources);
         setJobBatches(data.jobBatches);
-        setSwarmRuns(data.swarmRuns);
+        setMultiAgentRuns(data.multiAgentRuns);
         setBlackboardEntries(data.blackboardEntries);
         setPendingConfirmations(data.pendingConfirmations);
       } catch {
@@ -540,7 +540,7 @@ export function AssistantPage() {
 
   useEffect(() => () => {
     if (transcriptRefreshRef.current) clearTimeout(transcriptRefreshRef.current);
-    if (swarmRefreshRef.current) clearTimeout(swarmRefreshRef.current);
+    if (multiAgentRefreshRef.current) clearTimeout(multiAgentRefreshRef.current);
   }, []);
 
   /** Progress line updates, shared by every path that reads a turn stream. */
@@ -550,13 +550,13 @@ export function AssistantPage() {
     const agentId = typeof event.agentId === 'string' ? event.agentId : null;
 
     if (
-      event.type === 'swarm_started' ||
+      event.type === 'multi_agent_started' ||
       event.type === 'agent_spawned' ||
       event.type === 'agent_status_changed' ||
       event.type === 'agent_completed' ||
-      event.type === 'swarm_completed'
+      event.type === 'multi_agent_completed'
     ) {
-      scheduleSwarmRefresh();
+      scheduleMultiAgentRefresh();
       if (agentId && event.type === 'agent_status_changed' && typeof event.status === 'string') {
         setLiveAgentActivity((prev) => ({
           ...prev,
@@ -587,7 +587,7 @@ export function AssistantPage() {
           [agentId]: { ...(prev[agentId] ?? {}), tool: label },
         }));
       } else if (event.type === 'tool_call_finished' || event.type === 'confirmation_required') {
-        scheduleSwarmRefresh();
+        scheduleMultiAgentRefresh();
       }
       return;
     }
@@ -626,7 +626,7 @@ export function AssistantPage() {
     if (event.type === 'confirmation_required') {
       setCurrentToolTitle(formatToolTitle((event as any).call?.name));
     }
-  }, [scheduleSwarmRefresh, scheduleTranscriptRefresh]);
+  }, [scheduleMultiAgentRefresh, scheduleTranscriptRefresh]);
 
   /**
    * Read one turn to its verdict, reconnecting to the server-side loop whenever
@@ -686,7 +686,7 @@ export function AssistantPage() {
     setMessages(data.messages);
     setResources(data.resources);
     setJobBatches(data.jobBatches);
-    setSwarmRuns(data.swarmRuns);
+    setMultiAgentRuns(data.multiAgentRuns);
     setBlackboardEntries(data.blackboardEntries);
     setPendingConfirmations(data.pendingConfirmations);
     setLiveAgentActivity({});
@@ -718,31 +718,31 @@ export function AssistantPage() {
     await settleAfterTurn(conversationId, null).catch(() => {});
   }, [settleAfterTurn, t]);
 
-  // ─── Load providers & swarm settings ───
+  // ─── Load providers & multi-agent settings ───
   useEffect(() => {
     Promise.all([fetchAssistantProviders(), loadAssistantSettings()])
       .then(([data, settings]) => {
         // An open conversation sets its own model; otherwise start from the account's last pick.
         setSelectedProviderId((current) => current || settings.lastProviderId || '');
         setSelectedModelId((current) => current || settings.lastModelId || '');
-        setSwarmMode(settings.swarmEnabled);
-        setWorkerProviderId(settings.swarmWorkerProviderId);
-        setWorkerModelId(settings.swarmWorkerModelId);
-        setSwarmPresets(settings.swarmPresets);
+        setMultiAgentMode(settings.multiAgentEnabled);
+        setWorkerProviderId(settings.multiAgentWorkerProviderId);
+        setWorkerModelId(settings.multiAgentWorkerModelId);
+        setMultiAgentPresets(settings.multiAgentPresets);
         setProviders(filterEnabledAssistantProviders(data.providers, settings.enabledProviderIds));
       })
       .catch(() => {});
   }, []);
 
-  const handleToggleSwarmMode = useCallback((enabled: boolean) => {
-    setSwarmMode(enabled);
-    void saveAssistantSettings({ swarmEnabled: enabled }).catch(() => {});
+  const handleToggleMultiAgentMode = useCallback((enabled: boolean) => {
+    setMultiAgentMode(enabled);
+    void saveAssistantSettings({ multiAgentEnabled: enabled }).catch(() => {});
   }, []);
 
   const handleChangeWorkerModel = useCallback((providerId: string | null, modelId: string | null) => {
     setWorkerProviderId(providerId);
     setWorkerModelId(modelId);
-    void saveAssistantSettings({ swarmWorkerProviderId: providerId, swarmWorkerModelId: modelId }).catch(() => {});
+    void saveAssistantSettings({ multiAgentWorkerProviderId: providerId, multiAgentWorkerModelId: modelId }).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -875,7 +875,7 @@ export function AssistantPage() {
       setMessages(data.messages);
       setResources(data.resources);
       setJobBatches(data.jobBatches);
-      setSwarmRuns(data.swarmRuns);
+      setMultiAgentRuns(data.multiAgentRuns);
       setBlackboardEntries(data.blackboardEntries);
       setPendingConfirmations(data.pendingConfirmations);
       setInspectedAgentId(null);
@@ -1057,7 +1057,7 @@ export function AssistantPage() {
       setMessages(data.messages);
       setResources(data.resources);
       setJobBatches(data.jobBatches);
-      setSwarmRuns(data.swarmRuns);
+      setMultiAgentRuns(data.multiAgentRuns);
       setBlackboardEntries(data.blackboardEntries);
       setPendingConfirmation(data.pendingConfirmation);
       setPendingConfirmations(data.pendingConfirmations);
@@ -1126,7 +1126,7 @@ export function AssistantPage() {
       setMessages([]);
       setResources([]);
       setJobBatches([]);
-      setSwarmRuns([]);
+      setMultiAgentRuns([]);
       setBlackboardEntries([]);
       setPendingConfirmation(null);
       setPendingConfirmations([]);
@@ -1175,21 +1175,21 @@ export function AssistantPage() {
   // ─── Send message ───
   const handleSend = async (text: string, contexts: BoundContext[], images: AttachedImage[], overrideProviderId?: string, overrideModelId?: string) => {
     let remainingText = text.trim();
-    let triggeredSwarmByCommand = false;
+    let triggeredMultiAgentByCommand = false;
     let triggeredSearchByCommand = false;
     while (true) {
-      const match = remainingText.match(/^\/(agents|swarm|search)(?:\s+([\s\S]*))?$/i);
+      const match = remainingText.match(/^\/(agents|search)(?:\s+([\s\S]*))?$/i);
       if (!match) break;
       const cmd = match[1].toLowerCase();
-      if (cmd === 'agents' || cmd === 'swarm') triggeredSwarmByCommand = true;
+      if (cmd === 'agents') triggeredMultiAgentByCommand = true;
       else if (cmd === 'search') triggeredSearchByCommand = true;
       remainingText = (match[2] ?? '').trim();
     }
     const trimmedText = remainingText;
-    if ((triggeredSwarmByCommand || triggeredSearchByCommand) && !trimmedText && contexts.length === 0 && images.length === 0) {
-      if (triggeredSwarmByCommand) {
-        handleToggleSwarmMode(true);
-        toast.success(t('v2.assistant.swarm.commandEnabled', 'Multi-agents enabled — enter your task or prefix any message with /agents.'));
+    if ((triggeredMultiAgentByCommand || triggeredSearchByCommand) && !trimmedText && contexts.length === 0 && images.length === 0) {
+      if (triggeredMultiAgentByCommand) {
+        handleToggleMultiAgentMode(true);
+        toast.success(t('v2.assistant.multiAgent.commandEnabled', 'Multi-agents enabled — enter your task or prefix any message with /agents.'));
       }
       if (triggeredSearchByCommand) {
         setWebSearchMode(true);
@@ -1199,7 +1199,7 @@ export function AssistantPage() {
     }
     if ((!trimmedText && contexts.length === 0 && images.length === 0) || isSending) return;
 
-    const useSwarmForTurn = swarmMode || triggeredSwarmByCommand;
+    const useMultiAgentForTurn = multiAgentMode || triggeredMultiAgentByCommand;
     const useWebSearchForTurn = webSearchMode || triggeredSearchByCommand;
 
     let finalContent = trimmedText;
@@ -1279,7 +1279,7 @@ export function AssistantPage() {
           finalContent,
           handleTurnStatusEvent,
           signal,
-          { swarmMode: useSwarmForTurn, webSearch: useWebSearchForTurn, workerProviderId, workerModelId },
+          { multiAgentMode: useMultiAgentForTurn, webSearch: useWebSearchForTurn, workerProviderId, workerModelId },
         ));
       if (outcome.status === 'abandoned') return;
       // Reload full message list for consistency
@@ -1362,7 +1362,7 @@ export function AssistantPage() {
           decision,
           handleTurnStatusEvent,
           signal,
-          { swarmMode, webSearch: webSearchMode, workerProviderId, workerModelId },
+          { multiAgentMode, webSearch: webSearchMode, workerProviderId, workerModelId },
         ));
       if (outcome.status === 'abandoned') return;
       await settleAfterTurn(activeConversationId, outcome.result);
@@ -1412,7 +1412,7 @@ export function AssistantPage() {
           reply,
           handleTurnStatusEvent,
           signal,
-          { swarmMode, workerProviderId, workerModelId },
+          { multiAgentMode, workerProviderId, workerModelId },
         ));
       if (outcome.status === 'abandoned') return;
       await settleAfterTurn(conversationId, outcome.result);
@@ -1440,7 +1440,7 @@ export function AssistantPage() {
     decision: 'confirm' | 'confirm_tool' | 'cancel',
   ) => {
     if (!activeConversationId) return;
-    if (!confirmation.swarmAgentId) {
+    if (!confirmation.agentId) {
       setPendingConfirmation(confirmation);
       await handleConfirmation(decision);
       return;
@@ -1452,7 +1452,7 @@ export function AssistantPage() {
         setMessages(data.messages);
         setResources(data.resources);
         setJobBatches(data.jobBatches);
-        setSwarmRuns(data.swarmRuns);
+        setMultiAgentRuns(data.multiAgentRuns);
         setBlackboardEntries(data.blackboardEntries);
         setPendingConfirmation(data.pendingConfirmation);
         setPendingConfirmations(data.pendingConfirmations);
@@ -1475,7 +1475,7 @@ export function AssistantPage() {
         setMessages(data.messages);
         setResources(data.resources);
         setJobBatches(data.jobBatches);
-        setSwarmRuns(data.swarmRuns);
+        setMultiAgentRuns(data.multiAgentRuns);
         setBlackboardEntries(data.blackboardEntries);
         setPendingConfirmation(data.pendingConfirmation);
         setPendingConfirmations(data.pendingConfirmations);
@@ -1594,7 +1594,7 @@ export function AssistantPage() {
           text,
           handleTurnStatusEvent,
           signal,
-          { swarmMode, webSearch: webSearchMode, workerProviderId, workerModelId },
+          { multiAgentMode, webSearch: webSearchMode, workerProviderId, workerModelId },
         ));
       if (outcome.status === 'abandoned') return;
       await settleAfterTurn(activeConversationId, outcome.result);
@@ -1659,20 +1659,20 @@ export function AssistantPage() {
 
   const activeTrackerSteps = liveTrackerSteps ?? activeTurnPersistedSteps;
 
-  const swarmRunById = useMemo(() => {
-    const map = new Map<string, AssistantSwarmRun>();
-    for (const run of swarmRuns) map.set(run.id, run);
+  const multiAgentRunById = useMemo(() => {
+    const map = new Map<string, AssistantMultiAgentRun>();
+    for (const run of multiAgentRuns) map.set(run.id, run);
     return map;
-  }, [swarmRuns]);
+  }, [multiAgentRuns]);
 
-  const extractSwarmRunId = (message: AssistantMessage): string | null => {
+  const extractMultiAgentRunId = (message: AssistantMessage): string | null => {
     if (message.toolResultJson && typeof message.toolResultJson === 'object') {
-      const id = (message.toolResultJson as Record<string, unknown>).swarmRunId;
+      const id = (message.toolResultJson as Record<string, unknown>).multiAgentRunId;
       if (typeof id === 'string') return id;
     }
     try {
       const parsed = JSON.parse(unwrapToolResult(message.content));
-      if (parsed && typeof parsed.swarmRunId === 'string') return parsed.swarmRunId;
+      if (parsed && typeof parsed.multiAgentRunId === 'string') return parsed.multiAgentRunId;
     } catch {
       // ignore
     }
@@ -1692,13 +1692,13 @@ export function AssistantPage() {
     const views = activeConversationId
       ? calls.filter(({ call, message }) => appViews[call.name] && message.status !== 'error')
       : [];
-    const inlineRuns: AssistantSwarmRun[] = [];
+    const inlineRuns: AssistantMultiAgentRun[] = [];
     const seenRunIds = new Set<string>();
     for (const { call, message } of calls) {
       if (call.name !== 'spawn_workers' || message.status === 'error') continue;
-      const runId = extractSwarmRunId(message);
+      const runId = extractMultiAgentRunId(message);
       if (runId && !seenRunIds.has(runId)) {
-        const run = swarmRunById.get(runId);
+        const run = multiAgentRunById.get(runId);
         if (run) {
           seenRunIds.add(runId);
           inlineRuns.push(run);
@@ -1743,7 +1743,7 @@ export function AssistantPage() {
           </div>
         </details>
         {inlineRuns.map((run) => (
-          <SwarmRunCard
+          <MultiAgentRunCard
             key={run.id}
             run={run}
             coordinatorModelLabel={availableModels.find((m) => m.id === selectedModelId)?.name}
@@ -2068,8 +2068,8 @@ function parseBatchCompletedNotice(content: string): {
     return true;
   });
 
-  const activeWorkersCount = swarmRuns[0]
-    ? swarmRuns[0].agents.filter((a) => a.status === 'running' || a.status === 'queued').length
+  const activeWorkersCount = multiAgentRuns[0]
+    ? multiAgentRuns[0].agents.filter((a) => a.status === 'running' || a.status === 'queued').length
     : 0;
   const agentPanelBadgeCount = activeWorkersCount + pendingConfirmations.length;
 
@@ -2127,9 +2127,9 @@ function parseBatchCompletedNotice(content: string): {
             <div className="v2-chat__scroll">
               <div className="v2-chat__thread">
                 {renderThread(visibleMessages)}
-                {swarmRuns[0]?.status === 'running' && (
-                  <SwarmRunCard
-                    run={swarmRuns[0]}
+                {multiAgentRuns[0]?.status === 'running' && (
+                  <MultiAgentRunCard
+                    run={multiAgentRuns[0]}
                     coordinatorModelLabel={availableModels.find((m) => m.id === selectedModelId)?.name}
                     liveAgentActivity={liveAgentActivity}
                     blackboardEntries={blackboardEntries}
@@ -2172,8 +2172,8 @@ function parseBatchCompletedNotice(content: string): {
                 providers={providers}
                 isSending={isSending}
                 isStopping={isStopping}
-                swarmMode={swarmMode}
-                onToggleSwarmMode={handleToggleSwarmMode}
+                multiAgentMode={multiAgentMode}
+                onToggleMultiAgentMode={handleToggleMultiAgentMode}
                 webSearchMode={webSearchMode}
                 onToggleWebSearchMode={setWebSearchMode}
                 onSend={handleSend}
@@ -2207,8 +2207,8 @@ function parseBatchCompletedNotice(content: string): {
               usage={conversationUsage}
               providers={providers}
               isSending={isSending}
-              swarmMode={swarmMode}
-              onToggleSwarmMode={handleToggleSwarmMode}
+              multiAgentMode={multiAgentMode}
+              onToggleMultiAgentMode={handleToggleMultiAgentMode}
               webSearchMode={webSearchMode}
               onToggleWebSearchMode={setWebSearchMode}
               onSend={handleSend}
@@ -2234,18 +2234,18 @@ function parseBatchCompletedNotice(content: string): {
           selectedProviderId={selectedProviderId}
           selectedModelId={selectedModelId}
           contextUsageTokens={contextUsageTokens}
-          swarmMode={swarmMode}
-          onToggleSwarmMode={handleToggleSwarmMode}
+          multiAgentMode={multiAgentMode}
+          onToggleMultiAgentMode={handleToggleMultiAgentMode}
           workerProviderId={workerProviderId}
           workerModelId={workerModelId}
           onChangeWorkerModel={handleChangeWorkerModel}
-          swarmPresets={swarmPresets}
+          multiAgentPresets={multiAgentPresets}
           isSending={isSending}
           currentThinkingTitle={currentThinkingTitle}
           currentToolTitle={currentToolTitle}
           liveSteps={liveSteps}
           liveAgentActivity={liveAgentActivity}
-          swarmRuns={swarmRuns}
+          multiAgentRuns={multiAgentRuns}
           blackboardEntries={blackboardEntries}
           jobBatches={jobBatches}
           resources={resources}

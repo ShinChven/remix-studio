@@ -6748,8 +6748,8 @@ button.v2-model-row__id:is(:hover, :focus-visible) .m3-icon { opacity: 1; }
 /* Stacked panes, one per project or provider: each is only as tall as its jobs. */
 .v2-list-pane.v2-queue-pane[data-variant] { min-height: 0; }
 
-/* ---------- Assistant Swarm, Agent Side Panel & Quick History Dialog ---------- */
-.v2-swarm-toggle {
+/* ---------- Assistant Multi-agent, Agent Side Panel & Quick History Dialog ---------- */
+.v2-multi-agent-toggle {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -6763,15 +6763,15 @@ button.v2-model-row__id:is(:hover, :focus-visible) .m3-icon { opacity: 1; }
   cursor: pointer;
   transition: background-color var(--md-sys-motion-spring-fast-effects-duration) ease, color var(--md-sys-motion-spring-fast-effects-duration) ease, border-color var(--md-sys-motion-spring-fast-effects-duration) ease;
 }
-.v2-swarm-toggle:hover:not(:disabled) {
+.v2-multi-agent-toggle:hover:not(:disabled) {
   background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
 }
-.v2-swarm-toggle[data-active] {
+.v2-multi-agent-toggle[data-active] {
   border-color: var(--md-sys-color-primary);
   background: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
 }
-.v2-swarm-toggle:disabled { opacity: 0.5; cursor: default; }
+.v2-multi-agent-toggle:disabled { opacity: 0.5; cursor: default; }
 
 .v2-history-dialog {
   display: flex;
@@ -7194,7 +7194,7 @@ button.v2-model-row__id:is(:hover, :focus-visible) .m3-icon { opacity: 1; }
 }
 .v2-worker-card__preview { margin-top: 2px; }
 
-.v2-swarm-status-pill {
+.v2-multi-agent-status-pill {
   display: inline-flex;
   align-items: center;
   padding: 2px 8px;
@@ -7205,31 +7205,31 @@ button.v2-model-row__id:is(:hover, :focus-visible) .m3-icon { opacity: 1; }
   text-transform: capitalize;
   white-space: nowrap;
 }
-.v2-swarm-status-pill[data-status="running"] {
+.v2-multi-agent-status-pill[data-status="running"] {
   background: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
 }
-.v2-swarm-status-pill[data-status="completed"] {
+.v2-multi-agent-status-pill[data-status="completed"] {
   background: var(--v2-color-success-container);
   color: var(--v2-color-on-success-container);
 }
-.v2-swarm-status-pill[data-status="awaiting_confirmation"] {
+.v2-multi-agent-status-pill[data-status="awaiting_confirmation"] {
   background: var(--v2-color-warning-container);
   color: var(--v2-color-on-warning-container);
 }
-.v2-swarm-status-pill[data-status="failed"] {
+.v2-multi-agent-status-pill[data-status="failed"] {
   background: var(--md-sys-color-error-container);
   color: var(--md-sys-color-on-error-container);
 }
 
-.v2-swarm-strip {
+.v2-multi-agent-strip {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   padding: 2px 0;
 }
-.v2-swarm-strip__label {
+.v2-multi-agent-strip__label {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -7237,13 +7237,13 @@ button.v2-model-row__id:is(:hover, :focus-visible) .m3-icon { opacity: 1; }
   font: var(--md-sys-typescale-label-small);
   flex: 0 0 auto;
 }
-.v2-swarm-strip__pills {
+.v2-multi-agent-strip__pills {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
 }
-.v2-swarm-pill {
+.v2-multi-agent-pill {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -7257,14 +7257,14 @@ button.v2-model-row__id:is(:hover, :focus-visible) .m3-icon { opacity: 1; }
   font: var(--md-sys-typescale-label-small);
   cursor: pointer;
 }
-.v2-swarm-pill:hover {
+.v2-multi-agent-pill:hover {
   background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent);
   color: var(--md-sys-color-on-surface);
 }
-.v2-swarm-pill[data-status="running"] { border-color: var(--md-sys-color-primary); color: var(--md-sys-color-primary); }
-.v2-swarm-pill[data-status="completed"] { color: var(--md-sys-color-on-surface); }
-.v2-swarm-pill[data-status="awaiting_confirmation"] { border-color: var(--v2-color-warning); }
-.v2-swarm-pill[data-status="failed"] { border-color: var(--md-sys-color-error); color: var(--md-sys-color-error); }
+.v2-multi-agent-pill[data-status="running"] { border-color: var(--md-sys-color-primary); color: var(--md-sys-color-primary); }
+.v2-multi-agent-pill[data-status="completed"] { color: var(--md-sys-color-on-surface); }
+.v2-multi-agent-pill[data-status="awaiting_confirmation"] { border-color: var(--v2-color-warning); }
+.v2-multi-agent-pill[data-status="failed"] { border-color: var(--md-sys-color-error); color: var(--md-sys-color-error); }
 
 .v2-worker-inspector__bar {
   display: flex;
@@ -7295,13 +7295,13 @@ button.v2-model-row__id:is(:hover, :focus-visible) .m3-icon { opacity: 1; }
 .v2-worker-live { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
 .v2-worker-live > :first-child { flex: 0 0 18px; }
 
-.v2-earlier-swarms summary {
+.v2-earlier-multi-agents summary {
   cursor: pointer;
   font: var(--md-sys-typescale-label-medium);
   color: var(--md-sys-color-on-surface-variant);
   padding: 4px 0;
 }
-.v2-earlier-swarm-run {
+.v2-earlier-multi-agent-run {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -7432,7 +7432,7 @@ button.v2-model-row__id:is(:hover, :focus-visible) .m3-icon { opacity: 1; }
 .v2-agent-settings-anchor:hover { text-decoration: underline; }
 
 /* ---------- Multi-agent Architecture Graph (M3 Expressive) ---------- */
-.v2-swarm-card {
+.v2-multi-agent-card {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -7659,10 +7659,10 @@ button.v2-model-row__id:is(:hover, :focus-visible) .m3-icon { opacity: 1; }
   color: var(--md-sys-color-on-secondary-container);
 }
 
-.v2-swarm-dialog-view {
-  animation: v2-swarm-dialog-view-in var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-emphasized-decelerate);
+.v2-multi-agent-dialog-view {
+  animation: v2-multi-agent-dialog-view-in var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-emphasized-decelerate);
 }
-@keyframes v2-swarm-dialog-view-in {
+@keyframes v2-multi-agent-dialog-view-in {
   from {
     opacity: 0;
     translate: 0 6px;
@@ -7673,7 +7673,7 @@ button.v2-model-row__id:is(:hover, :focus-visible) .m3-icon { opacity: 1; }
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .v2-swarm-dialog-view {
+  .v2-multi-agent-dialog-view {
     animation: none;
   }
 }

@@ -1948,8 +1948,8 @@ export interface AssistantConversationResource {
 export interface AssistantPendingConfirmation {
   id: string;
   conversationId: string;
-  swarmAgentId?: string | null;
-  swarmAgentName?: string | null;
+  agentId?: string | null;
+  agentName?: string | null;
   messageId: string;
   toolCallId: string;
   toolName: string;
@@ -1960,14 +1960,14 @@ export interface AssistantPendingConfirmation {
   createdAt: number;
 }
 
-export type AssistantSwarmRunStatus =
+export type AssistantMultiAgentRunStatus =
   | 'running'
   | 'awaiting_confirmation'
   | 'completed'
   | 'stopped'
   | 'failed';
 
-export type AssistantSwarmAgentStatus =
+export type AssistantAgentStatus =
   | 'queued'
   | 'running'
   | 'waiting'
@@ -1976,18 +1976,18 @@ export type AssistantSwarmAgentStatus =
   | 'failed'
   | 'stopped';
 
-export type AssistantSwarmToolScope = 'read' | 'propose' | 'write';
+export type AssistantMultiAgentToolScope = 'read' | 'propose' | 'write';
 
-export interface AssistantSwarmAgent {
+export interface AssistantAgent {
   id: string;
-  swarmRunId: string;
+  multiAgentRunId: string;
   name: string;
   role: string;
   brief: string;
   providerId: string | null;
   modelConfigId: string | null;
-  toolScope: AssistantSwarmToolScope;
-  status: AssistantSwarmAgentStatus;
+  toolScope: AssistantMultiAgentToolScope;
+  status: AssistantAgentStatus;
   summary: string | null;
   inputTokens: number;
   outputTokens: number;
@@ -1995,9 +1995,9 @@ export interface AssistantSwarmAgent {
   updatedAt: number;
 }
 
-export interface AssistantSwarmBlackboardEntry {
+export interface AssistantMultiAgentBlackboardEntry {
   id: string;
-  swarmRunId: string;
+  multiAgentRunId: string;
   conversationId: string;
   key: string;
   title: string | null;
@@ -2009,36 +2009,36 @@ export interface AssistantSwarmBlackboardEntry {
   updatedAt: number;
 }
 
-export interface AssistantSwarmRun {
+export interface AssistantMultiAgentRun {
   id: string;
   conversationId: string;
   goal: string;
-  status: AssistantSwarmRunStatus;
+  status: AssistantMultiAgentRunStatus;
   createdAt: number;
   completedAt: number | null;
-  agents: AssistantSwarmAgent[];
-  blackboardEntries: AssistantSwarmBlackboardEntry[];
+  agents: AssistantAgent[];
+  blackboardEntries: AssistantMultiAgentBlackboardEntry[];
 }
 
-export interface AssistantSwarmPresetWorker {
+export interface AssistantMultiAgentPresetWorker {
   name: string;
   role: string;
   brief: string;
-  toolScope: AssistantSwarmToolScope;
+  toolScope: AssistantMultiAgentToolScope;
   providerId?: string | null;
   modelConfigId?: string | null;
 }
 
-export interface AssistantSwarmPreset {
+export interface AssistantMultiAgentPreset {
   id: string;
   name: string;
   description: string;
   goalTemplate: string;
-  workers: AssistantSwarmPresetWorker[];
+  workers: AssistantMultiAgentPresetWorker[];
 }
 
-export interface AssistantTurnSwarmOptions {
-  swarmMode?: boolean;
+export interface AssistantTurnMultiAgentOptions {
+  multiAgentMode?: boolean;
   webSearch?: boolean;
   workerProviderId?: string | null;
   workerModelId?: string | null;
@@ -2172,12 +2172,12 @@ export async function fetchAssistantConversation(id: string): Promise<{
   resources: AssistantConversationResource[];
   /** The confirmation this conversation is waiting on, if any. */
   pendingConfirmation: AssistantPendingConfirmation | null;
-  /** All active pending confirmations across Coordinator and swarm workers. */
+  /** All active pending confirmations across Coordinator and workers. */
   pendingConfirmations: AssistantPendingConfirmation[];
-  /** Swarm runs associated with this conversation (newest first). */
-  swarmRuns: AssistantSwarmRun[];
-  /** Shared blackboard entries across swarm runs in this conversation. */
-  blackboardEntries: AssistantSwarmBlackboardEntry[];
+  /** Multi-agent runs associated with this conversation (newest first). */
+  multiAgentRuns: AssistantMultiAgentRun[];
+  /** Shared blackboard entries across multi-agent runs in this conversation. */
+  blackboardEntries: AssistantMultiAgentBlackboardEntry[];
   /** Generation batches started inside this conversation (newest first). */
   jobBatches: AssistantJobBatch[];
   /** Set when a turn is still running server-side and can be reattached to. */
@@ -2190,8 +2190,8 @@ export async function fetchAssistantConversation(id: string): Promise<{
     resources?: AssistantConversationResource[];
     pendingConfirmation?: AssistantPendingConfirmation | null;
     pendingConfirmations?: AssistantPendingConfirmation[];
-    swarmRuns?: AssistantSwarmRun[];
-    blackboardEntries?: AssistantSwarmBlackboardEntry[];
+    multiAgentRuns?: AssistantMultiAgentRun[];
+    blackboardEntries?: AssistantMultiAgentBlackboardEntry[];
     jobBatches?: AssistantJobBatch[];
     activeTurn?: AssistantActiveTurn | null;
   }>(res, 'Failed to get conversation');
@@ -2200,7 +2200,7 @@ export async function fetchAssistantConversation(id: string): Promise<{
     resources: data.resources ?? [],
     pendingConfirmation: data.pendingConfirmation ?? null,
     pendingConfirmations: data.pendingConfirmations ?? (data.pendingConfirmation ? [data.pendingConfirmation] : []),
-    swarmRuns: data.swarmRuns ?? [],
+    multiAgentRuns: data.multiAgentRuns ?? [],
     blackboardEntries: data.blackboardEntries ?? [],
     jobBatches: data.jobBatches ?? [],
     activeTurn: data.activeTurn ?? null,
@@ -2287,12 +2287,12 @@ export async function sendAssistantMessage(
   content: string,
   onStatusEvent?: AssistantTurnStatusHandler,
   signal?: AbortSignal,
-  swarmOptions?: AssistantTurnSwarmOptions,
+  multiAgentOptions?: AssistantTurnMultiAgentOptions,
 ): Promise<AssistantTurnResult | null> {
   const res = await apiFetch(`/api/assistant/conversations/${conversationId}/messages`, {
     method: 'POST',
     headers: getHeaders(),
-    body: JSON.stringify({ content, ...(swarmOptions ?? {}) }),
+    body: JSON.stringify({ content, ...(multiAgentOptions ?? {}) }),
     signal,
   });
   return handleAssistantTurnStream(res, onStatusEvent);
@@ -2304,12 +2304,12 @@ export async function editAssistantMessage(
   content: string,
   onStatusEvent?: AssistantTurnStatusHandler,
   signal?: AbortSignal,
-  swarmOptions?: AssistantTurnSwarmOptions,
+  multiAgentOptions?: AssistantTurnMultiAgentOptions,
 ): Promise<AssistantTurnResult | null> {
   const res = await apiFetch(`/api/assistant/conversations/${conversationId}/messages/${messageId}/edit`, {
     method: 'POST',
     headers: getHeaders(),
-    body: JSON.stringify({ content, ...(swarmOptions ?? {}) }),
+    body: JSON.stringify({ content, ...(multiAgentOptions ?? {}) }),
     signal,
   });
   return handleAssistantTurnStream(res, onStatusEvent);
@@ -2321,12 +2321,12 @@ export async function confirmAssistantTool(
   decision: 'confirm' | 'confirm_tool' | 'cancel',
   onStatusEvent?: AssistantTurnStatusHandler,
   signal?: AbortSignal,
-  swarmOptions?: AssistantTurnSwarmOptions,
+  multiAgentOptions?: AssistantTurnMultiAgentOptions,
 ): Promise<AssistantTurnResult | null> {
   const res = await apiFetch(`/api/assistant/conversations/${conversationId}/confirm`, {
     method: 'POST',
     headers: getHeaders(),
-    body: JSON.stringify({ confirmationId, decision, ...(swarmOptions ?? {}) }),
+    body: JSON.stringify({ confirmationId, decision, ...(multiAgentOptions ?? {}) }),
     signal,
   });
   return handleAssistantTurnStream(res, onStatusEvent);
@@ -2339,12 +2339,12 @@ export async function answerAssistantQuestions(
   reply: { answers: AssistantQuestionAnswer[] } | { skipped: true },
   onStatusEvent?: AssistantTurnStatusHandler,
   signal?: AbortSignal,
-  swarmOptions?: AssistantTurnSwarmOptions,
+  multiAgentOptions?: AssistantTurnMultiAgentOptions,
 ): Promise<AssistantTurnResult | null> {
   const res = await apiFetch(`/api/assistant/conversations/${conversationId}/answer`, {
     method: 'POST',
     headers: getHeaders(),
-    body: JSON.stringify({ toolCallId, ...reply, ...(swarmOptions ?? {}) }),
+    body: JSON.stringify({ toolCallId, ...reply, ...(multiAgentOptions ?? {}) }),
     signal,
   });
   return handleAssistantTurnStream(res, onStatusEvent);
@@ -2363,36 +2363,36 @@ export async function confirmAssistantToolsBatch(
   return handleResponse(res, 'Failed to resolve confirmations');
 }
 
-export async function fetchAssistantSwarmState(conversationId: string): Promise<{
-  swarmRuns: AssistantSwarmRun[];
-  blackboardEntries: AssistantSwarmBlackboardEntry[];
+export async function fetchAssistantMultiAgentState(conversationId: string): Promise<{
+  multiAgentRuns: AssistantMultiAgentRun[];
+  blackboardEntries: AssistantMultiAgentBlackboardEntry[];
   pendingConfirmations: AssistantPendingConfirmation[];
 }> {
-  const res = await apiFetch(`/api/assistant/conversations/${conversationId}/swarm`, { headers: getHeaders(false) });
-  return handleResponse(res, 'Failed to load swarm state');
+  const res = await apiFetch(`/api/assistant/conversations/${conversationId}/multi-agent`, { headers: getHeaders(false) });
+  return handleResponse(res, 'Failed to load multi-agent state');
 }
 
-export async function fetchAssistantSwarmAgentTranscript(
+export async function fetchAssistantAgentTranscript(
   conversationId: string,
   agentId: string,
 ): Promise<{
-  agent: AssistantSwarmAgent;
+  agent: AssistantAgent;
   messages: AssistantMessage[];
   pendingConfirmations: AssistantPendingConfirmation[];
 }> {
   const res = await apiFetch(
-    `/api/assistant/conversations/${conversationId}/swarm/agents/${encodeURIComponent(agentId)}/messages`,
+    `/api/assistant/conversations/${conversationId}/multi-agent/agents/${encodeURIComponent(agentId)}/messages`,
     { headers: getHeaders(false) },
   );
   return handleResponse(res, 'Failed to load worker transcript');
 }
 
-export async function stopAssistantSwarmAgent(
+export async function stopAssistantAgent(
   conversationId: string,
   agentId: string,
 ): Promise<{ stopping: boolean }> {
   const res = await apiFetch(
-    `/api/assistant/conversations/${conversationId}/swarm/agents/${encodeURIComponent(agentId)}/stop`,
+    `/api/assistant/conversations/${conversationId}/multi-agent/agents/${encodeURIComponent(agentId)}/stop`,
     { method: 'POST', headers: getHeaders() },
   );
   return handleResponse<{ stopping: boolean }>(res, 'Failed to stop worker');
@@ -2475,10 +2475,10 @@ export interface AssistantSettings {
   enabledProviderIds: string[];
   lastProviderId: string | null;
   lastModelId: string | null;
-  swarmEnabled: boolean;
-  swarmWorkerProviderId: string | null;
-  swarmWorkerModelId: string | null;
-  swarmPresets: AssistantSwarmPreset[];
+  multiAgentEnabled: boolean;
+  multiAgentWorkerProviderId: string | null;
+  multiAgentWorkerModelId: string | null;
+  multiAgentPresets: AssistantMultiAgentPreset[];
 }
 
 export async function fetchAssistantSettings(): Promise<AssistantSettings> {

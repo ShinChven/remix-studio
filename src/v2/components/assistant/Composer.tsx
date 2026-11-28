@@ -87,8 +87,8 @@ export interface ComposerProps {
   providers: Provider[];
   isSending: boolean;
   isStopping?: boolean;
-  swarmMode?: boolean;
-  onToggleSwarmMode?: (enabled: boolean) => void;
+  multiAgentMode?: boolean;
+  onToggleMultiAgentMode?: (enabled: boolean) => void;
   webSearchMode?: boolean;
   onToggleWebSearchMode?: (enabled: boolean) => void;
   onSend: (text: string, boundContexts: BoundContext[], attachedImages: AttachedImage[]) => void;
@@ -122,7 +122,7 @@ function getSkillTriggerMatch(textBeforeCursor: string) {
   const query = match[2] || '';
   // Once a slash command like `/agents ` or `/search ` is followed by whitespace,
   // the user is typing the command's arguments rather than searching the slash menu.
-  if (/^(?:agents|swarm|search)\s/i.test(query)) return null;
+  if (/^(?:agents|search)\s/i.test(query)) return null;
   return { query, start: textBeforeCursor.length - query.length - 1 };
 }
 
@@ -181,8 +181,8 @@ export function Composer({
   providers,
   isSending,
   isStopping = false,
-  swarmMode = false,
-  onToggleSwarmMode,
+  multiAgentMode = false,
+  onToggleMultiAgentMode,
   webSearchMode = false,
   onToggleWebSearchMode,
   onSend,
@@ -230,7 +230,7 @@ export function Composer({
               content: '/agents ',
               isCommand: true,
               commandIcon: 'hub',
-              commandHint: t('v2.assistant.swarm.commandHint', 'Run this task with Multi-agents'),
+              commandHint: t('v2.assistant.multiAgent.commandHint', 'Run this task with Multi-agents'),
             }]
           : []),
         ...('search'.startsWith(skillQueryLower)
@@ -737,7 +737,7 @@ export function Composer({
             </span>
           ),
           supportingText: o.isCommand
-            ? (o.commandHint ?? t('v2.assistant.swarm.commandHint', 'Run this task in multi-agent Swarm Mode'))
+            ? (o.commandHint ?? t('v2.assistant.multiAgent.commandHint', 'Run this task in multi-agent mode'))
             : summarizeSkillContent(o.content),
         }))
       : mentionOptions.map((o) => ({
@@ -831,15 +831,15 @@ export function Composer({
               onClick={() => onToggleWebSearchMode(!webSearchMode)}
             />
           )}
-          {onToggleSwarmMode && (
+          {onToggleMultiAgentMode && (
             <IconButton
               icon="hub"
-              label={t('v2.assistant.swarm.toggleHint', 'Enable Multi-agents')}
+              label={t('v2.assistant.multiAgent.toggleHint', 'Enable Multi-agents')}
               tooltip
               size="xs"
-              selected={swarmMode}
+              selected={multiAgentMode}
               disabled={isSending}
-              onClick={() => onToggleSwarmMode(!swarmMode)}
+              onClick={() => onToggleMultiAgentMode(!multiAgentMode)}
             />
           )}
           {micProvider &&
@@ -934,7 +934,7 @@ export function Composer({
             trailingText="/agents"
             onSelect={insertAgentsCommand}
           >
-            {t('v2.assistant.addMenu.swarm', 'Run with Multi-agents')}
+            {t('v2.assistant.addMenu.multiAgent', 'Run with Multi-agents')}
           </MenuItem>
         </MenuButton>
         <textarea

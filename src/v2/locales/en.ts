@@ -1143,7 +1143,7 @@ const en = {
     confirmationRequired: 'Approval',
     toolInputs: 'Inputs',
     noToolInputs: 'No inputs required.',
-    swarmTab: 'Multi-agents',
+    multiAgentTab: 'Multi-agents',
     openFullHistory: 'Open full history',
     searchHistoryPlaceholder: 'Search titles and messages…',
     noSearchResults: 'No matching conversations.',
@@ -1180,14 +1180,14 @@ const en = {
       resource: 'Mention resource',
       skill: 'Insert skill',
       search: 'Search the web',
-      swarm: 'Run with Multi-agents',
+      multiAgent: 'Run with Multi-agents',
     },
     webSearch: {
       toggleHint: 'Enable Web Search grounding',
       commandHint: 'Ground this reply with live Web Search',
       commandEnabled: 'Web Search enabled — ask a question or prefix any message with /search.',
     },
-    swarm: {
+    multiAgent: {
       shortLabel: 'Multi-agents',
       toggle: 'Multi-agents',
       toggleHint: 'Enable Multi-agents',

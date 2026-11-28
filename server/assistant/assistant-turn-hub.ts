@@ -27,9 +27,9 @@ const RETAIN_FINISHED_MS = 5 * 60_000;
 
 /**
  * Cap on buffered status frames per turn. A long agentic loop or multi-agent
- * swarm can emit many events; keeping 800 frames (and coalescing consecutive
+ * multi-agent run can emit many events; keeping 800 frames (and coalescing consecutive
  * thinking updates per agent) lets reconnecting clients reconstruct the live
- * swarm roster and progress state.
+ * agent roster and progress state.
  */
 const MAX_BUFFERED_FRAMES = 800;
 
@@ -100,7 +100,7 @@ class TurnRecord {
     this.lastEvent = event;
     const frame: TurnFrame = { seq: ++this.seq, type: 'status', event };
     // Coalesce consecutive thinking frames for the same agent so high-frequency
-    // worker thoughts don't evict swarm lifecycle frames from the ring buffer.
+    // worker thoughts don't evict multi-agent lifecycle frames from the ring buffer.
     if (event.type === 'provider_thinking' && this.frames.length > 0) {
       const prev = this.frames[this.frames.length - 1];
       if (

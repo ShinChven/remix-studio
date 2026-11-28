@@ -2,21 +2,21 @@ import { z } from 'zod';
 import {
   AssistantRepository,
   type AssistantPendingConfirmationRecord,
-  type AssistantSwarmAgentRecord,
-  type AssistantSwarmAgentStatus,
-  type AssistantSwarmRunRecord,
-  type AssistantSwarmRunStatus,
-  type AssistantSwarmToolScope,
+  type AssistantAgentRecord,
+  type AssistantAgentStatus,
+  type AssistantMultiAgentRunRecord,
+  type AssistantMultiAgentRunStatus,
+  type AssistantMultiAgentToolScope,
 } from '../db/assistant-repository';
 import type { AssistantToolDefinition, ToolResult } from '../mcp/tool-definitions';
 import type {
   AssistantRunner,
   AssistantStatusEvent,
   ScopedLoopOptions,
-  SwarmCoordinatorToolProvider,
+  MultiAgentCoordinatorToolProvider,
   TurnResult,
 } from './assistant-runner';
-import { buildSwarmWorkerSystemPrompt } from './system-prompt';
+import { buildMultiAgentWorkerSystemPrompt } from './system-prompt';
 
 const READ_ANNOTATIONS = {
   readOnlyHint: true,
@@ -25,8 +25,8 @@ const READ_ANNOTATIONS = {
   openWorldHint: false,
 } as const;
 
-const SWARM_ANNOTATIONS = {
-  // Swarm orchestration & blackboard tools never mutate Remix Studio workspace
+const MULTI_AGENT_ANNOTATIONS = {
+  // Multi-agent orchestration & blackboard tools never mutate Remix Studio workspace
   // entities directly — workspace writes remain confirmation-gated separately.
   readOnlyHint: true,
   destructiveHint: false,
@@ -34,18 +34,18 @@ const SWARM_ANNOTATIONS = {
   openWorldHint: false,
 } as const;
 
-export const SWARM_LIMITS = {
+export const MULTI_AGENT_LIMITS = {
   MAX_CONCURRENT_WORKERS: 4,
   MAX_WORKERS_PER_RUN: 12,
   MAX_WORKER_ITERATIONS: 20,
   MAX_WORKER_TOOL_CALLS: 40,
-  MAX_SWARM_WALL_CLOCK_MS: 10 * 60 * 1000,
+  MAX_MULTI_AGENT_WALL_CLOCK_MS: 10 * 60 * 1000,
 };
 
 /**
  * In-memory async mutex keyed by entity (`project:<id>`, `library:<id>`,
  * `post:<id>`, `campaign:<id>`). Serializes concurrent write mutations from
- * multiple swarm workers to the same entity — especially full-replacement
+ * multiple workers to the same entity — especially full-replacement
  * tools like `update_project` (`workflowItems`).
  */
 class EntityMutexMap {
@@ -107,7 +107,7 @@ export function extractEntityLockKeys(toolName: string, args: unknown): string[]
   return keys;
 }
 
-/** Simple bounded concurrency semaphore for per-swarm worker execution. */
+/** Simple bounded concurrency semaphore for per-run worker execution. */
 class ConcurrencyPool {
   private running = 0;
   private queue: Array<() => void> = [];
@@ -145,13 +145,13 @@ class ConcurrencyPool {
 }
 
 interface WorkerRuntime {
-  agent: AssistantSwarmAgentRecord;
+  agent: AssistantAgentRecord;
   abortController: AbortController;
   promise: Promise<void> | null;
 }
 
-interface ActiveSwarmSession {
-  swarmRunId: string;
+interface ActiveMultiAgentSession {
+  multiAgentRunId: string;
   conversationId: string;
   userId: string;
   startedAt: number;
@@ -170,7 +170,7 @@ function jsonResult(payload: unknown, isError = false): ToolResult {
   };
 }
 
-function summarizeWorkerResult(result: TurnResult): { status: AssistantSwarmAgentStatus; summary: string } {
+function summarizeWorkerResult(result: TurnResult): { status: AssistantAgentStatus; summary: string } {
   if (result.kind === 'final') {
     const raw = (result.finalMessage.content || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
     const summary = raw.length > 1200 ? `${raw.slice(0, 1197)}...` : (raw || 'Completed.');
@@ -192,8 +192,8 @@ function summarizeWorkerResult(result: TurnResult): { status: AssistantSwarmAgen
   return { status: 'failed', summary: result.error || 'Worker failed.' };
 }
 
-export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
-  private sessionsByConversation = new Map<string, ActiveSwarmSession>();
+export class MultiAgentOrchestrator implements MultiAgentCoordinatorToolProvider {
+  private sessionsByConversation = new Map<string, ActiveMultiAgentSession>();
   private entityLocks = new EntityMutexMap();
 
   constructor(
@@ -207,7 +207,7 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
   };
 
   private createBlackboardTools(ctx: {
-    swarmRunId: string;
+    multiAgentRunId: string;
     conversationId: string;
     authorAgentId?: string | null;
     authorName: string;
@@ -216,20 +216,20 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
     const readTool: AssistantToolDefinition = {
       name: 'read_blackboard',
       title: 'Read Blackboard',
-      description: 'Read shared draft entries and artifacts written by the Coordinator or swarm workers for the current swarm run.',
+      description: 'Read shared draft entries and artifacts written by the Coordinator or workers for the current multi-agent run.',
       category: 'read',
       annotations: READ_ANNOTATIONS,
       inputSchema: {
-        key: z.string().optional().describe('Optional exact entry key to fetch. Omit to list all entries in this swarm run.'),
+        key: z.string().optional().describe('Optional exact entry key to fetch. Omit to list all entries in this multi-agent run.'),
       },
       handler: async () => jsonResult({ entries: [] }),
     };
     readTool.handler = async (_userId, rawArgs) => {
       const args = (rawArgs ?? {}) as { key?: string };
-      const entries = await this.repo.listBlackboardEntries(ctx.conversationId, ctx.swarmRunId);
+      const entries = await this.repo.listBlackboardEntries(ctx.conversationId, ctx.multiAgentRunId);
       const filtered = args.key ? entries.filter((e) => e.key === args.key) : entries;
       return jsonResult({
-        swarmRunId: ctx.swarmRunId,
+        multiAgentRunId: ctx.multiAgentRunId,
         count: filtered.length,
         entries: filtered.map((e) => ({
           id: e.id,
@@ -248,11 +248,11 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
     const writeTool: AssistantToolDefinition = {
       name: 'write_blackboard',
       title: 'Write Blackboard',
-      description: 'Save or update a shared draft or structured artifact on the swarm blackboard so the Coordinator and peer workers can read it.',
+      description: 'Save or update a shared draft or structured artifact on the shared blackboard so the Coordinator and peer workers can read it.',
       category: 'read', // Never workspace-mutating; always allowed without confirmation.
-      annotations: SWARM_ANNOTATIONS,
+      annotations: MULTI_AGENT_ANNOTATIONS,
       inputSchema: {
-        key: z.string().min(1).max(120).describe('Unique key for this entry within the swarm run (e.g. "prompts-batch-1", "campaign-outline").'),
+        key: z.string().min(1).max(120).describe('Unique key for this entry within the multi-agent run (e.g. "prompts-batch-1", "campaign-outline").'),
         title: z.string().max(200).optional().describe('Short human-readable title.'),
         content: z.string().min(1).max(40000).describe('Markdown or plain text draft content.'),
         dataJson: z.unknown().optional().describe('Optional structured JSON payload.'),
@@ -260,7 +260,7 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
       handler: async (_userId, rawArgs) => {
         const args = rawArgs as { key: string; title?: string; content: string; dataJson?: unknown };
         const entry = await this.repo.upsertBlackboardEntry({
-          swarmRunId: ctx.swarmRunId,
+          multiAgentRunId: ctx.multiAgentRunId,
           conversationId: ctx.conversationId,
           key: args.key.trim(),
           title: args.title?.trim() || null,
@@ -299,31 +299,31 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
       try { ctx.onStatusEvent?.(event); } catch { /* best-effort */ }
     };
 
-    const getOrCreateSession = async (goal?: string): Promise<ActiveSwarmSession> => {
+    const getOrCreateSession = async (goal?: string): Promise<ActiveMultiAgentSession> => {
       const existing = this.sessionsByConversation.get(ctx.conversationId);
       if (existing) return existing;
 
-      const runGoal = (goal || 'Multi-agent swarm task').trim().slice(0, 500);
-      const run = await this.repo.createSwarmRun({
+      const runGoal = (goal || 'Multi-agent task').trim().slice(0, 500);
+      const run = await this.repo.createMultiAgentRun({
         conversationId: ctx.conversationId,
         goal: runGoal,
       });
-      const session: ActiveSwarmSession = {
-        swarmRunId: run.id,
+      const session: ActiveMultiAgentSession = {
+        multiAgentRunId: run.id,
         conversationId: ctx.conversationId,
         userId: ctx.userId,
         startedAt: Date.now(),
-        pool: new ConcurrencyPool(SWARM_LIMITS.MAX_CONCURRENT_WORKERS),
+        pool: new ConcurrencyPool(MULTI_AGENT_LIMITS.MAX_CONCURRENT_WORKERS),
         workers: new Map(),
         workersByName: new Map(),
       };
       this.sessionsByConversation.set(ctx.conversationId, session);
-      emit({ type: 'swarm_started', swarmRunId: run.id, goal: run.goal });
+      emit({ type: 'multi_agent_started', multiAgentRunId: run.id, goal: run.goal });
       return session;
     };
 
     const launchWorker = (
-      session: ActiveSwarmSession,
+      session: ActiveMultiAgentSession,
       runtime: WorkerRuntime,
       providerId: string,
       modelConfigId: string,
@@ -335,14 +335,14 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
       }
 
       const task = session.pool.run(runtime.abortController.signal, async () => {
-        if (Date.now() - session.startedAt > SWARM_LIMITS.MAX_SWARM_WALL_CLOCK_MS) {
-          runtime.agent = await this.repo.updateSwarmAgent(runtime.agent.id, {
+        if (Date.now() - session.startedAt > MULTI_AGENT_LIMITS.MAX_MULTI_AGENT_WALL_CLOCK_MS) {
+          runtime.agent = await this.repo.updateAgent(runtime.agent.id, {
             status: 'failed',
-            summary: 'Swarm wall-clock time budget exceeded.',
+            summary: 'Multi-agent wall-clock time budget exceeded.',
           });
           emit({
             type: 'agent_completed',
-            swarmRunId: session.swarmRunId,
+            multiAgentRunId: session.multiAgentRunId,
             agentId: runtime.agent.id,
             agentName: runtime.agent.name,
             status: 'failed',
@@ -351,10 +351,10 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
           return;
         }
 
-        runtime.agent = await this.repo.updateSwarmAgent(runtime.agent.id, { status: 'running' });
+        runtime.agent = await this.repo.updateAgent(runtime.agent.id, { status: 'running' });
         emit({
           type: 'agent_status_changed',
-          swarmRunId: session.swarmRunId,
+          multiAgentRunId: session.multiAgentRunId,
           agentId: runtime.agent.id,
           agentName: runtime.agent.name,
           status: 'running',
@@ -367,34 +367,34 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
           modelId: modelConfigId,
           abortSignal: runtime.abortController.signal,
           onStatusEvent: ctx.onStatusEvent,
-          systemPromptOverride: buildSwarmWorkerSystemPrompt(runtime.agent.role, runtime.agent.toolScope),
+          systemPromptOverride: buildMultiAgentWorkerSystemPrompt(runtime.agent.role, runtime.agent.toolScope),
           extraTools: this.createBlackboardTools({
-            swarmRunId: session.swarmRunId,
+            multiAgentRunId: session.multiAgentRunId,
             conversationId: ctx.conversationId,
             authorAgentId: runtime.agent.id,
             authorName: runtime.agent.name,
             allowWrite: runtime.agent.toolScope !== 'read',
           }),
           toolScope: runtime.agent.toolScope,
-          swarmRunId: session.swarmRunId,
-          swarmAgentId: runtime.agent.id,
-          swarmAgentName: runtime.agent.name,
+          multiAgentRunId: session.multiAgentRunId,
+          agentId: runtime.agent.id,
+          agentName: runtime.agent.name,
           entityLockAcquire: this.acquireEntityLocks,
-          maxIterations: SWARM_LIMITS.MAX_WORKER_ITERATIONS,
-          maxToolCalls: SWARM_LIMITS.MAX_WORKER_TOOL_CALLS,
+          maxIterations: MULTI_AGENT_LIMITS.MAX_WORKER_ITERATIONS,
+          maxToolCalls: MULTI_AGENT_LIMITS.MAX_WORKER_TOOL_CALLS,
           onTokenUsage: (inTok, outTok) => {
             runtime.agent.inputTokens += inTok;
             runtime.agent.outputTokens += outTok;
-            void this.repo.addSwarmAgentTokens(runtime.agent.id, inTok, outTok).catch(() => {});
+            void this.repo.addAgentTokens(runtime.agent.id, inTok, outTok).catch(() => {});
           },
         };
 
         const result = await this.runner.runScopedLoop(loopOptions);
         const { status, summary } = summarizeWorkerResult(result);
-        runtime.agent = await this.repo.updateSwarmAgent(runtime.agent.id, { status, summary });
+        runtime.agent = await this.repo.updateAgent(runtime.agent.id, { status, summary });
         emit({
           type: 'agent_completed',
-          swarmRunId: session.swarmRunId,
+          multiAgentRunId: session.multiAgentRunId,
           agentId: runtime.agent.id,
           agentName: runtime.agent.name,
           status,
@@ -402,12 +402,12 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
         });
       }).catch(async (err: any) => {
         const stopped = err?.name === 'AbortError' || runtime.abortController.signal.aborted;
-        const status: AssistantSwarmAgentStatus = stopped ? 'stopped' : 'failed';
+        const status: AssistantAgentStatus = stopped ? 'stopped' : 'failed';
         const summary = stopped ? 'Stopped at user request.' : (err?.message || 'Worker failed');
-        runtime.agent = await this.repo.updateSwarmAgent(runtime.agent.id, { status, summary });
+        runtime.agent = await this.repo.updateAgent(runtime.agent.id, { status, summary });
         emit({
           type: 'agent_completed',
-          swarmRunId: session.swarmRunId,
+          multiAgentRunId: session.multiAgentRunId,
           agentId: runtime.agent.id,
           agentName: runtime.agent.name,
           status,
@@ -420,14 +420,14 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
       runtime.promise = task;
     };
 
-    const syncSwarmRunStatus = async (session: ActiveSwarmSession): Promise<AssistantSwarmRunStatus> => {
+    const syncMultiAgentRunStatus = async (session: ActiveMultiAgentSession): Promise<AssistantMultiAgentRunStatus> => {
       const agents = Array.from(session.workers.values()).map((w) => w.agent);
       const anyRunning = agents.some((a) => a.status === 'queued' || a.status === 'running');
       const anyAwaiting = agents.some((a) => a.status === 'awaiting_confirmation');
       const anyFailed = agents.some((a) => a.status === 'failed');
       const allStopped = agents.length > 0 && agents.every((a) => a.status === 'stopped');
 
-      let status: AssistantSwarmRunStatus;
+      let status: AssistantMultiAgentRunStatus;
       if (anyRunning) status = 'running';
       else if (anyAwaiting) status = 'awaiting_confirmation';
       else if (allStopped) status = 'stopped';
@@ -435,9 +435,9 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
       else status = 'completed';
 
       const completedAt = status === 'completed' || status === 'stopped' || status === 'failed' ? new Date() : null;
-      await this.repo.updateSwarmRun(session.swarmRunId, { status, completedAt });
+      await this.repo.updateMultiAgentRun(session.multiAgentRunId, { status, completedAt });
       if (completedAt) {
-        emit({ type: 'swarm_completed', swarmRunId: session.swarmRunId, status });
+        emit({ type: 'multi_agent_completed', multiAgentRunId: session.multiAgentRunId, status });
         if (this.sessionsByConversation.get(ctx.conversationId) === session) {
           this.sessionsByConversation.delete(ctx.conversationId);
         }
@@ -445,12 +445,12 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
       return status;
     };
 
-    const formatRosterPayload = async (session: ActiveSwarmSession) => {
+    const formatRosterPayload = async (session: ActiveMultiAgentSession) => {
       const pendingConfirmations = await this.repo.listActivePendingConfirmations(ctx.conversationId);
-      const workerConfirmations = pendingConfirmations.filter((c) => c.swarmAgentId !== null);
-      const blackboard = await this.repo.listBlackboardEntries(ctx.conversationId, session.swarmRunId);
+      const workerConfirmations = pendingConfirmations.filter((c) => c.agentId !== null);
+      const blackboard = await this.repo.listBlackboardEntries(ctx.conversationId, session.multiAgentRunId);
       return {
-        swarmRunId: session.swarmRunId,
+        multiAgentRunId: session.multiAgentRunId,
         workers: Array.from(session.workers.values()).map(({ agent }) => ({
           id: agent.id,
           name: agent.name,
@@ -463,8 +463,8 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
         })),
         pendingConfirmations: workerConfirmations.map((c) => ({
           id: c.id,
-          agentId: c.swarmAgentId,
-          agentName: c.swarmAgentName,
+          agentId: c.agentId,
+          agentName: c.agentName,
           toolName: c.toolName,
           summary: c.summary,
         })),
@@ -474,12 +474,12 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
 
     const spawnWorkersTool: AssistantToolDefinition = {
       name: 'spawn_workers',
-      title: 'Spawn Swarm Workers',
+      title: 'Spawn Workers',
       description: 'Spawn 1 to 12 specialist worker agents in parallel to execute independent shards or role-specialized tasks. By default waits for all spawned workers to settle and returns their handoff summaries.',
       category: 'read',
-      annotations: SWARM_ANNOTATIONS,
+      annotations: MULTI_AGENT_ANNOTATIONS,
       inputSchema: {
-        goal: z.string().min(1).max(500).optional().describe('High-level goal of this swarm run.'),
+        goal: z.string().min(1).max(500).optional().describe('High-level goal of this multi-agent run.'),
         wait: z.boolean().optional().describe('Whether to wait for the spawned workers to finish before returning (default: true).'),
         workers: z.array(
           z.object({
@@ -490,7 +490,7 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
             providerId: z.string().optional().describe('Optional provider ID override.'),
             modelConfigId: z.string().optional().describe('Optional model config ID override.'),
           }),
-        ).min(1).max(SWARM_LIMITS.MAX_WORKERS_PER_RUN),
+        ).min(1).max(MULTI_AGENT_LIMITS.MAX_WORKERS_PER_RUN),
       },
       handler: async (_userId, rawArgs) => {
         const args = rawArgs as {
@@ -500,16 +500,16 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
             name: string;
             role: string;
             brief: string;
-            toolScope?: AssistantSwarmToolScope;
+            toolScope?: AssistantMultiAgentToolScope;
             providerId?: string;
             modelConfigId?: string;
           }>;
         };
 
         const session = await getOrCreateSession(args.goal);
-        if (session.workers.size + args.workers.length > SWARM_LIMITS.MAX_WORKERS_PER_RUN) {
+        if (session.workers.size + args.workers.length > MULTI_AGENT_LIMITS.MAX_WORKERS_PER_RUN) {
           return jsonResult(
-            { error: `Swarm worker limit (${SWARM_LIMITS.MAX_WORKERS_PER_RUN}) exceeded.` },
+            { error: `Worker limit (${MULTI_AGENT_LIMITS.MAX_WORKERS_PER_RUN}) exceeded.` },
             true,
           );
         }
@@ -525,10 +525,10 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
 
           const providerId = spec.providerId || ctx.workerProviderId || ctx.defaultProviderId;
           const modelConfigId = spec.modelConfigId || ctx.workerModelId || ctx.defaultModelId;
-          const toolScope: AssistantSwarmToolScope = spec.toolScope ?? 'propose';
+          const toolScope: AssistantMultiAgentToolScope = spec.toolScope ?? 'propose';
 
-          const agent = await this.repo.createSwarmAgent({
-            swarmRunId: session.swarmRunId,
+          const agent = await this.repo.createAgent({
+            multiAgentRunId: session.multiAgentRunId,
             name: uniqueName,
             role: spec.role.trim(),
             brief: spec.brief.trim(),
@@ -541,7 +541,7 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
           // Seed the worker's isolated transcript with its assignment brief.
           await this.repo.appendMessage({
             conversationId: ctx.conversationId,
-            swarmAgentId: agent.id,
+            agentId: agent.id,
             role: 'user',
             content: spec.brief.trim(),
           });
@@ -557,7 +557,7 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
 
           emit({
             type: 'agent_spawned',
-            swarmRunId: session.swarmRunId,
+            multiAgentRunId: session.multiAgentRunId,
             agentId: agent.id,
             agentName: agent.name,
             role: agent.role,
@@ -571,7 +571,7 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
         const shouldWait = args.wait !== false;
         if (shouldWait) {
           await Promise.allSettled(spawned.map((w) => w.promise).filter(Boolean));
-          const runStatus = await syncSwarmRunStatus(session);
+          const runStatus = await syncMultiAgentRunStatus(session);
           return jsonResult({
             status: runStatus,
             ...(await formatRosterPayload(session)),
@@ -581,15 +581,15 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
         return jsonResult({
           status: 'running',
           spawned: spawned.map((w) => ({ id: w.agent.id, name: w.agent.name, role: w.agent.role })),
-          swarmRunId: session.swarmRunId,
+          multiAgentRunId: session.multiAgentRunId,
         });
       },
     };
 
     const waitForWorkersTool: AssistantToolDefinition = {
       name: 'wait_for_workers',
-      title: 'Wait for Swarm Workers',
-      description: 'Wait for running workers in the current swarm run to finish (or pause for confirmation) and return their summaries.',
+      title: 'Wait for Workers',
+      description: 'Wait for running workers in the current multi-agent run to finish (or pause for confirmation) and return their summaries.',
       category: 'read',
       annotations: READ_ANNOTATIONS,
       inputSchema: {
@@ -597,13 +597,13 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
       },
       handler: async (_userId, rawArgs) => {
         const session = this.sessionsByConversation.get(ctx.conversationId);
-        if (!session) return jsonResult({ error: 'No active swarm run in this conversation.' }, true);
+        if (!session) return jsonResult({ error: 'No active multi-agent run in this conversation.' }, true);
         const args = (rawArgs ?? {}) as { workerNames?: string[] };
         const targets = args.workerNames && args.workerNames.length > 0
           ? args.workerNames.map((n) => session.workersByName.get(n)).filter((w): w is WorkerRuntime => Boolean(w))
           : Array.from(session.workers.values());
         await Promise.allSettled(targets.map((w) => w.promise).filter(Boolean));
-        const runStatus = await syncSwarmRunStatus(session);
+        const runStatus = await syncMultiAgentRunStatus(session);
         return jsonResult({
           status: runStatus,
           ...(await formatRosterPayload(session)),
@@ -611,10 +611,10 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
       },
     };
 
-    const getSwarmStatusTool: AssistantToolDefinition = {
-      name: 'get_swarm_status',
-      title: 'Get Swarm Status',
-      description: 'Inspect the current swarm roster, worker statuses, token usage, blackboard keys, and pending confirmations.',
+    const getMultiAgentStatusTool: AssistantToolDefinition = {
+      name: 'get_multi_agent_status',
+      title: 'Get Multi-Agent Status',
+      description: 'Inspect the current agent roster, worker statuses, token usage, blackboard keys, and pending confirmations.',
       category: 'read',
       annotations: READ_ANNOTATIONS,
       inputSchema: {},
@@ -623,11 +623,11 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
         if (session) {
           return jsonResult(await formatRosterPayload(session));
         }
-        const runs = await this.repo.listSwarmRuns(ctx.conversationId, 1);
+        const runs = await this.repo.listMultiAgentRuns(ctx.conversationId, 1);
         const latest = runs[0];
-        if (!latest) return jsonResult({ swarmRunId: null, workers: [], pendingConfirmations: [], blackboardKeys: [] });
+        if (!latest) return jsonResult({ multiAgentRunId: null, workers: [], pendingConfirmations: [], blackboardKeys: [] });
         return jsonResult({
-          swarmRunId: latest.id,
+          multiAgentRunId: latest.id,
           status: latest.status,
           workers: latest.agents.map((a) => ({
             id: a.id,
@@ -650,10 +650,10 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
 
     const messageWorkerTool: AssistantToolDefinition = {
       name: 'message_worker',
-      title: 'Message Swarm Worker',
-      description: 'Send follow-up instructions to an existing worker in the current swarm run and resume it.',
+      title: 'Message Worker',
+      description: 'Send follow-up instructions to an existing worker in the current multi-agent run and resume it.',
       category: 'read',
-      annotations: SWARM_ANNOTATIONS,
+      annotations: MULTI_AGENT_ANNOTATIONS,
       inputSchema: {
         workerName: z.string().min(1).describe('Name of the worker to message.'),
         message: z.string().min(1).max(16000).describe('Follow-up instruction for the worker.'),
@@ -662,7 +662,7 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
       handler: async (_userId, rawArgs) => {
         const args = rawArgs as { workerName: string; message: string; wait?: boolean };
         const session = this.sessionsByConversation.get(ctx.conversationId);
-        if (!session) return jsonResult({ error: 'No active swarm run in this conversation.' }, true);
+        if (!session) return jsonResult({ error: 'No active multi-agent run in this conversation.' }, true);
         const runtime = session.workersByName.get(args.workerName);
         if (!runtime) return jsonResult({ error: `Worker '${args.workerName}' not found.` }, true);
         if (runtime.agent.status === 'running' || runtime.agent.status === 'queued') {
@@ -671,7 +671,7 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
 
         await this.repo.appendMessage({
           conversationId: ctx.conversationId,
-          swarmAgentId: runtime.agent.id,
+          agentId: runtime.agent.id,
           role: 'user',
           content: args.message.trim(),
         });
@@ -683,7 +683,7 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
 
         if (args.wait !== false && runtime.promise) {
           await runtime.promise;
-          const runStatus = await syncSwarmRunStatus(session);
+          const runStatus = await syncMultiAgentRunStatus(session);
           return jsonResult({
             status: runStatus,
             worker: {
@@ -700,10 +700,10 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
 
     const stopWorkerTool: AssistantToolDefinition = {
       name: 'stop_worker',
-      title: 'Stop Swarm Worker',
-      description: 'Cancel a specific running worker in the current swarm run.',
+      title: 'Stop Worker',
+      description: 'Cancel a specific running worker in the current multi-agent run.',
       category: 'read',
-      annotations: SWARM_ANNOTATIONS,
+      annotations: MULTI_AGENT_ANNOTATIONS,
       inputSchema: {
         workerName: z.string().min(1).describe('Name of the worker to stop.'),
       },
@@ -717,12 +717,12 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
       },
     };
 
-    // Blackboard tools for the Coordinator (attach to active session or latest swarm run).
+    // Blackboard tools for the Coordinator (attach to active session or latest multi-agent run).
     const coordBlackboardTools: AssistantToolDefinition[] = [
       {
         name: 'read_blackboard',
         title: 'Read Blackboard',
-        description: 'Read shared draft entries and artifacts from the swarm blackboard.',
+        description: 'Read shared draft entries and artifacts from the shared blackboard.',
         category: 'read',
         annotations: READ_ANNOTATIONS,
         inputSchema: {
@@ -731,13 +731,13 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
         handler: async (_userId, rawArgs) => {
           const args = (rawArgs ?? {}) as { key?: string };
           const session = this.sessionsByConversation.get(ctx.conversationId);
-          const entries = await this.repo.listBlackboardEntries(ctx.conversationId, session?.swarmRunId);
+          const entries = await this.repo.listBlackboardEntries(ctx.conversationId, session?.multiAgentRunId);
           const filtered = args.key ? entries.filter((e) => e.key === args.key) : entries;
           return jsonResult({
             count: filtered.length,
             entries: filtered.map((e) => ({
               id: e.id,
-              swarmRunId: e.swarmRunId,
+              multiAgentRunId: e.multiAgentRunId,
               key: e.key,
               title: e.title,
               content: e.content,
@@ -751,9 +751,9 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
       {
         name: 'write_blackboard',
         title: 'Write Blackboard',
-        description: 'Save or update a shared draft or structured artifact on the swarm blackboard.',
+        description: 'Save or update a shared draft or structured artifact on the shared blackboard.',
         category: 'read',
-        annotations: SWARM_ANNOTATIONS,
+        annotations: MULTI_AGENT_ANNOTATIONS,
         inputSchema: {
           key: z.string().min(1).max(120),
           title: z.string().max(200).optional(),
@@ -764,7 +764,7 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
           const args = rawArgs as { key: string; title?: string; content: string; dataJson?: unknown };
           const session = await getOrCreateSession('Shared blackboard');
           const entry = await this.repo.upsertBlackboardEntry({
-            swarmRunId: session.swarmRunId,
+            multiAgentRunId: session.multiAgentRunId,
             conversationId: ctx.conversationId,
             key: args.key.trim(),
             title: args.title?.trim() || null,
@@ -781,7 +781,7 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
     return [
       spawnWorkersTool,
       waitForWorkersTool,
-      getSwarmStatusTool,
+      getMultiAgentStatusTool,
       messageWorkerTool,
       stopWorkerTool,
       ...coordBlackboardTools,
@@ -800,7 +800,7 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
   /**
    * Phase 2: Resolve a single or batch of pending confirmations (including
    * worker-scoped confirmations) under per-entity write locks, resuming each
-   * paused worker and updating the swarm run status.
+   * paused worker and updating the multi-agent run status.
    */
   async resolveConfirmations(input: {
     userId: string;
@@ -832,7 +832,7 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
 
     // Run worker confirmations concurrently (entity locks serialize overlapping writes).
     await Promise.all(confirmations.map(async (conf) => {
-      if (!conf.swarmAgentId) {
+      if (!conf.agentId) {
         // Coordinator confirmation — delegate to standard runner path.
         const result = await this.runner.resumeAfterConfirmation({
           userId: input.userId,
@@ -850,17 +850,17 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
         return;
       }
 
-      const agent = await this.repo.getSwarmAgent(conf.swarmAgentId);
+      const agent = await this.repo.getAgent(conf.agentId);
       if (!agent) return;
 
       const providerId = agent.providerId || conversation.providerId;
       const modelId = agent.modelConfigId || conversation.modelConfigId;
       if (!providerId || !modelId) return;
 
-      await this.repo.updateSwarmAgent(agent.id, { status: 'running' });
+      await this.repo.updateAgent(agent.id, { status: 'running' });
       emit({
         type: 'agent_status_changed',
-        swarmRunId: agent.swarmRunId,
+        multiAgentRunId: agent.multiAgentRunId,
         agentId: agent.id,
         agentName: agent.name,
         status: 'running',
@@ -873,23 +873,23 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
         modelId,
         abortSignal: input.abortSignal,
         onStatusEvent: input.onStatusEvent,
-        systemPromptOverride: buildSwarmWorkerSystemPrompt(agent.role, agent.toolScope),
+        systemPromptOverride: buildMultiAgentWorkerSystemPrompt(agent.role, agent.toolScope),
         extraTools: this.createBlackboardTools({
-          swarmRunId: agent.swarmRunId,
+          multiAgentRunId: agent.multiAgentRunId,
           conversationId: input.conversationId,
           authorAgentId: agent.id,
           authorName: agent.name,
           allowWrite: agent.toolScope !== 'read',
         }),
         toolScope: agent.toolScope,
-        swarmRunId: agent.swarmRunId,
-        swarmAgentId: agent.id,
-        swarmAgentName: agent.name,
+        multiAgentRunId: agent.multiAgentRunId,
+        agentId: agent.id,
+        agentName: agent.name,
         entityLockAcquire: this.acquireEntityLocks,
-        maxIterations: SWARM_LIMITS.MAX_WORKER_ITERATIONS,
-        maxToolCalls: SWARM_LIMITS.MAX_WORKER_TOOL_CALLS,
+        maxIterations: MULTI_AGENT_LIMITS.MAX_WORKER_ITERATIONS,
+        maxToolCalls: MULTI_AGENT_LIMITS.MAX_WORKER_TOOL_CALLS,
         onTokenUsage: (inTok, outTok) => {
-          void this.repo.addSwarmAgentTokens(agent.id, inTok, outTok).catch(() => {});
+          void this.repo.addAgentTokens(agent.id, inTok, outTok).catch(() => {});
         },
       };
 
@@ -902,32 +902,32 @@ export class SwarmOrchestrator implements SwarmCoordinatorToolProvider {
       });
 
       const { status, summary } = summarizeWorkerResult(result);
-      await this.repo.updateSwarmAgent(agent.id, { status, summary });
+      await this.repo.updateAgent(agent.id, { status, summary });
       emit({
         type: 'agent_completed',
-        swarmRunId: agent.swarmRunId,
+        multiAgentRunId: agent.multiAgentRunId,
         agentId: agent.id,
         agentName: agent.name,
         status,
         summary,
       });
 
-      // Refresh parent swarm run status.
-      const run = await this.repo.getSwarmRun(agent.swarmRunId);
+      // Refresh parent multi-agent run status.
+      const run = await this.repo.getMultiAgentRun(agent.multiAgentRunId);
       if (run) {
         const anyRunning = run.agents.some((a) => a.status === 'queued' || a.status === 'running');
         const anyAwaiting = run.agents.some((a) => a.status === 'awaiting_confirmation');
-        const nextStatus: AssistantSwarmRunStatus = anyRunning
+        const nextStatus: AssistantMultiAgentRunStatus = anyRunning
           ? 'running'
           : anyAwaiting
             ? 'awaiting_confirmation'
             : 'completed';
-        await this.repo.updateSwarmRun(run.id, {
+        await this.repo.updateMultiAgentRun(run.id, {
           status: nextStatus,
           completedAt: nextStatus === 'completed' ? new Date() : null,
         });
         if (nextStatus === 'completed') {
-          emit({ type: 'swarm_completed', swarmRunId: run.id, status: nextStatus });
+          emit({ type: 'multi_agent_completed', multiAgentRunId: run.id, status: nextStatus });
         }
       }
 

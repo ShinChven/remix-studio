@@ -30,7 +30,7 @@ import type {
   ToolCall,
 } from './providers/types';
 import { toolParametersJsonSchema } from './providers/types';
-import { ASSISTANT_SYSTEM_PROMPT, SWARM_COORDINATOR_APPENDIX, wrapToolResult } from './system-prompt';
+import { ASSISTANT_SYSTEM_PROMPT, MULTI_AGENT_COORDINATOR_APPENDIX, wrapToolResult } from './system-prompt';
 import { estimateMessages, estimateToolDefinitions, sumCategories, type ContextCategories, type ToolDefinitionEstimate } from './context-estimate';
 import { extractAssistantResourceTarget } from './resource-target';
 import {
@@ -101,45 +101,45 @@ export interface AssistantToolMetadata {
   inputSchema: Record<string, unknown>;
 }
 
-export interface SwarmEventContext {
-  swarmRunId?: string;
+export interface MultiAgentEventContext {
+  multiAgentRunId?: string;
   agentId?: string;
   agentName?: string;
 }
 
 export type AssistantStatusEvent =
-  | ({ type: 'provider_call_started'; iteration: number } & SwarmEventContext)
-  | ({ type: 'provider_thinking'; iteration: number; title: string; content?: string } & SwarmEventContext)
-  | ({ type: 'provider_call_finished'; iteration: number; stopReason: ChatStopReason } & SwarmEventContext)
-  | ({ type: 'tool_call_started'; call: ToolCall } & SwarmEventContext)
-  | ({ type: 'tool_call_finished'; call: ToolCall; isError: boolean } & SwarmEventContext)
-  | ({ type: 'confirmation_required'; call: ToolCall; confirmationId: string } & SwarmEventContext)
-  | ({ type: 'input_required'; call: ToolCall } & SwarmEventContext)
-  | ({ type: 'steps_updated'; steps: AssistantStepItem[] } & SwarmEventContext)
-  | ({ type: 'circuit_open'; reason: string } & SwarmEventContext)
-  | ({ type: 'stop_requested' } & SwarmEventContext)
-  | { type: 'swarm_started'; swarmRunId: string; goal: string }
+  | ({ type: 'provider_call_started'; iteration: number } & MultiAgentEventContext)
+  | ({ type: 'provider_thinking'; iteration: number; title: string; content?: string } & MultiAgentEventContext)
+  | ({ type: 'provider_call_finished'; iteration: number; stopReason: ChatStopReason } & MultiAgentEventContext)
+  | ({ type: 'tool_call_started'; call: ToolCall } & MultiAgentEventContext)
+  | ({ type: 'tool_call_finished'; call: ToolCall; isError: boolean } & MultiAgentEventContext)
+  | ({ type: 'confirmation_required'; call: ToolCall; confirmationId: string } & MultiAgentEventContext)
+  | ({ type: 'input_required'; call: ToolCall } & MultiAgentEventContext)
+  | ({ type: 'steps_updated'; steps: AssistantStepItem[] } & MultiAgentEventContext)
+  | ({ type: 'circuit_open'; reason: string } & MultiAgentEventContext)
+  | ({ type: 'stop_requested' } & MultiAgentEventContext)
+  | { type: 'multi_agent_started'; multiAgentRunId: string; goal: string }
   | {
       type: 'agent_spawned';
-      swarmRunId: string;
+      multiAgentRunId: string;
       agentId: string;
       agentName: string;
       role: string;
       toolScope: 'read' | 'propose' | 'write';
       modelConfigId: string | null;
     }
-  | { type: 'agent_status_changed'; swarmRunId: string; agentId: string; agentName: string; status: string }
+  | { type: 'agent_status_changed'; multiAgentRunId: string; agentId: string; agentName: string; status: string }
   | {
       type: 'agent_completed';
-      swarmRunId: string;
+      multiAgentRunId: string;
       agentId: string;
       agentName: string;
       status: string;
       summary?: string | null;
     }
-  | { type: 'swarm_completed'; swarmRunId: string; status: string };
+  | { type: 'multi_agent_completed'; multiAgentRunId: string; status: string };
 
-export interface SwarmCoordinatorToolProvider {
+export interface MultiAgentCoordinatorToolProvider {
   createCoordinatorTools(ctx: {
     userId: string;
     conversationId: string;
@@ -163,9 +163,9 @@ export interface ScopedLoopOptions {
   extraTools?: AssistantToolDefinition[];
   allowedToolNames?: Set<string>;
   toolScope?: 'read' | 'propose' | 'write';
-  swarmRunId?: string;
-  swarmAgentId?: string;
-  swarmAgentName?: string;
+  multiAgentRunId?: string;
+  agentId?: string;
+  agentName?: string;
   entityLockAcquire?: (toolName: string, args: unknown) => Promise<() => void>;
   maxIterations?: number;
   maxToolCalls?: number;
@@ -195,7 +195,7 @@ export interface SendUserMessageInput {
   userId: string;
   conversationId: string;
   content: string;
-  swarmMode?: boolean;
+  multiAgentMode?: boolean;
   webSearch?: boolean;
   workerProviderId?: string | null;
   workerModelId?: string | null;
@@ -210,7 +210,7 @@ export interface AnswerQuestionInput {
   /** One entry per question, in order. Ignored when `skipped`. */
   answers: AskUserAnswer[];
   skipped?: boolean;
-  swarmMode?: boolean;
+  multiAgentMode?: boolean;
   workerProviderId?: string | null;
   workerModelId?: string | null;
   abortSignal?: AbortSignal;
@@ -222,7 +222,7 @@ export interface ResumeInput {
   conversationId: string;
   confirmationId: string;
   decision: 'confirm' | 'confirm_tool' | 'confirm_session' | 'cancel';
-  swarmMode?: boolean;
+  multiAgentMode?: boolean;
   webSearch?: boolean;
   workerProviderId?: string | null;
   workerModelId?: string | null;
@@ -295,7 +295,7 @@ export class AssistantRunner {
   private toolsByName: Map<string, AssistantToolDefinition>;
   private sessionApprovedToolsByConversation = new Map<string, Set<string>>();
   private storage: S3Storage;
-  private swarmToolProvider: SwarmCoordinatorToolProvider | null = null;
+  private multiAgentToolProvider: MultiAgentCoordinatorToolProvider | null = null;
 
   constructor(
     private repo: AssistantRepository,
@@ -311,8 +311,8 @@ export class AssistantRunner {
     this.toolsByName = new Map(this.tools.map((t) => [t.name, t]));
   }
 
-  setSwarmToolProvider(provider: SwarmCoordinatorToolProvider): void {
-    this.swarmToolProvider = provider;
+  setMultiAgentToolProvider(provider: MultiAgentCoordinatorToolProvider): void {
+    this.multiAgentToolProvider = provider;
   }
 
   listToolMetadata(): AssistantToolMetadata[] {
@@ -475,10 +475,10 @@ export class AssistantRunner {
       });
       await this.repo.touchConversation(conversation.id);
 
-      const swarmExtras = input.swarmMode && this.swarmToolProvider
+      const multiAgentExtras = input.multiAgentMode && this.multiAgentToolProvider
         ? {
-            systemPromptOverride: `${ASSISTANT_SYSTEM_PROMPT}\n${SWARM_COORDINATOR_APPENDIX}`,
-            extraTools: this.swarmToolProvider.createCoordinatorTools({
+            systemPromptOverride: `${ASSISTANT_SYSTEM_PROMPT}\n${MULTI_AGENT_COORDINATOR_APPENDIX}`,
+            extraTools: this.multiAgentToolProvider.createCoordinatorTools({
               userId: input.userId,
               conversationId: conversation.id,
               defaultProviderId: conversation.providerId,
@@ -499,7 +499,7 @@ export class AssistantRunner {
         webSearch: input.webSearch,
         abortSignal: input.abortSignal,
         onStatusEvent: input.onStatusEvent,
-        ...swarmExtras,
+        ...multiAgentExtras,
       });
     });
   }
@@ -539,10 +539,10 @@ export class AssistantRunner {
       });
       await this.repo.touchConversation(conversation.id);
 
-      const swarmExtras = input.swarmMode && this.swarmToolProvider
+      const multiAgentExtras = input.multiAgentMode && this.multiAgentToolProvider
         ? {
-            systemPromptOverride: `${ASSISTANT_SYSTEM_PROMPT}\n${SWARM_COORDINATOR_APPENDIX}`,
-            extraTools: this.swarmToolProvider.createCoordinatorTools({
+            systemPromptOverride: `${ASSISTANT_SYSTEM_PROMPT}\n${MULTI_AGENT_COORDINATOR_APPENDIX}`,
+            extraTools: this.multiAgentToolProvider.createCoordinatorTools({
               userId: input.userId,
               conversationId: conversation.id,
               defaultProviderId: conversation.providerId,
@@ -562,7 +562,7 @@ export class AssistantRunner {
         modelId: conversation.modelConfigId,
         abortSignal: input.abortSignal,
         onStatusEvent: input.onStatusEvent,
-        ...swarmExtras,
+        ...multiAgentExtras,
       });
     });
   }
@@ -661,10 +661,10 @@ export class AssistantRunner {
         });
         await this.repo.touchConversation(conversation.id);
 
-        const swarmExtras = input.swarmMode && this.swarmToolProvider
+        const multiAgentExtras = input.multiAgentMode && this.multiAgentToolProvider
           ? {
-              systemPromptOverride: `${ASSISTANT_SYSTEM_PROMPT}\n${SWARM_COORDINATOR_APPENDIX}`,
-              extraTools: this.swarmToolProvider.createCoordinatorTools({
+              systemPromptOverride: `${ASSISTANT_SYSTEM_PROMPT}\n${MULTI_AGENT_COORDINATOR_APPENDIX}`,
+              extraTools: this.multiAgentToolProvider.createCoordinatorTools({
                 userId: input.userId,
                 conversationId: conversation.id,
                 defaultProviderId: conversation.providerId,
@@ -685,7 +685,7 @@ export class AssistantRunner {
           webSearch: input.webSearch,
           abortSignal: input.abortSignal,
           onStatusEvent: input.onStatusEvent,
-          ...swarmExtras,
+          ...multiAgentExtras,
         });
       }
 
@@ -728,10 +728,10 @@ export class AssistantRunner {
 
       await this.repo.touchConversation(conversation.id);
 
-      const swarmExtras = input.swarmMode && this.swarmToolProvider
+      const multiAgentExtras = input.multiAgentMode && this.multiAgentToolProvider
         ? {
-            systemPromptOverride: `${ASSISTANT_SYSTEM_PROMPT}\n${SWARM_COORDINATOR_APPENDIX}`,
-            extraTools: this.swarmToolProvider.createCoordinatorTools({
+            systemPromptOverride: `${ASSISTANT_SYSTEM_PROMPT}\n${MULTI_AGENT_COORDINATOR_APPENDIX}`,
+            extraTools: this.multiAgentToolProvider.createCoordinatorTools({
               userId: input.userId,
               conversationId: conversation.id,
               defaultProviderId: conversation.providerId,
@@ -752,13 +752,13 @@ export class AssistantRunner {
         webSearch: input.webSearch,
         abortSignal: input.abortSignal,
         onStatusEvent: input.onStatusEvent,
-        ...swarmExtras,
+        ...multiAgentExtras,
       });
     });
   }
 
   /**
-   * Public scoped loop entry point used by `SwarmOrchestrator` to run isolated
+   * Public scoped loop entry point used by `MultiAgentOrchestrator` to run isolated
    * workers without duplicating the LLM/tool loop.
    */
   async runScopedLoop(options: ScopedLoopOptions): Promise<TurnResult> {
@@ -770,7 +770,7 @@ export class AssistantRunner {
   }
 
   /**
-   * Resolve a confirmation proposed by a write-capable swarm worker, executing
+   * Resolve a confirmation proposed by a write-capable worker, executing
    * the confirmed tool under `entityLockAcquire` before resuming that worker's
    * isolated loop.
    */
@@ -782,7 +782,7 @@ export class AssistantRunner {
     loopOptions: ScopedLoopOptions;
   }): Promise<TurnResult> {
     const { userId, conversationId, confirmation, decision, loopOptions } = input;
-    const swarmAgentId = confirmation.swarmAgentId ?? loopOptions.swarmAgentId ?? null;
+    const agentId = confirmation.agentId ?? loopOptions.agentId ?? null;
     const conversation = await this.repo.getConversation(userId, conversationId);
     if (!conversation) return errorResult('Conversation not found');
     this.hydrateApprovedToolsCache(conversation.id, conversation.approvedTools);
@@ -795,7 +795,7 @@ export class AssistantRunner {
       await this.repo.updateMessageStatus(confirmation.messageId, 'completed');
       await this.repo.appendMessage({
         conversationId,
-        swarmAgentId,
+        agentId,
         role: 'tool',
         toolCallId: confirmation.toolCallId,
         toolName: confirmation.toolName,
@@ -814,7 +814,7 @@ export class AssistantRunner {
       await this.repo.updateMessageStatus(confirmation.messageId, 'completed');
       await this.repo.appendMessage({
         conversationId,
-        swarmAgentId,
+        agentId,
         role: 'tool',
         toolCallId: confirmation.toolCallId,
         toolName: confirmation.toolName,
@@ -842,7 +842,7 @@ export class AssistantRunner {
     if (!tool) {
       await this.repo.appendMessage({
         conversationId,
-        swarmAgentId,
+        agentId,
         role: 'tool',
         toolCallId: confirmation.toolCallId,
         toolName: confirmation.toolName,
@@ -856,10 +856,10 @@ export class AssistantRunner {
       return errorResult(`Tool '${confirmation.toolName}' no longer exists`);
     }
 
-    const eventCtx: SwarmEventContext = {
-      ...(loopOptions.swarmRunId ? { swarmRunId: loopOptions.swarmRunId } : {}),
-      ...(loopOptions.swarmAgentId ? { agentId: loopOptions.swarmAgentId } : {}),
-      ...(loopOptions.swarmAgentName ? { agentName: loopOptions.swarmAgentName } : {}),
+    const eventCtx: MultiAgentEventContext = {
+      ...(loopOptions.multiAgentRunId ? { multiAgentRunId: loopOptions.multiAgentRunId } : {}),
+      ...(loopOptions.agentId ? { agentId: loopOptions.agentId } : {}),
+      ...(loopOptions.agentName ? { agentName: loopOptions.agentName } : {}),
     };
 
     const executed = await this.executeToolCall(
@@ -868,7 +868,7 @@ export class AssistantRunner {
       tool,
       { id: confirmation.toolCallId, name: confirmation.toolName, arguments: confirmation.toolArgsJson },
       loopOptions.onStatusEvent,
-      { swarmAgentId, eventCtx, entityLockAcquire: loopOptions.entityLockAcquire },
+      { agentId, eventCtx, entityLockAcquire: loopOptions.entityLockAcquire },
     );
     if (!executed) return errorResult('Tool execution failed');
 
@@ -968,9 +968,9 @@ export class AssistantRunner {
       extraTools,
       allowedToolNames,
       toolScope,
-      swarmRunId,
-      swarmAgentId = null,
-      swarmAgentName,
+      multiAgentRunId,
+      agentId = null,
+      agentName,
       entityLockAcquire,
       maxIterations = ASSISTANT_LIMITS.MAX_ITERATIONS,
       maxToolCalls = ASSISTANT_LIMITS.MAX_TOOL_CALLS,
@@ -978,17 +978,17 @@ export class AssistantRunner {
       onTokenUsage,
     } = input;
 
-    const eventCtx: SwarmEventContext = {
-      ...(swarmRunId ? { swarmRunId } : {}),
-      ...(swarmAgentId ? { agentId: swarmAgentId } : {}),
-      ...(swarmAgentName ? { agentName: swarmAgentName } : {}),
+    const eventCtx: MultiAgentEventContext = {
+      ...(multiAgentRunId ? { multiAgentRunId } : {}),
+      ...(agentId ? { agentId: agentId } : {}),
+      ...(agentName ? { agentName: agentName } : {}),
     };
 
     // Resolve the active tool set for this loop (Coordinator or scoped Worker).
     let activeTools: AssistantToolDefinition[] = this.tools;
-    // A swarm worker runs with nobody watching it, so it has nobody to ask
-    // and reports its progress through the swarm panel instead of the main checklist.
-    if (swarmAgentId) {
+    // A worker runs with nobody watching it, so it has nobody to ask
+    // and reports its progress through the agent side panel instead of the main checklist.
+    if (agentId) {
       activeTools = activeTools.filter(
         (t) => t.name !== ASK_USER_TOOL_NAME && t.name !== UPDATE_STEPS_TOOL_NAME,
       );
@@ -1009,7 +1009,7 @@ export class AssistantRunner {
       providerHandle = await resolveChatProvider(this.providerRepo, userId, providerIdOriginal);
     } catch (e: any) {
       const rawError = `Could not load chat provider: ${e?.message ?? 'unknown error'}`;
-      const partial = await this.recordConfigurationError(conversationId, rawError, swarmAgentId);
+      const partial = await this.recordConfigurationError(conversationId, rawError, agentId);
       return { kind: 'error', error: rawError, partialMessage: partial };
     }
     const { provider, type: providerType } = providerHandle;
@@ -1018,7 +1018,7 @@ export class AssistantRunner {
     const modelConfig = availableModels.find(m => m.id === modelConfigId);
     if (!modelConfig) {
       const rawError = `Model config '${modelConfigId}' is not available for provider '${providerType}'`;
-      const partial = await this.recordConfigurationError(conversationId, rawError, swarmAgentId);
+      const partial = await this.recordConfigurationError(conversationId, rawError, agentId);
       return { kind: 'error', error: rawError, partialMessage: partial };
     }
     const realModelId = modelConfig.modelId;
@@ -1033,20 +1033,20 @@ export class AssistantRunner {
     let retryHint: string | undefined;
 
     for (let iter = 0; iter < maxIterations; iter++) {
-      if (abortSignal?.aborted) return this.stopTurn(conversationId, swarmAgentId);
+      if (abortSignal?.aborted) return this.stopTurn(conversationId, agentId);
 
-      // Coordinator turns waiting on long-running swarm tools may exceed 60s between
-      // iterations, so skip the inter-turn gap circuit breaker when extraTools include swarm tools.
+      // Coordinator turns waiting on long-running multi-agent tools may exceed 60s between
+      // iterations, so skip the inter-turn gap circuit breaker when extraTools include multi-agent tools.
       const hasLongRunningTools = Boolean(extraTools && extraTools.some((t) => t.name === 'spawn_workers' || t.name === 'wait_for_workers'));
       if (!hasLongRunningTools && Date.now() - lastTurnEnd > ASSISTANT_LIMITS.MAX_TURN_GAP_MS) {
         emit(onStatusEvent, { type: 'circuit_open', reason: 'turn_gap_exceeded', ...eventCtx });
-        const partial = await this.recordCircuitStop(conversationId, 'Turn paused — exceeded time budget between model turns.', swarmAgentId);
+        const partial = await this.recordCircuitStop(conversationId, 'Turn paused — exceeded time budget between model turns.', agentId);
         return { kind: 'error', error: 'Turn gap exceeded', partialMessage: partial };
       }
 
       // Rebuild chat history from DB on every iteration — keeps the truncation
       // policy simple and ensures confirmation/resume paths see fresh state.
-      const messages = await this.buildChatHistory(conversationId, swarmAgentId, systemPromptOverride);
+      const messages = await this.buildChatHistory(conversationId, agentId, systemPromptOverride);
       if (retryHint) {
         messages.push({ role: 'user', content: retryHint });
         retryHint = undefined;
@@ -1061,7 +1061,7 @@ export class AssistantRunner {
           tools: activeTools,
           maxTokens: ASSISTANT_LIMITS.MAX_OUTPUT_TOKENS,
           abortSignal,
-          cacheKey: swarmAgentId ? `${conversationId}:${swarmAgentId}` : conversationId,
+          cacheKey: agentId ? `${conversationId}:${agentId}` : conversationId,
           webSearch,
           onThought: (update) => {
             emit(onStatusEvent, {
@@ -1075,9 +1075,9 @@ export class AssistantRunner {
         });
       } catch (e: any) {
         // Stopping abandons the model call; that is not a provider failure.
-        if (abortSignal?.aborted) return this.stopTurn(conversationId, swarmAgentId);
-        console.error(`[Assistant] Provider error: conversation=${conversationId} agent=${swarmAgentId ?? 'coordinator'} iter=${iter} error=${e?.message}`);
-        const partial = await this.recordProviderError(conversationId, e?.message ?? 'Provider call failed', swarmAgentId);
+        if (abortSignal?.aborted) return this.stopTurn(conversationId, agentId);
+        console.error(`[Assistant] Provider error: conversation=${conversationId} agent=${agentId ?? 'coordinator'} iter=${iter} error=${e?.message}`);
+        const partial = await this.recordProviderError(conversationId, e?.message ?? 'Provider call failed', agentId);
         return { kind: 'error', error: e?.message ?? 'Provider call failed', partialMessage: partial };
       }
       if (response.usage) {
@@ -1089,7 +1089,7 @@ export class AssistantRunner {
         if (typeof cachedInputTokens === 'number') cacheParts.push(`cached=${cachedInputTokens}`);
         if (typeof cacheCreationInputTokens === 'number') cacheParts.push(`cacheWrite=${cacheCreationInputTokens}`);
         console.log(
-          `[Assistant] Usage: conversation=${conversationId} agent=${swarmAgentId ?? 'coordinator'} iter=${iter} provider=${providerType} in=${inputTokens ?? 0}`
+          `[Assistant] Usage: conversation=${conversationId} agent=${agentId ?? 'coordinator'} iter=${iter} provider=${providerType} in=${inputTokens ?? 0}`
           + (cacheParts.length > 0 ? ` (${cacheParts.join(', ')})` : '')
           + ` out=${outputTokens ?? 0}`,
         );
@@ -1100,7 +1100,7 @@ export class AssistantRunner {
       // to reflect the halt point, so keep the id.
       let assistantMessage = await this.repo.appendMessage({
         conversationId,
-        swarmAgentId,
+        agentId,
         role: 'assistant',
         content: response.text,
         toolCalls: response.toolCalls.length > 0 ? response.toolCalls : undefined,
@@ -1113,8 +1113,8 @@ export class AssistantRunner {
       // Stop arrived while the model was answering. A plain answer is complete
       // and is kept as the turn's result; proposed tool calls are not run.
       if (abortSignal?.aborted && response.toolCalls.length > 0) {
-        await this.recordStoppedToolCalls(conversationId, response.toolCalls, swarmAgentId);
-        return this.stopTurn(conversationId, swarmAgentId);
+        await this.recordStoppedToolCalls(conversationId, response.toolCalls, agentId);
+        return this.stopTurn(conversationId, agentId);
       }
 
       // A `max_tokens` stop means the provider cut generation off mid-response —
@@ -1129,7 +1129,7 @@ export class AssistantRunner {
             const partial = await this.recordCircuitStop(
               conversationId,
               'the model kept running past its output limit. Ask for this in smaller pieces.',
-              swarmAgentId,
+              agentId,
             );
             return { kind: 'error', error: 'Output truncated repeatedly', partialMessage: partial };
           }
@@ -1142,13 +1142,13 @@ export class AssistantRunner {
       }
 
       if (response.toolCalls.length === 0) {
-        if (!swarmAgentId) await this.repo.touchConversation(conversationId);
+        if (!agentId) await this.repo.touchConversation(conversationId);
         return { kind: 'final', finalMessage: assistantMessage };
       }
 
       if (response.toolCalls.length > ASSISTANT_LIMITS.MAX_PARALLEL_TOOLS) {
         emit(onStatusEvent, { type: 'circuit_open', reason: 'parallel_tools_exceeded', ...eventCtx });
-        const partial = await this.recordCircuitStop(conversationId, 'Too many tool calls in a single turn — stopped for safety.', swarmAgentId);
+        const partial = await this.recordCircuitStop(conversationId, 'Too many tool calls in a single turn — stopped for safety.', agentId);
         return { kind: 'error', error: 'Parallel tool cap exceeded', partialMessage: partial };
       }
 
@@ -1159,13 +1159,13 @@ export class AssistantRunner {
         // A tool already running is let finish so its result is on record;
         // the ones after it never start.
         if (abortSignal?.aborted) {
-          await this.recordStoppedToolCalls(conversationId, response.toolCalls.slice(callIndex), swarmAgentId);
-          return this.stopTurn(conversationId, swarmAgentId);
+          await this.recordStoppedToolCalls(conversationId, response.toolCalls.slice(callIndex), agentId);
+          return this.stopTurn(conversationId, agentId);
         }
 
         if (--toolCallBudget < 0) {
           emit(onStatusEvent, { type: 'circuit_open', reason: 'tool_call_budget_exceeded', ...eventCtx });
-          const partial = await this.recordCircuitStop(conversationId, 'Hit the tool-call budget for this turn — stopped for safety.', swarmAgentId);
+          const partial = await this.recordCircuitStop(conversationId, 'Hit the tool-call budget for this turn — stopped for safety.', agentId);
           return { kind: 'error', error: 'Tool-call budget exceeded', partialMessage: partial };
         }
 
@@ -1174,7 +1174,7 @@ export class AssistantRunner {
         if (recentCallHashes.length > ASSISTANT_LIMITS.RECENT_CALL_WINDOW) recentCallHashes.shift();
         if (isRepetitionDetected(recentCallHashes, hash)) {
           emit(onStatusEvent, { type: 'circuit_open', reason: 'repetition_detected', ...eventCtx });
-          const partial = await this.recordCircuitStop(conversationId, 'Detected repeated tool call — stopped for safety.', swarmAgentId);
+          const partial = await this.recordCircuitStop(conversationId, 'Detected repeated tool call — stopped for safety.', agentId);
           return { kind: 'error', error: 'Repeated tool call detected', partialMessage: partial };
         }
 
@@ -1182,7 +1182,7 @@ export class AssistantRunner {
           if (!tool) {
             await this.repo.appendMessage({
               conversationId,
-              swarmAgentId,
+              agentId,
               role: 'tool',
               toolCallId: call.id,
               toolName: call.name,
@@ -1202,7 +1202,7 @@ export class AssistantRunner {
             const truncatedArgs = response.stopReason === 'max_tokens';
             await this.repo.appendMessage({
               conversationId,
-              swarmAgentId,
+              agentId,
               role: 'tool',
               toolCallId: call.id,
               toolName: call.name,
@@ -1217,7 +1217,7 @@ export class AssistantRunner {
             continue;
           }
 
-          if (tool.name === ASK_USER_TOOL_NAME && !swarmAgentId) {
+          if (tool.name === ASK_USER_TOOL_NAME && !agentId) {
             // Pause here for the user's answers. Calls after this one are
             // dropped: the model re-plans once it knows what the user chose.
             const askCall: ToolCall = { ...call, arguments: parsed.value };
@@ -1243,7 +1243,7 @@ export class AssistantRunner {
                 conversationId,
                 tool,
                 { ...call, arguments: parsed.value },
-                { swarmAgentId, entityLockAcquire },
+                { agentId, entityLockAcquire },
               );
               console.log(`[Assistant] Tool auto-approved for session: ${call.name} in ${Date.now() - startMs}ms conversation=${conversationId}`);
               emit(onStatusEvent, { type: 'tool_call_finished', call, isError, ...eventCtx });
@@ -1276,7 +1276,7 @@ export class AssistantRunner {
             const finalSummary = summarizeToolEffect(tool, parsed.value, labels);
             const confirmation = await this.repo.createPendingConfirmation({
               conversationId,
-              swarmAgentId,
+              agentId,
               messageId: assistantMessage.id,
               toolCallId: call.id,
               toolName: call.name,
@@ -1286,7 +1286,7 @@ export class AssistantRunner {
             });
           emit(onStatusEvent, { type: 'confirmation_required', call, confirmationId: confirmation.id, ...eventCtx });
           await this.repo.updateMessageStatus(assistantMessage.id, 'awaiting_confirmation');
-          if (!swarmAgentId) await this.repo.touchConversation(conversationId);
+          if (!agentId) await this.repo.touchConversation(conversationId);
           return {
             kind: 'awaiting_confirmation',
             assistantMessage: { ...assistantMessage, toolCalls: trimmedToolCalls, status: 'awaiting_confirmation' },
@@ -1296,22 +1296,22 @@ export class AssistantRunner {
 
         emit(onStatusEvent, { type: 'tool_call_started', call, ...eventCtx });
         const startMs = Date.now();
-        // Swarm orchestration tools (spawn_workers, wait_for_workers, message_worker) run
+        // Multi-agent orchestration tools (spawn_workers, wait_for_workers, message_worker) run
         // multiple LLM turns and need a much higher timeout than ordinary 15s DB/API tools.
-        const isSwarmControlTool = call.name === 'spawn_workers' || call.name === 'wait_for_workers' || call.name === 'message_worker';
+        const isMultiAgentControlTool = call.name === 'spawn_workers' || call.name === 'wait_for_workers' || call.name === 'message_worker';
         const isError = await this.executeToolCallInner(
           userId,
           conversationId,
           tool,
           { ...call, arguments: parsed.value },
           {
-            swarmAgentId,
+            agentId,
             entityLockAcquire,
-            timeoutMs: isSwarmControlTool ? 10 * 60_000 : ASSISTANT_LIMITS.TOOL_TIMEOUT_MS,
+            timeoutMs: isMultiAgentControlTool ? 10 * 60_000 : ASSISTANT_LIMITS.TOOL_TIMEOUT_MS,
           },
         );
-        console.log(`[Assistant] Tool executed: ${call.name} in ${Date.now() - startMs}ms conversation=${conversationId} agent=${swarmAgentId ?? 'coordinator'}`);
-        if (tool.name === UPDATE_STEPS_TOOL_NAME && !isError && !swarmAgentId) {
+        console.log(`[Assistant] Tool executed: ${call.name} in ${Date.now() - startMs}ms conversation=${conversationId} agent=${agentId ?? 'coordinator'}`);
+        if (tool.name === UPDATE_STEPS_TOOL_NAME && !isError && !agentId) {
           emit(onStatusEvent, {
             type: 'steps_updated',
             steps: (parsed.value as { steps: AssistantStepItem[] }).steps,
@@ -1326,8 +1326,8 @@ export class AssistantRunner {
     }
 
     emit(onStatusEvent, { type: 'circuit_open', reason: 'max_iterations', ...eventCtx });
-    console.warn(`[Assistant] Circuit open: max_iterations conversation=${input.conversationId} agent=${swarmAgentId ?? 'coordinator'}`);
-    const partial = await this.recordCircuitStop(input.conversationId, 'Reached the maximum number of model turns — stopped for safety.', swarmAgentId);
+    console.warn(`[Assistant] Circuit open: max_iterations conversation=${input.conversationId} agent=${agentId ?? 'coordinator'}`);
+    const partial = await this.recordCircuitStop(input.conversationId, 'Reached the maximum number of model turns — stopped for safety.', agentId);
     return { kind: 'error', error: 'Max iterations reached', partialMessage: partial };
   }
 
@@ -1342,8 +1342,8 @@ export class AssistantRunner {
     call: ToolCall,
     onStatusEvent?: (event: AssistantStatusEvent) => void,
     options?: {
-      swarmAgentId?: string | null;
-      eventCtx?: SwarmEventContext;
+      agentId?: string | null;
+      eventCtx?: MultiAgentEventContext;
       entityLockAcquire?: (toolName: string, args: unknown) => Promise<() => void>;
     },
   ): Promise<boolean> {
@@ -1352,7 +1352,7 @@ export class AssistantRunner {
       const errMsg = (parsed as { ok: false; error: string }).error;
       await this.repo.appendMessage({
         conversationId,
-        swarmAgentId: options?.swarmAgentId ?? null,
+        agentId: options?.agentId ?? null,
         role: 'tool',
         toolCallId: call.id,
         toolName: call.name,
@@ -1369,7 +1369,7 @@ export class AssistantRunner {
       tool,
       { ...call, arguments: parsed.value },
       {
-        swarmAgentId: options?.swarmAgentId ?? null,
+        agentId: options?.agentId ?? null,
         entityLockAcquire: options?.entityLockAcquire,
       },
     );
@@ -1411,7 +1411,7 @@ export class AssistantRunner {
     tool: AssistantToolDefinition,
     call: ToolCall,
     options?: {
-      swarmAgentId?: string | null;
+      agentId?: string | null;
       entityLockAcquire?: (toolName: string, args: unknown) => Promise<() => void>;
       timeoutMs?: number;
     },
@@ -1428,7 +1428,7 @@ export class AssistantRunner {
       );
       await this.repo.appendMessage({
         conversationId,
-        swarmAgentId: options?.swarmAgentId ?? null,
+        agentId: options?.agentId ?? null,
         role: 'tool',
         toolCallId: call.id,
         toolName: call.name,
@@ -1444,7 +1444,7 @@ export class AssistantRunner {
     } catch (e: any) {
       await this.repo.appendMessage({
         conversationId,
-        swarmAgentId: options?.swarmAgentId ?? null,
+        agentId: options?.agentId ?? null,
         role: 'tool',
         toolCallId: call.id,
         toolName: call.name,
@@ -1564,10 +1564,10 @@ export class AssistantRunner {
 
   private async buildChatHistory(
     conversationId: string,
-    swarmAgentId: string | null = null,
+    agentId: string | null = null,
     systemPromptOverride?: string,
   ): Promise<ChatMessage[]> {
-    const records = await this.repo.listMessages(conversationId, { swarmAgentId });
+    const records = await this.repo.listMessages(conversationId, { agentId });
     return this.historyFromRecords(records, systemPromptOverride).messages;
   }
 
@@ -1648,16 +1648,16 @@ export class AssistantRunner {
   }
 
   /** End a turn the user stopped, leaving a note in the transcript. */
-  private async stopTurn(conversationId: string, swarmAgentId: string | null = null): Promise<TurnResult> {
-    console.log(`[Assistant] Turn stopped by user: conversation=${conversationId} agent=${swarmAgentId ?? 'coordinator'}`);
+  private async stopTurn(conversationId: string, agentId: string | null = null): Promise<TurnResult> {
+    console.log(`[Assistant] Turn stopped by user: conversation=${conversationId} agent=${agentId ?? 'coordinator'}`);
     const stoppedMessage = await this.repo.appendMessage({
       conversationId,
-      swarmAgentId,
+      agentId,
       role: 'assistant',
       content: 'Stopped at your request.',
       status: 'cancelled',
     });
-    if (!swarmAgentId) await this.repo.touchConversation(conversationId);
+    if (!agentId) await this.repo.touchConversation(conversationId);
     return { kind: 'stopped', stoppedMessage };
   }
 
@@ -1669,12 +1669,12 @@ export class AssistantRunner {
   private async recordStoppedToolCalls(
     conversationId: string,
     calls: ToolCall[],
-    swarmAgentId: string | null = null,
+    agentId: string | null = null,
   ): Promise<void> {
     for (const call of calls) {
       await this.repo.appendMessage({
         conversationId,
-        swarmAgentId,
+        agentId,
         role: 'tool',
         toolCallId: call.id,
         toolName: call.name,
@@ -1691,11 +1691,11 @@ export class AssistantRunner {
   private async recordCircuitStop(
     conversationId: string,
     message: string,
-    swarmAgentId: string | null = null,
+    agentId: string | null = null,
   ): Promise<AssistantMessageRecord> {
     return this.repo.appendMessage({
       conversationId,
-      swarmAgentId,
+      agentId,
       role: 'assistant',
       content: `I stopped because ${message}`,
       status: 'error',
@@ -1706,11 +1706,11 @@ export class AssistantRunner {
   private async recordProviderError(
     conversationId: string,
     rawError: string,
-    swarmAgentId: string | null = null,
+    agentId: string | null = null,
   ): Promise<AssistantMessageRecord> {
     return this.repo.appendMessage({
       conversationId,
-      swarmAgentId,
+      agentId,
       role: 'assistant',
       content: "The model couldn't finish this turn. You can try again.",
       status: 'error',
@@ -1722,11 +1722,11 @@ export class AssistantRunner {
   private async recordConfigurationError(
     conversationId: string,
     rawError: string,
-    swarmAgentId: string | null = null,
+    agentId: string | null = null,
   ): Promise<AssistantMessageRecord> {
     return this.repo.appendMessage({
       conversationId,
-      swarmAgentId,
+      agentId,
       role: 'assistant',
       content: "This chat can't continue because its provider or model is unavailable or no longer supported.",
       status: 'error',

@@ -10,7 +10,7 @@ import type { AssistantToolDefinition } from '../mcp/tool-definitions';
  * `steps_updated` status event so the chat UI updates in place.
  *
  * Only the in-app coordinator offers it: external MCP clients have their own
- * progress UI, and swarm workers report through the swarm panel instead.
+ * progress UI, and workers report through the agent side panel instead.
  */
 
 export const UPDATE_STEPS_TOOL_NAME = 'update_steps';

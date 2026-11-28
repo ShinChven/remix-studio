@@ -41,7 +41,7 @@ import { cleanupExpiredProviderUploads } from './server/services/provider-upload
 import { createAssistantRouter } from './server/routes/assistant';
 import { AssistantRepository } from './server/db/assistant-repository';
 import { AssistantRunner } from './server/assistant/assistant-runner';
-import { SwarmOrchestrator } from './server/assistant/swarm-orchestrator';
+import { MultiAgentOrchestrator } from './server/assistant/multi-agent-orchestrator';
 import { QueueManager } from './server/queue/queue-manager';
 import { ExportManager } from './server/queue/export-manager';
 import { DeliveryManager } from './server/queue/delivery-manager';
@@ -339,8 +339,8 @@ async function startServer() {
   // === Assistant chat runtime ===
   const assistantRepo = new AssistantRepository(prisma);
   const assistantRunner = new AssistantRunner(assistantRepo, providerRepository, toolDeps);
-  const swarmOrchestrator = new SwarmOrchestrator(assistantRepo, assistantRunner);
-  assistantRunner.setSwarmToolProvider(swarmOrchestrator);
+  const multiAgentOrchestrator = new MultiAgentOrchestrator(assistantRepo, assistantRunner);
+  assistantRunner.setMultiAgentToolProvider(multiAgentOrchestrator);
   const assistantTurnHub = new AssistantTurnHub();
 
   batchWatcher.setCompletionHandler(async ({ userId, conversationId, resumeMessage }) => {
@@ -398,7 +398,7 @@ async function startServer() {
     console.error('[BatchCompletionWatcher] Startup reconciliation failed:', err);
   });
 
-  app.route('/', createAssistantRouter(assistantRepo, assistantRunner, providerRepository, swarmOrchestrator, assistantTurnHub, prisma, liveEvents));
+  app.route('/', createAssistantRouter(assistantRepo, assistantRunner, providerRepository, multiAgentOrchestrator, assistantTurnHub, prisma, liveEvents));
 
   // Shared legacy path (can be refactored eventually)
   app.get('/api/data', authMiddleware, async (c) => {

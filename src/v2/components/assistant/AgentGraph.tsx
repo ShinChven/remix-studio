@@ -1,26 +1,26 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type {
-  AssistantSwarmAgentStatus,
-  AssistantSwarmBlackboardEntry,
-  AssistantSwarmRun,
+  AssistantAgentStatus,
+  AssistantMultiAgentBlackboardEntry,
+  AssistantMultiAgentRun,
 } from '../../../api';
 import { Icon, LoadingIndicator } from '../../../m3';
 import type { LiveAgentActivity } from './AgentSidePanel';
 
 export interface AgentGraphProps {
-  run: AssistantSwarmRun;
+  run: AssistantMultiAgentRun;
   coordinatorModelLabel?: string;
   liveAgentActivity?: Record<string, LiveAgentActivity>;
-  blackboardEntries?: AssistantSwarmBlackboardEntry[];
+  blackboardEntries?: AssistantMultiAgentBlackboardEntry[];
   onSelectAgent: (agentId: string) => void;
-  onSelectCoordinator?: (run: AssistantSwarmRun) => void;
-  onSelectBlackboard?: (run: AssistantSwarmRun, entries: AssistantSwarmBlackboardEntry[]) => void;
+  onSelectCoordinator?: (run: AssistantMultiAgentRun) => void;
+  onSelectBlackboard?: (run: AssistantMultiAgentRun, entries: AssistantMultiAgentBlackboardEntry[]) => void;
   /** Compact layout for inline chat cards; full layout for the dialog. */
   compact?: boolean;
 }
 
-function statusIcon(status: AssistantSwarmAgentStatus): string {
+function statusIcon(status: AssistantAgentStatus): string {
   switch (status) {
     case 'completed':
       return 'check_circle';
@@ -65,7 +65,7 @@ export function AgentGraph({
     const agentNames = new Set(run.agents.map((a) => a.name));
     return blackboardEntries.filter(
       (entry) =>
-        (entry.swarmRunId && entry.swarmRunId === run.id) ||
+        (entry.multiAgentRunId && entry.multiAgentRunId === run.id) ||
         agentNames.has(entry.authorName),
     );
   }, [blackboardEntries, run.agents, run.id]);
@@ -179,7 +179,7 @@ export function AgentGraph({
                   )}
                 </span>
                 <span className="v2-agent-node__name v2-ellipsis">
-                  {t('v2.assistant.swarm.coordinator', 'Coordinator')}
+                  {t('v2.assistant.multiAgent.coordinator', 'Coordinator')}
                 </span>
               </div>
               <div className="v2-agent-node__sub v2-ellipsis">
@@ -202,7 +202,7 @@ export function AgentGraph({
                   )}
                 </span>
                 <span className="v2-agent-node__name v2-ellipsis">
-                  {t('v2.assistant.swarm.coordinator', 'Coordinator')}
+                  {t('v2.assistant.multiAgent.coordinator', 'Coordinator')}
                 </span>
               </div>
               <div className="v2-agent-node__sub v2-ellipsis">
@@ -267,11 +267,11 @@ export function AgentGraph({
                     <Icon name="description" size={16} />
                   </span>
                   <span className="v2-agent-node__name v2-ellipsis">
-                    {t('v2.assistant.swarm.blackboardShort', 'Shared blackboard')}
+                    {t('v2.assistant.multiAgent.blackboardShort', 'Shared blackboard')}
                   </span>
                 </div>
                 <div className="v2-agent-node__sub v2-ellipsis">
-                  {t('v2.assistant.swarm.blackboardCount', {
+                  {t('v2.assistant.multiAgent.blackboardCount', {
                     defaultValue: '{{count}} shared draft(s)',
                     count: runBlackboard.length,
                   })}
@@ -288,11 +288,11 @@ export function AgentGraph({
                     <Icon name="description" size={16} />
                   </span>
                   <span className="v2-agent-node__name v2-ellipsis">
-                    {t('v2.assistant.swarm.blackboardShort', 'Shared blackboard')}
+                    {t('v2.assistant.multiAgent.blackboardShort', 'Shared blackboard')}
                   </span>
                 </div>
                 <div className="v2-agent-node__sub v2-ellipsis">
-                  {t('v2.assistant.swarm.blackboardCount', {
+                  {t('v2.assistant.multiAgent.blackboardCount', {
                     defaultValue: '{{count}} shared draft(s)',
                     count: runBlackboard.length,
                   })}

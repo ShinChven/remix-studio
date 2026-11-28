@@ -1,6 +1,6 @@
-import type { AssistantSwarmPreset } from '../api';
+import type { AssistantMultiAgentPreset } from '../api';
 
-export const DEFAULT_SWARM_PRESETS: AssistantSwarmPreset[] = [
+export const DEFAULT_MULTI_AGENT_PRESETS: AssistantMultiAgentPreset[] = [
   {
     id: 'builtin-prompt-shards',
     name: 'Prompt Batch Shards',
@@ -81,7 +81,7 @@ export const DEFAULT_SWARM_PRESETS: AssistantSwarmPreset[] = [
   },
 ];
 
-export function formatSwarmPresetPrompt(preset: AssistantSwarmPreset): string {
+export function formatMultiAgentPresetPrompt(preset: AssistantMultiAgentPreset): string {
   const workerLines = preset.workers
     .map((w) => `- **${w.name}** (${w.role}, scope: \`${w.toolScope}\`): ${w.brief}`)
     .join('\n');

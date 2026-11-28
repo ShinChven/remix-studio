@@ -1144,7 +1144,7 @@ const messages: V2Messages = {
     confirmationRequired: '核准',
     toolInputs: '輸入參數',
     noToolInputs: '無須輸入參數。',
-    swarmTab: '多智慧體',
+    multiAgentTab: '多智慧體',
     openFullHistory: '開啟完整歷史',
     searchHistoryPlaceholder: '搜尋標題與訊息…',
     noSearchResults: '沒有相符的對話。',
@@ -1181,14 +1181,14 @@ const messages: V2Messages = {
       resource: '提及資源',
       skill: '插入技能',
       search: '單次聯網搜尋',
-      swarm: '單次多智慧體協作',
+      multiAgent: '單次多智慧體協作',
     },
     webSearch: {
       toggleHint: '開啟聯網搜尋（Grounding）',
       commandHint: '使用即時聯網搜尋回答本次提問',
       commandEnabled: '聯網搜尋已開啟 — 請輸入問題，或在任意訊息前加上 /search。',
     },
-    swarm: {
+    multiAgent: {
       shortLabel: '多智慧體',
       toggle: '多智慧體',
       toggleHint: '開啟多智慧體協作（Multi-agents）',

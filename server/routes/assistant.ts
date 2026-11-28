@@ -6,7 +6,7 @@ import type { PrismaClient } from '@prisma/client';
 import { authMiddleware, JwtPayload } from '../auth/auth';
 import { AssistantRepository } from '../db/assistant-repository';
 import { AssistantRunner, AssistantStatusEvent, TurnResult } from '../assistant/assistant-runner';
-import { SwarmOrchestrator } from '../assistant/swarm-orchestrator';
+import { MultiAgentOrchestrator } from '../assistant/multi-agent-orchestrator';
 import { ProviderRepository } from '../db/provider-repository';
 import { ASSISTANT_SUPPORTED_PROVIDER_TYPES } from '../assistant/chat-provider-factory';
 import { AssistantTurnHub, TurnAlreadyRunningError, TurnKind } from '../assistant/assistant-turn-hub';
@@ -61,7 +61,7 @@ export function createAssistantRouter(
   repo: AssistantRepository,
   runner: AssistantRunner,
   providerRepo: ProviderRepository,
-  swarmOrchestrator?: SwarmOrchestrator,
+  multiAgentOrchestrator?: MultiAgentOrchestrator,
   sharedTurnHub?: AssistantTurnHub,
   prisma?: PrismaClient,
   liveEvents?: LiveEventPublisher,
@@ -238,12 +238,12 @@ export function createAssistantRouter(
       const conversationId = c.req.param('id');
       const conversation = await repo.getConversation(user.userId, conversationId);
       if (!conversation) return c.json({ error: 'Conversation not found' }, 404);
-      const [messages, resources, pendingConfirmation, pendingConfirmations, swarmRuns, blackboardEntries, jobBatches] = await Promise.all([
+      const [messages, resources, pendingConfirmation, pendingConfirmations, multiAgentRuns, blackboardEntries, jobBatches] = await Promise.all([
         repo.listMessages(conversationId),
         repo.listConversationResources(conversationId),
         repo.findActivePendingConfirmation(conversationId),
         repo.listActivePendingConfirmations(conversationId),
-        repo.listSwarmRuns(conversationId),
+        repo.listMultiAgentRuns(conversationId),
         repo.listBlackboardEntries(conversationId),
         prisma ? listConversationJobBatches(prisma, user.userId, conversationId) : Promise.resolve([]),
       ]);
@@ -256,7 +256,7 @@ export function createAssistantRouter(
         resources,
         pendingConfirmation,
         pendingConfirmations,
-        swarmRuns,
+        multiAgentRuns,
         blackboardEntries,
         jobBatches,
         activeTurn: turnHub.getActive(conversationId),
@@ -371,7 +371,7 @@ export function createAssistantRouter(
     const body = await c.req.json();
     const content = typeof body?.content === 'string' ? body.content.trim() : '';
     if (!content) return c.json({ error: 'Message content is required' }, 400);
-    const swarmMode = body?.swarmMode === true;
+    const multiAgentMode = body?.multiAgentMode === true;
     const webSearch = body?.webSearch === true;
     const workerProviderId = typeof body?.workerProviderId === 'string' ? body.workerProviderId : null;
     const workerModelId = typeof body?.workerModelId === 'string' ? body.workerModelId : null;
@@ -386,7 +386,7 @@ export function createAssistantRouter(
         userId: user.userId,
         conversationId,
         content,
-        swarmMode,
+        multiAgentMode,
         webSearch,
         workerProviderId,
         workerModelId,
@@ -404,7 +404,7 @@ export function createAssistantRouter(
     const body = await c.req.json();
     const content = typeof body?.content === 'string' ? body.content.trim() : '';
     if (!content) return c.json({ error: 'Message content is required' }, 400);
-    const swarmMode = body?.swarmMode === true;
+    const multiAgentMode = body?.multiAgentMode === true;
     const webSearch = body?.webSearch === true;
     const workerProviderId = typeof body?.workerProviderId === 'string' ? body.workerProviderId : null;
     const workerModelId = typeof body?.workerModelId === 'string' ? body.workerModelId : null;
@@ -421,7 +421,7 @@ export function createAssistantRouter(
           userId: user.userId,
           conversationId,
           content,
-          swarmMode,
+          multiAgentMode,
           webSearch,
           workerProviderId,
           workerModelId,
@@ -438,7 +438,7 @@ export function createAssistantRouter(
     const conversationId = c.req.param('id');
     const body = await c.req.json();
     const confirmationId = typeof body?.confirmationId === 'string' ? body.confirmationId : '';
-    const swarmMode = body?.swarmMode === true;
+    const multiAgentMode = body?.multiAgentMode === true;
     const webSearch = body?.webSearch === true;
     const workerProviderId = typeof body?.workerProviderId === 'string' ? body.workerProviderId : null;
     const workerModelId = typeof body?.workerModelId === 'string' ? body.workerModelId : null;
@@ -462,7 +462,7 @@ export function createAssistantRouter(
         conversationId,
         confirmationId,
         decision,
-        swarmMode,
+        multiAgentMode,
         webSearch,
         workerProviderId,
         workerModelId,
@@ -482,7 +482,7 @@ export function createAssistantRouter(
     const skipped = body?.skipped === true;
     const parsedAnswers = askUserAnswersSchema.safeParse(skipped ? [] : body?.answers);
     if (!parsedAnswers.success) return c.json({ error: 'answers are invalid' }, 400);
-    const swarmMode = body?.swarmMode === true;
+    const multiAgentMode = body?.multiAgentMode === true;
     const workerProviderId = typeof body?.workerProviderId === 'string' ? body.workerProviderId : null;
     const workerModelId = typeof body?.workerModelId === 'string' ? body.workerModelId : null;
 
@@ -498,7 +498,7 @@ export function createAssistantRouter(
         toolCallId,
         answers: parsedAnswers.data,
         skipped,
-        swarmMode,
+        multiAgentMode,
         workerProviderId,
         workerModelId,
         abortSignal,
@@ -514,7 +514,7 @@ export function createAssistantRouter(
       const conversationId = c.req.param('id');
       const conversation = await repo.getConversation(user.userId, conversationId);
       if (!conversation) return c.json({ error: 'Conversation not found' }, 404);
-      if (!swarmOrchestrator) return c.json({ error: 'Swarm orchestrator unavailable' }, 503);
+      if (!multiAgentOrchestrator) return c.json({ error: 'Multi-agent orchestrator unavailable' }, 503);
 
       const body = await c.req.json().catch(() => null);
       const confirmationIds = Array.isArray(body?.confirmationIds)
@@ -529,7 +529,7 @@ export function createAssistantRouter(
           ? 'confirm_tool' as const
           : 'confirm' as const;
 
-      const result = await swarmOrchestrator.resolveConfirmations({
+      const result = await multiAgentOrchestrator.resolveConfirmations({
         userId: user.userId,
         conversationId,
         confirmationIds,
@@ -542,62 +542,62 @@ export function createAssistantRouter(
     }
   });
 
-  // ─── Swarm runs, worker transcripts, stop worker & blackboard ───
-  router.get('/api/assistant/conversations/:id/swarm', authMiddleware, async (c) => {
+  // ─── Multi-agent runs, worker transcripts, stop worker & blackboard ───
+  router.get('/api/assistant/conversations/:id/multi-agent', authMiddleware, async (c) => {
     try {
       const user = c.get('user') as JwtPayload;
       const conversationId = c.req.param('id');
       const conversation = await repo.getConversation(user.userId, conversationId);
       if (!conversation) return c.json({ error: 'Conversation not found' }, 404);
-      const [swarmRuns, blackboardEntries, pendingConfirmations] = await Promise.all([
-        repo.listSwarmRuns(conversationId),
+      const [multiAgentRuns, blackboardEntries, pendingConfirmations] = await Promise.all([
+        repo.listMultiAgentRuns(conversationId),
         repo.listBlackboardEntries(conversationId),
         repo.listActivePendingConfirmations(conversationId),
       ]);
-      return c.json({ swarmRuns, blackboardEntries, pendingConfirmations });
+      return c.json({ multiAgentRuns, blackboardEntries, pendingConfirmations });
     } catch (e) {
-      console.error('[GET /api/assistant/conversations/:id/swarm]', e);
-      return c.json({ error: 'Failed to load swarm state' }, 500);
+      console.error('[GET /api/assistant/conversations/:id/multi-agent]', e);
+      return c.json({ error: 'Failed to load multi-agent state' }, 500);
     }
   });
 
-  router.get('/api/assistant/conversations/:id/swarm/agents/:agentId/messages', authMiddleware, async (c) => {
+  router.get('/api/assistant/conversations/:id/multi-agent/agents/:agentId/messages', authMiddleware, async (c) => {
     try {
       const user = c.get('user') as JwtPayload;
       const conversationId = c.req.param('id');
       const agentId = c.req.param('agentId');
       const conversation = await repo.getConversation(user.userId, conversationId);
       if (!conversation) return c.json({ error: 'Conversation not found' }, 404);
-      const agent = await repo.getSwarmAgent(agentId);
+      const agent = await repo.getAgent(agentId);
       if (!agent || agent.conversationId !== conversationId) {
-        return c.json({ error: 'Swarm worker not found' }, 404);
+        return c.json({ error: 'Worker not found' }, 404);
       }
       const [messages, allPending] = await Promise.all([
-        repo.listMessages(conversationId, { swarmAgentId: agentId }),
+        repo.listMessages(conversationId, { agentId: agentId }),
         repo.listActivePendingConfirmations(conversationId),
       ]);
       return c.json({
         agent,
         messages,
-        pendingConfirmations: allPending.filter((p) => p.swarmAgentId === agentId),
+        pendingConfirmations: allPending.filter((p) => p.agentId === agentId),
       });
     } catch (e) {
-      console.error('[GET /api/assistant/conversations/:id/swarm/agents/:agentId/messages]', e);
+      console.error('[GET /api/assistant/conversations/:id/multi-agent/agents/:agentId/messages]', e);
       return c.json({ error: 'Failed to load worker transcript' }, 500);
     }
   });
 
-  router.post('/api/assistant/conversations/:id/swarm/agents/:agentId/stop', authMiddleware, async (c) => {
+  router.post('/api/assistant/conversations/:id/multi-agent/agents/:agentId/stop', authMiddleware, async (c) => {
     try {
       const user = c.get('user') as JwtPayload;
       const conversationId = c.req.param('id');
       const agentId = c.req.param('agentId');
       const conversation = await repo.getConversation(user.userId, conversationId);
       if (!conversation) return c.json({ error: 'Conversation not found' }, 404);
-      const stopping = swarmOrchestrator?.stopWorkerById(conversationId, agentId) ?? false;
+      const stopping = multiAgentOrchestrator?.stopWorkerById(conversationId, agentId) ?? false;
       return c.json({ stopping });
     } catch (e) {
-      console.error('[POST /api/assistant/conversations/:id/swarm/agents/:agentId/stop]', e);
+      console.error('[POST /api/assistant/conversations/:id/multi-agent/agents/:agentId/stop]', e);
       return c.json({ error: 'Failed to stop worker' }, 500);
     }
   });
@@ -699,8 +699,8 @@ export function createAssistantRouter(
     }
   });
 
-  // ─── Chat preferences (enabled providers, last picked model, swarm config) ───
-  const swarmPresetWorkerSchema = z.object({
+  // ─── Chat preferences (enabled providers, last picked model, multi-agent config) ───
+  const multiAgentPresetWorkerSchema = z.object({
     name: z.string().min(1).max(48),
     role: z.string().min(1).max(80),
     brief: z.string().min(1).max(4000),
@@ -708,21 +708,21 @@ export function createAssistantRouter(
     providerId: z.string().max(200).nullable().optional(),
     modelConfigId: z.string().max(200).nullable().optional(),
   });
-  const swarmPresetSchema = z.object({
+  const multiAgentPresetSchema = z.object({
     id: z.string().min(1).max(100),
     name: z.string().min(1).max(120),
     description: z.string().max(500).default(''),
     goalTemplate: z.string().max(2000).default(''),
-    workers: z.array(swarmPresetWorkerSchema).min(1).max(12),
+    workers: z.array(multiAgentPresetWorkerSchema).min(1).max(12),
   });
   const settingsPatchSchema = z.object({
     enabledProviderIds: z.array(z.string().min(1).max(200)).max(200).optional(),
     lastProviderId: z.string().max(200).nullable().optional(),
     lastModelId: z.string().max(200).nullable().optional(),
-    swarmEnabled: z.boolean().optional(),
-    swarmWorkerProviderId: z.string().max(200).nullable().optional(),
-    swarmWorkerModelId: z.string().max(200).nullable().optional(),
-    swarmPresets: z.array(swarmPresetSchema).max(50).optional(),
+    multiAgentEnabled: z.boolean().optional(),
+    multiAgentWorkerProviderId: z.string().max(200).nullable().optional(),
+    multiAgentWorkerModelId: z.string().max(200).nullable().optional(),
+    multiAgentPresets: z.array(multiAgentPresetSchema).max(50).optional(),
   }).strict();
 
   router.get('/api/assistant/settings', authMiddleware, async (c) => {
@@ -744,8 +744,8 @@ export function createAssistantRouter(
         ...parsed.data,
         lastProviderId: parsed.data.lastProviderId === '' ? null : parsed.data.lastProviderId,
         lastModelId: parsed.data.lastModelId === '' ? null : parsed.data.lastModelId,
-        swarmWorkerProviderId: parsed.data.swarmWorkerProviderId === '' ? null : parsed.data.swarmWorkerProviderId,
-        swarmWorkerModelId: parsed.data.swarmWorkerModelId === '' ? null : parsed.data.swarmWorkerModelId,
+        multiAgentWorkerProviderId: parsed.data.multiAgentWorkerProviderId === '' ? null : parsed.data.multiAgentWorkerProviderId,
+        multiAgentWorkerModelId: parsed.data.multiAgentWorkerModelId === '' ? null : parsed.data.multiAgentWorkerModelId,
       };
       return c.json(await repo.updateSettings(user.userId, patch));
     } catch (e) {
