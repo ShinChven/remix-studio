@@ -1201,7 +1201,25 @@ export function AssistantPage() {
   }, [activeConversationId, loadConversation]);
 
   // ─── Auto-scroll ───
+  // Follow new content only while the reader is at the bottom. A transcript
+  // refetch (window focus, live updates) must not yank someone reading
+  // history back down. Scrolling up stops following; returning near the
+  // bottom, sending a message, or opening another chat resumes it. Only
+  // upward movement counts, so our own smooth scroll never cancels itself.
+  const followBottomRef = useRef(true);
+  const lastScrollTopRef = useRef(0);
+  const handleChatScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 160;
+    if (nearBottom) followBottomRef.current = true;
+    else if (el.scrollTop < lastScrollTopRef.current) followBottomRef.current = false;
+    lastScrollTopRef.current = el.scrollTop;
+  }, []);
   useEffect(() => {
+    followBottomRef.current = true;
+  }, [activeConversationId]);
+  useEffect(() => {
+    if (!followBottomRef.current) return;
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isSending, liveTrackerSteps]);
 
@@ -1330,6 +1348,7 @@ export function AssistantPage() {
       errorText: null,
       createdAt: Date.now(),
     };
+    followBottomRef.current = true;
     setMessages((prev) => [...prev, optimisticUserMsg]);
 
     turnSeqRef.current = 0;
@@ -1644,7 +1663,8 @@ export function AssistantPage() {
           ...messages[msgIndex],
           content: text
        };
-       setMessages([...priorMessages, optimisticMsg]);
+       followBottomRef.current = true;
+      setMessages([...priorMessages, optimisticMsg]);
     }
 
     turnSeqRef.current = 0;
@@ -2187,7 +2207,7 @@ function parseBatchCompletedNotice(content: string): {
 
         {activeConversationId ? (
           <>
-            <div className="v2-chat__scroll">
+            <div className="v2-chat__scroll" onScroll={handleChatScroll}>
               <div className="v2-chat__thread">
                 {renderThread(visibleMessages)}
                 {multiAgentRuns[0]?.status === 'running' && (
