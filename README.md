@@ -7,12 +7,12 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-7c3aed?style=flat-square)](LICENSE)
 
 <p align="center">
-  <a href="https://www.youtube.com/watch?v=zBHYiqvFEQE" title="Watch the Remix Studio 2.0 demo on YouTube">
+  <a href="https://www.youtube.com/watch?v=gPqX6lN5-yM" title="Watch the Remix Studio 2.0 demo on YouTube">
     <img alt="Watch the Remix Studio 2.0 demo on YouTube" src="assets/demo-video.jpg" width="100%">
   </a>
 </p>
 <p align="center">
-  <a href="https://www.youtube.com/watch?v=zBHYiqvFEQE"><img alt="Watch on YouTube" src="https://img.shields.io/badge/Watch%20the%20demo-YouTube-ff0000?style=for-the-badge&logo=youtube&logoColor=white"></a>
+  <a href="https://www.youtube.com/watch?v=gPqX6lN5-yM"><img alt="Watch on YouTube" src="https://img.shields.io/badge/Watch%20the%20demo-YouTube-ff0000?style=for-the-badge&logo=youtube&logoColor=white"></a>
 </p>
 
 Remix Studio 2.0 is a self-hosted, multi-agent orchestrated AI content generation studio with full multimodal support across text, image, video, and audio. Operate the same live workspace through the rebuilt **Project Studio**, the built-in **Multi-Agent Assistant** with inline **MCP Apps**, or external MCP clients such as Claude and Codex.
