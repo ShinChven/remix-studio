@@ -756,7 +756,7 @@ export async function generateProjectDrafts(
   return { created: data.created ?? 0 };
 }
 
-export interface RescaleSourceInfo {
+export interface RemixSourceInfo {
   id: string;
   width?: number;
   height?: number;
@@ -764,18 +764,20 @@ export interface RescaleSourceInfo {
 }
 
 /** Pixel size and format of album images, read from their files. */
-export async function inspectAlbumRescale(projectId: string, itemIds: string[], signal?: AbortSignal): Promise<RescaleSourceInfo[]> {
-  const res = await apiFetch(`/api/projects/${encodeURIComponent(projectId)}/album/rescale/inspect`, {
+export async function inspectAlbumRemix(projectId: string, itemIds: string[], signal?: AbortSignal): Promise<RemixSourceInfo[]> {
+  const res = await apiFetch(`/api/projects/${encodeURIComponent(projectId)}/album/remix/inspect`, {
     method: 'POST',
     headers: getHeaders(),
     body: JSON.stringify({ itemIds }),
     signal,
   });
-  return (await handleResponse<{ items: RescaleSourceInfo[] }>(res, 'Failed to read the images')).items;
+  return (await handleResponse<{ items: RemixSourceInfo[] }>(res, 'Failed to read the images')).items;
 }
 
-export interface AlbumRescaleRequest {
+export interface AlbumRemixRequest {
   itemIds: string[];
+  /** Storage key of an edited copy (cropped or drawn on) to use as the input instead of the item's own image; one item only. */
+  sourceImage?: string;
   prompt: string;
   providerId: string;
   modelConfigId: string;
@@ -788,13 +790,13 @@ export interface AlbumRescaleRequest {
 }
 
 /** Stage one image-to-image draft per album item. */
-export async function createAlbumRescaleDrafts(projectId: string, request: AlbumRescaleRequest): Promise<{ created: number }> {
-  const res = await apiFetch(`/api/projects/${encodeURIComponent(projectId)}/album/rescale`, {
+export async function createAlbumRemixDrafts(projectId: string, request: AlbumRemixRequest): Promise<{ created: number }> {
+  const res = await apiFetch(`/api/projects/${encodeURIComponent(projectId)}/album/remix`, {
     method: 'POST',
     headers: getHeaders(),
     body: JSON.stringify(request),
   });
-  return handleResponse<{ created: number }>(res, 'Failed to add rescale drafts');
+  return handleResponse<{ created: number }>(res, 'Failed to add remix drafts');
 }
 
 export async function deleteProjectJobs(id: string, jobIds: string[]): Promise<{ deleted: number }> {

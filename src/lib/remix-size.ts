@@ -1,5 +1,5 @@
 /**
- * Size matching for rescaling an album image with an image model.
+ * Size matching for remixing an album image with an image model.
  *
  * Models describe output size in several shapes: ratios (`3:2`), pixel sizes
  * carried in the ratio list (`1536x1024`), free ratios (`auto`, `adaptive`,
@@ -11,13 +11,13 @@
  */
 
 /** Stands for "follow the source image" in the ratio and format pickers. */
-export const RESCALE_SOURCE = 'source';
+export const REMIX_SOURCE = 'source';
 
-export const RESCALE_IMAGE_FORMATS = ['png', 'jpeg', 'webp'] as const;
-export type RescaleImageFormat = (typeof RESCALE_IMAGE_FORMATS)[number];
+export const REMIX_IMAGE_FORMATS = ['png', 'jpeg', 'webp'] as const;
+export type RemixImageFormat = (typeof REMIX_IMAGE_FORMATS)[number];
 
-/** The prompt a rescale starts with; the dialog lets it be edited. Models follow English prompts best, so it is not translated. */
-export const DEFAULT_RESCALE_PROMPT =
+/** The prompt a remix starts with; the dialog lets it be edited. Models follow English prompts best, so it is not translated. */
+export const DEFAULT_REMIX_PROMPT =
   'Recreate this exact image at the requested size. Keep the composition, subjects, colors, lighting and style exactly the same. Render fine details and textures crisply, and remove noise, blur and compression artifacts. Do not add, remove or change any content.';
 
 /** Two ratios this close (about 3%) count as the same shape. */
@@ -144,12 +144,12 @@ export function carryQuality(previous: string | undefined, options: string[] | u
 }
 
 /**
- * The quality to start a rescale with: one tier above the largest source
+ * The quality to start a remix with: one tier above the largest source
  * (or the top tier when the source is already that large), keeping the quality
  * word of `preferred` — usually the project's own setting. Models without
  * tiers keep `preferred` when it is offered.
  */
-export function pickRescaleQuality(options: string[] | undefined, sourceMegapixels: number | undefined, preferred?: string): string | undefined {
+export function pickRemixQuality(options: string[] | undefined, sourceMegapixels: number | undefined, preferred?: string): string | undefined {
   if (!options || options.length === 0) return undefined;
   const parsed = options.map((value) => ({ value, ...parseQualityOption(value) }));
   const tiered = parsed.filter((option) => option.megapixels !== undefined) as Array<{ value: string; megapixels: number; qualifier: string }>;
@@ -206,8 +206,8 @@ export function ratioMatchesSource(sourceRatio: number | undefined, chosen: stri
   return parsed !== undefined && ratioDistance(parsed, sourceRatio) <= RATIO_TOLERANCE;
 }
 
-export function normalizeImageFormat(value: string | undefined): RescaleImageFormat | undefined {
+export function normalizeImageFormat(value: string | undefined): RemixImageFormat | undefined {
   const format = value?.toLowerCase();
   if (format === 'jpg') return 'jpeg';
-  return (RESCALE_IMAGE_FORMATS as readonly string[]).includes(format || '') ? (format as RescaleImageFormat) : undefined;
+  return (REMIX_IMAGE_FORMATS as readonly string[]).includes(format || '') ? (format as RemixImageFormat) : undefined;
 }

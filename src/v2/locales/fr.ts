@@ -1561,10 +1561,10 @@ const messages: V2Messages = {
     audioLibrary: 'une bibliothèque audio',
     campaign: 'une campagne',
   },
-  rescale: {
-    action: 'Redimensionner',
-    title_one: "Redimensionner l'image",
-    title_other: 'Redimensionner {{count}} images',
+  remix: {
+    action: 'Remixer',
+    title_one: "Remixer l'image",
+    title_other: 'Remixer {{count}} images',
     description: "Chaque image devient un brouillon image vers image dans ce projet, avec l'image en entrée. Les brouillons s'exécutent quand vous les lancez.",
     source: 'Source',
     reading: 'Lecture des dimensions…',
@@ -1586,10 +1586,13 @@ const messages: V2Messages = {
     output: 'Sortie d’environ {{width}} × {{height}}',
     submit_one: 'Ajouter le brouillon',
     submit_other: 'Ajouter {{count}} brouillons',
-    drafted_one: '{{count}} brouillon de redimensionnement ajouté',
-    drafted_other: '{{count}} brouillons de redimensionnement ajoutés',
+    drafted_one: '{{count}} brouillon de remix ajouté',
+    drafted_other: '{{count}} brouillons de remix ajoutés',
+    editImage: "Modifier l'image",
+    edited: "Modifiée",
+    revertEdit: "Annuler la modification",
     viewDrafts: 'Voir',
-    failed: "Impossible d'ajouter les brouillons de redimensionnement",
+    failed: "Impossible d'ajouter les brouillons de remix",
   },
 };
 

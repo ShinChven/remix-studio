@@ -68,7 +68,7 @@ import { Lightbox } from '../components/Lightbox';
 import { MediaPicker, type UniversalPickedItem } from '../components/MediaPicker';
 import { ProjectFormDialog } from '../components/ProjectFormDialog';
 import { AlbumTab } from '../components/project/AlbumTab';
-import type { RescaleDefaults } from '../components/project/RescaleDialog';
+import type { RemixDefaults } from '../components/project/RemixDialog';
 import { CompletedTab, DraftsTab, QueueTab } from '../components/project/JobTabs';
 import { LibraryPreviewDialog } from '../components/project/LibraryPreviewDialog';
 import { LibrarySelectionDialog } from '../components/project/LibrarySelectionDialog';
@@ -1176,8 +1176,8 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
   // ComfyUI and Civitai projects render their results as the image or video
   // project they produce: ComfyUI's output format picks which, and a Civitai
   // project's media type.
-  // Rescale stages image-to-image drafts on an image model, so it needs a plain image project.
-  const rescaleDefaults = useMemo<RescaleDefaults | undefined>(
+  // Remix stages image-to-image drafts on an image model, so it needs a plain image project.
+  const remixDefaults = useMemo<RemixDefaults | undefined>(
     () => ((localProject.type || 'image') === 'image'
       ? { providers, providerId: localProject.providerId, modelConfigId: localProject.modelConfigId, quality: localProject.quality, background: localProject.background }
       : undefined),
@@ -2641,7 +2641,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
               onTagMatchChange={handleAlbumTagMatchChange}
               onUpdateAlbumItemTags={updateAlbumItemTags}
               onBatchUpdateAlbumTags={batchUpdateAlbumItemTags}
-              rescale={rescaleDefaults}
+              remix={remixDefaults}
               onShowDrafts={() => void showNewDrafts()}
             />
           )}

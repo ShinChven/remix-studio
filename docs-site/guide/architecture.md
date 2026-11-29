@@ -74,7 +74,7 @@ The same **shared tool layer** and **MCP Apps** views back both the built-in Mul
 | Subsystem | What it does | Page |
 | :--- | :--- | :--- |
 | Libraries | Reusable text/image/video/audio inputs | [Libraries](/concepts/libraries) |
-| Projects & Albums | Compose workflows; hold generated media; rescale images; run ComfyUI and Civitai projects | [Projects](/concepts/projects) |
+| Projects & Albums | Compose workflows; hold generated media; remix images; run ComfyUI and Civitai projects | [Projects](/concepts/projects) |
 | Workflow engine | Expand inputs into permutations or shuffle samples | [Workflows](/concepts/workflows) |
 | Multi-Agent Assistant | Single-agent turns, `/agents` multi-agent teams, step tracking, and inline MCP Apps | [Multi-Agent Assistant](/concepts/assistant) |
 | Providers | AI backends with encrypted credentials | [Providers](/concepts/providers) |

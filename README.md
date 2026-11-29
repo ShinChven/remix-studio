@@ -41,7 +41,7 @@ The assistant can bind projects, libraries, campaigns, and posts as `@` context,
 
 ## From Intent to Distribution
 
-- **Rebuilt studio interface** — Dynamic themes from a seed color or image palette, `Cmd/Ctrl+K` global search with `@` settings jump, responsive list panes, and image rescaling across model-normalized size tiers.
+- **Rebuilt studio interface** — Dynamic themes from a seed color or image palette, `Cmd/Ctrl+K` global search with `@` settings jump, responsive list panes, and image remixing across model-normalized size tiers.
 - **Orchestrate multi-agent teams** — Run single-agent turns or launch `/agents` multi-agent teams with built-in presets (*Prompt Batch Shards*, *Campaign Copy & QA*, *Workspace Audit Team*), a flat Agent Side Panel, interactive agent architecture graph, and a live multi-step task tracker.
 - **See live results inline with MCP Apps** — Browse media grids, inspect projects, preview campaign posts, monitor queues, and watch tracked generation batches inside sandboxed interactive views directly in chat or in compatible MCP clients.
 - **Build reusable knowledge** — Organize prompts, images, video, and audio in typed libraries with titles, tags, search, import/export, browser capture, and mobile sharing, plus dedicated reusable assistant skills.
@@ -50,7 +50,7 @@ The assistant can bind projects, libraries, campaigns, and posts as `@` context,
 - **Run resiliently across providers** — Model profiles drive valid controls for text, image, video, audio, and music workflows. Database-backed jobs, per-provider concurrency, detached polling, restart recovery, tracked generation batches with event-driven assistant auto-resume, and browser push notifications keep pipelines moving.
 - **Bring your own pipeline** — Batch an API-format ComfyUI workflow on a GPU you host, or generate images and videos with any checkpoint and LoRA on Civitai; every input combines and shuffles like a regular workflow step.
 - **Organise results** — Results inherit the tags of the library items they came from, a vision model can tag albums and libraries for you, and **Copy ID for AI** or **Start chat with AI** hands the assistant or an agent the exact item you mean.
-- **Turn output into operations** — Keep results in durable albums, reuse prior configurations, rescale or quick-watermark images, export archives, release packages to Google Drive, OneDrive, or Gumroad, and schedule campaigns for X and Threads.
+- **Turn output into operations** — Keep results in durable albums, reuse prior configurations, remix or quick-watermark images, export archives, release packages to Google Drive, OneDrive, or Gumroad, and schedule campaigns for X and Threads.
 - **Watch it anywhere** — Browse albums on the living-room TV, in a file manager over WebDAV, or in a TV's own media app over DLNA, read-only and per device.
 
 ## Human Control Where It Matters
@@ -71,7 +71,7 @@ Find detailed setup, configuration, and operations guidance on the [documentatio
 - [Multi-Agent Assistant](https://shinchven.github.io/remix-studio/concepts/assistant) and [MCP & MCP Apps](https://shinchven.github.io/remix-studio/integrations/mcp)
 - [Workflows and combinations](https://shinchven.github.io/remix-studio/concepts/workflows) and [supported AI workflows](https://shinchven.github.io/remix-studio/concepts/supported-workflows)
 - [Providers and models](https://shinchven.github.io/remix-studio/concepts/providers), [campaigns](https://shinchven.github.io/remix-studio/concepts/campaigns), and [exports](https://shinchven.github.io/remix-studio/concepts/exports)
-- [Projects and albums](https://shinchven.github.io/remix-studio/concepts/projects), including ComfyUI, Civitai, rescaling, and notifications
+- [Projects and albums](https://shinchven.github.io/remix-studio/concepts/projects), including ComfyUI, Civitai, remixing, and notifications
 - [TV, WebDAV & DLNA](https://shinchven.github.io/remix-studio/integrations/tv-and-devices)
 - [Local development](https://shinchven.github.io/remix-studio/guide/local-development) or [Docker deployment](https://shinchven.github.io/remix-studio/guide/docker-deployment)
 - [What's new in 2.0.0](https://shinchven.github.io/remix-studio/whats-new)
