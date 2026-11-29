@@ -11,7 +11,7 @@ In Docker deployments, the application container runs `prisma migrate deploy` au
 ## Pinning Versions
 
 - For default-branch tracking, use the `latest` image tag.
-- For stable production deployments, pin `REMIX_STUDIO_IMAGE` to a release tag such as `ghcr.io/shinchven/remix-studio:2.0.0`, or to `:2.0` to take patch releases automatically.
+- For stable production deployments, pin `REMIX_STUDIO_IMAGE` to a release tag such as `ghcr.io/shinchven/remix-studio:2.1.0`, or to `:2.1` to take patch releases automatically.
 
 See [Docker Deployment](/guide/docker-deployment) for image-tag details.
 
@@ -22,6 +22,19 @@ See [Docker Deployment](/guide/docker-deployment) for image-tag details.
 - Database migrations are forward operations. Restore the pre-upgrade database and matching object-storage snapshot if a rollback requires an older schema.
 
 ## Version Notes
+
+### 2.1.0
+
+Three migrations apply on startup:
+
+- `20261129120000_rename_assistant_multi_agent` — renames the multi-agent tables, columns, indexes, and constraints in place; no data is lost.
+- `20261129130000_add_assistant_auto_mode` — adds the per-conversation `autoMode` flag (off by default).
+- `20261129140000_add_assistant_mode_preferences` — adds account-level Web Search and Auto mode defaults (off by default).
+
+Notes for upgrading from 2.0.x:
+
+- **Renamed API and tool names**: multi-agent routes now live under `/api/assistant/conversations/:id/multi-agent`, the coordinator tool is `get_multi_agent_status`, and lifecycle events are `multi_agent_started` and `multi_agent_completed`. Update any external client or script that used the old names. The legacy slash-command alias is removed; `/agents` still works.
+- **Rescale is Remix**: the album **Rescale** action is now **Remix**, and new results carry the `remixed` tag.
 
 ### 2.0.0
 

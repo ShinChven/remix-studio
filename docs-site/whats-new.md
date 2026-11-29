@@ -8,6 +8,35 @@ Please open a ticket on [GitHub Issues](https://github.com/ShinChven/remix-studi
 
 ---
 
+## 2.1.0 — Auto mode, remembered composer modes, and Remix
+
+*The assistant can run in Auto mode, your composer choices stick across chats, and the album Rescale action becomes Remix with an edit-first step.*
+
+**Added**
+
+- **Auto mode** — Switch a conversation from **Ask** to **Auto** and the assistant and multi-agent runs carry out write actions without asking each time. Deleting tools (`delete_library_items`, `delete_skill`, `clear_failed_jobs`) still ask. Auto is off by default, is set per conversation from the composer or the Agent Side Panel, and asks you to confirm when you turn it on. See [Multi-Agent Assistant](/concepts/assistant).
+- **Remembered composer modes** — Auto mode, Web Search, and multi-agent mode are saved on your account, so new chats start the way you last left them. Home has the same controls as the assistant page and passes your choices into the first message.
+- **Edit before remixing** — When remixing a single album image, **Edit image** opens the crop and draw editor first, and the edited copy becomes the input. See [Remixing album images](/concepts/projects#remixing-album-images).
+- **Open Original for audio** — Audio items in the album menu now offer **Open Original**, like images and videos.
+- **Audio in generation batches** — The `generation-batch` MCP App shows music results with an audio tile and plays them in its lightbox instead of a broken image.
+
+**Changed**
+
+- **Rescale is now Remix** — The album **Rescale** action and its `rescaled` wording are now **Remix**, and results are tagged `remixed`.
+- **Multi-agent naming** — Multi-agent routes, tools, and events are renamed (`/api/assistant/conversations/:id/multi-agent`, `get_multi_agent_status`). Existing multi-agent data is kept. The legacy slash-command alias is removed; use `/agents`. API and MCP clients that called the old names need updating. See [Upgrading](/operations/upgrading#_2-1-0).
+
+**Improved**
+
+- **Tools list** — **Settings → Tools** shows one compact row per tool, with the full description and inputs in a dialog.
+- **Full-width Home** — Home uses the whole window width on large screens.
+
+**Fixed**
+
+- **Chat scroll** — Reading older messages no longer gets interrupted by a jump to the bottom when the window regains focus or the chat refreshes.
+- **Modes from Home** — Auto, Web Search, and multi-agent choices made on Home now carry over to the new chat.
+
+---
+
 ## 2.0.0 — Rebuilt Studio UI, Multi-Agent Assistant, and MCP Apps
 
 *A major release: Remix Studio completes its total UI rebuild, evolves the chat assistant into a Multi-Agent Assistant with `/agents` multi-agent teams and inline MCP Apps, tracks live generation batches with auto-resume, and refreshes the text model catalog.*

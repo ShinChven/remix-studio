@@ -2,6 +2,36 @@
 
 All notable changes to Remix Studio are documented here by version number.
 
+## [2.1.0] - 2026-11-30
+
+### Added
+
+- **Per-Conversation Auto Mode**: A conversation can run in **Auto** mode, where the assistant and the agents of a multi-agent run execute every `mutate` tool without asking. Destructive tools (`delete_library_items`, `delete_skill`, `clear_failed_jobs`) still ask. It is off by default, set per conversation (`AssistantConversation.autoMode`, migration `20261129130000_add_assistant_auto_mode`) through `GET`/`PUT /api/assistant/conversations/:id/auto-mode`, and enabling it asks for confirmation.
+- **Ask / Auto Picker in the Composer**: An **Ask** / **Auto** permission picker sits next to the model chip, including on the new-chat screen. Picking Auto before the first message is saved when the conversation is created (`POST /api/assistant/conversations` accepts `autoMode`).
+- **Remembered Composer Modes**: Auto mode, Web Search, and multi-agent mode are now account preferences (`AssistantSetting.autoModeEnabled` and `webSearchEnabled`, migration `20261129140000_add_assistant_mode_preferences`). Home and the assistant page start from the saved values and save every change; an existing chat keeps its own auto mode.
+- **Same Composer Controls on Home**: The Home chat box now offers the multi-agent and Web Search toggles and the Ask / Auto picker, and carries the chosen modes into the first message on the assistant page.
+- **Remix Edit Before Remixing**: Remixing a single album image can first crop or draw on it with the workflow image editor. The edited copy is uploaded to the project and becomes the draft's input; the server only accepts keys under the caller's project.
+- **Open Original for Audio**: Audio rows in the album menu offer **Open Original**, as video and image cards already do.
+- **Audio Results in the Generation Batch Card**: MCP App results are classified as image, video, or audio from the project type (falling back to the item format or file extension). Audio tiles show a music icon over any cover art, and the lightbox plays the file.
+
+### Changed
+
+- **Rescale Is Now Remix**: The album **Rescale** action is renamed **Remix** across the UI (all six locales), components, service, routes, and the `remixed` tag, since it runs an editable image-to-image pass of which scaling is only one setting.
+- **Multi-Agent Naming**: The multi-agent feature uses "multi-agent" and "agent" throughout its code, API, UI strings, and database objects. Routes move to `/api/assistant/conversations/:id/multi-agent`, the coordinator tool is `get_multi_agent_status`, lifecycle events are `multi_agent_started` and `multi_agent_completed`, and the legacy slash-command alias is removed (`/agents` remains). Migration `20261129120000_rename_assistant_multi_agent` renames tables, columns, indexes, and constraints in place and keeps all data.
+- **Wording Refresh**: UI, locales, docs, and architecture diagrams say "Multi-agent" as a label and "multi-agent mode" in sentences; user-facing release and docs copy no longer mentions Material 3 Expressive.
+
+### Improved
+
+- **Tools Tab as a List**: **Settings → Tools** shows one compact row per tool (category icon, title, one-line description, approval marker) with counts on the filter chips; the full description and inputs open in a dialog.
+- **Compact Auto Mode Row**: The auto mode switch in the Agent Side Panel matches the 32px row scale of the approved-tool rows, with its description in a tooltip.
+- **Full-Width Home**: Home uses the full window width, so its horizontally scrolling shelves reach the window edge on wide screens.
+
+### Fixed
+
+- **Chat Scroll Position**: The assistant thread follows new content only while you are at the bottom, so window focus and live refetches no longer pull someone reading older history to the end. Scrolling up stops following; sending or editing a message, opening another chat, or returning near the bottom resumes it.
+- **Modes Chosen on Home**: Auto, Web Search, and multi-agent choices made on Home now survive the jump to the assistant page instead of resetting to Ask.
+- **Multi-Agent Settings Tab**: `?tab=multi-agent` opens the multi-agent settings tab instead of falling back to Providers.
+
 ## [2.0.0] - 2026-11-28
 
 ### Breaking Changes
