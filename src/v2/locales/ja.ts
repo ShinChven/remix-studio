@@ -1561,10 +1561,10 @@ const messages: V2Messages = {
     audioLibrary: '音声ライブラリ',
     campaign: 'キャンペーン',
   },
-  rescale: {
-    action: 'リスケール',
-    title_one: '画像をリスケール',
-    title_other: '{{count}} 枚の画像をリスケール',
+  remix: {
+    action: 'リミックス',
+    title_one: '画像をリミックス',
+    title_other: '{{count}} 枚の画像をリミックス',
     description: '各画像を入力にした image-to-image の下書きがこのプロジェクトに作られます。下書きは開始するまで実行されません。',
     source: '元画像',
     reading: '画像サイズを読み込み中…',
@@ -1586,10 +1586,13 @@ const messages: V2Messages = {
     output: '出力は約 {{width}} × {{height}}',
     submit_one: '下書きを追加',
     submit_other: '{{count}} 件の下書きを追加',
-    drafted_one: 'リスケールの下書きを {{count}} 件追加しました',
-    drafted_other: 'リスケールの下書きを {{count}} 件追加しました',
+    drafted_one: 'リミックスの下書きを {{count}} 件追加しました',
+    drafted_other: 'リミックスの下書きを {{count}} 件追加しました',
+    editImage: "画像を編集",
+    edited: "編集済み",
+    revertEdit: "編集を元に戻す",
     viewDrafts: '表示',
-    failed: 'リスケールの下書きを追加できませんでした',
+    failed: 'リミックスの下書きを追加できませんでした',
   },
 };
 

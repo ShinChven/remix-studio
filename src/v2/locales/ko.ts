@@ -1561,10 +1561,10 @@ const messages: V2Messages = {
     audioLibrary: '오디오 라이브러리',
     campaign: '캠페인',
   },
-  rescale: {
-    action: '리스케일',
-    title_one: '이미지 리스케일',
-    title_other: '이미지 {{count}}개 리스케일',
+  remix: {
+    action: '리믹스',
+    title_one: '이미지 리믹스',
+    title_other: '이미지 {{count}}개 리믹스',
     description: '각 이미지를 입력으로 하는 이미지-투-이미지 초안이 이 프로젝트에 만들어집니다. 초안은 시작해야 실행됩니다.',
     source: '원본',
     reading: '이미지 크기를 읽는 중…',
@@ -1586,10 +1586,13 @@ const messages: V2Messages = {
     output: '약 {{width}} × {{height}}로 출력',
     submit_one: '초안 추가',
     submit_other: '초안 {{count}}개 추가',
-    drafted_one: '리스케일 초안 {{count}}개를 추가했습니다',
-    drafted_other: '리스케일 초안 {{count}}개를 추가했습니다',
+    drafted_one: '리믹스 초안 {{count}}개를 추가했습니다',
+    drafted_other: '리믹스 초안 {{count}}개를 추가했습니다',
+    editImage: "이미지 편집",
+    edited: "편집됨",
+    revertEdit: "편집 되돌리기",
     viewDrafts: '보기',
-    failed: '리스케일 초안을 추가할 수 없습니다',
+    failed: '리믹스 초안을 추가할 수 없습니다',
   },
 };
 

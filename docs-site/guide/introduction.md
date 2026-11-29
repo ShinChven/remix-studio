@@ -37,7 +37,7 @@ The same shared tool layer and five `ui://` MCP App views also power external [M
 - Turn workflow inputs into large draft sets by enumerating combinations across library-backed and direct inputs, or sample with shuffle mode.
 - Create drafts in bulk, queue selected runs as tracked generation batches, and let the assistant auto-resume when a batch completes.
 - Manage provider credentials, model profiles, custom aliases, and provider-level concurrency limits.
-- Review generated outputs in-app, rescale album images, quick-watermark single images, retry failures, and export finished results as ZIP archives.
+- Review generated outputs in-app, remix album images, quick-watermark single images, retry failures, and export finished results as ZIP archives.
 - Tag results by hand, inherit tags from the library items they came from, or let a vision model tag albums and libraries for you.
 - Get browser notifications when a project's queue finishes, and see live changes made by agents or other tabs without reloading.
 - Watch albums on a TV, or open them in a file manager over WebDAV or a TV's own media app over DLNA.
@@ -55,7 +55,7 @@ The same shared tool layer and five `ui://` MCP App views also power external [M
 5. Mix direct inputs with library-backed inputs across text, image, video, and audio slots.
 6. Expand the workflow into draft permutations, or sample it with [shuffle mode](/concepts/workflows).
 7. Queue all or selected drafts as a tracked batch with provider-level [concurrency limits](/concepts/queue).
-8. Review outputs in the [album](/concepts/projects#album-texts-or-audios) (or inline in the `media-grid` and `generation-batch` MCP Apps), tag, rescale, retry failures, [export archives](/concepts/exports), and optionally release them to a connected drive or storefront.
+8. Review outputs in the [album](/concepts/projects#album-texts-or-audios) (or inline in the `media-grid` and `generation-batch` MCP Apps), tag, remix, retry failures, [export archives](/concepts/exports), and optionally release them to a connected drive or storefront.
 9. Turn generated copy and media into [campaign posts](/concepts/campaigns), schedule them on a timeline, and publish through connected social channels.
 
 ## Where to Go Next

@@ -25,7 +25,7 @@ Please open a ticket on [GitHub Issues](https://github.com/ShinChven/remix-studi
 - **Web Search grounding & Anthropic thinking** — Enable Web Search grounding on Google AI, OpenAI, and Anthropic assistant turns, and inspect Anthropic extended thinking inside quiet collapsible thought pills.
 - **Interactive questions (`ask_user`)** — The assistant can pause a turn and present single-choice, multi-choice, or free-text prompts right inside the composer.
 - **Dedicated Assistant Skills** — Composer skills now live in their own account-scoped table under **Assistant Settings → Skills** (with `list_skills`, `create_skill`, `update_skill`, and `delete_skill` tools) rather than sharing a regular text library.
-- **Album image rescaling** — Rescale one or more album images from an item's menu or the selection bar using an editable prompt, model-normalized size tiers, and **Match source** aspect ratio and format detection. See [Rescaling album images](/concepts/projects#rescaling-album-images).
+- **Album image remixing** — Remix one or more album images from an item's menu or the selection bar using an editable prompt, model-normalized size tiers, and **Match source** aspect ratio and format detection. See [Remixing album images](/concepts/projects#remixing-album-images).
 - **Account-level assistant defaults & context breakdown** — Preferred assistant provider and model now save on your account, and clicking the usage ring opens a segmented breakdown of context consumption by category and tool.
 - **Settings search in `Cmd/Ctrl+K` (`@`)** — Type `@` in the command palette to jump straight to settings pages and tabs.
 

@@ -21,7 +21,7 @@ import { AutoTagProgress } from '../AutoTagProgress';
 import { TagDialog } from '../TagDialog';
 import { AlbumBatchTagDialog, AlbumDetailDialog, ExportPackageDialog, TextAlbumCompareDialog, TextAlbumDetailDialog, type AlbumBatchTagMode } from './AlbumDialogs';
 import { AlbumTransferDialog, albumFilename, type AlbumTransferAction } from './AlbumTransferDialog';
-import { RescaleDialog, type RescaleDefaults } from './RescaleDialog';
+import { RemixDialog, type RemixDefaults } from './RemixDialog';
 import { shortDate } from './JobRow';
 import { SelectionBar, type SelectionAction } from '../../ui/SelectionBar';
 import { ResultsBar } from './ResultsBar';
@@ -77,9 +77,9 @@ export interface AlbumTabProps {
   onSelectedTagsChange: (tags: string[]) => void;
   onTagMatchChange: (match: AlbumTagMatch) => void;
   onUpdateAlbumItemTags: (itemId: string, tags: string[]) => Promise<AlbumItem>;
-  /** Image projects: the model and settings a rescale starts from. Leaving it out hides rescale. */
-  rescale?: RescaleDefaults;
-  /** Shows the drafts a rescale just staged. */
+  /** Image projects: the model and settings a remix starts from. Leaving it out hides remix. */
+  remix?: RemixDefaults;
+  /** Shows the drafts a remix just staged. */
   onShowDrafts?: () => void;
   onBatchUpdateAlbumTags: (options: { itemIds?: string[]; allAlbumItems?: boolean; add?: string[]; remove?: string[]; replace?: string[]; aspectRatios?: string[]; filterTags?: string[]; tagMatch?: AlbumTagMatch; q?: string }) => Promise<{ updated: number }>;
 }
@@ -153,8 +153,8 @@ export function AlbumTab(props: AlbumTabProps) {
   const [batchTagOpen, setBatchTagOpen] = useState(false);
   const [autoTagOpen, setAutoTagOpen] = useState(false);
   const [autoTagRunKey, setAutoTagRunKey] = useState(0);
-  const [rescaleItems, setRescaleItems] = useState<AlbumItem[] | null>(null);
-  const canRescale = Boolean(props.rescale) && mediaType === 'image';
+  const [remixItems, setRemixItems] = useState<AlbumItem[] | null>(null);
+  const canRemix = Boolean(props.remix) && mediaType === 'image';
   const audioRefs = useRef<Record<string, HTMLAudioElement | null>>({});
 
   const hasRatioFilter = selectedAspectRatios.length > 0;
@@ -327,7 +327,7 @@ export function AlbumTab(props: AlbumTabProps) {
     { key: 'compare', hidden: !(isText && selectedIds.length > 1), label: t('projectViewer.album.compareSelected'), icon: 'view_column', onSelect: () => setCompareOpen(true) },
   ];
 
-  const itemMenu = (item: AlbumItem, opts: { media?: boolean; className?: string } = {}) => {
+  const itemMenu = (item: AlbumItem, opts: { media?: boolean; /** Offers the file itself (audio rows, which are not `media` cards). */ original?: boolean; className?: string } = {}) => {
     const items: ActionMenuItem[] = [
       { key: 'info', label: t('v2.project.details'), icon: 'info', onSelect: () => setInfoItem(item) },
       { key: 'rename', hidden: !opts.media, label: t('projectViewer.album.editFilename'), icon: 'edit', onSelect: () => setRenameItem(item) },
@@ -335,8 +335,8 @@ export function AlbumTab(props: AlbumTabProps) {
       { key: 'reuse', hidden: !onReuseWorkflow, disabled: Boolean(reusingAlbumItemId), label: t('projectViewer.album.reuseWorkflow'), icon: 'history', onSelect: () => onReuseWorkflow?.(item) },
       { key: 'chat', label: t('resourceRef.startChat'), icon: 'chat', onSelect: () => startResourceChat(navigate, resourceRef.albumItem(projectId, item.id)) },
       { key: 'ref', label: t('resourceRef.copy'), icon: 'tag', onSelect: () => void copyReference(item) },
-      { key: 'original', hidden: !opts.media, divider: true, label: t('projectViewer.album.openOriginal'), icon: 'open_in_new', href: imageDisplayUrl(item.imageUrl), target: '_blank' },
-      { key: 'rescale', hidden: !opts.media || !canRescale, label: t('v2.rescale.action'), icon: 'photo_size_select_large', onSelect: () => setRescaleItems([item]) },
+      { key: 'original', hidden: !opts.media && !opts.original, divider: true, label: t('projectViewer.album.openOriginal'), icon: 'open_in_new', href: imageDisplayUrl(item.imageUrl), target: '_blank' },
+      { key: 'remix', hidden: !opts.media || !canRemix, label: t('v2.remix.action'), icon: 'auto_fix_high', onSelect: () => setRemixItems([item]) },
       { key: 'watermark', hidden: !opts.media || isVideo, label: t('projectViewer.album.quickWatermark'), icon: 'approval', href: `/project/${projectId}/album/${item.id}/watermark`, target: '_blank' },
       { key: 'delete', divider: true, danger: true, label: t('projectViewer.common.delete'), icon: 'delete', onSelect: () => deleteItems([item]) },
     ];
@@ -406,7 +406,7 @@ export function AlbumTab(props: AlbumTabProps) {
     { key: 'export', label: t('v2.project.selectionExport'), icon: 'folder_zip', onClick: () => openExport(false) },
     { key: 'tag', label: t('v2.project.selectionTag'), icon: 'sell', onClick: () => setBatchTagOpen(true) },
     { key: 'move', label: t('v2.project.selectionMove'), icon: 'drive_file_move', onClick: () => setTransferAction('move') },
-    { key: 'rescale', hidden: !canRescale, label: t('v2.rescale.action'), icon: 'photo_size_select_large', onClick: () => setRescaleItems(selectedItems) },
+    { key: 'remix', hidden: !canRemix, label: t('v2.remix.action'), icon: 'auto_fix_high', onClick: () => setRemixItems(selectedItems) },
     { key: 'delete', label: t('projectViewer.common.delete'), icon: 'delete', danger: true, onClick: () => deleteItems(selectedItems) },
   ];
 
@@ -557,7 +557,7 @@ export function AlbumTab(props: AlbumTabProps) {
                   <span className="v2-line__tags">
                     <TagLine tags={item.tags} onTagClick={toggleTag} limit={3} />
                   </span>
-                  <span className="v2-line__actions">{itemMenu(item)}</span>
+                  <span className="v2-line__actions">{itemMenu(item, { original: true })}</span>
                 </div>
                 <audio
                   ref={(el) => {
@@ -704,15 +704,15 @@ export function AlbumTab(props: AlbumTabProps) {
       )}
       <TagDialog open={tagItem !== null} initialTags={tagItem?.tags || []} title={t('projectViewer.album.editTags')} description={tagItem ? albumFilename(tagItem) : undefined} onClose={() => setTagItem(null)} onSave={saveItemTags} autoSave />
       <AlbumBatchTagDialog open={batchTagOpen} targetCount={hasSelection ? selectedIds.length : total} isAllScope={!hasSelection} suggestions={tagCounts} onClose={() => setBatchTagOpen(false)} onApply={applyBatchTags} />
-      {props.rescale && (
-        <RescaleDialog
-          open={rescaleItems !== null}
+      {props.remix && (
+        <RemixDialog
+          open={remixItems !== null}
           projectId={projectId}
-          items={rescaleItems || []}
-          defaults={props.rescale}
-          onClose={() => setRescaleItems(null)}
+          items={remixItems || []}
+          defaults={props.remix}
+          onClose={() => setRemixItems(null)}
           onDrafted={(created) =>
-            toast.success(t('v2.rescale.drafted', { count: created }), props.onShowDrafts ? { action: { label: t('v2.rescale.viewDrafts'), onClick: props.onShowDrafts } } : undefined)
+            toast.success(t('v2.remix.drafted', { count: created }), props.onShowDrafts ? { action: { label: t('v2.remix.viewDrafts'), onClick: props.onShowDrafts } } : undefined)
           }
         />
       )}

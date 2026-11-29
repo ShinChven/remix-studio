@@ -1,27 +1,28 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { createAlbumRescaleDrafts, inspectAlbumRescale, type RescaleSourceInfo } from '../../../api';
-import { Button, Dialog, Icon, LoadingIndicator, Ripple, Text, TextField } from '../../../m3';
+import { createAlbumRemixDrafts, imageDisplayUrl, inspectAlbumRemix, saveImage, type RemixSourceInfo } from '../../../api';
+import { Button, Dialog, Icon, IconButton, LoadingIndicator, Ripple, Text, TextField } from '../../../m3';
 import {
-  DEFAULT_RESCALE_PROMPT,
-  RESCALE_IMAGE_FORMATS,
-  RESCALE_SOURCE,
+  DEFAULT_REMIX_PROMPT,
+  REMIX_IMAGE_FORMATS,
+  REMIX_SOURCE,
   carryQuality,
   carryRatio,
   describeRatio,
   estimateOutputSize,
   isFlexibleRatio,
   matchRatio,
-  pickRescaleQuality,
+  pickRemixQuality,
   ratioMatchesSource,
-} from '../../../lib/rescale-size';
+} from '../../../lib/remix-size';
 import { resolveSupportedOption, type AlbumItem, type Provider } from '../../../types';
 import { ChoiceChips, RatioGlyph, SettingField } from '../../ui/ChoiceChips';
+import { ImageEditorDialog } from '../ImageEditorDialog';
 import { ProviderLogo } from '../ProviderLogo';
 import { ModelSelectorDialog } from './ModelSelectorDialog';
 
-/** What a rescale starts from: the project's own model and settings. */
-export interface RescaleDefaults {
+/** What a remix starts from: the project's own model and settings. */
+export interface RemixDefaults {
   providers: Provider[];
   providerId?: string;
   modelConfigId?: string;
@@ -29,31 +30,31 @@ export interface RescaleDefaults {
   background?: string;
 }
 
-export interface RescaleDialogProps {
+export interface RemixDialogProps {
   open: boolean;
   projectId: string;
   items: AlbumItem[];
-  defaults: RescaleDefaults;
+  defaults: RemixDefaults;
   onClose: () => void;
   /** Called with how many drafts were staged. */
   onDrafted: (created: number) => void;
 }
 
-const PROMPT_STORAGE_KEY = 'remix.v2.rescalePrompt';
+const PROMPT_STORAGE_KEY = 'remix.v2.remixPrompt';
 /** Enough sources to judge the selection by; the server reads every one when drafting. */
 const MAX_INSPECTED = 60;
 
 function readStoredPrompt(): string {
   try {
-    return window.localStorage.getItem(PROMPT_STORAGE_KEY) || DEFAULT_RESCALE_PROMPT;
+    return window.localStorage.getItem(PROMPT_STORAGE_KEY) || DEFAULT_REMIX_PROMPT;
   } catch {
-    return DEFAULT_RESCALE_PROMPT;
+    return DEFAULT_REMIX_PROMPT;
   }
 }
 
 function storePrompt(prompt: string) {
   try {
-    if (prompt === DEFAULT_RESCALE_PROMPT) window.localStorage.removeItem(PROMPT_STORAGE_KEY);
+    if (prompt === DEFAULT_REMIX_PROMPT) window.localStorage.removeItem(PROMPT_STORAGE_KEY);
     else window.localStorage.setItem(PROMPT_STORAGE_KEY, prompt);
   } catch {
     // Remembering the prompt is a convenience only.
@@ -63,19 +64,22 @@ function storePrompt(prompt: string) {
 const imageModels = (provider: Provider | undefined) => (provider?.models || []).filter((m) => !m.category || m.category === 'image');
 
 /**
- * Rescales album images with an image model: the prompt, model, size and format
+ * Remixes album images with an image model: the prompt, model, size and format
  * apply to every image, and "match source" settings are resolved per image.
  */
-export function RescaleDialog({ open, projectId, items, defaults, onClose, onDrafted }: RescaleDialogProps) {
+export function RemixDialog({ open, projectId, items, defaults, onClose, onDrafted }: RemixDialogProps) {
   const { t } = useTranslation();
-  const [prompt, setPrompt] = useState(DEFAULT_RESCALE_PROMPT);
+  const [prompt, setPrompt] = useState(DEFAULT_REMIX_PROMPT);
   const [providerId, setProviderId] = useState('');
   const [modelId, setModelId] = useState('');
-  const [ratio, setRatio] = useState<string>(RESCALE_SOURCE);
+  const [ratio, setRatio] = useState<string>(REMIX_SOURCE);
   const [quality, setQuality] = useState<string | undefined>();
   const [background, setBackground] = useState<string | undefined>();
-  const [format, setFormat] = useState<string>(RESCALE_SOURCE);
-  const [infos, setInfos] = useState<RescaleSourceInfo[] | null>(null);
+  const [format, setFormat] = useState<string>(REMIX_SOURCE);
+  const [fetchedInfos, setInfos] = useState<RemixSourceInfo[] | null>(null);
+  // A single image can be cropped or drawn on first; the edited copy then replaces it as the draft's input.
+  const [edited, setEdited] = useState<{ key: string; url: string; width?: number; height?: number } | null>(null);
+  const [editorOpen, setEditorOpen] = useState(false);
   const [selectorOpen, setSelectorOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -89,7 +93,12 @@ export function RescaleDialog({ open, projectId, items, defaults, onClose, onDra
 
   const itemIds = useMemo(() => items.map((item) => item.id), [items]);
   const single = items.length === 1;
-  const known = (infos || []).filter((info) => info.width && info.height) as Array<Required<Pick<RescaleSourceInfo, 'width' | 'height'>> & RescaleSourceInfo>;
+  // The editor exports JPEG, so an edited source reads as JPEG at its own size.
+  const infos = useMemo<RemixSourceInfo[] | null>(
+    () => (edited && single && fetchedInfos ? [{ id: items[0].id, width: edited.width, height: edited.height, format: 'jpeg' }] : fetchedInfos),
+    [edited, single, fetchedInfos, items],
+  );
+  const known = (infos || []).filter((info) => info.width && info.height) as Array<Required<Pick<RemixSourceInfo, 'width' | 'height'>> & RemixSourceInfo>;
   const first = single ? known[0] : undefined;
   const sourceRatio = first ? first.width / first.height : undefined;
   const largest = known.reduce<typeof known[number] | undefined>((max, info) => (!max || info.width * info.height > max.width * max.height ? info : max), undefined);
@@ -104,12 +113,14 @@ export function RescaleDialog({ open, projectId, items, defaults, onClose, onDra
     setPrompt(readStoredPrompt());
     setProviderId(startProvider?.id || '');
     setModelId(startModel?.id || '');
-    setRatio(RESCALE_SOURCE);
+    setRatio(REMIX_SOURCE);
     setQuality(carryQuality(defaults.quality, startModel?.options.qualities));
     setBackground(resolveSupportedOption(defaults.background, startModel?.options.backgrounds));
-    setFormat(RESCALE_SOURCE);
+    setFormat(REMIX_SOURCE);
     setError('');
     setInfos(null);
+    setEdited(null);
+    setEditorOpen(false);
     qualityTouched.current = false;
     // Only reopening resets the form; the defaults are read at that moment.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -118,7 +129,7 @@ export function RescaleDialog({ open, projectId, items, defaults, onClose, onDra
   useEffect(() => {
     if (!open || itemIds.length === 0) return;
     const controller = new AbortController();
-    inspectAlbumRescale(projectId, itemIds.slice(0, MAX_INSPECTED), controller.signal)
+    inspectAlbumRemix(projectId, itemIds.slice(0, MAX_INSPECTED), controller.signal)
       .then(setInfos)
       .catch(() => !controller.signal.aborted && setInfos([]));
     return () => controller.abort();
@@ -127,7 +138,7 @@ export function RescaleDialog({ open, projectId, items, defaults, onClose, onDra
   // Once the sources are known, start one tier above them unless a tier was picked.
   useEffect(() => {
     if (!infos || qualityTouched.current) return;
-    setQuality(pickRescaleQuality(qualityOptions, sourceMegapixels, defaults.quality));
+    setQuality(pickRemixQuality(qualityOptions, sourceMegapixels, defaults.quality));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [infos, modelId]);
 
@@ -137,12 +148,12 @@ export function RescaleDialog({ open, projectId, items, defaults, onClose, onDra
     if (!next) return;
     setProviderId(nextProviderId);
     setModelId(nextModelId);
-    if (ratio !== RESCALE_SOURCE) setRatio(carryRatio(ratio, next.options.aspectRatios) ?? RESCALE_SOURCE);
+    if (ratio !== REMIX_SOURCE) setRatio(carryRatio(ratio, next.options.aspectRatios) ?? REMIX_SOURCE);
     if (qualityTouched.current || !infos) setQuality(carryQuality(quality, next.options.qualities));
     setBackground(resolveSupportedOption(background, next.options.backgrounds));
   };
 
-  const effectiveRatio = ratio === RESCALE_SOURCE ? (sourceRatio ? matchRatio(sourceRatio, ratioOptions, sourceMegapixels) : undefined) : ratio;
+  const effectiveRatio = ratio === REMIX_SOURCE ? (sourceRatio ? matchRatio(sourceRatio, ratioOptions, sourceMegapixels) : undefined) : ratio;
   const output = estimateOutputSize(sourceRatio, effectiveRatio, quality);
   const canSubmit = Boolean(model && prompt.trim()) && !submitting && items.length > 0;
 
@@ -151,8 +162,9 @@ export function RescaleDialog({ open, projectId, items, defaults, onClose, onDra
     setSubmitting(true);
     setError('');
     try {
-      const { created } = await createAlbumRescaleDrafts(projectId, {
+      const { created } = await createAlbumRemixDrafts(projectId, {
         itemIds,
+        ...(single && edited ? { sourceImage: edited.key } : {}),
         prompt: prompt.trim(),
         providerId,
         modelConfigId: model.id,
@@ -165,7 +177,7 @@ export function RescaleDialog({ open, projectId, items, defaults, onClose, onDra
       onDrafted(created);
       onClose();
     } catch (err) {
-      setError((err as Error).message || t('v2.rescale.failed'));
+      setError((err as Error).message || t('v2.remix.failed'));
     } finally {
       setSubmitting(false);
     }
@@ -174,27 +186,27 @@ export function RescaleDialog({ open, projectId, items, defaults, onClose, onDra
   const sourceSummary = !infos ? (
     <span className="inline-flex items-center gap-2">
       <LoadingIndicator size={16} aria-hidden />
-      {t('v2.rescale.reading')}
+      {t('v2.remix.reading')}
     </span>
   ) : single ? (
-    first ? t('v2.rescale.sourceSingle', { width: first.width, height: first.height, ratio: describeRatio(first.width, first.height), format: (first.format || items[0].format || 'png').toUpperCase() }) : t('v2.rescale.sourceUnknown')
+    first ? t('v2.remix.sourceSingle', { width: first.width, height: first.height, ratio: describeRatio(first.width, first.height), format: (first.format || items[0].format || 'png').toUpperCase() }) : t('v2.remix.sourceUnknown')
   ) : largest ? (
-    t('v2.rescale.sourceMany', { count: items.length, width: largest.width, height: largest.height })
+    t('v2.remix.sourceMany', { count: items.length, width: largest.width, height: largest.height })
   ) : (
-    t('v2.rescale.sourceManyUnknown', { count: items.length })
+    t('v2.remix.sourceManyUnknown', { count: items.length })
   );
 
   let ratioHint: string;
-  if (ratio !== RESCALE_SOURCE) ratioHint = isFlexibleRatio(ratio) ? t('v2.rescale.ratioFlexible') : '';
-  else if (!single) ratioHint = t('v2.rescale.ratioEach');
-  else if (!effectiveRatio) ratioHint = t('v2.rescale.ratioEach');
-  else if (isFlexibleRatio(effectiveRatio)) ratioHint = t('v2.rescale.ratioSourceFlexible', { ratio: effectiveRatio });
-  else if (first && !ratioMatchesSource(sourceRatio, effectiveRatio)) ratioHint = t('v2.rescale.ratioClosest', { ratio: effectiveRatio, source: describeRatio(first.width, first.height) });
-  else ratioHint = t('v2.rescale.ratioSource', { ratio: effectiveRatio });
+  if (ratio !== REMIX_SOURCE) ratioHint = isFlexibleRatio(ratio) ? t('v2.remix.ratioFlexible') : '';
+  else if (!single) ratioHint = t('v2.remix.ratioEach');
+  else if (!effectiveRatio) ratioHint = t('v2.remix.ratioEach');
+  else if (isFlexibleRatio(effectiveRatio)) ratioHint = t('v2.remix.ratioSourceFlexible', { ratio: effectiveRatio });
+  else if (first && !ratioMatchesSource(sourceRatio, effectiveRatio)) ratioHint = t('v2.remix.ratioClosest', { ratio: effectiveRatio, source: describeRatio(first.width, first.height) });
+  else ratioHint = t('v2.remix.ratioSource', { ratio: effectiveRatio });
 
   const submitButton = (
-    <Button variant="filled" icon="photo_size_select_large" loading={submitting} disabled={!canSubmit} onClick={() => void submit()}>
-      {t('v2.rescale.submit', { count: items.length })}
+    <Button variant="filled" icon="auto_fix_high" loading={submitting} disabled={!canSubmit} onClick={() => void submit()}>
+      {t('v2.remix.submit', { count: items.length })}
     </Button>
   );
 
@@ -205,8 +217,8 @@ export function RescaleDialog({ open, projectId, items, defaults, onClose, onDra
         onClose={() => !submitting && onClose()}
         dismissible={!submitting}
         fullScreen="compact"
-        icon="photo_size_select_large"
-        headline={t('v2.rescale.title', { count: items.length })}
+        icon="auto_fix_high"
+        headline={t('v2.remix.title', { count: items.length })}
         maxWidth={640}
         describeContent={false}
         confirmAction={submitButton}
@@ -221,16 +233,25 @@ export function RescaleDialog({ open, projectId, items, defaults, onClose, onDra
       >
         <div className="flex flex-col gap-5">
           <Text variant="body-medium" className="text-on-surface-variant">
-            {t('v2.rescale.description')}
+            {t('v2.remix.description')}
           </Text>
 
           <div className="v2-kv">
             <Text as="span" variant="label-small" className="uppercase tracking-widest text-on-surface-variant">
-              {t('v2.rescale.source')}
+              {t('v2.remix.source')}
             </Text>
             <Text as="span" variant="body-medium" className="break-words">
               {sourceSummary}
+              {single && edited && <span className="text-on-surface-variant"> · {t('v2.remix.edited')}</span>}
             </Text>
+            {single && (
+              <span className="inline-flex items-center gap-1">
+                <Button variant="text" size="sm" icon="crop" disabled={submitting || !items[0]?.imageUrl} onClick={() => setEditorOpen(true)}>
+                  {t('v2.remix.editImage')}
+                </Button>
+                {edited && <IconButton icon="undo" size="sm" label={t('v2.remix.revertEdit')} tooltip disabled={submitting} onClick={() => setEdited(null)} />}
+              </span>
+            )}
           </div>
 
           <TextField
@@ -238,14 +259,14 @@ export function RescaleDialog({ open, projectId, items, defaults, onClose, onDra
             multiline
             rows={3}
             maxRows={8}
-            label={t('v2.rescale.prompt')}
+            label={t('v2.remix.prompt')}
             value={prompt}
             onValueChange={setPrompt}
             fullWidth
             supportingText={
-              prompt !== DEFAULT_RESCALE_PROMPT ? (
-                <button type="button" className="v2-link" onClick={() => setPrompt(DEFAULT_RESCALE_PROMPT)}>
-                  {t('v2.rescale.resetPrompt')}
+              prompt !== DEFAULT_REMIX_PROMPT ? (
+                <button type="button" className="v2-link" onClick={() => setPrompt(DEFAULT_REMIX_PROMPT)}>
+                  {t('v2.remix.resetPrompt')}
                 </button>
               ) : undefined
             }
@@ -274,7 +295,7 @@ export function RescaleDialog({ open, projectId, items, defaults, onClose, onDra
                 value={ratio}
                 onChange={setRatio}
                 options={[
-                  { value: RESCALE_SOURCE, label: t('v2.rescale.matchSource'), visual: first ? <RatioGlyph ratio={`${first.width}:${first.height}`} /> : <Icon name="photo" size={18} /> },
+                  { value: REMIX_SOURCE, label: t('v2.remix.matchSource'), visual: first ? <RatioGlyph ratio={`${first.width}:${first.height}`} /> : <Icon name="photo" size={18} /> },
                   ...ratioOptions.map((value) => ({ value, label: value, visual: <RatioGlyph ratio={value} /> })),
                 ]}
               />
@@ -282,7 +303,7 @@ export function RescaleDialog({ open, projectId, items, defaults, onClose, onDra
           )}
 
           {model && qualityOptions && qualityOptions.length > 0 && quality && (
-            <SettingField label={t('v2.rescale.size')} hint={output ? t('v2.rescale.output', { width: output.width, height: output.height }) : undefined}>
+            <SettingField label={t('v2.remix.size')} hint={output ? t('v2.remix.output', { width: output.width, height: output.height }) : undefined}>
               <ChoiceChips<string>
                 value={quality}
                 onChange={(next) => {
@@ -304,7 +325,7 @@ export function RescaleDialog({ open, projectId, items, defaults, onClose, onDra
             <ChoiceChips<string>
               value={format}
               onChange={setFormat}
-              options={[{ value: RESCALE_SOURCE, label: t('v2.rescale.matchSource') }, ...RESCALE_IMAGE_FORMATS.map((value) => ({ value, label: value.toUpperCase() }))]}
+              options={[{ value: REMIX_SOURCE, label: t('v2.remix.matchSource') }, ...REMIX_IMAGE_FORMATS.map((value) => ({ value, label: value.toUpperCase() }))]}
             />
           </SettingField>
 
@@ -316,6 +337,23 @@ export function RescaleDialog({ open, projectId, items, defaults, onClose, onDra
           )}
         </div>
       </Dialog>
+      {editorOpen && single && items[0]?.imageUrl && (
+        <ImageEditorDialog
+          isOpen
+          onClose={() => setEditorOpen(false)}
+          imageUrl={imageDisplayUrl(edited ? edited.url : items[0].imageUrl)}
+          onSave={async (base64) => {
+            const saved = await saveImage(base64, projectId);
+            const size = await new Promise<{ width?: number; height?: number }>((resolve) => {
+              const img = new Image();
+              img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
+              img.onerror = () => resolve({});
+              img.src = base64;
+            });
+            setEdited({ key: saved.key, url: saved.url, ...size });
+          }}
+        />
+      )}
       <ModelSelectorDialog
         open={selectorOpen}
         onClose={() => setSelectorOpen(false)}

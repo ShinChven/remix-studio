@@ -1560,10 +1560,10 @@ const en = {
     audioLibrary: 'audio library',
     campaign: 'campaign',
   },
-  rescale: {
-    action: 'Rescale',
-    title_one: 'Rescale image',
-    title_other: 'Rescale {{count}} images',
+  remix: {
+    action: 'Remix',
+    title_one: 'Remix image',
+    title_other: 'Remix {{count}} images',
     description: 'Each image becomes an image-to-image draft in this project, with the image as its input. Drafts run when you start them.',
     source: 'Source',
     reading: 'Reading image sizes…',
@@ -1585,10 +1585,13 @@ const en = {
     output: 'Comes out at about {{width}} × {{height}}',
     submit_one: 'Add draft',
     submit_other: 'Add {{count}} drafts',
-    drafted_one: 'Added {{count}} rescale draft',
-    drafted_other: 'Added {{count}} rescale drafts',
+    drafted_one: 'Added {{count}} remix draft',
+    drafted_other: 'Added {{count}} remix drafts',
+    editImage: "Edit image",
+    edited: "Edited",
+    revertEdit: "Undo edit",
     viewDrafts: 'View',
-    failed: 'Could not add the rescale drafts',
+    failed: 'Could not add the remix drafts',
   },
 };
 

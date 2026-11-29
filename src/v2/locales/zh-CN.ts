@@ -1561,10 +1561,10 @@ const messages: V2Messages = {
     audioLibrary: '音频素材库',
     campaign: '活动',
   },
-  rescale: {
-    action: '重缩放',
-    title_one: '重缩放图片',
-    title_other: '重缩放 {{count}} 张图片',
+  remix: {
+    action: 'Remix',
+    title_one: 'Remix 图片',
+    title_other: 'Remix {{count}} 张图片',
     description: '每张图片会以自身为输入，在本项目中生成一个图生图草稿。草稿在你开始后才会运行。',
     source: '原图',
     reading: '正在读取图片尺寸…',
@@ -1586,10 +1586,13 @@ const messages: V2Messages = {
     output: '输出约 {{width}} × {{height}}',
     submit_one: '添加草稿',
     submit_other: '添加 {{count}} 个草稿',
-    drafted_one: '已添加 {{count}} 个重缩放草稿',
-    drafted_other: '已添加 {{count}} 个重缩放草稿',
+    drafted_one: '已添加 {{count}} 个 Remix 草稿',
+    drafted_other: '已添加 {{count}} 个 Remix 草稿',
+    editImage: "编辑图片",
+    edited: "已编辑",
+    revertEdit: "撤销编辑",
     viewDrafts: '查看',
-    failed: '无法添加重缩放草稿',
+    failed: '无法添加 Remix 草稿',
   },
 };
 

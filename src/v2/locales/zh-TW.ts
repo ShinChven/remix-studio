@@ -1561,10 +1561,10 @@ const messages: V2Messages = {
     audioLibrary: '音訊素材庫',
     campaign: '活動',
   },
-  rescale: {
-    action: '重新縮放',
-    title_one: '重新縮放圖片',
-    title_other: '重新縮放 {{count}} 張圖片',
+  remix: {
+    action: 'Remix',
+    title_one: 'Remix 圖片',
+    title_other: 'Remix {{count}} 張圖片',
     description: '每張圖片會以自身為輸入，在本專案中產生一個圖生圖草稿。草稿在你開始後才會執行。',
     source: '原圖',
     reading: '正在讀取圖片尺寸…',
@@ -1586,10 +1586,13 @@ const messages: V2Messages = {
     output: '輸出約 {{width}} × {{height}}',
     submit_one: '新增草稿',
     submit_other: '新增 {{count}} 個草稿',
-    drafted_one: '已新增 {{count}} 個重新縮放草稿',
-    drafted_other: '已新增 {{count}} 個重新縮放草稿',
+    drafted_one: '已新增 {{count}} 個 Remix 草稿',
+    drafted_other: '已新增 {{count}} 個 Remix 草稿',
+    editImage: "編輯圖片",
+    edited: "已編輯",
+    revertEdit: "復原編輯",
     viewDrafts: '查看',
-    failed: '無法新增重新縮放草稿',
+    failed: '無法新增 Remix 草稿',
   },
 };
 
