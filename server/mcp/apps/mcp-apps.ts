@@ -1,6 +1,7 @@
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { ResourceTemplate, type McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { S3Storage } from '../../storage/s3-storage';
 import { isInternalStorageValue } from '../tool-definitions';
 
@@ -129,10 +130,11 @@ const APP_TOOLS: Record<string, McpAppTool> = {
 export function getMcpAppToolMeta(toolName: string): Record<string, unknown> | undefined {
   const tool = APP_TOOLS[toolName];
   if (!tool) return undefined;
+  const uri = viewUri(tool.view);
   return {
-    ui: { resourceUri: tool.view.uri },
+    ui: { resourceUri: uri },
     // Older hosts read the flat key from the extension's first drafts.
-    'ui/resourceUri': tool.view.uri,
+    'ui/resourceUri': uri,
   };
 }
 
@@ -192,6 +194,21 @@ function readViewHtml(view: McpAppView): string {
 }
 
 /**
+ * The view's `ui://` URI with a hash of its built HTML. Hosts cache a view by
+ * URI, so a rebuilt view needs a new URI or they keep rendering the old one.
+ */
+function viewUri(view: McpAppView): string {
+  const hash = crypto.createHash('sha256').update(readViewHtml(view)).digest('hex').slice(0, 12);
+  return `${view.uri}?v=${hash}`;
+}
+
+/** The view a `ui://` URI names, whichever build its version query points at. */
+function findView(uri: string): McpAppView | undefined {
+  const base = uri.split('?')[0];
+  return Object.values(VIEWS).find((candidate) => candidate.uri === base);
+}
+
+/**
  * Origin the presigned media URLs are served from. It is read off a signed
  * URL rather than the config, so a virtual-hosted AWS bucket, a path-style
  * MinIO endpoint and an R2 custom domain all come out right.
@@ -206,7 +223,8 @@ async function storageOrigin(storage: S3Storage): Promise<string | undefined> {
 
 /** The `ui://` view a tool renders its result with, if any. */
 export function getMcpAppResourceUri(toolName: string): string | undefined {
-  return APP_TOOLS[toolName]?.view.uri;
+  const tool = APP_TOOLS[toolName];
+  return tool ? viewUri(tool.view) : undefined;
 }
 
 export interface McpAppResourceContents {
@@ -218,11 +236,11 @@ export interface McpAppResourceContents {
 
 /** Reads one view resource, or null when the URI names no view. */
 export async function readMcpAppResource(uri: string, storage: S3Storage): Promise<McpAppResourceContents | null> {
-  const view = Object.values(VIEWS).find((candidate) => candidate.uri === uri);
+  const view = findView(uri);
   if (!view) return null;
   const origin = await storageOrigin(storage);
   return {
-    uri: view.uri,
+    uri,
     mimeType: MCP_APP_MIME_TYPE,
     text: readViewHtml(view),
     _meta: {
@@ -236,14 +254,19 @@ export async function readMcpAppResource(uri: string, storage: S3Storage): Promi
 
 export function registerMcpAppResources(server: McpServer, storage: S3Storage) {
   for (const view of Object.values(VIEWS)) {
+    const metadata = { title: view.title, description: view.description, mimeType: MCP_APP_MIME_TYPE };
+    const read = async (uri: URL) => {
+      const contents = await readMcpAppResource(uri.toString(), storage);
+      return { contents: contents ? [contents] : [] };
+    };
+    server.registerResource(view.title, view.uri, metadata, read);
+    // Any version query reads the current build: a host holding the tool list
+    // from before a deploy still asks for the previous hash.
     server.registerResource(
-      view.title,
-      view.uri,
-      { title: view.title, description: view.description, mimeType: MCP_APP_MIME_TYPE },
-      async () => {
-        const contents = await readMcpAppResource(view.uri, storage);
-        return { contents: contents ? [contents] : [] };
-      },
+      `${view.title} (versioned)`,
+      new ResourceTemplate(`${view.uri}{?v}`, { list: undefined }),
+      metadata,
+      read,
     );
   }
 }
