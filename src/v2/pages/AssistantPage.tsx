@@ -1509,7 +1509,7 @@ export function AssistantPage() {
           reply,
           handleTurnStatusEvent,
           signal,
-          { multiAgentMode, workerProviderId, workerModelId },
+          { multiAgentMode, webSearch: webSearchMode, workerProviderId, workerModelId },
         ));
       if (outcome.status === 'abandoned') return;
       await settleAfterTurn(conversationId, outcome.result);

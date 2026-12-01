@@ -492,6 +492,7 @@ export function createAssistantRouter(
     const parsedAnswers = askUserAnswersSchema.safeParse(skipped ? [] : body?.answers);
     if (!parsedAnswers.success) return c.json({ error: 'answers are invalid' }, 400);
     const multiAgentMode = body?.multiAgentMode === true;
+    const webSearch = body?.webSearch === true;
     const workerProviderId = typeof body?.workerProviderId === 'string' ? body.workerProviderId : null;
     const workerModelId = typeof body?.workerModelId === 'string' ? body.workerModelId : null;
 
@@ -508,6 +509,7 @@ export function createAssistantRouter(
         answers: parsedAnswers.data,
         skipped,
         multiAgentMode,
+        webSearch,
         workerProviderId,
         workerModelId,
         abortSignal,
