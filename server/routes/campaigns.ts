@@ -363,11 +363,22 @@ export function createCampaignsRouter(prisma: PrismaClient, storage: S3Storage, 
     socialAccountIds: z.array(z.string()).optional(),
   });
 
+  /** True when every id names a social account that belongs to `userId`. */
+  async function ownsSocialAccounts(userId: string, ids: string[]): Promise<boolean> {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return true;
+    const owned = await prisma.socialAccount.count({ where: { id: { in: unique }, userId } });
+    return owned === unique.length;
+  }
+
   campaignsRouter.post('/api/campaigns', authMiddleware, async (c) => {
     const user = c.get('user') as JwtPayload;
     try {
       const body = await c.req.json();
       const data = createCampaignSchema.parse(body);
+      if (data.socialAccountIds && !(await ownsSocialAccounts(user.userId, data.socialAccountIds))) {
+        return c.json({ error: 'Social account not found' }, 400);
+      }
 
       const campaign = await prisma.campaign.create({
         data: {
@@ -447,6 +458,9 @@ export function createCampaignsRouter(prisma: PrismaClient, storage: S3Storage, 
 
       if (!campaign) {
         return c.json({ error: 'Campaign not found' }, 404);
+      }
+      if (data.socialAccountIds && !(await ownsSocialAccounts(user.userId, data.socialAccountIds))) {
+        return c.json({ error: 'Social account not found' }, 400);
       }
 
       const updated = await prisma.campaign.update({
