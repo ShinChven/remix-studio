@@ -47,7 +47,7 @@ import {
   type AssistantToolCallData,
   type AssistantTurnResult,
 } from '../../api';
-import { filterEnabledAssistantProviders, getCachedAssistantSettings, loadAssistantSettings, normalizeAssistantProviderSelection, rememberAssistantModel, saveAssistantSettings } from '../../lib/assistant-provider-settings';
+import { filterEnabledAssistantProviders, getCachedAssistantSettings, loadAssistantSettings, normalizeAssistantProviderSelection, rememberAssistantModel, resolveAssistantWorkerModel, saveAssistantSettings } from '../../lib/assistant-provider-settings';
 import { consumePwaShareHandoff } from '../../lib/pwa-share';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import {
@@ -789,8 +789,10 @@ export function AssistantPage() {
         if (handoffModesRef.current?.multiAgentMode === undefined) setMultiAgentMode(settings.multiAgentEnabled);
         if (handoffModesRef.current?.webSearchMode === undefined) setWebSearchMode(settings.webSearchEnabled);
         if (handoffModesRef.current?.autoMode === undefined && !activeConversationIdRef.current) setAutoMode(settings.autoModeEnabled);
-        setWorkerProviderId(settings.multiAgentWorkerProviderId);
-        setWorkerModelId(settings.multiAgentWorkerModelId);
+        // A worker model whose provider or model was removed falls back to the Coordinator's.
+        const worker = resolveAssistantWorkerModel(data.providers, settings.multiAgentWorkerProviderId, settings.multiAgentWorkerModelId);
+        setWorkerProviderId(worker.providerId);
+        setWorkerModelId(worker.modelId);
         setMultiAgentPresets(settings.multiAgentPresets);
         setProviders(filterEnabledAssistantProviders(data.providers, settings.enabledProviderIds));
       })

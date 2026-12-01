@@ -68,11 +68,8 @@ export function getCachedAssistantSettings(): AssistantSettings | null {
   return cached;
 }
 
-/**
- * Load the account's chat preferences. The first load moves preferences an older version
- * kept in this browser into the account, when the account has none yet.
- */
-export function loadAssistantSettings(): Promise<AssistantSettings> {
+/** Fetch the account's settings into the cache, rejecting when the server cannot be read. */
+function fetchIntoCache(): Promise<AssistantSettings> {
   if (cached) return Promise.resolve(cached);
   if (loading) return loading;
   loading = (async () => {
@@ -84,20 +81,33 @@ export function loadAssistantSettings(): Promise<AssistantSettings> {
     if (legacy) clearLegacy();
     cached = settings;
     return settings;
-  })()
-    .catch((error) => {
-      console.error('Failed to load assistant settings:', error);
-      return cached ?? EMPTY_SETTINGS;
-    })
-    .finally(() => {
-      loading = null;
-    });
+  })().finally(() => {
+    loading = null;
+  });
   return loading;
 }
 
-/** Save part of the chat preferences. Unchanged values are not sent. */
+/**
+ * Load the account's chat preferences. The first load moves preferences an older version
+ * kept in this browser into the account, when the account has none yet.
+ *
+ * When the server cannot be read this resolves to defaults (nothing is cached, so the next
+ * call tries again), unless `throwOnError` is set, which rejects instead.
+ */
+export function loadAssistantSettings(options: { throwOnError?: boolean } = {}): Promise<AssistantSettings> {
+  return fetchIntoCache().catch((error) => {
+    console.error('Failed to load assistant settings:', error);
+    if (options.throwOnError) throw error;
+    return cached ?? EMPTY_SETTINGS;
+  });
+}
+
+/**
+ * Save part of the chat preferences. Unchanged values are not sent. Compares against the
+ * account's stored settings, loading them first if needed; a failed save is rolled back.
+ */
 export async function saveAssistantSettings(patch: Partial<AssistantSettings>): Promise<AssistantSettings> {
-  const current = cached ?? EMPTY_SETTINGS;
+  const current = cached ?? await fetchIntoCache();
   const changed: Partial<AssistantSettings> = {};
   if (patch.enabledProviderIds !== undefined && patch.enabledProviderIds.join('\n') !== current.enabledProviderIds.join('\n')) {
     changed.enabledProviderIds = [...new Set(patch.enabledProviderIds)];
@@ -128,10 +138,38 @@ export async function saveAssistantSettings(patch: Partial<AssistantSettings>): 
   }
   if (Object.keys(changed).length === 0) return current;
   // Update the cache first so quick successive picks compare against the latest choice.
-  cached = { ...current, ...changed };
-  const saved = await updateAssistantSettings(changed);
-  cached = saved;
-  return saved;
+  const optimistic: AssistantSettings = { ...current, ...changed };
+  cached = optimistic;
+  try {
+    const saved = await updateAssistantSettings(changed);
+    cached = saved;
+    return saved;
+  } catch (error) {
+    // Put back what this save changed, unless a later save has changed it since.
+    const latest = (cached ?? optimistic) as unknown as Record<string, unknown>;
+    const reverted: Record<string, unknown> = { ...latest };
+    for (const key of Object.keys(changed)) {
+      if (latest[key] === (optimistic as unknown as Record<string, unknown>)[key]) {
+        reverted[key] = (current as unknown as Record<string, unknown>)[key];
+      }
+    }
+    cached = reverted as unknown as AssistantSettings;
+    throw error;
+  }
+}
+
+/**
+ * The saved multi-agent worker model, or nulls (same as the Coordinator) when its provider
+ * or model no longer exists.
+ */
+export function resolveAssistantWorkerModel(
+  providers: Provider[],
+  providerId: string | null | undefined,
+  modelId: string | null | undefined,
+): { providerId: string | null; modelId: string | null } {
+  const provider = providerId ? providers.find((p) => p.id === providerId) : undefined;
+  const model = provider ? getTextModelsForProvider(provider.type).find((m) => m.id === modelId) : undefined;
+  return provider && model ? { providerId: provider.id, modelId: model.id } : { providerId: null, modelId: null };
 }
 
 /** Remember the provider and model last picked in the composer. Failures are logged, not thrown. */
