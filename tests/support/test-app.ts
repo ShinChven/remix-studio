@@ -1,4 +1,4 @@
-// Builds the real app against the test database and MinIO, and gives tests a
+// Builds the real app against the test database and S3 server, and gives tests a
 // small client that signs in as a given user.
 import crypto from 'node:crypto';
 import { createApp, type AppContext } from '../../server/app';

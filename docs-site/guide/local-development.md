@@ -122,12 +122,12 @@ No test calls a real AI provider or touches your own data. Providers in the test
 | Command | What it runs | Needs |
 | :--- | :--- | :--- |
 | `npm test` | Unit and provider contract tests (Vitest) | Nothing |
-| `npm run test:integration` | The real app against Postgres and MinIO: authorization across users, generation through the queue, the assistant, sign-in, storage, and migrations | Test services |
+| `npm run test:integration` | The real app against Postgres and an S3 server: authorization across users, generation through the queue, the assistant, sign-in, storage, and migrations | Test services |
 | `npm run test:e2e` | Browser tests (Playwright): sign-in, every main page on desktop and phone widths, accessibility, creating a library and a project, generating, and the assistant | Test services, `npx playwright install chromium` once |
 | `npm run test:coverage` | Unit and integration tests with a coverage report in `coverage/` | Test services |
 | `npm run test:all` | Lint, then all three suites | Test services |
 
-The test services run from `docker-compose.test.yml`: Postgres on port 5433 and MinIO on port 9002, with their data in memory. They never mount `./data`.
+The test services run from `docker-compose.test.yml`: Postgres on port 5433 and an S3 test server (adobe/s3mock) on port 9002, with their data discarded on shutdown. They never mount `./data`.
 
 ```bash
 npm run test:services:up

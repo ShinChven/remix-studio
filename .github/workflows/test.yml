@@ -19,7 +19,10 @@ permissions:
 
 env:
   NODE_VERSION: '22'
-  MINIO_IMAGE: minio/minio:RELEASE.2025-09-07T16-13-09Z
+  S3_IMAGE: adobe/s3mock:5.2.3
+  # prisma.config.ts reads DATABASE_URL even to generate the client; this one
+  # is never connected to.
+  DATABASE_URL: postgresql://postgres:postgres@localhost:5433/remix_studio_test
 
 jobs:
   static:
@@ -58,7 +61,7 @@ jobs:
           retention-days: 14
 
   integration:
-    name: Integration tests (Postgres + MinIO)
+    name: Integration tests (Postgres + S3)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -74,12 +77,10 @@ jobs:
           --health-interval 2s --health-timeout 5s --health-retries 30
     steps:
       - uses: actions/checkout@v4
-      - name: Start MinIO
+      - name: Start S3 server
         run: |
-          docker run -d --name minio -p 9002:9000 \
-            -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
-            "$MINIO_IMAGE" server /data
-          timeout 60 bash -c 'until curl -sf http://localhost:9002/minio/health/live; do sleep 1; done'
+          docker run -d --name s3 -p 9002:9090 "$S3_IMAGE"
+          timeout 60 bash -c 'until curl -s -o /dev/null http://localhost:9002/; do sleep 1; done'
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -105,12 +106,10 @@ jobs:
           --health-interval 2s --health-timeout 5s --health-retries 30
     steps:
       - uses: actions/checkout@v4
-      - name: Start MinIO
+      - name: Start S3 server
         run: |
-          docker run -d --name minio -p 9002:9000 \
-            -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
-            "$MINIO_IMAGE" server /data
-          timeout 60 bash -c 'until curl -sf http://localhost:9002/minio/health/live; do sleep 1; done'
+          docker run -d --name s3 -p 9002:9090 "$S3_IMAGE"
+          timeout 60 bash -c 'until curl -s -o /dev/null http://localhost:9002/; do sleep 1; done'
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
