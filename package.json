@@ -13,13 +13,21 @@
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit && tsx scripts/check-v2-ui.ts",
     "i18n:check": "tsx scripts/compare-i18n.ts && tsx scripts/check-v2-i18n.ts",
+    "test": "vitest run --project unit",
+    "test:watch": "vitest --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:e2e": "playwright test",
+    "test:all": "npm run lint && npm test && npm run test:integration && npm run test:e2e",
+    "test:coverage": "vitest run --coverage",
+    "test:services:up": "docker compose -f docker-compose.test.yml up -d --wait",
+    "test:services:down": "docker compose -f docker-compose.test.yml down -v",
+    "test:i18n": "vitest run --project unit tests/unit/v2/i18n.test.tsx",
     "mcp:inspect": "npx @modelcontextprotocol/inspector --transport http --url http://localhost:3000/mcp",
     "docs:install": "npm --prefix docs-site install",
     "docs:dev": "npm --prefix docs-site run dev",
     "docs:build": "npm --prefix docs-site run build",
     "docs:preview": "npm --prefix docs-site run preview",
-    "db:migrate": "npx prisma migrate deploy",
-    "test:i18n": "tsx scripts/test-v2-i18n.tsx"
+    "db:migrate": "npx prisma migrate deploy"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.116.0",
@@ -68,6 +76,8 @@
     "yauzl": "^3.4.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.1",
     "@prisma/client": "^7.9.1",
     "@types/archiver": "^8.0.0",
     "@types/fluent-ffmpeg": "^2.1.28",
@@ -78,15 +88,18 @@
     "@types/web-push": "^3.6.4",
     "@types/ws": "^8.18.1",
     "@types/yauzl": "^3.4.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "acorn": "^8.18.0",
     "autoprefixer": "^10.5.4",
     "esbuild": "^0.27.7",
+    "happy-dom": "^21.0.4",
     "prisma": "^7.9.1",
     "tailwindcss": "^4.3.3",
     "tsup": "^8.5.1",
     "tsx": "^4.23.11",
     "typescript": "~7.0.2",
     "vite": "^8.2.1",
-    "vite-plugin-singlefile": "^2.3.4"
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
   }
 }

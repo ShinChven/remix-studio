@@ -13,3 +13,6 @@ docker-test
 .antigravitycli
 .claude/settings.local.json
 .claude/worktrees/
+tests/e2e/.auth/
+test-results/
+playwright-report/

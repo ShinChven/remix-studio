@@ -1,9 +1,8 @@
-// Run without credentials or a database: node --import tsx --test scripts/test-apimart-generator.ts
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { APIMartGenerator } from '../server/generators/apimart-generator';
-import type { GenerateRequest } from '../server/generators/image-generator';
-import { PROVIDER_MODELS_MAP } from '../src/types';
+import { test } from 'vitest';
+import { APIMartGenerator } from '../../server/generators/apimart-generator';
+import type { GenerateRequest } from '../../server/generators/image-generator';
+import { PROVIDER_MODELS_MAP } from '../../src/types';
 
 type Call = { url: string; init: RequestInit };
 

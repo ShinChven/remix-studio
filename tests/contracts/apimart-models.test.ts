@@ -1,18 +1,18 @@
 // Mocked contract tests: no credentials, database, or paid API calls.
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import fs from 'node:fs';
-import { PROVIDER_MODELS_MAP, parseAudioProjectConfig, serializeAudioProjectConfig } from '../src/types';
-import { APIMART_TEXT_MODELS, APIMART_VIDEO_MODELS, APIMART_AUDIO_MODELS } from '../src/lib/apimart-models';
-import { APIMartGenerator } from '../server/generators/apimart-generator';
-import { buildTextGenerator } from '../server/generators/build-text-generator';
-import { buildVideoGenerator } from '../server/generators/build-video-generator';
-import { buildAudioGenerator } from '../server/generators/build-audio-generator';
-import { buildChatProvider, isAssistantCapableProviderType } from '../server/assistant/chat-provider-factory';
-import { listProviderModels } from '../server/services/provider-model-lister';
-import { DetachedPoller } from '../server/queue/detached-poller';
-import { QueueManager } from '../server/queue/queue-manager';
-import { apimartBaseUrl } from '../server/utils/apimart';
+import { PROVIDER_MODELS_MAP, parseAudioProjectConfig, serializeAudioProjectConfig } from '../../src/types';
+import { APIMART_TEXT_MODELS, APIMART_VIDEO_MODELS, APIMART_AUDIO_MODELS } from '../../src/lib/apimart-models';
+import { APIMartGenerator } from '../../server/generators/apimart-generator';
+import { buildTextGenerator } from '../../server/generators/build-text-generator';
+import { buildVideoGenerator } from '../../server/generators/build-video-generator';
+import { buildAudioGenerator } from '../../server/generators/build-audio-generator';
+import { buildChatProvider, isAssistantCapableProviderType } from '../../server/assistant/chat-provider-factory';
+import { listProviderModels } from '../../server/services/provider-model-lister';
+import { DetachedPoller } from '../../server/queue/detached-poller';
+import { QueueManager } from '../../server/queue/queue-manager';
+import { apimartBaseUrl } from '../../server/utils/apimart';
 
 type Call = { url: string; init: RequestInit; body: any };
 async function withFetch(respond: (call: Call) => Response, run: (calls: Call[]) => Promise<void>) {
@@ -36,7 +36,7 @@ const aliases: Record<string, string> = {
 };
 
 test('catalog covers every generation model in the public marketplace snapshot', () => {
-  const snapshot = JSON.parse(fs.readFileSync(new URL('./fixtures/apimart-catalog.json', import.meta.url), 'utf8'));
+  const snapshot = JSON.parse(fs.readFileSync(new URL('../fixtures/apimart-catalog.json', import.meta.url), 'utf8'));
   assert.equal(snapshot.models.length, 213);
   const models = PROVIDER_MODELS_MAP.APIMart;
   assert.equal(new Set(models.map((m) => m.id)).size, models.length);
@@ -46,7 +46,7 @@ test('catalog covers every generation model in the public marketplace snapshot',
     assert.ok(models.some((m) => m.modelId === id && m.category === (item.category === 'chat' ? 'text' : item.category)), item.id);
   }
   for (const locale of ['en', 'zh-CN', 'zh-TW', 'ja', 'ko', 'fr']) {
-    const descriptions = JSON.parse(fs.readFileSync(new URL(`../src/locales/${locale}/models.json`, import.meta.url), 'utf8')).modelDescriptions;
+    const descriptions = JSON.parse(fs.readFileSync(new URL(`../../src/locales/${locale}/models.json`, import.meta.url), 'utf8')).modelDescriptions;
     for (const model of models) assert.ok(descriptions[model.id], `${locale}/${model.id}`);
   }
 });

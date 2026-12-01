@@ -29,7 +29,6 @@ scripts/
 !scripts/build-mcp-apps.mjs
 !scripts/compare-i18n.ts
 !scripts/check-v2-i18n.ts
-!scripts/test-v2-i18n.tsx
 README.md
 CHANGELOG.md
 UPGRADING.md
@@ -38,3 +37,6 @@ GEMINI.md
 assets/
 agent/
 chrome-extension/
+test-results
+playwright-report
+tests/e2e/.auth

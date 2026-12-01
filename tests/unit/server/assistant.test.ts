@@ -1,0 +1,234 @@
+import { describe, expect, test } from 'vitest';
+import { buildAskUserResult } from '../../../server/assistant/ask-user-tool';
+import { AssistantTurnHub, TurnAlreadyRunningError, type TurnFrame } from '../../../server/assistant/assistant-turn-hub';
+import { estimateMessages, estimateTokens, IMAGE_TOKEN_ESTIMATE, sumCategories } from '../../../server/assistant/context-estimate';
+import { extractAssistantResourceTarget } from '../../../server/assistant/resource-target';
+import { wrapToolResult } from '../../../server/assistant/system-prompt';
+
+/** A promise the test resolves by hand, to hold a turn open. */
+function deferred<T = void>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => { resolve = r; });
+  return { promise, resolve };
+}
+
+describe('AssistantTurnHub', () => {
+  test('runs a turn, streams its status, and ends with the result', async () => {
+    const hub = new AssistantTurnHub();
+    const gate = deferred();
+    hub.start({
+      userId: 'u1',
+      conversationId: 'c1',
+      kind: 'message',
+      execute: async (emit) => {
+        emit({ type: 'provider_thinking' } as any);
+        await gate.promise;
+        return { type: 'result', kind: 'final' };
+      },
+    });
+    expect(hub.isActive('c1')).toBe(true);
+    expect(hub.getActive('c1')).toMatchObject({ kind: 'message', lastSeq: 1, stopping: false });
+
+    const frames: TurnFrame[] = [];
+    const attached = hub.attach('c1', 0, (f) => frames.push(f))!;
+    expect(attached.live).toBe(true);
+    gate.resolve();
+    await attached.waitForFinish();
+
+    expect(frames.map((f) => f.type)).toEqual(['status', 'result']);
+    expect(frames.map((f) => f.seq)).toEqual([1, 2]);
+    expect(hub.isActive('c1')).toBe(false);
+  });
+
+  test('refuses a second turn in the same conversation, but not in another', () => {
+    const hub = new AssistantTurnHub();
+    const gate = deferred();
+    const execute = async () => { await gate.promise; return { type: 'result' }; };
+    hub.start({ userId: 'u1', conversationId: 'c1', kind: 'message', execute });
+    expect(() => hub.start({ userId: 'u1', conversationId: 'c1', kind: 'message', execute })).toThrow(TurnAlreadyRunningError);
+    expect(() => hub.start({ userId: 'u1', conversationId: 'c2', kind: 'message', execute })).not.toThrow();
+    gate.resolve();
+  });
+
+  test('a reconnecting client gets only the frames after the last one it saw', async () => {
+    const hub = new AssistantTurnHub();
+    const gate = deferred();
+    hub.start({
+      userId: 'u1', conversationId: 'c1', kind: 'message',
+      execute: async (emit) => {
+        emit({ type: 'tool_started', name: 'a' } as any);
+        emit({ type: 'tool_started', name: 'b' } as any);
+        emit({ type: 'tool_started', name: 'c' } as any);
+        await gate.promise;
+        return { type: 'result' };
+      },
+    });
+    await Promise.resolve();
+    const seen: number[] = [];
+    const attached = hub.attach('c1', 2, (f) => seen.push(f.seq))!;
+    gate.resolve();
+    await attached.waitForFinish();
+    expect(seen).toEqual([3, 4]);
+  });
+
+  test('a finished turn can still be replayed by a late client', async () => {
+    const hub = new AssistantTurnHub();
+    hub.start({ userId: 'u1', conversationId: 'c1', kind: 'message', execute: async () => ({ type: 'result', kind: 'final' }) });
+    await hub.waitForIdle('c1');
+    const frames: TurnFrame[] = [];
+    const attached = hub.attach('c1', 0, (f) => frames.push(f))!;
+    expect(attached.live).toBe(false);
+    expect(frames).toEqual([{ seq: 1, type: 'result', kind: 'final' }]);
+  });
+
+  test('a turn that throws ends with an error frame instead of hanging', async () => {
+    const hub = new AssistantTurnHub();
+    hub.start({ userId: 'u1', conversationId: 'c1', kind: 'message', execute: async () => { throw new Error('boom'); } });
+    await hub.waitForIdle('c1');
+    const frames: TurnFrame[] = [];
+    hub.attach('c1', 0, (f) => frames.push(f));
+    expect(frames).toEqual([{ seq: 1, type: 'error', error: 'boom' }]);
+  });
+
+  test('stop aborts the turn signal and tells attached clients first', async () => {
+    const hub = new AssistantTurnHub();
+    let signal!: AbortSignal;
+    hub.start({
+      userId: 'u1', conversationId: 'c1', kind: 'message',
+      execute: (_emit, s) => {
+        signal = s;
+        return new Promise((resolve) => s.addEventListener('abort', () => resolve({ type: 'result', kind: 'stopped' })));
+      },
+    });
+    const frames: TurnFrame[] = [];
+    const attached = hub.attach('c1', 0, (f) => frames.push(f))!;
+    expect(hub.cancel('c1')).toBe(true);
+    expect(signal.aborted).toBe(true);
+    await attached.waitForFinish();
+    expect(frames.map((f) => (f.type === 'status' ? f.event.type : f.type))).toEqual(['stop_requested', 'result']);
+    expect(hub.cancel('c1')).toBe(false);
+  });
+
+  test('consecutive thinking updates from one agent are coalesced', async () => {
+    const hub = new AssistantTurnHub();
+    const gate = deferred();
+    hub.start({
+      userId: 'u1', conversationId: 'c1', kind: 'message',
+      execute: async (emit) => {
+        emit({ type: 'provider_thinking', agentId: 'a' } as any);
+        emit({ type: 'provider_thinking', agentId: 'a' } as any);
+        emit({ type: 'provider_thinking', agentId: 'b' } as any);
+        await gate.promise;
+        return { type: 'result' };
+      },
+    });
+    await Promise.resolve();
+    const seqs: number[] = [];
+    hub.attach('c1', 0, (f) => seqs.push(f.seq));
+    expect(seqs).toEqual([2, 3]);
+    gate.resolve();
+  });
+
+  test('a subscriber that throws does not break the turn', async () => {
+    const hub = new AssistantTurnHub();
+    const gate = deferred();
+    hub.start({ userId: 'u1', conversationId: 'c1', kind: 'message', execute: async (emit) => { await gate.promise; emit({ type: 'x' } as any); return { type: 'result' }; } });
+    hub.attach('c1', 0, () => { throw new Error('dead socket'); });
+    const frames: TurnFrame[] = [];
+    const healthy = hub.attach('c1', 0, (f) => frames.push(f))!;
+    gate.resolve();
+    await healthy.waitForFinish();
+    expect(frames).toHaveLength(2);
+  });
+
+  test('discarding a conversation aborts its running turn', () => {
+    const hub = new AssistantTurnHub();
+    let signal!: AbortSignal;
+    hub.start({ userId: 'u1', conversationId: 'c1', kind: 'message', execute: (_e, s) => { signal = s; return new Promise(() => {}); } });
+    hub.discard('c1');
+    expect(signal.aborted).toBe(true);
+    expect(hub.attach('c1', 0, () => {})).toBeNull();
+  });
+});
+
+describe('context estimates', () => {
+  test('counts CJK characters as one token each and other text at four characters per token', () => {
+    expect(estimateTokens('')).toBe(0);
+    expect(estimateTokens(null)).toBe(0);
+    expect(estimateTokens('abcd')).toBe(1);
+    expect(estimateTokens('abcde')).toBe(2);
+    expect(estimateTokens('图片项目')).toBe(4);
+  });
+
+  test('splits messages into categories and counts images', () => {
+    const result = estimateMessages([
+      { role: 'system', content: 'abcd' },
+      { role: 'user', content: 'abcd', images: [{}, {}] },
+      { role: 'assistant', content: 'abcd', toolCalls: [{ id: '1', name: 'x', arguments: {} }] },
+      { role: 'tool', content: 'abcd' },
+    ] as any);
+    expect(result.imageCount).toBe(2);
+    expect(result.images).toBe(2 * IMAGE_TOKEN_ESTIMATE);
+    expect(result.systemPrompt).toBe(5);
+    expect(result.toolResults).toBe(5);
+    expect(result.assistantMessages).toBeGreaterThan(5);
+    expect(sumCategories({ systemPrompt: 1, tools: 2, userMessages: 3, assistantMessages: 4, toolResults: 5, images: 6 })).toBe(21);
+  });
+});
+
+describe('resources a conversation changed', () => {
+  test('a created library links to the library', () => {
+    expect(extractAssistantResourceTarget('create_library', { name: 'Faces' }, { id: 'lib1' })).toMatchObject({
+      entityType: 'library', entityId: 'lib1', name: 'Faces', href: '/library/lib1', summary: 'Library "Faces" is ready.',
+    });
+  });
+
+  test('a job tool that carries both ids is about the project, not the library', () => {
+    expect(extractAssistantResourceTarget('start_jobs', { projectId: 'p1', libraryId: 'lib1' }, { projectName: 'Shoot' })).toMatchObject({
+      entityType: 'project', entityId: 'p1', href: '/project/p1', summary: 'Project "Shoot" was updated.',
+    });
+  });
+
+  test('a post needs its campaign to build a link', () => {
+    expect(extractAssistantResourceTarget('create_post', {}, { id: 'post1234abcd', campaignId: 'camp1' })).toMatchObject({
+      entityType: 'post', href: '/campaigns/camp1/posts/edit/post1234abcd', name: 'Post post1234',
+    });
+  });
+
+  test('a tool that names no entity gives nothing', () => {
+    expect(extractAssistantResourceTarget('create_library', {}, {})).toBeNull();
+    expect(extractAssistantResourceTarget('something_else', {}, { ok: true })).toBeNull();
+  });
+});
+
+describe('ask_user answers', () => {
+  const questions = [
+    { question: 'Style?', header: 'Style', multiSelect: false, options: [{ label: 'Photo' }, { label: 'Anime' }] },
+    { question: 'Sizes?', header: 'Sizes', multiSelect: true, options: [{ label: 'S' }, { label: 'L' }] },
+  ] as any;
+
+  test('pairs answers with questions and drops labels that were not offered', () => {
+    const result = buildAskUserResult(questions, [
+      { selected: ['Anime', 'Photo', 'Injected'] },
+      { selected: ['S', 'L'], other: '  XL  ' },
+    ]);
+    expect(result).toEqual({
+      answered: true,
+      answers: [
+        { question: 'Style?', selected: ['Photo'] },
+        { question: 'Sizes?', selected: ['S', 'L'], other: 'XL' },
+      ],
+    });
+  });
+
+  test('an unanswered question is marked skipped', () => {
+    const result = buildAskUserResult(questions, [{ selected: [] }]) as any;
+    expect(result.answers[0]).toMatchObject({ skipped: true });
+    expect(result.answers[1]).toMatchObject({ skipped: true });
+  });
+});
+
+test('tool results are wrapped in a delimited, marked block', () => {
+  expect(wrapToolResult('list_projects', '[]')).toBe('<tool_result name="list_projects">\n[]\n</tool_result>');
+  expect(wrapToolResult('x', 'bad', { error: true })).toContain('error="true"');
+});

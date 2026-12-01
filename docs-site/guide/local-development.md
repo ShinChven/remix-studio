@@ -107,11 +107,37 @@ The app runs at [http://localhost:3000](http://localhost:3000).
 | `npm run start` | Run the production server from the built output |
 | `npm run lint` | Run TypeScript type checking |
 | `npm run i18n:check` | Compare translation completeness across locales |
+| `npm test` | Run the unit and provider contract tests |
+| `npm run test:integration` / `test:e2e` | Run the database or browser tests (see [Testing](#testing)) |
 | `npm run db:migrate` | Apply committed Prisma migrations (`prisma migrate deploy`) |
 | `npm run mcp:inspect` | Launch the MCP inspector against `http://localhost:3000/mcp` |
 | `npm run docs:install` | Install the documentation site's dependencies |
 | `npm run docs:dev` | Serve this documentation site locally with live reload |
 | `npm run docs:build` / `docs:preview` | Build the documentation site and preview the build |
+
+## Testing
+
+No test calls a real AI provider or touches your own data. Providers in the tests point at a local mock (`tests/support/mock-provider.mjs`), every connection to a host other than this machine is blocked, and the database and storage are throwaway test containers.
+
+| Command | What it runs | Needs |
+| :--- | :--- | :--- |
+| `npm test` | Unit and provider contract tests (Vitest) | Nothing |
+| `npm run test:integration` | The real app against Postgres and MinIO: authorization across users, generation through the queue, the assistant, sign-in, storage, and migrations | Test services |
+| `npm run test:e2e` | Browser tests (Playwright): sign-in, every main page on desktop and phone widths, accessibility, creating a library and a project, generating, and the assistant | Test services, `npx playwright install chromium` once |
+| `npm run test:coverage` | Unit and integration tests with a coverage report in `coverage/` | Test services |
+| `npm run test:all` | Lint, then all three suites | Test services |
+
+The test services run from `docker-compose.test.yml`: Postgres on port 5433 and MinIO on port 9002, with their data in memory. They never mount `./data`.
+
+```bash
+npm run test:services:up
+```
+
+```bash
+npm run test:services:down
+```
+
+The tests use the database names `remix_studio_test` and `remix_studio_e2e`, and the buckets `remix-studio-test` and `remix-studio-e2e`; settings come from `tests/test.env`, never from `.env`. They refuse to run against any database whose name does not end in `_test` or `_e2e`. GitHub Actions runs all suites on every pull request (`.github/workflows/test.yml`).
 
 ## Next Steps
 

@@ -1,6 +1,6 @@
 // Size matching for album remix: pure functions, no I/O.
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import {
   carryQuality,
   carryRatio,
@@ -11,8 +11,8 @@ import {
   parseQualityOption,
   parseRatioOption,
   pickRemixQuality,
-} from '../src/lib/remix-size';
-import { PROVIDER_MODELS_MAP } from '../src/types';
+} from '../../../src/lib/remix-size';
+import { PROVIDER_MODELS_MAP } from '../../../src/types';
 
 const GEMINI_RATIOS = ['1:1', '4:3', '3:4', '16:9', '9:16', '2:3', '3:2', '4:5', '5:4', '21:9'];
 const GPT_RATIOS = ['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3', '5:4', '4:5', '21:9', 'auto'];
@@ -126,7 +126,7 @@ test('every built-in image model resolves a ratio and a quality', () => {
 test('reads image size from the file header and builds one draft per image', async () => {
   const sharp = (await import('sharp')).default;
   const { Readable } = await import('node:stream');
-  const { buildRemixJobs, readImageInfo, resolveRemixRatio } = await import('../server/services/remix-drafts');
+  const { buildRemixJobs, readImageInfo, resolveRemixRatio } = await import('../../../server/services/remix-drafts');
   // Noise so the JPEG runs well past the header window.
   const raw = Buffer.alloc(1500 * 1000 * 3).map(() => Math.floor(Math.random() * 256));
   const files = new Map<string, Buffer>([
