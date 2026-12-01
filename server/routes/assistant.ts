@@ -17,6 +17,12 @@ import { listConversationJobBatches, updateJobBatchAutoResume } from '../service
 
 type Variables = { user: JwtPayload };
 
+/** Result of deciding a batch of confirmations (workers' and the Coordinator's). */
+type BatchResolution = {
+  kind: 'resolved';
+  resolved: Array<{ confirmationId: string; agentId: string | null; status: string; summary?: string }>;
+};
+
 function turnResultToJson(result: TurnResult, statusEvents: AssistantStatusEvent[]) {
   if (result.kind === 'final') {
     return {
@@ -139,7 +145,7 @@ export function createAssistantRouter(
       run: (
         onStatusEvent: (event: AssistantStatusEvent) => void,
         abortSignal: AbortSignal,
-      ) => Promise<TurnResult>;
+      ) => Promise<TurnResult | BatchResolution>;
     },
   ) {
     // Ownership is checked before the turn is registered: the hub's slot is
@@ -156,6 +162,7 @@ export function createAssistantRouter(
         execute: async (emit, signal) => {
           try {
             const result = await input.run(emit, signal);
+            if (result.kind === 'resolved') return { type: 'result', ...result, statusEvents: [] };
             return { type: 'result', ...turnResultToJson(result, []) };
           } catch (e: any) {
             console.error(input.logLabel, e);
@@ -357,6 +364,7 @@ export function createAssistantRouter(
       await repo.deleteConversation(user.userId, conversationId);
       runner.clearConversationSessionApproval(conversationId);
       turnHub.discard(conversationId);
+      multiAgentOrchestrator?.discardConversation(conversationId);
       return c.json({ success: true });
     } catch (e: any) {
       if (e?.message === 'Conversation not found') return c.json({ error: 'Conversation not found' }, 404);
@@ -508,39 +516,53 @@ export function createAssistantRouter(
     });
   });
 
-  // ─── Batch confirm / cancel (Phase 2: worker & coordinator grouped approvals) ───
+  // ─── Batch confirm / cancel (worker & Coordinator approvals from the agent panel) ───
+  // Resuming a worker runs its loop again, so this is a turn like any other:
+  // one at a time per conversation, stoppable, and streamed to every tab.
   router.post('/api/assistant/conversations/:id/confirm-batch', authMiddleware, async (c) => {
-    try {
-      const user = c.get('user') as JwtPayload;
-      const conversationId = c.req.param('id');
-      const conversation = await repo.getConversation(user.userId, conversationId);
-      if (!conversation) return c.json({ error: 'Conversation not found' }, 404);
-      if (!multiAgentOrchestrator) return c.json({ error: 'Multi-agent orchestrator unavailable' }, 503);
+    const user = c.get('user') as JwtPayload;
+    const conversationId = c.req.param('id');
+    if (!multiAgentOrchestrator) return c.json({ error: 'Multi-agent orchestrator unavailable' }, 503);
 
-      const body = await c.req.json().catch(() => null);
-      const confirmationIds = Array.isArray(body?.confirmationIds)
-        ? body.confirmationIds.filter((id: unknown): id is string => typeof id === 'string' && id.trim().length > 0)
-        : [];
-      if (confirmationIds.length === 0) {
-        return c.json({ error: 'confirmationIds must be a non-empty array' }, 400);
-      }
-      const decision = body?.decision === 'cancel'
-        ? 'cancel' as const
-        : body?.decision === 'confirm_tool'
-          ? 'confirm_tool' as const
-          : 'confirm' as const;
-
-      const result = await multiAgentOrchestrator.resolveConfirmations({
-        userId: user.userId,
-        conversationId,
-        confirmationIds,
-        decision,
-      });
-      return c.json(result);
-    } catch (e: any) {
-      console.error('[POST /api/assistant/conversations/:id/confirm-batch]', e);
-      return c.json({ error: e?.message || 'Failed to resolve confirmations' }, 500);
+    const body = await c.req.json().catch(() => null);
+    const confirmationIds = Array.isArray(body?.confirmationIds)
+      ? body.confirmationIds.filter((id: unknown): id is string => typeof id === 'string' && id.trim().length > 0)
+      : [];
+    if (confirmationIds.length === 0) {
+      return c.json({ error: 'confirmationIds must be a non-empty array' }, 400);
     }
+    const decision = body?.decision === 'cancel'
+      ? 'cancel' as const
+      : body?.decision === 'confirm_tool' || body?.decision === 'confirm_session'
+        ? 'confirm_tool' as const
+        : 'confirm' as const;
+    const multiAgentMode = body?.multiAgentMode === true;
+    const webSearch = body?.webSearch === true;
+    const workerProviderId = typeof body?.workerProviderId === 'string' ? body.workerProviderId : null;
+    const workerModelId = typeof body?.workerModelId === 'string' ? body.workerModelId : null;
+
+    return await startTurn(c, {
+      userId: user.userId,
+      conversationId,
+      kind: 'confirm',
+      logLabel: '[POST /api/assistant/conversations/:id/confirm-batch]',
+      fallbackError: 'Failed to resolve confirmations',
+      run: async (onStatusEvent, abortSignal) => ({
+        kind: 'resolved' as const,
+        ...(await multiAgentOrchestrator.resolveConfirmations({
+          userId: user.userId,
+          conversationId,
+          confirmationIds,
+          decision,
+          multiAgentMode,
+          webSearch,
+          workerProviderId,
+          workerModelId,
+          abortSignal,
+          onStatusEvent,
+        })),
+      }),
+    });
   });
 
   // ─── Multi-agent runs, worker transcripts, stop worker & blackboard ───

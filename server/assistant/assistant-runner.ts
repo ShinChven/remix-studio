@@ -469,6 +469,9 @@ export class AssistantRunner {
       // Replying in the chat while questions are open answers them in prose:
       // close the call first so the history the model reads stays well-formed.
       await this.dismissPendingQuestion(conversation.id);
+      // Same for a change waiting on approval: writing instead of deciding
+      // declines it, so the card cannot come back and run a stale write.
+      await this.dismissPendingConfirmations(conversation.id);
 
       await this.repo.appendMessage({
         conversationId: conversation.id,
@@ -607,6 +610,31 @@ export class AssistantRunner {
     });
   }
 
+  /**
+   * Decline the Coordinator's open confirmations because the user wrote a
+   * message instead. The halted call gets a result, so the assistant message
+   * that proposed it is well-formed history again.
+   */
+  private async dismissPendingConfirmations(conversationId: string): Promise<void> {
+    const pending = await this.repo.listPendingCoordinatorConfirmations(conversationId);
+    for (const confirmation of pending) {
+      if (!(await this.repo.claimPendingConfirmation(confirmation.id, 'cancelled'))) continue;
+      await this.repo.updateMessageStatus(confirmation.messageId, 'completed');
+      await this.repo.appendMessage({
+        conversationId,
+        role: 'tool',
+        toolCallId: confirmation.toolCallId,
+        toolName: confirmation.toolName,
+        toolArgsJson: confirmation.toolArgsJson,
+        content: wrapToolResult(confirmation.toolName, JSON.stringify({
+          cancelled: true,
+          message: 'The user sent a new message instead of approving this action, so it was not run.',
+        })),
+        status: 'cancelled',
+      });
+    }
+  }
+
   async resumeAfterConfirmation(input: ResumeInput): Promise<TurnResult> {
     return this.withUserSlot(input.userId, async () => {
       const conversation = await this.repo.getConversation(input.userId, input.conversationId);
@@ -629,7 +657,9 @@ export class AssistantRunner {
         return errorResult(`Confirmation already ${confirmation.status}`);
       }
       if (confirmation.expiresAt < Date.now()) {
-        await this.repo.updatePendingConfirmationStatus(confirmation.id, 'expired');
+        if (!(await this.repo.claimPendingConfirmation(confirmation.id, 'expired'))) {
+          return errorResult('Confirmation already decided');
+        }
         await this.repo.updateMessageStatus(confirmation.messageId, 'completed');
         await this.repo.appendMessage({
           conversationId: conversation.id,
@@ -647,7 +677,9 @@ export class AssistantRunner {
       }
 
       if (input.decision === 'cancel') {
-        await this.repo.updatePendingConfirmationStatus(confirmation.id, 'cancelled');
+        if (!(await this.repo.claimPendingConfirmation(confirmation.id, 'cancelled'))) {
+          return errorResult('Confirmation already decided');
+        }
         await this.repo.updateMessageStatus(confirmation.messageId, 'completed');
         await this.repo.appendMessage({
           conversationId: conversation.id,
@@ -691,6 +723,11 @@ export class AssistantRunner {
         });
       }
 
+      // Confirmed — execute the tool now, then continue the loop.
+      if (!(await this.repo.claimPendingConfirmation(confirmation.id, 'confirmed'))) {
+        return errorResult('Confirmation already decided');
+      }
+
       const tool = this.toolsByName.get(confirmation.toolName);
       if ((input.decision === 'confirm_tool' || input.decision === 'confirm_session') && tool?.category === 'mutate') {
         this.rememberSessionApprovedTool(conversation.id, tool.name);
@@ -698,9 +735,6 @@ export class AssistantRunner {
           console.error('[AssistantRunner] Failed to persist approved tool', err);
         });
       }
-
-      // Confirmed — execute the tool now, then continue the loop.
-      await this.repo.updatePendingConfirmationStatus(confirmation.id, 'confirmed');
       await this.repo.updateMessageStatus(confirmation.messageId, 'completed');
 
       if (!tool) {
@@ -793,7 +827,9 @@ export class AssistantRunner {
       return errorResult(`Confirmation already ${confirmation.status}`);
     }
     if (confirmation.expiresAt < Date.now()) {
-      await this.repo.updatePendingConfirmationStatus(confirmation.id, 'expired');
+      if (!(await this.repo.claimPendingConfirmation(confirmation.id, 'expired'))) {
+        return errorResult('Confirmation already decided');
+      }
       await this.repo.updateMessageStatus(confirmation.messageId, 'completed');
       await this.repo.appendMessage({
         conversationId,
@@ -812,7 +848,9 @@ export class AssistantRunner {
     }
 
     if (decision === 'cancel') {
-      await this.repo.updatePendingConfirmationStatus(confirmation.id, 'cancelled');
+      if (!(await this.repo.claimPendingConfirmation(confirmation.id, 'cancelled'))) {
+        return errorResult('Confirmation already decided');
+      }
       await this.repo.updateMessageStatus(confirmation.messageId, 'completed');
       await this.repo.appendMessage({
         conversationId,
@@ -830,6 +868,10 @@ export class AssistantRunner {
       return this.runLoop(loopOptions);
     }
 
+    if (!(await this.repo.claimPendingConfirmation(confirmation.id, 'confirmed'))) {
+      return errorResult('Confirmation already decided');
+    }
+
     const tool = this.toolsByName.get(confirmation.toolName);
     if (decision === 'confirm_tool' && tool?.category === 'mutate') {
       this.rememberSessionApprovedTool(conversationId, tool.name);
@@ -837,8 +879,6 @@ export class AssistantRunner {
         console.error('[AssistantRunner] Failed to persist approved tool', err);
       });
     }
-
-    await this.repo.updatePendingConfirmationStatus(confirmation.id, 'confirmed');
     await this.repo.updateMessageStatus(confirmation.messageId, 'completed');
 
     if (!tool) {

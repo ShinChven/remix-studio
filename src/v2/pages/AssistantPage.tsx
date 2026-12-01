@@ -1439,9 +1439,12 @@ export function AssistantPage() {
   };
 
   // ─── Confirmation handling ───
-  const handleConfirmation = async (decision: 'confirm' | 'confirm_tool' | 'cancel') => {
-    if (!activeConversationId || !pendingConfirmation) return;
-    const activeConfirmation = pendingConfirmation;
+  const handleConfirmation = async (
+    decision: 'confirm' | 'confirm_tool' | 'cancel',
+    confirmation: AssistantPendingConfirmation | null = pendingConfirmation,
+  ) => {
+    if (!activeConversationId || !confirmation || isSending) return;
+    const activeConfirmation = confirmation;
     setPendingConfirmation(null);
     setIsSending(true);
     setCurrentThinkingTitle('');
@@ -1528,55 +1531,63 @@ export function AssistantPage() {
     }
   };
 
-  // ─── Phase 2: Per-worker & batched confirmations from Agent Side Panel ───
+  // ─── Per-worker & batched confirmations from the Agent Side Panel ───
+  // Resuming a worker is a turn of the conversation: followed live, stoppable,
+  // and settled on the transcript like any other.
+  const handleConfirmBatch = async (
+    confirmationIds: string[],
+    decision: 'confirm' | 'confirm_tool' | 'cancel',
+  ) => {
+    if (!activeConversationId || confirmationIds.length === 0 || isSending) return;
+    const conversationId = activeConversationId;
+    setIsSending(true);
+    setCurrentThinkingTitle('');
+    setCurrentToolTitle('');
+    turnSeqRef.current = 0;
+
+    try {
+      const outcome = await consumeTurn(conversationId, (signal) =>
+        confirmAssistantToolsBatch(
+          conversationId,
+          confirmationIds,
+          decision,
+          handleTurnStatusEvent,
+          signal,
+          { multiAgentMode, webSearch: webSearchMode, workerProviderId, workerModelId },
+        ));
+      if (outcome.status === 'abandoned') return;
+      await settleAfterTurn(conversationId, outcome.result);
+      loadConversations();
+    } catch (e) {
+      if (e instanceof AssistantTurnDisconnectedError) {
+        await handleLostTurn(conversationId);
+        return;
+      }
+      if (e instanceof AssistantTurnBusyError) {
+        toast.error(t('assistant.turnBusy', 'The assistant is still working in this chat — nothing was sent.'));
+        void attachToActiveTurn(conversationId, e.activeTurn);
+        return;
+      }
+      toast.error((e as Error)?.message || 'Failed to process confirmations');
+      await settleAfterTurn(conversationId, null).catch(() => {});
+    } finally {
+      releaseTurnIndicator();
+    }
+  };
+
   const handleConfirmSingle = async (
     confirmation: AssistantPendingConfirmation,
     decision: 'confirm' | 'confirm_tool' | 'cancel',
   ) => {
-    if (!activeConversationId) return;
     if (!confirmation.agentId) {
-      setPendingConfirmation(confirmation);
-      await handleConfirmation(decision);
+      await handleConfirmation(decision, confirmation);
       return;
     }
-    try {
-      await confirmAssistantToolsBatch(activeConversationId, [confirmation.id], decision);
-      const data = await fetchAssistantConversation(activeConversationId);
-      if (activeConversationIdRef.current === activeConversationId) {
-        setMessages(data.messages);
-        setResources(data.resources);
-        setJobBatches(data.jobBatches);
-        setMultiAgentRuns(data.multiAgentRuns);
-        setBlackboardEntries(data.blackboardEntries);
-        setPendingConfirmation(data.pendingConfirmation);
-        setPendingConfirmations(data.pendingConfirmations);
-      }
-    } catch (e) {
-      toast.error((e as Error)?.message || 'Failed to process confirmation');
-    }
+    await handleConfirmBatch([confirmation.id], decision);
   };
 
   const handleConfirmAll = async (decision: 'confirm' | 'cancel') => {
-    if (!activeConversationId || pendingConfirmations.length === 0) return;
-    try {
-      await confirmAssistantToolsBatch(
-        activeConversationId,
-        pendingConfirmations.map((c) => c.id),
-        decision,
-      );
-      const data = await fetchAssistantConversation(activeConversationId);
-      if (activeConversationIdRef.current === activeConversationId) {
-        setMessages(data.messages);
-        setResources(data.resources);
-        setJobBatches(data.jobBatches);
-        setMultiAgentRuns(data.multiAgentRuns);
-        setBlackboardEntries(data.blackboardEntries);
-        setPendingConfirmation(data.pendingConfirmation);
-        setPendingConfirmations(data.pendingConfirmations);
-      }
-    } catch (e) {
-      toast.error((e as Error)?.message || 'Failed to process confirmations');
-    }
+    await handleConfirmBatch(pendingConfirmations.map((c) => c.id), decision);
   };
 
   const handleInsertComposerText = (text: string) => {
