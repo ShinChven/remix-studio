@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { createAssistantSkill, deleteAssistantSkill, fetchAssistantProviders, fetchAssistantSkills, fetchAssistantTools, updateAssistantSkill, type AssistantSkill, type AssistantMultiAgentPreset, type AssistantMultiAgentToolScope, type AssistantToolMetadata } from '../../api';
-import { loadAssistantSettings, normalizeAssistantProviderSelection, resolveEnabledAssistantProviderIds, saveAssistantSettings } from '../../lib/assistant-provider-settings';
+import { loadAssistantSettings, normalizeAssistantProviderSelection, resolveAssistantWorkerModel, resolveEnabledAssistantProviderIds, saveAssistantSettings } from '../../lib/assistant-provider-settings';
 import { DEFAULT_MULTI_AGENT_PRESETS } from '../../lib/assistant-multi-agent-presets';
 import { Button, ChipSet, Dialog, FilterChip, Icon, MenuButton, MenuDivider, MenuGroup, MenuItem, Switch, Tab, Tabs, Text, TextField } from '../../m3';
 import { getTextModelsForProvider, type Provider } from '../../types';
@@ -25,6 +25,20 @@ type SkillEditorState = {
 };
 
 const SKILLS_PAGE_SIZE = 8;
+
+/** Limits the server enforces on a saved multi-agent preset. */
+const PRESET_LIMITS = { name: 120, description: 500, goalTemplate: 2000, workerName: 48, workerRole: 80, workerBrief: 4000 } as const;
+
+/** An in-app path to return to, or null for anything that would leave the app. */
+function safeReturnPath(value: string | null): string | null {
+  if (!value || !value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return null;
+  return value;
+}
+
+/** The worker's short name, derived from its role within the server's length limit. */
+function workerNameFromRole(role: string) {
+  return role.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, PRESET_LIMITS.workerName).replace(/^-+|-+$/g, '') || 'worker-1';
+}
 
 function isAssistantSettingsTab(value: string | null): value is AssistantSettingsTab {
   return value === 'providers' || value === 'multi-agent' || value === 'skills' || value === 'tools' || value === 'mcp';
@@ -88,7 +102,7 @@ export function AssistantSettings() {
   const toast = useToast();
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const returnTo = searchParams.get('returnTo');
+  const returnTo = safeReturnPath(searchParams.get('returnTo'));
   const activeTab = isAssistantSettingsTab(searchParams.get('tab'))
     ? (searchParams.get('tab') as AssistantSettingsTab)
     : 'providers';
@@ -97,6 +111,8 @@ export function AssistantSettings() {
   const [enabledProviderIds, setEnabledProviderIds] = useState<string[]>([]);
   const [isLoadingProviders, setIsLoadingProviders] = useState(true);
   const [isSavingProviders, setIsSavingProviders] = useState(false);
+  /** False until the account's saved settings are read; editing before then could overwrite them. */
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
 
   // Multi-agent settings & reusable presets
   const [multiAgentEnabled, setMultiAgentEnabled] = useState(false);
@@ -142,6 +158,11 @@ export function AssistantSettings() {
     [providers],
   );
 
+  const workerSelection = useMemo(
+    () => resolveAssistantWorkerModel(providers, multiAgentWorkerProviderId, multiAgentWorkerModelId),
+    [providers, multiAgentWorkerProviderId, multiAgentWorkerModelId],
+  );
+
   const toolCounts = useMemo(() => ({
     total: tools.length,
     read: tools.filter((tool) => tool.category === 'read').length,
@@ -167,22 +188,29 @@ export function AssistantSettings() {
     const load = async () => {
       setIsLoadingProviders(true);
 
-      try {
-        const [result, settings] = await Promise.all([fetchAssistantProviders(), loadAssistantSettings()]);
-        if (!active) return;
+      const [providerResult, settingsResult] = await Promise.allSettled([
+        fetchAssistantProviders(),
+        loadAssistantSettings({ throwOnError: true }),
+      ]);
+      if (!active) return;
 
-        setProviders(result.providers);
-        setEnabledProviderIds(resolveEnabledAssistantProviderIds(result.providers, settings.enabledProviderIds));
+      if (providerResult.status === 'fulfilled') setProviders(providerResult.value.providers);
+      if (settingsResult.status === 'fulfilled') {
+        const settings = settingsResult.value;
         setMultiAgentEnabled(settings.multiAgentEnabled);
         setMultiAgentWorkerProviderId(settings.multiAgentWorkerProviderId);
         setMultiAgentWorkerModelId(settings.multiAgentWorkerModelId);
         setMultiAgentPresets(settings.multiAgentPresets);
-      } catch (error) {
-        console.error('Failed to load assistant providers:', error);
-        toast.error(t('assistant.errorOccurred', { defaultValue: 'Something went wrong. Try again.' }));
-      } finally {
-        if (active) setIsLoadingProviders(false);
+        setSettingsLoaded(true);
+        if (providerResult.status === 'fulfilled') {
+          setEnabledProviderIds(resolveEnabledAssistantProviderIds(providerResult.value.providers, settings.enabledProviderIds));
+        }
       }
+      if (providerResult.status === 'rejected' || settingsResult.status === 'rejected') {
+        console.error('Failed to load assistant settings:', providerResult.status === 'rejected' ? providerResult.reason : (settingsResult as PromiseRejectedResult).reason);
+        toast.error(t('assistant.errorOccurred', { defaultValue: 'Something went wrong. Try again.' }));
+      }
+      setIsLoadingProviders(false);
     };
 
     void load();
@@ -258,6 +286,7 @@ export function AssistantSettings() {
   };
 
   const handleToggleProvider = async (providerId: string) => {
+    if (!settingsLoaded) return;
     const isEnabled = enabledProviderIds.includes(providerId);
     if (isEnabled && enabledProviderIds.length === 1) {
       toast.error(
@@ -288,7 +317,7 @@ export function AssistantSettings() {
 
     setIsSavingProviders(true);
     try {
-      const current = await loadAssistantSettings();
+      const current = await loadAssistantSettings({ throwOnError: true });
       const enabledProviders = providers.filter((p) => normalizedEnabledIds.includes(p.id));
       const normalizedSelection = normalizeAssistantProviderSelection(
         enabledProviders,
@@ -312,6 +341,20 @@ export function AssistantSettings() {
       toast.error(t('assistant.errorOccurred', { defaultValue: 'Something went wrong. Try again.' }));
     } finally {
       setIsSavingProviders(false);
+    }
+  };
+
+  const handleChangeWorkerModel = async (providerId: string | null, modelId: string | null) => {
+    const previous = { providerId: multiAgentWorkerProviderId, modelId: multiAgentWorkerModelId };
+    setMultiAgentWorkerProviderId(providerId);
+    setMultiAgentWorkerModelId(modelId);
+    try {
+      await saveAssistantSettings({ multiAgentWorkerProviderId: providerId, multiAgentWorkerModelId: modelId });
+    } catch (error) {
+      console.error('Failed to save the worker model:', error);
+      setMultiAgentWorkerProviderId(previous.providerId);
+      setMultiAgentWorkerModelId(previous.modelId);
+      toast.error(t('assistant.errorOccurred', { defaultValue: 'Something went wrong. Try again.' }));
     }
   };
 
@@ -441,7 +484,7 @@ export function AssistantSettings() {
                     }
                     meta={unavailable ? t('v2.assistant.providerUnavailable', { defaultValue: 'No text chat models are available for this provider.' }) : t('v2.assistant.providerModelSummary', { defaultValue: '{{count}} chat models available', count: models.length })}
                     actions={
-                      <Button variant={enabled ? 'tonal' : 'outlined'} size="sm" icon={enabled ? 'check' : 'close'} disabled={unavailable || isSavingProviders} onClick={() => void handleToggleProvider(provider.id)}>
+                      <Button variant={enabled ? 'tonal' : 'outlined'} size="sm" icon={enabled ? 'check' : 'close'} disabled={unavailable || isSavingProviders || !settingsLoaded} onClick={() => void handleToggleProvider(provider.id)}>
                         {enabled ? t('v2.assistant.disableProviderAction', { defaultValue: 'Disable for chat' }) : t('v2.assistant.enableProviderAction', { defaultValue: 'Enable for chat' })}
                       </Button>
                     }
@@ -478,12 +521,14 @@ export function AssistantSettings() {
                 actions={
                   <Switch
                     checked={multiAgentEnabled}
+                    disabled={!settingsLoaded}
                     onChange={async (e) => {
                       const next = e.target.checked;
                       setMultiAgentEnabled(next);
                       try {
                         await saveAssistantSettings({ multiAgentEnabled: next });
                       } catch {
+                        setMultiAgentEnabled(!next);
                         toast.error(t('assistant.errorOccurred', { defaultValue: 'Something went wrong. Try again.' }));
                       }
                     }}
@@ -499,10 +544,10 @@ export function AssistantSettings() {
                     placement="bottom-end"
                     aria-label={t('v2.assistant.multiAgent.workerModel', { defaultValue: 'Worker model' })}
                     trigger={(props) => {
-                      const wp = providers.find((p) => p.id === multiAgentWorkerProviderId);
-                      const wm = wp ? getTextModelsForProvider(wp.type).find((m) => m.id === multiAgentWorkerModelId) : null;
+                      const wp = providers.find((p) => p.id === workerSelection.providerId);
+                      const wm = wp ? getTextModelsForProvider(wp.type).find((m) => m.id === workerSelection.modelId) : null;
                       return (
-                        <button {...props} type="button" className="v2-model-chip m3-focus-ring">
+                        <button {...props} type="button" disabled={!settingsLoaded} className="v2-model-chip m3-focus-ring">
                           {wp ? <ProviderLogo type={wp.type} size={16} /> : <Icon name="sync" size={16} />}
                           <span className="truncate">{wm?.name || t('v2.assistant.multiAgent.sameAsCoordinator', { defaultValue: 'Same as Coordinator' })}</span>
                           <Icon name="arrow_drop_down" size={18} />
@@ -512,12 +557,8 @@ export function AssistantSettings() {
                   >
                     <MenuItem
                       icon="sync"
-                      selected={!multiAgentWorkerProviderId}
-                      onSelect={async () => {
-                        setMultiAgentWorkerProviderId(null);
-                        setMultiAgentWorkerModelId(null);
-                        await saveAssistantSettings({ multiAgentWorkerProviderId: null, multiAgentWorkerModelId: null }).catch(() => {});
-                      }}
+                      selected={!workerSelection.providerId}
+                      onSelect={() => void handleChangeWorkerModel(null, null)}
                     >
                       {t('v2.assistant.multiAgent.sameAsCoordinator', { defaultValue: 'Same as Coordinator' })}
                     </MenuItem>
@@ -531,12 +572,8 @@ export function AssistantSettings() {
                               key={`${provider.id}::${model.id}`}
                               icon={<ProviderLogo type={provider.type} size={16} />}
                               type="radio"
-                              checked={provider.id === multiAgentWorkerProviderId && model.id === multiAgentWorkerModelId}
-                              onSelect={async () => {
-                                setMultiAgentWorkerProviderId(provider.id);
-                                setMultiAgentWorkerModelId(model.id);
-                                await saveAssistantSettings({ multiAgentWorkerProviderId: provider.id, multiAgentWorkerModelId: model.id }).catch(() => {});
-                              }}
+                              checked={provider.id === workerSelection.providerId && model.id === workerSelection.modelId}
+                              onSelect={() => void handleChangeWorkerModel(provider.id, model.id)}
                             >
                               {model.name}
                             </MenuItem>
@@ -555,7 +592,7 @@ export function AssistantSettings() {
             title={t('v2.assistant.multiAgent.presetsTitle', { defaultValue: 'Multi-agent presets' })}
             description={t('v2.assistant.multiAgent.presetsDescription', { defaultValue: 'Reusable team templates available from the Agent Side Panel Tools tab.' })}
             actions={
-              <Button variant="filled" size="sm" icon="add" onClick={() => setPresetDialogOpen(true)}>
+              <Button variant="filled" size="sm" icon="add" disabled={!settingsLoaded} onClick={() => setPresetDialogOpen(true)}>
                 {t('v2.assistant.multiAgent.newPreset', { defaultValue: 'New preset' })}
               </Button>
             }
@@ -568,7 +605,7 @@ export function AssistantSettings() {
                   title={preset.name}
                   meta={`${preset.workers.length} · ${preset.description || preset.goalTemplate}`}
                   actions={
-                    <Button variant="text" size="sm" icon="delete" onClick={() => setDeletePresetTarget(preset)}>
+                    <Button variant="text" size="sm" icon="delete" disabled={!settingsLoaded} onClick={() => setDeletePresetTarget(preset)}>
                       {t('v2.assistant.multiAgent.delete', { defaultValue: 'Delete' })}
                     </Button>
                   }
@@ -613,7 +650,7 @@ export function AssistantSettings() {
                       goalTemplate: presetGoal.trim() || presetDesc.trim(),
                       workers: [
                         {
-                          name: presetWorkerRole.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'worker-1',
+                          name: workerNameFromRole(presetWorkerRole.trim()),
                           role: presetWorkerRole.trim() || 'Specialist',
                           brief: presetWorkerBrief.trim(),
                           toolScope: presetWorkerScope,
@@ -641,11 +678,11 @@ export function AssistantSettings() {
             }
           >
             <div className="flex flex-col gap-3">
-              <TextField label={t('v2.assistant.multiAgent.name', { defaultValue: 'Name' })} value={presetName} onChange={(e) => setPresetName(e.target.value)} />
-              <TextField label={t('v2.assistant.multiAgent.description', { defaultValue: 'Description' })} value={presetDesc} onChange={(e) => setPresetDesc(e.target.value)} />
-              <TextField label={t('v2.assistant.multiAgent.goalTemplate', { defaultValue: 'Goal template' })} value={presetGoal} onChange={(e) => setPresetGoal(e.target.value)} />
-              <TextField label={t('v2.assistant.multiAgent.workerRole', { defaultValue: 'Worker role' })} value={presetWorkerRole} onChange={(e) => setPresetWorkerRole(e.target.value)} />
-              <TextField multiline rows={3} label={t('v2.assistant.multiAgent.workerBrief', { defaultValue: 'Worker brief' })} value={presetWorkerBrief} onChange={(e) => setPresetWorkerBrief(e.target.value)} />
+              <TextField label={t('v2.assistant.multiAgent.name', { defaultValue: 'Name' })} value={presetName} maxLength={PRESET_LIMITS.name} onChange={(e) => setPresetName(e.target.value)} />
+              <TextField label={t('v2.assistant.multiAgent.description', { defaultValue: 'Description' })} value={presetDesc} maxLength={PRESET_LIMITS.description} onChange={(e) => setPresetDesc(e.target.value)} />
+              <TextField label={t('v2.assistant.multiAgent.goalTemplate', { defaultValue: 'Goal template' })} value={presetGoal} maxLength={PRESET_LIMITS.goalTemplate} onChange={(e) => setPresetGoal(e.target.value)} />
+              <TextField label={t('v2.assistant.multiAgent.workerRole', { defaultValue: 'Worker role' })} value={presetWorkerRole} maxLength={PRESET_LIMITS.workerRole} onChange={(e) => setPresetWorkerRole(e.target.value)} />
+              <TextField multiline rows={3} label={t('v2.assistant.multiAgent.workerBrief', { defaultValue: 'Worker brief' })} value={presetWorkerBrief} maxLength={PRESET_LIMITS.workerBrief} onChange={(e) => setPresetWorkerBrief(e.target.value)} />
               <ChipSet>
                 {(['read', 'propose', 'write'] as AssistantMultiAgentToolScope[]).map((scope) => (
                   <FilterChip key={scope} label={scope} selected={presetWorkerScope === scope} onClick={() => setPresetWorkerScope(scope)} />
