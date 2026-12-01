@@ -2104,7 +2104,13 @@ export type AssistantTurnResult =
   | { kind: 'awaiting_confirmation'; message: AssistantMessage; confirmation: AssistantPendingConfirmation; statusEvents: AssistantStatusEvent[] }
   | { kind: 'awaiting_input'; message: AssistantMessage; toolCallId: string; questions: AssistantQuestion[]; statusEvents: AssistantStatusEvent[] }
   | { kind: 'error'; error: string; message: AssistantMessage | null; statusEvents: AssistantStatusEvent[] }
-  | { kind: 'stopped'; message: AssistantMessage; statusEvents: AssistantStatusEvent[] };
+  | { kind: 'stopped'; message: AssistantMessage; statusEvents: AssistantStatusEvent[] }
+  /** The agent panel's decisions on one or more confirmations were carried out. */
+  | {
+      kind: 'resolved';
+      resolved: Array<{ confirmationId: string; agentId: string | null; status: string; summary?: string }>;
+      statusEvents: AssistantStatusEvent[];
+    };
 
 export async function fetchAssistantConversations(cursor?: string, limit?: number): Promise<{ conversations: AssistantConversation[] }> {
   const params = new URLSearchParams();
@@ -2353,17 +2359,22 @@ export async function answerAssistantQuestions(
   return handleAssistantTurnStream(res, onStatusEvent);
 }
 
+/** Decide confirmations from the agent panel; resumed workers run as a turn of the conversation. */
 export async function confirmAssistantToolsBatch(
   conversationId: string,
   confirmationIds: string[],
   decision: 'confirm' | 'confirm_tool' | 'cancel',
-): Promise<{ resolved: Array<{ confirmationId: string; agentId: string | null; status: string; summary?: string }> }> {
+  onStatusEvent?: AssistantTurnStatusHandler,
+  signal?: AbortSignal,
+  multiAgentOptions?: AssistantTurnMultiAgentOptions,
+): Promise<AssistantTurnResult | null> {
   const res = await apiFetch(`/api/assistant/conversations/${conversationId}/confirm-batch`, {
     method: 'POST',
     headers: getHeaders(),
-    body: JSON.stringify({ confirmationIds, decision }),
+    body: JSON.stringify({ confirmationIds, decision, ...(multiAgentOptions ?? {}) }),
+    signal,
   });
-  return handleResponse(res, 'Failed to resolve confirmations');
+  return handleAssistantTurnStream(res, onStatusEvent);
 }
 
 export async function fetchAssistantMultiAgentState(conversationId: string): Promise<{

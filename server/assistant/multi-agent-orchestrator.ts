@@ -192,9 +192,33 @@ function summarizeWorkerResult(result: TurnResult): { status: AssistantAgentStat
   return { status: 'failed', summary: result.error || 'Worker failed.' };
 }
 
+/** A run's status, derived from where its agents stand. */
+function deriveRunStatus(agents: Pick<AssistantAgentRecord, 'status'>[]): AssistantMultiAgentRunStatus {
+  if (agents.some((a) => a.status === 'queued' || a.status === 'running')) return 'running';
+  if (agents.some((a) => a.status === 'awaiting_confirmation')) return 'awaiting_confirmation';
+  if (agents.length > 0 && agents.every((a) => a.status === 'stopped')) return 'stopped';
+  if (agents.some((a) => a.status === 'failed') && agents.every((a) => a.status === 'failed' || a.status === 'stopped')) {
+    return 'failed';
+  }
+  return 'completed';
+}
+
+function isSettledRunStatus(status: AssistantMultiAgentRunStatus): boolean {
+  return status === 'completed' || status === 'stopped' || status === 'failed';
+}
+
+/** Whether any worker of a session is still queued or running. */
+function hasLiveWorkers(session: ActiveMultiAgentSession): boolean {
+  return Array.from(session.workers.values()).some(
+    (w) => w.agent.status === 'queued' || w.agent.status === 'running',
+  );
+}
+
 export class MultiAgentOrchestrator implements MultiAgentCoordinatorToolProvider {
   private sessionsByConversation = new Map<string, ActiveMultiAgentSession>();
   private entityLocks = new EntityMutexMap();
+  /** Workers resumed after an approval, by agent id, so they can still be stopped. */
+  private resumedWorkerAborts = new Map<string, AbortController>();
 
   constructor(
     private repo: AssistantRepository,
@@ -299,9 +323,17 @@ export class MultiAgentOrchestrator implements MultiAgentCoordinatorToolProvider
       try { ctx.onStatusEvent?.(event); } catch { /* best-effort */ }
     };
 
+    // The session this turn started or joined. A session left over from an
+    // earlier turn is only joined while its workers are still running;
+    // otherwise its clock and worker count would carry into new work.
+    let turnSession: ActiveMultiAgentSession | null = null;
     const getOrCreateSession = async (goal?: string): Promise<ActiveMultiAgentSession> => {
       const existing = this.sessionsByConversation.get(ctx.conversationId);
-      if (existing) return existing;
+      if (existing && (existing === turnSession || hasLiveWorkers(existing))) {
+        turnSession = existing;
+        return existing;
+      }
+      if (existing) this.sessionsByConversation.delete(ctx.conversationId);
 
       const runGoal = (goal || 'Multi-agent task').trim().slice(0, 500);
       const run = await this.repo.createMultiAgentRun({
@@ -318,6 +350,7 @@ export class MultiAgentOrchestrator implements MultiAgentCoordinatorToolProvider
         workersByName: new Map(),
       };
       this.sessionsByConversation.set(ctx.conversationId, session);
+      turnSession = session;
       emit({ type: 'multi_agent_started', multiAgentRunId: run.id, goal: run.goal });
       return session;
     };
@@ -421,20 +454,8 @@ export class MultiAgentOrchestrator implements MultiAgentCoordinatorToolProvider
     };
 
     const syncMultiAgentRunStatus = async (session: ActiveMultiAgentSession): Promise<AssistantMultiAgentRunStatus> => {
-      const agents = Array.from(session.workers.values()).map((w) => w.agent);
-      const anyRunning = agents.some((a) => a.status === 'queued' || a.status === 'running');
-      const anyAwaiting = agents.some((a) => a.status === 'awaiting_confirmation');
-      const anyFailed = agents.some((a) => a.status === 'failed');
-      const allStopped = agents.length > 0 && agents.every((a) => a.status === 'stopped');
-
-      let status: AssistantMultiAgentRunStatus;
-      if (anyRunning) status = 'running';
-      else if (anyAwaiting) status = 'awaiting_confirmation';
-      else if (allStopped) status = 'stopped';
-      else if (anyFailed && agents.every((a) => a.status === 'failed' || a.status === 'stopped')) status = 'failed';
-      else status = 'completed';
-
-      const completedAt = status === 'completed' || status === 'stopped' || status === 'failed' ? new Date() : null;
+      const status = deriveRunStatus(Array.from(session.workers.values()).map((w) => w.agent));
+      const completedAt = isSettledRunStatus(status) ? new Date() : null;
       await this.repo.updateMultiAgentRun(session.multiAgentRunId, { status, completedAt });
       if (completedAt) {
         emit({ type: 'multi_agent_completed', multiAgentRunId: session.multiAgentRunId, status });
@@ -792,21 +813,39 @@ export class MultiAgentOrchestrator implements MultiAgentCoordinatorToolProvider
   stopWorkerById(conversationId: string, agentId: string): boolean {
     const session = this.sessionsByConversation.get(conversationId);
     const runtime = session?.workers.get(agentId);
-    if (!runtime) return false;
-    runtime.abortController.abort();
+    const resumed = this.resumedWorkerAborts.get(agentId);
+    if (!runtime && !resumed) return false;
+    runtime?.abortController.abort();
+    resumed?.abort();
     return true;
   }
 
+  /** Stop and forget a conversation's workers — used when it is deleted. */
+  discardConversation(conversationId: string): void {
+    const session = this.sessionsByConversation.get(conversationId);
+    if (!session) return;
+    for (const runtime of session.workers.values()) {
+      runtime.abortController.abort();
+      this.resumedWorkerAborts.get(runtime.agent.id)?.abort();
+    }
+    this.sessionsByConversation.delete(conversationId);
+  }
+
   /**
-   * Phase 2: Resolve a single or batch of pending confirmations (including
-   * worker-scoped confirmations) under per-entity write locks, resuming each
-   * paused worker and updating the multi-agent run status.
+   * Resolve one or more pending confirmations (the Coordinator's or workers'),
+   * resuming each paused worker under per-entity write locks and updating its
+   * multi-agent run. Runs as a turn of the conversation, so `abortSignal` is
+   * the turn's Stop and `onStatusEvent` feeds its live frames.
    */
   async resolveConfirmations(input: {
     userId: string;
     conversationId: string;
     confirmationIds: string[];
     decision: 'confirm' | 'confirm_tool' | 'cancel';
+    multiAgentMode?: boolean;
+    webSearch?: boolean;
+    workerProviderId?: string | null;
+    workerModelId?: string | null;
     abortSignal?: AbortSignal;
     onStatusEvent?: (event: AssistantStatusEvent) => void;
   }): Promise<{
@@ -821,7 +860,9 @@ export class MultiAgentOrchestrator implements MultiAgentCoordinatorToolProvider
 
     const resolved: Array<{ confirmationId: string; agentId: string | null; status: string; summary?: string }> = [];
 
-    // Load all requested confirmations and validate ownership.
+    // Load all requested confirmations and validate ownership. The runner
+    // claims each one atomically, so a confirmation decided elsewhere in the
+    // meantime is skipped there rather than run twice.
     const confirmations: AssistantPendingConfirmationRecord[] = [];
     for (const id of input.confirmationIds) {
       const conf = await this.repo.getPendingConfirmation(id);
@@ -839,6 +880,10 @@ export class MultiAgentOrchestrator implements MultiAgentCoordinatorToolProvider
           conversationId: input.conversationId,
           confirmationId: conf.id,
           decision: input.decision,
+          multiAgentMode: input.multiAgentMode,
+          webSearch: input.webSearch,
+          workerProviderId: input.workerProviderId,
+          workerModelId: input.workerModelId,
           abortSignal: input.abortSignal,
           onStatusEvent: input.onStatusEvent,
         });
@@ -857,86 +902,123 @@ export class MultiAgentOrchestrator implements MultiAgentCoordinatorToolProvider
       const modelId = agent.modelConfigId || conversation.modelConfigId;
       if (!providerId || !modelId) return;
 
-      await this.repo.updateAgent(agent.id, { status: 'running' });
-      emit({
-        type: 'agent_status_changed',
-        multiAgentRunId: agent.multiAgentRunId,
-        agentId: agent.id,
-        agentName: agent.name,
-        status: 'running',
-      });
+      // Stoppable on its own (agent panel) and with the whole turn (Stop).
+      const abortController = new AbortController();
+      const onTurnAbort = () => abortController.abort();
+      if (input.abortSignal?.aborted) abortController.abort();
+      else input.abortSignal?.addEventListener('abort', onTurnAbort, { once: true });
+      this.resumedWorkerAborts.get(agent.id)?.abort();
+      this.resumedWorkerAborts.set(agent.id, abortController);
 
-      const loopOptions: ScopedLoopOptions = {
-        userId: input.userId,
-        conversationId: input.conversationId,
-        providerId,
-        modelId,
-        abortSignal: input.abortSignal,
-        onStatusEvent: input.onStatusEvent,
-        systemPromptOverride: buildMultiAgentWorkerSystemPrompt(agent.role, agent.toolScope),
-        extraTools: this.createBlackboardTools({
+      // Keep the Coordinator's roster in step while the worker runs again, so
+      // `message_worker` will not start a second loop on the same transcript.
+      const session = this.sessionsByConversation.get(input.conversationId);
+      const runtime = session?.multiAgentRunId === agent.multiAgentRunId
+        ? session.workers.get(agent.id)
+        : undefined;
+
+      const resume = async (): Promise<void> => {
+        const running = await this.repo.updateAgent(agent.id, { status: 'running' });
+        if (runtime) runtime.agent = running;
+        emit({
+          type: 'agent_status_changed',
           multiAgentRunId: agent.multiAgentRunId,
+          agentId: agent.id,
+          agentName: agent.name,
+          status: 'running',
+        });
+
+        const loopOptions: ScopedLoopOptions = {
+          userId: input.userId,
           conversationId: input.conversationId,
-          authorAgentId: agent.id,
-          authorName: agent.name,
-          allowWrite: agent.toolScope !== 'read',
-        }),
-        toolScope: agent.toolScope,
-        multiAgentRunId: agent.multiAgentRunId,
-        agentId: agent.id,
-        agentName: agent.name,
-        entityLockAcquire: this.acquireEntityLocks,
-        maxIterations: MULTI_AGENT_LIMITS.MAX_WORKER_ITERATIONS,
-        maxToolCalls: MULTI_AGENT_LIMITS.MAX_WORKER_TOOL_CALLS,
-        onTokenUsage: (inTok, outTok) => {
-          void this.repo.addAgentTokens(agent.id, inTok, outTok).catch(() => {});
-        },
+          providerId,
+          modelId,
+          abortSignal: abortController.signal,
+          onStatusEvent: input.onStatusEvent,
+          systemPromptOverride: buildMultiAgentWorkerSystemPrompt(agent.role, agent.toolScope),
+          extraTools: this.createBlackboardTools({
+            multiAgentRunId: agent.multiAgentRunId,
+            conversationId: input.conversationId,
+            authorAgentId: agent.id,
+            authorName: agent.name,
+            allowWrite: agent.toolScope !== 'read',
+          }),
+          toolScope: agent.toolScope,
+          multiAgentRunId: agent.multiAgentRunId,
+          agentId: agent.id,
+          agentName: agent.name,
+          entityLockAcquire: this.acquireEntityLocks,
+          maxIterations: MULTI_AGENT_LIMITS.MAX_WORKER_ITERATIONS,
+          maxToolCalls: MULTI_AGENT_LIMITS.MAX_WORKER_TOOL_CALLS,
+          onTokenUsage: (inTok, outTok) => {
+            void this.repo.addAgentTokens(agent.id, inTok, outTok).catch(() => {});
+          },
+        };
+
+        let status: AssistantAgentStatus;
+        let summary: string;
+        try {
+          const result = await this.runner.resumeWorkerConfirmation({
+            userId: input.userId,
+            conversationId: input.conversationId,
+            confirmation: conf,
+            decision: input.decision,
+            loopOptions,
+          });
+          ({ status, summary } = summarizeWorkerResult(result));
+        } catch (err: any) {
+          const stopped = err?.name === 'AbortError' || abortController.signal.aborted;
+          status = stopped ? 'stopped' : 'failed';
+          summary = stopped ? 'Stopped at user request.' : (err?.message || 'Worker failed');
+        }
+        const settled = await this.repo.updateAgent(agent.id, { status, summary });
+        if (runtime) runtime.agent = settled;
+        emit({
+          type: 'agent_completed',
+          multiAgentRunId: agent.multiAgentRunId,
+          agentId: agent.id,
+          agentName: agent.name,
+          status,
+          summary,
+        });
+
+        // Refresh parent multi-agent run status.
+        const run = await this.repo.getMultiAgentRun(agent.multiAgentRunId);
+        if (run) {
+          const nextStatus = deriveRunStatus(run.agents);
+          const done = isSettledRunStatus(nextStatus);
+          await this.repo.updateMultiAgentRun(run.id, {
+            status: nextStatus,
+            completedAt: done ? new Date() : null,
+          });
+          if (done) {
+            emit({ type: 'multi_agent_completed', multiAgentRunId: run.id, status: nextStatus });
+            if (session && this.sessionsByConversation.get(input.conversationId) === session
+              && session.multiAgentRunId === run.id && !hasLiveWorkers(session)) {
+              this.sessionsByConversation.delete(input.conversationId);
+            }
+          }
+        }
+
+        resolved.push({
+          confirmationId: conf.id,
+          agentId: agent.id,
+          status,
+          summary,
+        });
       };
 
-      const result = await this.runner.resumeWorkerConfirmation({
-        userId: input.userId,
-        conversationId: input.conversationId,
-        confirmation: conf,
-        decision: input.decision,
-        loopOptions,
-      });
-
-      const { status, summary } = summarizeWorkerResult(result);
-      await this.repo.updateAgent(agent.id, { status, summary });
-      emit({
-        type: 'agent_completed',
-        multiAgentRunId: agent.multiAgentRunId,
-        agentId: agent.id,
-        agentName: agent.name,
-        status,
-        summary,
-      });
-
-      // Refresh parent multi-agent run status.
-      const run = await this.repo.getMultiAgentRun(agent.multiAgentRunId);
-      if (run) {
-        const anyRunning = run.agents.some((a) => a.status === 'queued' || a.status === 'running');
-        const anyAwaiting = run.agents.some((a) => a.status === 'awaiting_confirmation');
-        const nextStatus: AssistantMultiAgentRunStatus = anyRunning
-          ? 'running'
-          : anyAwaiting
-            ? 'awaiting_confirmation'
-            : 'completed';
-        await this.repo.updateMultiAgentRun(run.id, {
-          status: nextStatus,
-          completedAt: nextStatus === 'completed' ? new Date() : null,
-        });
-        if (nextStatus === 'completed') {
-          emit({ type: 'multi_agent_completed', multiAgentRunId: run.id, status: nextStatus });
+      const task = resume().finally(() => {
+        input.abortSignal?.removeEventListener('abort', onTurnAbort);
+        if (this.resumedWorkerAborts.get(agent.id) === abortController) {
+          this.resumedWorkerAborts.delete(agent.id);
         }
-      }
-
-      resolved.push({
-        confirmationId: conf.id,
-        agentId: agent.id,
-        status,
-        summary,
       });
+      if (runtime) {
+        runtime.abortController = abortController;
+        runtime.promise = task.catch(() => {});
+      }
+      await task;
     }));
 
     return { resolved };

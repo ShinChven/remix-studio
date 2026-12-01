@@ -73,6 +73,8 @@ export const ASSISTANT_LIMITS = {
   MAX_TURN_GAP_MS: 60_000,
   PROVIDER_TIMEOUT_MS: 120_000,
   TOOL_TIMEOUT_MS: 15_000,
+  /** Writes can be slow (many items, uploads) and cannot be cancelled once started. */
+  WRITE_TOOL_TIMEOUT_MS: 120_000,
   RECENT_CALL_WINDOW: 6,
   PER_USER_CONCURRENT: 2,
   PROVIDER_RETRY_COUNT: 1,
@@ -85,6 +87,10 @@ const TRUNCATION_RETRY_HINT =
   'Your previous response was cut off at the output token limit before you finished. '
   + 'Continue from where you stopped, and split the remaining work across several smaller '
   + 'tool calls across turns rather than emitting it all at once. Do not repeat work you already completed.';
+
+const WRITE_TIMEOUT_HINT =
+  'This change took too long to confirm, but it may still finish in the background. '
+  + 'Check the current state with a read tool before doing anything else, and do not repeat the change unless it is missing.';
 
 const TRUNCATED_ARGS_HINT =
   'The arguments for this call were cut off at the output token limit, so the call was not executed. '
@@ -211,6 +217,7 @@ export interface AnswerQuestionInput {
   answers: AskUserAnswer[];
   skipped?: boolean;
   multiAgentMode?: boolean;
+  webSearch?: boolean;
   workerProviderId?: string | null;
   workerModelId?: string | null;
   abortSignal?: AbortSignal;
@@ -469,6 +476,9 @@ export class AssistantRunner {
       // Replying in the chat while questions are open answers them in prose:
       // close the call first so the history the model reads stays well-formed.
       await this.dismissPendingQuestion(conversation.id);
+      // Same for a change waiting on approval: writing instead of deciding
+      // declines it, so the card cannot come back and run a stale write.
+      await this.dismissPendingConfirmations(conversation.id);
 
       await this.repo.appendMessage({
         conversationId: conversation.id,
@@ -562,6 +572,7 @@ export class AssistantRunner {
         conversationId: conversation.id,
         providerId: conversation.providerId,
         modelId: conversation.modelConfigId,
+        webSearch: input.webSearch,
         abortSignal: input.abortSignal,
         onStatusEvent: input.onStatusEvent,
         ...multiAgentExtras,
@@ -607,6 +618,31 @@ export class AssistantRunner {
     });
   }
 
+  /**
+   * Decline the Coordinator's open confirmations because the user wrote a
+   * message instead. The halted call gets a result, so the assistant message
+   * that proposed it is well-formed history again.
+   */
+  private async dismissPendingConfirmations(conversationId: string): Promise<void> {
+    const pending = await this.repo.listPendingCoordinatorConfirmations(conversationId);
+    for (const confirmation of pending) {
+      if (!(await this.repo.claimPendingConfirmation(confirmation.id, 'cancelled'))) continue;
+      await this.repo.updateMessageStatus(confirmation.messageId, 'completed');
+      await this.repo.appendMessage({
+        conversationId,
+        role: 'tool',
+        toolCallId: confirmation.toolCallId,
+        toolName: confirmation.toolName,
+        toolArgsJson: confirmation.toolArgsJson,
+        content: wrapToolResult(confirmation.toolName, JSON.stringify({
+          cancelled: true,
+          message: 'The user sent a new message instead of approving this action, so it was not run.',
+        })),
+        status: 'cancelled',
+      });
+    }
+  }
+
   async resumeAfterConfirmation(input: ResumeInput): Promise<TurnResult> {
     return this.withUserSlot(input.userId, async () => {
       const conversation = await this.repo.getConversation(input.userId, input.conversationId);
@@ -629,7 +665,9 @@ export class AssistantRunner {
         return errorResult(`Confirmation already ${confirmation.status}`);
       }
       if (confirmation.expiresAt < Date.now()) {
-        await this.repo.updatePendingConfirmationStatus(confirmation.id, 'expired');
+        if (!(await this.repo.claimPendingConfirmation(confirmation.id, 'expired'))) {
+          return errorResult('Confirmation already decided');
+        }
         await this.repo.updateMessageStatus(confirmation.messageId, 'completed');
         await this.repo.appendMessage({
           conversationId: conversation.id,
@@ -647,7 +685,9 @@ export class AssistantRunner {
       }
 
       if (input.decision === 'cancel') {
-        await this.repo.updatePendingConfirmationStatus(confirmation.id, 'cancelled');
+        if (!(await this.repo.claimPendingConfirmation(confirmation.id, 'cancelled'))) {
+          return errorResult('Confirmation already decided');
+        }
         await this.repo.updateMessageStatus(confirmation.messageId, 'completed');
         await this.repo.appendMessage({
           conversationId: conversation.id,
@@ -691,6 +731,11 @@ export class AssistantRunner {
         });
       }
 
+      // Confirmed — execute the tool now, then continue the loop.
+      if (!(await this.repo.claimPendingConfirmation(confirmation.id, 'confirmed'))) {
+        return errorResult('Confirmation already decided');
+      }
+
       const tool = this.toolsByName.get(confirmation.toolName);
       if ((input.decision === 'confirm_tool' || input.decision === 'confirm_session') && tool?.category === 'mutate') {
         this.rememberSessionApprovedTool(conversation.id, tool.name);
@@ -698,9 +743,6 @@ export class AssistantRunner {
           console.error('[AssistantRunner] Failed to persist approved tool', err);
         });
       }
-
-      // Confirmed — execute the tool now, then continue the loop.
-      await this.repo.updatePendingConfirmationStatus(confirmation.id, 'confirmed');
       await this.repo.updateMessageStatus(confirmation.messageId, 'completed');
 
       if (!tool) {
@@ -719,14 +761,15 @@ export class AssistantRunner {
         return errorResult(`Tool '${confirmation.toolName}' no longer exists`);
       }
 
-      const executed = await this.executeToolCall(
+      // A failed tool is on record as its result; the model reads it next and
+      // can explain or recover, as it would for any other failed call.
+      await this.executeToolCall(
         input.userId,
         conversation.id,
         tool,
         { id: confirmation.toolCallId, name: confirmation.toolName, arguments: confirmation.toolArgsJson },
         input.onStatusEvent,
       );
-      if (!executed) return errorResult('Tool execution failed');
 
       await this.repo.touchConversation(conversation.id);
 
@@ -793,7 +836,9 @@ export class AssistantRunner {
       return errorResult(`Confirmation already ${confirmation.status}`);
     }
     if (confirmation.expiresAt < Date.now()) {
-      await this.repo.updatePendingConfirmationStatus(confirmation.id, 'expired');
+      if (!(await this.repo.claimPendingConfirmation(confirmation.id, 'expired'))) {
+        return errorResult('Confirmation already decided');
+      }
       await this.repo.updateMessageStatus(confirmation.messageId, 'completed');
       await this.repo.appendMessage({
         conversationId,
@@ -812,7 +857,9 @@ export class AssistantRunner {
     }
 
     if (decision === 'cancel') {
-      await this.repo.updatePendingConfirmationStatus(confirmation.id, 'cancelled');
+      if (!(await this.repo.claimPendingConfirmation(confirmation.id, 'cancelled'))) {
+        return errorResult('Confirmation already decided');
+      }
       await this.repo.updateMessageStatus(confirmation.messageId, 'completed');
       await this.repo.appendMessage({
         conversationId,
@@ -830,6 +877,10 @@ export class AssistantRunner {
       return this.runLoop(loopOptions);
     }
 
+    if (!(await this.repo.claimPendingConfirmation(confirmation.id, 'confirmed'))) {
+      return errorResult('Confirmation already decided');
+    }
+
     const tool = this.toolsByName.get(confirmation.toolName);
     if (decision === 'confirm_tool' && tool?.category === 'mutate') {
       this.rememberSessionApprovedTool(conversationId, tool.name);
@@ -837,8 +888,6 @@ export class AssistantRunner {
         console.error('[AssistantRunner] Failed to persist approved tool', err);
       });
     }
-
-    await this.repo.updatePendingConfirmationStatus(confirmation.id, 'confirmed');
     await this.repo.updateMessageStatus(confirmation.messageId, 'completed');
 
     if (!tool) {
@@ -864,7 +913,8 @@ export class AssistantRunner {
       ...(loopOptions.agentName ? { agentName: loopOptions.agentName } : {}),
     };
 
-    const executed = await this.executeToolCall(
+    // As for the Coordinator: a failed tool is reported to the worker, not fatal.
+    await this.executeToolCall(
       userId,
       conversationId,
       tool,
@@ -872,7 +922,6 @@ export class AssistantRunner {
       loopOptions.onStatusEvent,
       { agentId, eventCtx, entityLockAcquire: loopOptions.entityLockAcquire },
     );
-    if (!executed) return errorResult('Tool execution failed');
 
     return this.runLoop(loopOptions);
   }
@@ -916,11 +965,21 @@ export class AssistantRunner {
     if (messages.length === 0) return null;
 
     // Format a brief history for summarization
+    // Attached images are stored inline as base64; a title needs only the
+    // words, and each message only its opening.
     const historyText = messages
       .filter((m) => m.role === 'user' || m.role === 'assistant')
       .slice(0, 10) // Only need the first few exchanges for a title
-      .map((m) => `${m.role}: ${m.content}`)
+      .map((m) => {
+        const { textContent, images } = m.role === 'user'
+          ? parseUserMessageImages(m.content)
+          : { textContent: m.content, images: [] as string[] };
+        const text = textContent.trim() || (images.length > 0 ? '[image]' : '');
+        return text ? `${m.role}: ${text.length > 1000 ? `${text.slice(0, 1000)}…` : text}` : null;
+      })
+      .filter((line): line is string => line !== null)
       .join('\n');
+    if (!historyText) return null;
 
     const prompt = `Summarize the following chat conversation into a concise, professional title (maximum 6 words). Do not use any quotes, prefixes (like "Title:"), or markdown. Return ONLY the title text.\n\nCONVERSATION:\n${historyText}\n\nTITLE:`;
 
@@ -1418,16 +1477,23 @@ export class AssistantRunner {
       timeoutMs?: number;
     },
   ): Promise<boolean> {
+    const writes = tool.category !== 'read';
     let releaseLock: (() => void) | null = null;
+    // A timeout stops the wait, not the handler. Until the handler settles,
+    // the entity lock stays held so no other write lands on top of it.
+    let pendingHandler: Promise<unknown> | null = null;
     try {
-      if (tool.category !== 'read' && options?.entityLockAcquire) {
+      if (writes && options?.entityLockAcquire) {
         releaseLock = await options.entityLockAcquire(call.name, call.arguments);
       }
+      const handlerPromise = tool.handler(userId, call.arguments, { conversationId });
+      pendingHandler = handlerPromise;
       const result = await withTimeout(
-        tool.handler(userId, call.arguments, { conversationId }),
-        options?.timeoutMs ?? ASSISTANT_LIMITS.TOOL_TIMEOUT_MS,
+        handlerPromise,
+        options?.timeoutMs ?? (writes ? ASSISTANT_LIMITS.WRITE_TOOL_TIMEOUT_MS : ASSISTANT_LIMITS.TOOL_TIMEOUT_MS),
         `Tool '${call.name}' timed out`,
       );
+      pendingHandler = null;
       await this.repo.appendMessage({
         conversationId,
         agentId: options?.agentId ?? null,
@@ -1444,6 +1510,9 @@ export class AssistantRunner {
       }
       return result.isError === true;
     } catch (e: any) {
+      // A write that timed out may still finish: telling the model it failed
+      // invites a retry that applies the change twice.
+      const outcomeUnknown = writes && e instanceof TimeoutError;
       await this.repo.appendMessage({
         conversationId,
         agentId: options?.agentId ?? null,
@@ -1453,7 +1522,10 @@ export class AssistantRunner {
         toolArgsJson: call.arguments,
         content: wrapToolResult(
           call.name,
-          JSON.stringify({ error: e?.message ?? 'Tool execution failed' }),
+          JSON.stringify({
+            error: e?.message ?? 'Tool execution failed',
+            ...(outcomeUnknown ? { outcomeUnknown: true, hint: WRITE_TIMEOUT_HINT } : {}),
+          }),
           { error: true },
         ),
         status: 'error',
@@ -1461,7 +1533,12 @@ export class AssistantRunner {
       });
       return true;
     } finally {
-      releaseLock?.();
+      const release = releaseLock;
+      if (release && pendingHandler) {
+        pendingHandler.then(release, release);
+      } else {
+        release?.();
+      }
     }
   }
 
@@ -1895,9 +1972,16 @@ function isRetryableProviderError(error: unknown): boolean {
   return /ECONNRESET|ETIMEDOUT|ENETUNREACH|timed out/i.test(msg);
 }
 
+class TimeoutError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'TimeoutError';
+  }
+}
+
 function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(message)), ms);
+    const timer = setTimeout(() => reject(new TimeoutError(message)), ms);
     promise.then(
       (v) => { clearTimeout(timer); resolve(v); },
       (e) => { clearTimeout(timer); reject(e); },

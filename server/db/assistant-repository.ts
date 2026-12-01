@@ -848,6 +848,31 @@ export class AssistantRepository {
     return record ? toPendingConfirmation(record) : null;
   }
 
+  /**
+   * Move a confirmation out of `pending` only if it is still pending, so two
+   * requests deciding the same confirmation cannot both act on it. Returns
+   * whether this caller won.
+   */
+  async claimPendingConfirmation(
+    id: string,
+    status: Exclude<AssistantPendingConfirmationStatus, 'pending'>,
+  ): Promise<boolean> {
+    const result = await this.prisma.assistantPendingConfirmation.updateMany({
+      where: { id, status: 'pending' },
+      data: { status },
+    });
+    return result.count === 1;
+  }
+
+  /** The Coordinator's still-pending confirmations, expired or not. */
+  async listPendingCoordinatorConfirmations(conversationId: string): Promise<AssistantPendingConfirmationRecord[]> {
+    const records = await this.prisma.assistantPendingConfirmation.findMany({
+      where: { conversationId, agentId: null, status: 'pending' },
+      orderBy: { createdAt: 'asc' },
+    });
+    return records.map(toPendingConfirmation);
+  }
+
   async updatePendingConfirmationStatus(
     id: string,
     status: AssistantPendingConfirmationStatus,
