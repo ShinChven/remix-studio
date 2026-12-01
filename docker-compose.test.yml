@@ -1,0 +1,30 @@
+# Throwaway Postgres and S3 server for the test suites. Data lives in memory
+# or inside the container, and nothing is mounted from ./data, so your real
+# database and bucket are never touched. Ports differ from docker-compose.yml
+# so both can run.
+#
+#   npm run test:services:up     # start
+#   npm run test:services:down   # stop and discard everything
+name: remix-studio-test
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: remix_studio_test
+    ports:
+      - "5433:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      retries: 30
+
+  # S3-compatible server made for tests; it accepts any credentials.
+  s3:
+    image: adobe/s3mock:5.2.3
+    ports:
+      - "9002:9090"

@@ -1,13 +1,13 @@
 // Provider contract tests use mock responses only.
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { z } from 'zod';
-import { buildChatProvider } from '../server/assistant/chat-provider-factory';
-import { buildAudioGenerator } from '../server/generators/build-audio-generator';
-import { buildGenerator } from '../server/generators/build-generator';
-import { buildVideoGenerator } from '../server/generators/build-video-generator';
-import { buildTextGenerator } from '../server/generators/build-text-generator';
-import { PROVIDER_MODELS_MAP, createDefaultAudioProjectConfig } from '../src/types';
+import { buildChatProvider } from '../../server/assistant/chat-provider-factory';
+import { buildAudioGenerator } from '../../server/generators/build-audio-generator';
+import { buildGenerator } from '../../server/generators/build-generator';
+import { buildVideoGenerator } from '../../server/generators/build-video-generator';
+import { buildTextGenerator } from '../../server/generators/build-text-generator';
+import { PROVIDER_MODELS_MAP, createDefaultAudioProjectConfig } from '../../src/types';
 
 type Call = { url: string; method: string; body: any; headers: Headers };
 const bytes = Buffer.from('mock media');

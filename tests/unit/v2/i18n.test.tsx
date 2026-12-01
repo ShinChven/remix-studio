@@ -1,15 +1,16 @@
 /** Regression coverage for language changes, component messages, and regional formats. No API/DB. */
 import assert from 'node:assert/strict';
+import { test } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
-import { M3LocaleProvider, SnackbarProvider, TextField } from '../src/m3';
-import i18n from '../src/v2/i18n';
-import { DEFAULT_WATERMARK_SETTINGS, WatermarkSettingsPanel } from '../src/v2/components/WatermarkSettingsPanel';
-import { formatBytes, formatDate, formatDateTime, uiLocale } from '../src/v2/lib/format';
-import { m3Messages } from '../src/v2/lib/m3Messages';
-import { describeDiagnostics, type LoadedShare } from '../src/v2/lib/shareInbox';
-import { ExtensionImport } from '../src/v2/pages/ExtensionImport';
-import { SharePage } from '../src/v2/pages/SharePage';
+import { M3LocaleProvider, SnackbarProvider, TextField } from '../../../src/m3';
+import i18n from '../../../src/v2/i18n';
+import { DEFAULT_WATERMARK_SETTINGS, WatermarkSettingsPanel } from '../../../src/v2/components/WatermarkSettingsPanel';
+import { formatBytes, formatDate, formatDateTime, uiLocale } from '../../../src/v2/lib/format';
+import { m3Messages } from '../../../src/v2/lib/m3Messages';
+import { describeDiagnostics, type LoadedShare } from '../../../src/v2/lib/shareInbox';
+import { ExtensionImport } from '../../../src/v2/pages/ExtensionImport';
+import { SharePage } from '../../../src/v2/pages/SharePage';
 
 const date = new Date(2026, 10, 11, 14, 25);
 const languages = ['en', 'zh-CN', 'zh-TW', 'ja', 'ko', 'fr'];
@@ -22,8 +23,8 @@ const expected = {
   fr: { close: 'Fermer', text: 'Texte', showPassword: 'Afficher le mot de passe' },
 };
 
-// Reuse one initialized instance and change languages, as the Account preferences page does.
-for (const language of languages) {
+// Reuses one initialized instance and changes languages, as the Account preferences page does.
+for (const language of languages) test(`messages, formats and components in ${language}`, async () => {
   await i18n.changeLanguage(language);
   const t = i18n.getFixedT(language);
   const messages = m3Messages(t);
@@ -62,13 +63,14 @@ for (const language of languages) {
   assert.equal(describeDiagnostics(emptyShare, t), t('v2.share.diagnostics.empty'));
   assert.equal(describeDiagnostics({ ...emptyShare, missingFiles: 2 }, t), t('v2.share.diagnostics.missing', { count: 2 }));
   assert.equal(describeDiagnostics({ ...emptyShare, diagnostics: { bodyBytes: 0 } }, t), t('v2.share.diagnostics.emptyBody'));
-}
+});
 
-await i18n.changeLanguage('zh-CN');
-const command = i18n.t('v2.shell.execute', { kind: i18n.t('v2.commandKinds.imageProject'), name: 'Example' });
-assert.ok(command.includes('图片项目'));
-assert.ok(!command.includes('image project'));
-assert.equal(formatDate('invalid'), '');
-assert.equal(formatDateTime(undefined), '');
-assert.equal(formatDateTime(0), new Date(0).toLocaleString('zh-CN'));
-console.log(`V2 i18n regression checks passed in ${languages.length} languages.`);
+test('command labels and empty dates', async () => {
+  await i18n.changeLanguage('zh-CN');
+  const command = i18n.t('v2.shell.execute', { kind: i18n.t('v2.commandKinds.imageProject'), name: 'Example' });
+  assert.ok(command.includes('图片项目'));
+  assert.ok(!command.includes('image project'));
+  assert.equal(formatDate('invalid'), '');
+  assert.equal(formatDateTime(undefined), '');
+  assert.equal(formatDateTime(0), new Date(0).toLocaleString('zh-CN'));
+});

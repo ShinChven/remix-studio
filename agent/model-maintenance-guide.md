@@ -226,7 +226,7 @@ Sources used for the inventory and request contracts:
 
 - [Public marketplace](https://apimart.ai/api/marketplace/models?page_size=100&page=1)
   (all three pages, 213 entries); the compact snapshot is
-  `scripts/fixtures/apimart-catalog.json`.
+  `tests/fixtures/apimart-catalog.json`.
 - [Public pricing metadata](https://apimart.ai/api/pricing/models/all) for text
   input/output limits. A pricing entry alone is not evidence of a supported
   generation endpoint.
@@ -272,7 +272,7 @@ and reconcile against the selected model’s supported voices.
 Run all APIMart contract tests without credentials, a database or paid requests:
 
 ```sh
-node --import tsx --test scripts/test-apimart-generator.ts scripts/test-apimart-models.ts
+npx vitest run tests/contracts/apimart-generator.test.ts tests/contracts/apimart-models.test.ts
 ```
 
 The tests cover inventory completeness, all text/video submissions, API/model
@@ -311,7 +311,7 @@ exceptions:
 
 Successful submissions can use either the legacy `200` array response or the
 unified `202` object response. Run the mocked request and polling checks with
-`node --import tsx --test scripts/test-apimart-generator.ts`; they require no
+`npx vitest run tests/contracts/apimart-generator.test.ts`; they require no
 credentials, database, or paid generation requests.
 
 ---
