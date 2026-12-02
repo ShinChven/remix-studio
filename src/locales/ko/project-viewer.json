@@ -175,6 +175,7 @@
       "noVoicesMatch": "일치하는 음성이 없습니다",
       "voicesLoading": "음성 불러오는 중…",
       "voicesFailed": "음성 목록을 불러오지 못했습니다. 제공업체 API 키를 확인하세요.",
+      "voiceCount_one": "음성 {{count}}개",
       "voiceCount_other": "음성 {{count}}개"
     },
     "workflow": {

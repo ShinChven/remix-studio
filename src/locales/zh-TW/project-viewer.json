@@ -175,6 +175,7 @@
       "noVoicesMatch": "沒有符合的聲音",
       "voicesLoading": "正在載入聲音…",
       "voicesFailed": "無法載入聲音清單，請檢查供應商的 API 金鑰。",
+      "voiceCount_one": "{{count}} 個聲音",
       "voiceCount_other": "{{count}} 個聲音"
     },
     "workflow": {

@@ -175,6 +175,7 @@
       "noVoicesMatch": "一致する音声がありません",
       "voicesLoading": "音声を読み込み中…",
       "voicesFailed": "音声一覧を読み込めませんでした。プロバイダーの API キーを確認してください。",
+      "voiceCount_one": "{{count}} 個の音声",
       "voiceCount_other": "{{count}} 個の音声"
     },
     "workflow": {

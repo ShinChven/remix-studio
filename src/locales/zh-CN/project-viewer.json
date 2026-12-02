@@ -175,6 +175,7 @@
       "noVoicesMatch": "没有匹配的声音",
       "voicesLoading": "正在加载声音…",
       "voicesFailed": "无法加载声音列表，请检查提供商的 API 密钥。",
+      "voiceCount_one": "{{count}} 个声音",
       "voiceCount_other": "{{count}} 个声音"
     },
     "workflow": {
