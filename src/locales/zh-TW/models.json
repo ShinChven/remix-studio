@@ -346,7 +346,6 @@
     "apimart-flowmusic": "Flow Music 透過 APIMart 將風格描述或含段落標籤的歌詞生成音樂。",
     "apimart-flowmusic-lyria-3-5": "Flow Music Lyria 3.5 透過 APIMart 將風格描述或含段落標籤的歌詞生成音樂。",
     "apimart-gpt-4o-mini-tts": "透過 APIMart 生成單人語音，提供六種音色，輸入上限 4096 字元。",
-    "google-gemini-4-live-audio": "即時語音模型，提供 2,000 多種預設聲音：可朗讀你的文字，或以語音回答。",
-    "google-gemini-4-live-translate-audio": "語音對語音翻譯，支援 70 多種語言，可使用說話者本人的聲音或預設聲音。"
+    "google-gemini-4-live-audio": "即時語音模型，提供 2,000 多種預設聲音：可朗讀你的文字，或以語音回答。"
   }
 }

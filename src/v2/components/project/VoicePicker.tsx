@@ -3,9 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { Select, type SelectOption } from '../../../m3';
 import { fetchProviderVoices, type ProviderVoice } from '../../../api';
 
-/** Speaker's own voice, for speech translation. */
-export const MATCH_SPEAKER_VOICE = '__match_speaker__';
-
 type CatalogState = { status: 'loading' } | { status: 'ready'; voices: ProviderVoice[] } | { status: 'error' };
 
 const catalogs = new Map<string, Promise<ProviderVoice[]>>();
@@ -42,43 +39,26 @@ function describeVoice(voice: ProviderVoice): string {
     .join(' · ');
 }
 
-/** Catalog language codes are full locales (`ja-JP`); match on the language. */
-function speaksLanguage(voice: ProviderVoice, language: string): boolean {
-  const base = (code: string) => code.toLowerCase().split('-')[0];
-  return Boolean(voice.languageCode) && base(voice.languageCode!) === base(language);
-}
 
 export interface VoicePickerProps {
   providerId: string;
   label: string;
-  /** The chosen voice ID, or null for the speaker's own voice. */
-  value: string | null;
-  onChange: (voice: string | null) => void;
-  /** Offers the speaker's own voice as the first choice. */
-  allowMatchSpeaker?: boolean;
-  /** Lists voices that speak this BCP-47 language first. */
-  preferLanguage?: string;
+  /** The chosen voice ID. */
+  value: string;
+  onChange: (voice: string) => void;
 }
 
 /** A searchable picker over a provider's prebuilt voice catalog. */
-export function VoicePicker({ providerId, label, value, onChange, allowMatchSpeaker, preferLanguage }: VoicePickerProps) {
+export function VoicePicker({ providerId, label, value, onChange }: VoicePickerProps) {
   const { t } = useTranslation();
   const catalog = useVoiceCatalog(providerId);
 
   const options = useMemo(() => {
     const list: SelectOption[] = [];
-    if (allowMatchSpeaker) {
-      list.push({
-        value: MATCH_SPEAKER_VOICE,
-        label: t('projectViewer.settings.matchSpeakerVoice'),
-        supportingText: t('projectViewer.settings.matchSpeakerVoiceHint'),
-        icon: 'record_voice_over',
-      });
-    }
     const voices = catalog.status === 'ready' ? catalog.voices : [];
-    // Target-language voices first, then the named voices (Kore, Puck, …)
-    // ahead of the numbered persona voices, so a name search finds the name.
-    const rank = (voice: ProviderVoice) => (preferLanguage && speaksLanguage(voice, preferLanguage) ? 0 : voice.id.includes('-') ? 2 : 1);
+    // Named voices (Kore, Puck, …) ahead of the numbered persona voices, so a
+    // name search finds the name.
+    const rank = (voice: ProviderVoice) => (voice.id.includes('-') ? 1 : 0);
     const ordered = [...voices].sort((a, b) => rank(a) - rank(b)
       || (a.languageCode || '').localeCompare(b.languageCode || '')
       || (a.displayName || a.id).localeCompare(b.displayName || b.id, undefined, { numeric: true }));
@@ -93,7 +73,7 @@ export function VoicePicker({ providerId, label, value, onChange, allowMatchSpea
     // Keep the saved voice choosable while the catalog loads or if it left the catalog.
     if (value && !list.some((option) => option.value === value)) list.push({ value, label: value });
     return list;
-  }, [allowMatchSpeaker, catalog, preferLanguage, t, value]);
+  }, [catalog, value]);
 
   const supportingText = catalog.status === 'loading'
     ? t('projectViewer.settings.voicesLoading')
@@ -105,8 +85,8 @@ export function VoicePicker({ providerId, label, value, onChange, allowMatchSpea
     <Select
       variant="outlined"
       label={label}
-      value={value ?? (allowMatchSpeaker ? MATCH_SPEAKER_VOICE : null)}
-      onChange={(next) => onChange(next === MATCH_SPEAKER_VOICE ? null : next)}
+      value={value}
+      onChange={onChange}
       options={options}
       searchable
       searchPlaceholder={t('projectViewer.settings.searchVoices')}

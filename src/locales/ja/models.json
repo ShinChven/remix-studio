@@ -346,7 +346,6 @@
     "apimart-flowmusic": "Flow Music はスタイルの説明やタグ付き歌詞から音楽を生成します。",
     "apimart-flowmusic-lyria-3-5": "Flow Music Lyria 3.5 はスタイルの説明やタグ付き歌詞から音楽を生成します。",
     "apimart-gpt-4o-mini-tts": "APIMart 経由の単一話者音声合成。6種類の声、入力上限4,096文字。",
-    "google-gemini-4-live-audio": "2,000 種類以上のプリセット音声を備えたリアルタイム音声モデル。テキストを読み上げるか、音声で返答します。",
-    "google-gemini-4-live-translate-audio": "70 以上の言語への音声間翻訳。話者本人の声またはプリセット音声で話します。"
+    "google-gemini-4-live-audio": "2,000 種類以上のプリセット音声を備えたリアルタイム音声モデル。テキストを読み上げるか、音声で返答します。"
   }
 }

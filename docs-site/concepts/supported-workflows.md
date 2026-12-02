@@ -35,6 +35,6 @@ A provider appearing in Remix Studio does not mean every model from that provide
 
 Workflow text is joined into the request prompt. Image, video, and audio steps become separate context arrays and are passed only through generators that implement those inputs.
 
-Audio projects hide video workflow inputs, and hide audio inputs unless the selected model translates speech. They are driven by text, with optional reference images only when the selected audio model allows them. Speech-translation models such as Gemini 4 Live Translate take their source speech from an audio step or audio library, one clip per job. Audio output configuration distinguishes speech/TTS, music and speech-translation settings.
+Audio projects intentionally hide direct video/audio workflow inputs. They are driven by text, with optional reference images only when the selected audio model allows them. Audio output configuration distinguishes speech/TTS settings from music settings.
 
 For the bundled provider/model matrix, see [Model Profiles](/concepts/models). For the exact generation settings stored with a job, see [Projects & Albums](/concepts/projects).

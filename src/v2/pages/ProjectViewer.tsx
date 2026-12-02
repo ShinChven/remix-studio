@@ -45,7 +45,6 @@ import { countWorkflowCombinations } from '../../lib/remixEngine';
 import {
   createDefaultAudioProjectConfig,
   formatPromptLimit,
-  getAudioGenerationKindFromConfig,
   parseAudioProjectConfig,
   resolveAudioGenerationKind,
   serializeAudioProjectConfig,
@@ -1247,7 +1246,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
           updated.systemPrompt = serializeAudioProjectConfig(createDefaultAudioProjectConfig(audioGenerationKind));
           needsUpdate = true;
         } else if (
-          audioGenerationKind !== getAudioGenerationKindFromConfig(parseAudioProjectConfig(localProject.systemPrompt))
+          audioGenerationKind !== (parseAudioProjectConfig(localProject.systemPrompt).kind === 'remix-audio-music' ? 'music' : 'tts')
         ) {
           updated.systemPrompt = serializeAudioProjectConfig(createDefaultAudioProjectConfig(audioGenerationKind));
           needsUpdate = true;
@@ -1316,7 +1315,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
     // LoRAs are added from the workflow panel as model items.
     if (isCivitaiProject && type !== 'text' && type !== 'library' && type !== 'image') return;
 
-    if (isAudioProject && (type === 'video' || (type === 'audio' && !selectedModel?.options.supportsReferenceAudio))) {
+    if (isAudioProject && (type === 'video' || type === 'audio')) {
       return;
     }
 
@@ -1342,7 +1341,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
       setShowLibrarySelector(false);
       return;
     }
-    if (isAudioProject && library.type !== 'text' && !(library.type === 'audio' && selectedModel?.options.supportsReferenceAudio)) {
+    if (isAudioProject && library.type !== 'text') {
       setShowLibrarySelector(false);
       return;
     }
@@ -1495,7 +1494,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
       else if (file.type.startsWith('video/')) type = 'video';
       else if (file.type.startsWith('audio/')) type = 'audio';
 
-      if (isAudioProject && (type === 'video' || (type === 'audio' && !selectedModel?.options.supportsReferenceAudio))) return;
+      if (isAudioProject && (type === 'video' || type === 'audio')) return;
       if (isAudioProject && type === 'image' && selectedModel?.options.supportsReferenceImages !== true) return;
       if (isCivitaiProject && (type === 'video' || type === 'audio')) return;
 

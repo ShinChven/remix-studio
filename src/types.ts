@@ -216,15 +216,13 @@ export interface ModelConfig {
     sounds?: ('on' | 'off')[];
     // Audio generation options
     audioFormats?: ('wav' | 'mp3' | 'aac')[];
-    audioGenerationKind?: AudioGenerationKind;
+    audioGenerationKind?: 'tts' | 'music';
     supportsMultiSpeaker?: boolean;
     /**
      * Voices come from the provider's voice catalog instead of `voices`:
      * any catalog voice ID is accepted and the UI loads the list on demand.
      */
     voiceCatalog?: 'gemini-prebuilt';
-    /** Speech translation: BCP-47 codes the model can translate into. */
-    translateLanguages?: string[];
     supportsReferenceImages?: boolean;
     // Advanced image generation options
     stepsOptions?: number[];
@@ -277,7 +275,7 @@ export const GEMINI_TTS_VOICES = [
 
 export type GeminiTtsVoiceName = typeof GEMINI_TTS_VOICES[number];
 export const APIMART_TTS_VOICES = ['alloy', 'echo', 'fable', 'onyx', 'nova', 'shimmer'] as const;
-export type AudioGenerationKind = 'tts' | 'music' | 'translate';
+export type AudioGenerationKind = 'tts' | 'music';
 export type AudioMusicMode = 'with-lyrics' | 'instrumental';
 
 export const MINIMAX_TTS_VOICES = [
@@ -307,52 +305,13 @@ export interface AudioTtsProjectConfig {
   delivery?: AudioSpeechDelivery;
 }
 
-export interface AudioTranslateProjectConfig {
-  kind: 'remix-audio-translate';
-  /** BCP-47 code of the language to speak. */
-  targetLanguage: string;
-  /** A catalog voice ID, or null to mirror each speaker's own voice. */
-  voice: string | null;
-  /** Repeat speech that is already in the target language instead of skipping it. */
-  echoTargetLanguage: boolean;
-}
-
 export interface AudioMusicProjectConfig {
   kind: 'remix-audio-music';
   mode: AudioMusicMode;
 }
 
-export type AudioProjectConfig = AudioTtsProjectConfig | AudioMusicProjectConfig | AudioTranslateProjectConfig;
+export type AudioProjectConfig = AudioTtsProjectConfig | AudioMusicProjectConfig;
 
-/** Languages Gemini Live Translate speaks, as BCP-47 codes with English names. */
-export const GEMINI_LIVE_TRANSLATE_LANGUAGES: { code: string; name: string }[] = [
-  { code: 'af', name: 'Afrikaans' }, { code: 'ak', name: 'Akan' }, { code: 'sq', name: 'Albanian' },
-  { code: 'am', name: 'Amharic' }, { code: 'ar', name: 'Arabic' }, { code: 'hy', name: 'Armenian' },
-  { code: 'az', name: 'Azerbaijani' }, { code: 'eu', name: 'Basque' }, { code: 'be', name: 'Belarusian' },
-  { code: 'bn', name: 'Bengali' }, { code: 'bg', name: 'Bulgarian' }, { code: 'my', name: 'Burmese' },
-  { code: 'ca', name: 'Catalan' }, { code: 'zh-Hans', name: 'Chinese (Simplified)' }, { code: 'zh-Hant', name: 'Chinese (Traditional)' },
-  { code: 'hr', name: 'Croatian' }, { code: 'cs', name: 'Czech' }, { code: 'da', name: 'Danish' },
-  { code: 'nl', name: 'Dutch' }, { code: 'en', name: 'English' }, { code: 'et', name: 'Estonian' },
-  { code: 'fil', name: 'Filipino' }, { code: 'fi', name: 'Finnish' }, { code: 'fr', name: 'French' },
-  { code: 'gl', name: 'Galician' }, { code: 'ka', name: 'Georgian' }, { code: 'de', name: 'German' },
-  { code: 'el', name: 'Greek' }, { code: 'gu', name: 'Gujarati' }, { code: 'ha', name: 'Hausa' },
-  { code: 'he', name: 'Hebrew' }, { code: 'hi', name: 'Hindi' }, { code: 'hu', name: 'Hungarian' },
-  { code: 'is', name: 'Icelandic' }, { code: 'id', name: 'Indonesian' }, { code: 'it', name: 'Italian' },
-  { code: 'ja', name: 'Japanese' }, { code: 'jv', name: 'Javanese' }, { code: 'kn', name: 'Kannada' },
-  { code: 'kk', name: 'Kazakh' }, { code: 'km', name: 'Khmer' }, { code: 'rw', name: 'Kinyarwanda' },
-  { code: 'ko', name: 'Korean' }, { code: 'lo', name: 'Lao' }, { code: 'lv', name: 'Latvian' },
-  { code: 'lt', name: 'Lithuanian' }, { code: 'mk', name: 'Macedonian' }, { code: 'ms', name: 'Malay' },
-  { code: 'ml', name: 'Malayalam' }, { code: 'mr', name: 'Marathi' }, { code: 'mn', name: 'Mongolian' },
-  { code: 'ne', name: 'Nepali' }, { code: 'nb', name: 'Norwegian' }, { code: 'fa', name: 'Persian' },
-  { code: 'pl', name: 'Polish' }, { code: 'pt-BR', name: 'Portuguese (Brazil)' }, { code: 'pt-PT', name: 'Portuguese (Portugal)' },
-  { code: 'pa', name: 'Punjabi' }, { code: 'ro', name: 'Romanian' }, { code: 'ru', name: 'Russian' },
-  { code: 'sr', name: 'Serbian' }, { code: 'sd', name: 'Sindhi' }, { code: 'si', name: 'Sinhala' },
-  { code: 'sk', name: 'Slovak' }, { code: 'sl', name: 'Slovenian' }, { code: 'es', name: 'Spanish' },
-  { code: 'su', name: 'Sundanese' }, { code: 'sw', name: 'Swahili' }, { code: 'sv', name: 'Swedish' },
-  { code: 'ta', name: 'Tamil' }, { code: 'te', name: 'Telugu' }, { code: 'th', name: 'Thai' },
-  { code: 'tr', name: 'Turkish' }, { code: 'uk', name: 'Ukrainian' }, { code: 'ur', name: 'Urdu' },
-  { code: 'uz', name: 'Uzbek' }, { code: 'vi', name: 'Vietnamese' }, { code: 'zu', name: 'Zulu' },
-];
 
 /**
  * Catalog voice IDs are lowercase speaker names such as `kore` or
@@ -386,23 +345,14 @@ export const DEFAULT_AUDIO_MUSIC_PROJECT_CONFIG: AudioMusicProjectConfig = {
 
 export const DEFAULT_AUDIO_PROJECT_CONFIG: AudioProjectConfig = DEFAULT_AUDIO_TTS_PROJECT_CONFIG;
 
-export const DEFAULT_AUDIO_TRANSLATE_PROJECT_CONFIG: AudioTranslateProjectConfig = {
-  kind: 'remix-audio-translate',
-  targetLanguage: 'en',
-  voice: null,
-  echoTargetLanguage: false,
-};
-
 export function createDefaultAudioProjectConfig(kind: AudioGenerationKind = 'tts'): AudioProjectConfig {
-  if (kind === 'music') return { ...DEFAULT_AUDIO_MUSIC_PROJECT_CONFIG };
-  if (kind === 'translate') return { ...DEFAULT_AUDIO_TRANSLATE_PROJECT_CONFIG };
-  return { ...DEFAULT_AUDIO_TTS_PROJECT_CONFIG, speakers: [{ ...DEFAULT_AUDIO_TTS_PROJECT_CONFIG.speakers[0] }] };
+  return kind === 'music'
+    ? { ...DEFAULT_AUDIO_MUSIC_PROJECT_CONFIG }
+    : { ...DEFAULT_AUDIO_TTS_PROJECT_CONFIG, speakers: [{ ...DEFAULT_AUDIO_TTS_PROJECT_CONFIG.speakers[0] }] };
 }
 
 export function getAudioGenerationKindFromConfig(config: AudioProjectConfig): AudioGenerationKind {
-  if (config.kind === 'remix-audio-music') return 'music';
-  if (config.kind === 'remix-audio-translate') return 'translate';
-  return 'tts';
+  return config.kind === 'remix-audio-music' ? 'music' : 'tts';
 }
 
 export function parseAudioProjectConfig(value?: string, model?: Pick<ModelConfig, 'options'>): AudioProjectConfig {
@@ -423,16 +373,6 @@ export function parseAudioProjectConfig(value?: string, model?: Pick<ModelConfig
 
   try {
     const parsed = JSON.parse(value);
-
-    if (parsed?.kind === 'remix-audio-translate') {
-      const languages = model?.options.translateLanguages || GEMINI_LIVE_TRANSLATE_LANGUAGES.map((language) => language.code);
-      return {
-        kind: 'remix-audio-translate',
-        targetLanguage: languages.includes(parsed.targetLanguage) ? parsed.targetLanguage : DEFAULT_AUDIO_TRANSLATE_PROJECT_CONFIG.targetLanguage,
-        voice: isCatalogVoiceId(parsed.voice) ? parsed.voice.toLowerCase() : null,
-        echoTargetLanguage: parsed.echoTargetLanguage === true,
-      };
-    }
 
     if (parsed?.kind === 'remix-audio-music') {
       return {
@@ -482,8 +422,7 @@ export function serializeAudioProjectConfig(config: AudioProjectConfig): string 
 export function resolveAudioGenerationKind(
   model?: Pick<ModelConfig, 'options'> | null
 ): AudioGenerationKind {
-  const kind = model?.options.audioGenerationKind;
-  return kind === 'music' || kind === 'translate' ? kind : 'tts';
+  return model?.options.audioGenerationKind === 'music' ? 'music' : 'tts';
 }
 
 export function estimatePromptLength(prompt: string, limit?: PromptLimitMeta): number {
@@ -770,21 +709,6 @@ export const PROVIDER_MODELS_MAP: Record<ProviderType, ModelConfig[]> = {
         audioGenerationKind: 'tts',
         voiceCatalog: 'gemini-prebuilt',
         supportsMultiSpeaker: false,
-      },
-    },
-    {
-      id: 'google-gemini-4-live-translate-audio',
-      name: 'Gemini 4 Live Translate',
-      generatorId: 'GoogleAI',
-      modelId: 'gemini-4-live-translate',
-      category: 'audio',
-      options: {
-        audioFormats: ['wav', 'mp3', 'aac'],
-        audioGenerationKind: 'translate',
-        voiceCatalog: 'gemini-prebuilt',
-        translateLanguages: GEMINI_LIVE_TRANSLATE_LANGUAGES.map((language) => language.code),
-        supportsMultiSpeaker: false,
-        supportsReferenceAudio: true,
       },
     },
   ],

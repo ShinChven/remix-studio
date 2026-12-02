@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Icon, Ripple, Select, Switch, Text, TextField } from '../../../m3';
-import { DEFAULT_AUDIO_PROJECT_CONFIG, GEMINI_CATALOG_DEFAULT_VOICE, GEMINI_LIVE_TRANSLATE_LANGUAGES, GEMINI_TTS_VOICES, parseAudioProjectConfig, resolveAudioGenerationKind, serializeAudioProjectConfig, type AudioProjectConfig, type AudioTranslateProjectConfig, type AudioTtsProjectConfig, type Project, type Provider } from '../../../types';
+import { DEFAULT_AUDIO_PROJECT_CONFIG, GEMINI_CATALOG_DEFAULT_VOICE, GEMINI_TTS_VOICES, parseAudioProjectConfig, resolveAudioGenerationKind, serializeAudioProjectConfig, type AudioProjectConfig, type AudioTtsProjectConfig, type Project, type Provider } from '../../../types';
 import { useModelDescriptions } from '../../lib/modelDescriptions';
 import { ChoiceChips, RatioGlyph, SettingField } from '../../ui/ChoiceChips';
 import { ProviderLogo } from '../ProviderLogo';
@@ -45,11 +45,8 @@ export function SettingsPanel(props: SettingsPanelProps) {
   const audioKind = resolveAudioGenerationKind(model);
   const audioConfig = isAudio ? parseAudioProjectConfig(localProject.systemPrompt, model) : DEFAULT_AUDIO_PROJECT_CONFIG;
   const isMusic = audioConfig.kind === 'remix-audio-music';
-  const translate: AudioTranslateProjectConfig | null = audioConfig.kind === 'remix-audio-translate' ? audioConfig : null;
   const tts: AudioTtsProjectConfig | null = audioConfig.kind === 'remix-audio-tts' ? audioConfig : null;
   const catalogVoices = model?.options.voiceCatalog === 'gemini-prebuilt';
-  const translateLanguages = (model?.options.translateLanguages || GEMINI_LIVE_TRANSLATE_LANGUAGES.map((language) => language.code))
-    .map((code) => ({ code, name: GEMINI_LIVE_TRANSLATE_LANGUAGES.find((language) => language.code === code)?.name || code }));
   const audioFormats = (model?.options.audioFormats || (audioKind === 'music' ? ['mp3'] : ['wav', 'mp3', 'aac'])) as Array<'wav' | 'mp3' | 'aac'>;
   const voices = model?.options.voices || [...GEMINI_TTS_VOICES];
   const primary = tts ? tts.speakers[0] : { name: 'Narrator', voice: 'Kore' as Voice };
@@ -68,12 +65,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
     <DockChip>{t('projectViewer.settings.selectModelToConfigure')}</DockChip>
   ) : isAudio ? (
     <>
-      {translate ? (
-        <>
-          <DockChip>→ {translateLanguages.find((language) => language.code === translate.targetLanguage)?.name || translate.targetLanguage}</DockChip>
-          <DockChip>{translate.voice || t('projectViewer.settings.speakerVoiceShort')}</DockChip>
-        </>
-      ) : audioConfig.kind === 'remix-audio-music' ? (
+      {audioConfig.kind === 'remix-audio-music' ? (
         <DockChip>{audioConfig.mode === 'instrumental' ? t('projectViewer.settings.instrumentalOnly') : t('projectViewer.settings.withLyrics')}</DockChip>
       ) : catalogVoices ? (
         <>
@@ -154,39 +146,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
         </>
       ) : isAudio ? (
         <>
-          {translate ? (
-            <>
-              <Select
-                variant="outlined"
-                label={t('projectViewer.settings.targetLanguage')}
-                value={translate.targetLanguage}
-                onChange={(targetLanguage) => setAudio({ ...translate, targetLanguage })}
-                options={translateLanguages.map((language) => ({ value: language.code, label: language.name, supportingText: language.code }))}
-                searchable
-                searchPlaceholder={t('projectViewer.settings.searchLanguages')}
-                emptyText={t('projectViewer.settings.noLanguagesMatch')}
-                fullWidth
-              />
-              <VoicePicker
-                providerId={selectedProviderId}
-                label={t('projectViewer.settings.voice')}
-                value={translate.voice}
-                onChange={(voice) => setAudio({ ...translate, voice })}
-                preferLanguage={translate.targetLanguage}
-                allowMatchSpeaker
-              />
-              <Switch
-                label={t('projectViewer.settings.echoTargetLanguage')}
-                supportingText={t('projectViewer.settings.echoTargetLanguageHint')}
-                checked={translate.echoTargetLanguage}
-                onChange={() => setAudio({ ...translate, echoTargetLanguage: !translate.echoTargetLanguage })}
-              />
-              <div className="v2-notice">
-                <Icon name="info" />
-                <Text variant="body-small">{t('projectViewer.settings.translateSourceHint')}</Text>
-              </div>
-            </>
-          ) : catalogVoices && tts ? (
+          {catalogVoices && tts ? (
             <>
               <SettingField label={t('projectViewer.settings.delivery')}>
                 <ChoiceChips
