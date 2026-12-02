@@ -378,6 +378,17 @@ model picked. Assistant summaries use `gemini-3.5-flash-lite`, `gpt-6-luna` and
 | Lyria 3 Pro | `lyria-3-pro-preview` | audio | Music generation |
 | Gemini 3.8 Flash TTS | `gemini-3.8-flash-tts` | audio | 32k context window |
 | Gemini 3.8 Flash-Lite TTS | `gemini-3.8-flash-lite-tts` | audio | 32k context window |
+| Gemini 4 Live | `gemini-4-live` | audio | Live API (WebSocket); prebuilt voice catalog |
+| Gemini 4 Live Translate | `gemini-4-live-translate` | audio | Live API; speech-to-speech translation |
+
+The two Gemini 4 Live models run over the Live API WebSocket
+(`server/utils/gemini-live.ts`), not `generateContent`. Their voices come from
+the Gemini voice catalog (`GET /v1beta/voices?type=prebuilt`, served to the UI
+by `GET /api/providers/:id/voices`), so they set `voiceCatalog:
+'gemini-prebuilt'` instead of a fixed `voices` list. The translate model has
+`audioGenerationKind: 'translate'` and `supportsReferenceAudio`, reads its
+source speech from the job's audio contexts, and omits `speechConfig` when no
+voice is chosen so the model replicates the speaker's voice.
 
 Gemini 4 (`gemini-4-carbon`, `gemini-4-argon`, `gemini-4-hydrogen`) is listed
 on both Google AI and Vertex AI with the 3.8 Flash request shape. All three are

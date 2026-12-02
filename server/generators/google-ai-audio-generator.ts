@@ -1,18 +1,37 @@
 import {
+  GEMINI_CATALOG_DEFAULT_VOICE,
   createDefaultAudioProjectConfig,
   type AudioMusicProjectConfig,
   type AudioTtsProjectConfig,
 } from '../../src/types';
 import { AudioGenerator, AudioGenerateRequest, AudioGenerateResult, AudioCheckStatusResult } from './audio-generator';
 import { GoogleInteractionsClient } from '../utils/google-interactions';
-import { ensureWavBuffer } from '../utils/audio-utils';
+import { decodeToPcm16, ensureWavBuffer } from '../utils/audio-utils';
+import { LIVE_INPUT_SAMPLE_RATE, LIVE_OUTPUT_SAMPLE_RATE, runLiveSession, type LiveSessionOptions, type LiveSessionResult } from '../utils/gemini-live';
 
 const DEFAULT_BASE = 'https://generativelanguage.googleapis.com';
 const DEFAULT_TTS_MODEL = 'gemini-3.8-flash-tts';
 
+/**
+ * Live sessions on audio alone end at 15 minutes, and translation input is
+ * billed at 25 tokens a second against a 16,384-token input limit, so source
+ * speech is held to 10 minutes.
+ */
+const MAX_TRANSLATE_SECONDS = 600;
+
+const READ_ALOUD_INSTRUCTION = [
+  'You are a voice actor reading a script.',
+  "Speak the user's message aloud exactly as written, word for word, in the language it is written in.",
+  'Do not answer it, add to it, or comment on it.',
+].join(' ');
+
+type LiveRunner = (options: LiveSessionOptions) => Promise<LiveSessionResult>;
+
 export class GoogleAIAudioGenerator extends AudioGenerator {
   private apiKey: string;
   private apiUrl: string;
+  /** Replaced in tests; runs a Gemini Live API session. */
+  runLive: LiveRunner = runLiveSession;
 
   constructor(apiKey: string, apiUrl?: string) {
     super();
@@ -25,6 +44,8 @@ export class GoogleAIAudioGenerator extends AudioGenerator {
       ? 'gemini-3.8-flash-lite-tts'
       : req.modelId || DEFAULT_TTS_MODEL;
     if (model === 'lyria-3.5') return this.generateLyria35(req);
+    if (model.startsWith('gemini-4-live-translate')) return this.generateLiveTranslate(req, model);
+    if (model.startsWith('gemini-4-live')) return this.generateLiveSpeech(req, model);
     return this.isLyriaModel(model)
       ? this.generateMusic(req, model)
       : this.generateTts(req, model);
@@ -56,6 +77,99 @@ export class GoogleAIAudioGenerator extends AudioGenerator {
     if (!audio?.data) return { status: 'failed', error: 'Lyria completed without audio data' };
     const text = result.content.filter((part) => part.type === 'text' && part.text).map((part) => part.text).join('\n\n');
     return { status: 'completed', audioBytes: Buffer.from(audio.data, 'base64'), mimeType: audio.mime_type || 'audio/mpeg', text: text || undefined };
+  }
+
+  private liveResult(result: LiveSessionResult, text?: string): AudioGenerateResult {
+    if (!result.pcm.length) return { ok: false, error: 'The Live session ended without audio' };
+    return {
+      ok: true,
+      audioBytes: ensureWavBuffer(result.pcm, { sampleRate: LIVE_OUTPUT_SAMPLE_RATE, channels: 1, bitsPerSample: 16 }),
+      mimeType: 'audio/wav',
+      text,
+    };
+  }
+
+  private prebuiltVoice(voice: string | null | undefined) {
+    return voice ? { speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } } : {};
+  }
+
+  /** Gemini 4 Live: the prompt in, speech out, in the chosen prebuilt voice. */
+  private async generateLiveSpeech(req: AudioGenerateRequest, model: string): Promise<AudioGenerateResult> {
+    const config = req.audioConfig.kind === 'remix-audio-tts' ? req.audioConfig : null;
+    const voice = config?.speakers[0]?.voice || GEMINI_CATALOG_DEFAULT_VOICE;
+    const delivery = config?.delivery || 'read';
+
+    try {
+      const result = await this.runLive({
+        apiKey: this.apiKey,
+        apiUrl: this.apiUrl,
+        model,
+        setup: {
+          generationConfig: { responseModalities: ['AUDIO'], ...this.prebuiltVoice(voice) },
+          ...(delivery === 'read' ? { systemInstruction: { parts: [{ text: READ_ALOUD_INSTRUCTION }] } } : {}),
+          outputAudioTranscription: {},
+        },
+        input: { kind: 'text', text: req.prompt },
+        timeoutMs: 5 * 60_000,
+      });
+      return this.liveResult(result, delivery === 'respond' ? result.outputTranscript : undefined);
+    } catch (e: any) {
+      return { ok: false, error: `${e?.name || 'Error'}: ${e?.message}` };
+    }
+  }
+
+  /** Gemini 4 Live Translate: the job's source audio in, translated speech out. */
+  private async generateLiveTranslate(req: AudioGenerateRequest, model: string): Promise<AudioGenerateResult> {
+    if (req.audioConfig.kind !== 'remix-audio-translate') {
+      return { ok: false, error: 'Gemini Live Translate needs a translation project config' };
+    }
+    const config = req.audioConfig;
+    const source = req.refAudios?.[0];
+    if (!source) return { ok: false, error: 'Add an audio step with the speech to translate' };
+
+    try {
+      const pcm16k = await decodeToPcm16(source.data, source.mimeType, LIVE_INPUT_SAMPLE_RATE);
+      const seconds = pcm16k.length / (LIVE_INPUT_SAMPLE_RATE * 2);
+      if (seconds < 0.1) return { ok: false, error: 'The source audio is empty' };
+      if (seconds > MAX_TRANSLATE_SECONDS) {
+        return { ok: false, error: `The source audio is ${Math.round(seconds)}s long; Gemini Live Translate takes up to ${MAX_TRANSLATE_SECONDS / 60} minutes` };
+      }
+
+      const result = await this.runLive({
+        apiKey: this.apiKey,
+        apiUrl: this.apiUrl,
+        model,
+        setup: {
+          generationConfig: {
+            responseModalities: ['AUDIO'],
+            translationConfig: { targetLanguageCode: config.targetLanguage, echoTargetLanguage: config.echoTargetLanguage },
+            ...this.prebuiltVoice(config.voice),
+          },
+          inputAudioTranscription: {},
+          outputAudioTranscription: {},
+        },
+        input: { kind: 'audio', pcm16k },
+        timeoutMs: (seconds + 300) * 1000,
+        // Translation of the last sentence can start a few seconds after the
+        // stream ends, so wait longer for quiet before closing.
+        settleMs: 8_000,
+      });
+      if (!result.pcm.length) {
+        return {
+          ok: false,
+          error: config.echoTargetLanguage
+            ? 'Gemini Live Translate returned no speech'
+            : 'Gemini Live Translate returned no speech; if the source is already in the target language, turn on "Repeat speech already in the target language"',
+        };
+      }
+      const transcript = [
+        result.inputTranscript && `Source: ${result.inputTranscript}`,
+        result.outputTranscript && `Translation (${config.targetLanguage}): ${result.outputTranscript}`,
+      ].filter(Boolean).join('\n\n');
+      return this.liveResult(result, transcript || undefined);
+    } catch (e: any) {
+      return { ok: false, error: `${e?.name || 'Error'}: ${e?.message}` };
+    }
   }
 
   private isLyriaModel(model: string): boolean {

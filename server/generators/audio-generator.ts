@@ -5,6 +5,11 @@ export interface AudioReferenceImage {
   mimeType: string;
 }
 
+export interface AudioReferenceAudio {
+  data: Buffer;
+  mimeType?: string;
+}
+
 export interface AudioGenerateRequest {
   prompt: string;
   modelId?: string;
@@ -13,6 +18,8 @@ export interface AudioGenerateRequest {
   audioConfig: AudioProjectConfig;
   outputFormat?: 'wav' | 'mp3' | 'aac';
   refImages?: AudioReferenceImage[];
+  /** Source speech, for speech-to-speech models. */
+  refAudios?: AudioReferenceAudio[];
 }
 
 export type AudioGenerateResult =

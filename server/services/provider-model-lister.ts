@@ -146,6 +146,9 @@ function categorizeGoogleModel(m: any): 'text' | 'image' | 'video' | 'audio' {
   const name = ((m.name || '') + ' ' + (m.displayName || '')).toLowerCase();
 
   if (name.includes('lyria')) return 'audio';
+  // Gemini Live models run over the Live API; the catalog uses them for speech.
+  if (methods.includes('bidiGenerateContent') && !methods.includes('generateContent')) return 'audio';
+  if (/gemini-[\d.]+-live\b/.test(name)) return 'audio';
   if (name.includes('tts') || name.includes('text-to-speech') || name.includes('speech')) return 'audio';
   if (name.includes('veo') || name.includes('gemini-omni') || name.includes('video')) return 'video';
   if (name.includes('imagen') || name.includes('image-generation')) return 'image';

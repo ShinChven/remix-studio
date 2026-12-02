@@ -76,6 +76,24 @@ export interface QueuedJob {
  */
 const getAllModels = getProviderRecordModels;
 
+function inferAudioMimeType(value: string): string | undefined {
+  try {
+    const pathname = value.startsWith('http') ? new URL(value).pathname : value;
+    switch (pathname.split('.').pop()?.toLowerCase()) {
+      case 'mp3': return 'audio/mpeg';
+      case 'wav': return 'audio/wav';
+      case 'aac': return 'audio/aac';
+      case 'm4a': case 'mp4': return 'audio/mp4';
+      case 'ogg': case 'oga': case 'opus': return 'audio/ogg';
+      case 'webm': return 'audio/webm';
+      case 'flac': return 'audio/flac';
+      default: return undefined;
+    }
+  } catch {
+    return undefined;
+  }
+}
+
 function inferImageMimeType(value: string): string {
   const dataUrlMatch = value.match(/^data:(image\/[\w+.-]+);base64,/i);
   if (dataUrlMatch?.[1]) return dataUrlMatch[1].toLowerCase();
@@ -1021,6 +1039,25 @@ export class QueueManager {
         }
       }
 
+      let refAudios: Array<{ data: Buffer; mimeType?: string }> | undefined;
+      if (modelConfig?.options.supportsReferenceAudio && job.audioContexts?.length) {
+        refAudios = [];
+        for (const ctx of job.audioContexts) {
+          let data: Buffer;
+          let mimeType = inferAudioMimeType(ctx);
+          if (ctx.startsWith('http')) {
+            await assertSafeReferenceImageUrl(ctx);
+            const response = await fetch(ctx);
+            if (!response.ok) throw new Error(`Failed to download source audio: ${response.status}`);
+            data = Buffer.from(await response.arrayBuffer());
+            mimeType = response.headers.get('content-type')?.split(';')[0] || mimeType;
+          } else {
+            data = await this.storage.read(ctx);
+          }
+          refAudios.push({ data, mimeType });
+        }
+      }
+
       const result = await audioGenerator.generate({
         prompt: job.prompt,
         modelId: modelConfig?.modelId,
@@ -1029,6 +1066,7 @@ export class QueueManager {
         modelVariant: modelConfig?.modelVariant,
         outputFormat: job.format === 'wav' || job.format === 'mp3' || job.format === 'aac' ? job.format : undefined,
         refImages,
+        refAudios,
       });
 
       if (result.ok === false) {

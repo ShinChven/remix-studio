@@ -345,6 +345,8 @@
     "apimart-suno-v6-mini": "Suno V6 Mini 노래 또는 연주곡 생성. 가사 구간 태그가 있으면 직접 가사(최대 5,000자), 일반 설명은 최대 3,000자입니다.",
     "apimart-flowmusic": "Flow Music은 스타일 설명이나 구간 태그가 있는 가사로 음악을 생성합니다.",
     "apimart-flowmusic-lyria-3-5": "Flow Music Lyria 3.5은 스타일 설명이나 구간 태그가 있는 가사로 음악을 생성합니다.",
-    "apimart-gpt-4o-mini-tts": "APIMart 단일 화자 음성 합성으로 6가지 음성과 최대 4,096자 입력을 지원합니다."
+    "apimart-gpt-4o-mini-tts": "APIMart 단일 화자 음성 합성으로 6가지 음성과 최대 4,096자 입력을 지원합니다.",
+    "google-gemini-4-live-audio": "2,000개 이상의 프리셋 음성을 갖춘 실시간 음성 모델입니다. 텍스트를 소리 내어 읽거나 음성으로 답합니다.",
+    "google-gemini-4-live-translate-audio": "70개 이상의 언어로 음성을 음성으로 번역합니다. 화자 본인의 목소리나 프리셋 음성을 사용합니다."
   }
 }

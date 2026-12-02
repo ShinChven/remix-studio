@@ -345,6 +345,8 @@
     "apimart-suno-v6-mini": "Suno V6 Mini song or instrumental generation; lyric section tags select custom lyrics (up to 5,000 characters), otherwise the inspiration prompt is limited to 3,000.",
     "apimart-flowmusic": "Flow Music turns a style description or tagged lyrics into music through APIMart.",
     "apimart-flowmusic-lyria-3-5": "Flow Music Lyria 3.5 turns a style description or tagged lyrics into music through APIMart.",
-    "apimart-gpt-4o-mini-tts": "Single-speaker speech through APIMart, with six voices and a 4,096-character input limit."
+    "apimart-gpt-4o-mini-tts": "Single-speaker speech through APIMart, with six voices and a 4,096-character input limit.",
+    "google-gemini-4-live-audio": "Real-time speech model with over 2,000 preset voices: reads your text aloud or answers it out loud.",
+    "google-gemini-4-live-translate-audio": "Speech-to-speech translation into 70+ languages, in the speaker's own voice or a preset voice."
   }
 }

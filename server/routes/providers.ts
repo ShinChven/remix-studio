@@ -6,6 +6,11 @@ import { PROVIDER_MODELS_MAP } from '../../src/types';
 import crypto from 'crypto';
 import { assertSafeProviderApiUrl } from '../utils/url-safety';
 import { listProviderModels } from '../services/provider-model-lister';
+import { listPrebuiltVoices, type LivePrebuiltVoice } from '../utils/gemini-live';
+
+/** Prebuilt voice catalogs change rarely; one fetch per provider an hour. */
+const VOICE_CACHE_MS = 60 * 60_000;
+const voiceCache = new Map<string, { at: number; voices: Promise<LivePrebuiltVoice[]> }>();
 
 const VALID_TYPES: ProviderType[] = ['GoogleAI', 'VertexAI', 'RunningHub', 'KlingAI', 'OpenAI', 'Grok', 'Claude', 'BytePlus', 'Replicate', 'BlackForestLabs', 'Alibabacloud', 'Kimi', 'MiniMax', 'Civitai', 'APIMart'];
 type Variables = { user: JwtPayload };
@@ -194,6 +199,36 @@ export function createProviderRouter(repo: ProviderRepository) {
     } catch (e) {
       console.error('[GET /api/providers/:id/models]', e);
       return c.json({ error: 'Failed to list provider models' }, 500);
+    }
+  });
+
+  // List the provider's prebuilt speech voices (Gemini API voice catalog)
+  router.get('/api/providers/:id/voices', authMiddleware, async (c) => {
+    try {
+      const user = c.get('user') as JwtPayload;
+      const providerId = c.req.param('id');
+      const provider = await repo.getProvider(user.userId, providerId);
+      if (!provider) return c.json({ error: 'Provider not found' }, 404);
+      if (provider.type !== 'GoogleAI') return c.json({ error: 'This provider has no voice catalog' }, 400);
+
+      const apiKey = await repo.getDecryptedApiKey(user.userId, providerId);
+      if (!apiKey) return c.json({ error: 'No API key configured for this provider' }, 400);
+
+      const cacheKey = `${user.userId}:${providerId}:${provider.apiUrl || ''}`;
+      let entry = voiceCache.get(cacheKey);
+      if (!entry || Date.now() - entry.at > VOICE_CACHE_MS || c.req.query('refresh') === '1') {
+        entry = { at: Date.now(), voices: listPrebuiltVoices(apiKey, provider.apiUrl || undefined) };
+        voiceCache.set(cacheKey, entry);
+      }
+      try {
+        return c.json({ voices: await entry.voices });
+      } catch (e) {
+        voiceCache.delete(cacheKey);
+        throw e;
+      }
+    } catch (e) {
+      console.error('[GET /api/providers/:id/voices]', e);
+      return c.json({ error: 'Failed to list provider voices' }, 502);
     }
   });
 

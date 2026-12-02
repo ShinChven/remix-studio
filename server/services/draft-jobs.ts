@@ -49,8 +49,15 @@ export function buildJobSettings(project: Project, model: ModelConfig | undefine
 
   if (type === 'audio') {
     const audioConfig = project.systemPrompt
-      ? parseAudioProjectConfig(project.systemPrompt)
+      ? parseAudioProjectConfig(project.systemPrompt, model)
       : DEFAULT_AUDIO_PROJECT_CONFIG;
+    if (audioConfig.kind === 'remix-audio-translate') {
+      return {
+        quality: audioConfig.voice ? `${audioConfig.targetLanguage} · ${audioConfig.voice}` : audioConfig.targetLanguage,
+        background: 'translate',
+        format: (project.format || model?.options.audioFormats?.[0] || 'wav') as Job['format'],
+      };
+    }
     const isMusic = audioConfig.kind === 'remix-audio-music';
     return {
       quality: isMusic

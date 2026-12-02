@@ -1255,6 +1255,23 @@ export async function fetchProviderModels(providerId: string): Promise<{ models:
   return handleResponse<{ models: ProviderModelInfo[]; error?: string }>(res, 'Failed to list provider models');
 }
 
+export interface ProviderVoice {
+  id: string;
+  displayName?: string;
+  languageCode?: string;
+  regionCode?: string;
+  accent?: string;
+  gender?: string;
+  pitch?: string;
+  persona?: string;
+  description?: string;
+}
+
+export async function fetchProviderVoices(providerId: string): Promise<{ voices: ProviderVoice[] }> {
+  const res = await apiFetch(`/api/providers/${providerId}/voices`, { headers: getHeaders(false) });
+  return handleResponse<{ voices: ProviderVoice[] }>(res, 'Failed to list provider voices');
+}
+
 // ========== AI Generation ==========
 
 export async function generateImage(params: {

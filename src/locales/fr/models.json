@@ -345,6 +345,8 @@
     "apimart-suno-v6-mini": "Suno V6 Mini crée des chansons ou des instrumentaux ; les balises de couplets activent les paroles personnalisées (5 000 caractères), sinon la description est limitée à 3 000.",
     "apimart-flowmusic": "Flow Music transforme une description de style ou des paroles balisées en musique via APIMart.",
     "apimart-flowmusic-lyria-3-5": "Flow Music Lyria 3.5 transforme une description de style ou des paroles balisées en musique via APIMart.",
-    "apimart-gpt-4o-mini-tts": "Synthèse vocale à un locuteur via APIMart : six voix et une limite de 4 096 caractères."
+    "apimart-gpt-4o-mini-tts": "Synthèse vocale à un locuteur via APIMart : six voix et une limite de 4 096 caractères.",
+    "google-gemini-4-live-audio": "Modèle vocal en temps réel avec plus de 2 000 voix prédéfinies : lit votre texte à voix haute ou y répond oralement.",
+    "google-gemini-4-live-translate-audio": "Traduction parole à parole vers plus de 70 langues, avec la voix de l'orateur ou une voix prédéfinie."
   }
 }

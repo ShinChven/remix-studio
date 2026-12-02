@@ -95,6 +95,8 @@ function extFromMimeType(mimeType?: string): string {
       return 'webm';
     case 'audio/mp4':
       return 'm4a';
+    case 'audio/flac':
+      return 'flac';
     case 'audio/wav':
     case 'audio/x-wav':
     default:
@@ -156,6 +158,40 @@ export async function transcodeAudioBuffer(
     return await fs.readFile(output);
   } catch (err: any) {
     throw new Error(`ffmpeg audio transcode failed: ${err?.message || err}`);
+  } finally {
+    await safeUnlink(input);
+    await safeUnlink(output);
+  }
+}
+
+/**
+ * Decodes any audio ffmpeg reads into raw 16-bit little-endian mono PCM at
+ * `sampleRate`, the input format the Gemini Live API takes.
+ */
+export async function decodeToPcm16(
+  audioBytes: Buffer,
+  mimeType?: string,
+  sampleRate = 16_000,
+): Promise<Buffer> {
+  const input = await writeTempAudio(audioBytes, isWavBuffer(audioBytes) ? 'wav' : extFromMimeType(mimeType));
+  const output = path.join(os.tmpdir(), `remix-audio-pcm-${randomUUID()}.pcm`);
+
+  try {
+    await new Promise<void>((resolve, reject) => {
+      ffmpeg(input)
+        .noVideo()
+        .audioCodec('pcm_s16le')
+        .audioChannels(1)
+        .audioFrequency(sampleRate)
+        .format('s16le')
+        .output(output)
+        .on('end', () => resolve())
+        .on('error', (err) => reject(err))
+        .run();
+    });
+    return await fs.readFile(output);
+  } catch (err: any) {
+    throw new Error(`ffmpeg audio decode failed: ${err?.message || err}`);
   } finally {
     await safeUnlink(input);
     await safeUnlink(output);

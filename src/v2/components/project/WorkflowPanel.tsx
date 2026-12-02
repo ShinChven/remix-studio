@@ -178,7 +178,7 @@ export function WorkflowPanel(props: WorkflowPanelProps) {
         </MenuItem>
       )}
       {localProject.type === 'video' && model?.options.supportsReferenceVideo && addItem('video', kindMeta('video').icon, t('projectViewer.common.video'))}
-      {localProject.type === 'video' && model?.options.supportsReferenceAudio && addItem('audio', kindMeta('audio').icon, t('projectViewer.common.audio'))}
+      {(localProject.type === 'video' || localProject.type === 'audio') && model?.options.supportsReferenceAudio && addItem('audio', kindMeta('audio').icon, t('projectViewer.common.audio'))}
     </HoverMenuButton>
   );
 
