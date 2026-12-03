@@ -86,6 +86,7 @@ export function WorkflowPanel(props: WorkflowPanelProps) {
   const setInfoOpen = props.onInfoOpenChange ?? setInternalInfoOpen;
   const [dragOverFiles, setDragOverFiles] = useState(false);
   const endDropRef = useRef<HTMLDivElement>(null);
+  const uploadInputRef = useRef<HTMLInputElement>(null);
   const isComfy = localProject.type === 'comfyui';
   const isCivitai = localProject.type === 'civitai';
 
@@ -157,6 +158,16 @@ export function WorkflowPanel(props: WorkflowPanelProps) {
     if (props.onFilesDrop && e.dataTransfer.files.length > 0) props.onFilesDrop(Array.from(e.dataTransfer.files));
   };
 
+  const supportsVideoInput = localProject.type === 'video' && model?.options.supportsReferenceVideo === true;
+  const supportsAudioInput = localProject.type === 'video' && model?.options.supportsReferenceAudio === true;
+  const uploadAccept = [supportsImageInput && 'image/*', supportsVideoInput && 'video/*', supportsAudioInput && 'audio/*'].filter(Boolean).join(',');
+  // Picking several files at once is the touch counterpart of dropping them on the panel.
+  const onUploadFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (files.length > 0) props.onFilesDrop?.(files);
+  };
+
   const addItem = (type: 'text' | 'image' | 'video' | 'audio' | 'library', icon: string, label: string) => (
     <MenuItem key={type} icon={icon} onSelect={() => props.onAddWorkflowItem(type)}>
       {label}
@@ -164,6 +175,12 @@ export function WorkflowPanel(props: WorkflowPanelProps) {
   );
   const addStepMenu = (
     <HoverMenuButton placement="top-start" aria-label={t('v2.project.addStep')} trigger={(p) => <IconButton {...p} icon="add" size="sm" variant="tonal" label={t('v2.project.addStep')} />}>
+      {props.onFilesDrop && !isComfy && uploadAccept && (
+        <MenuItem icon="upload" onSelect={() => uploadInputRef.current?.click()}>
+          {t('projectViewer.common.uploadFiles')}
+        </MenuItem>
+      )}
+      {props.onFilesDrop && !isComfy && uploadAccept && <MenuDivider />}
       {addItem('text', kindMeta('text').icon, t('projectViewer.common.text'))}
       {supportsImageInput && addItem('image', kindMeta('image').icon, t('projectViewer.common.imageShort'))}
       {addItem('library', 'library_books', t('projectViewer.common.libraryShort'))}
@@ -177,8 +194,8 @@ export function WorkflowPanel(props: WorkflowPanelProps) {
           {t('projectViewer.civitai.loraShort')}
         </MenuItem>
       )}
-      {localProject.type === 'video' && model?.options.supportsReferenceVideo && addItem('video', kindMeta('video').icon, t('projectViewer.common.video'))}
-      {localProject.type === 'video' && model?.options.supportsReferenceAudio && addItem('audio', kindMeta('audio').icon, t('projectViewer.common.audio'))}
+      {supportsVideoInput && addItem('video', kindMeta('video').icon, t('projectViewer.common.video'))}
+      {supportsAudioInput && addItem('audio', kindMeta('audio').icon, t('projectViewer.common.audio'))}
     </HoverMenuButton>
   );
 
@@ -193,6 +210,7 @@ export function WorkflowPanel(props: WorkflowPanelProps) {
 
   return (
     <div className="v2-workflow" data-expanded={isExpanded ? '' : undefined} onDragOver={onPanelDragOver} onDragLeave={(e) => e.dataTransfer.types.includes('Files') && setDragOverFiles(false)} onDrop={onPanelDrop}>
+      <input ref={uploadInputRef} type="file" multiple accept={uploadAccept} hidden onChange={onUploadFiles} />
       {dragOverFiles && (
         <div className="v2-workflow__drop">
           <Icon name="upload_file" size={40} />
