@@ -1,10 +1,11 @@
 import { useTranslation } from 'react-i18next';
 import { Icon, Ripple, Select, Switch, Text, TextField } from '../../../m3';
-import { DEFAULT_AUDIO_PROJECT_CONFIG, GEMINI_TTS_VOICES, parseAudioProjectConfig, resolveAudioGenerationKind, serializeAudioProjectConfig, type AudioProjectConfig, type Project, type Provider } from '../../../types';
+import { DEFAULT_AUDIO_PROJECT_CONFIG, GEMINI_CATALOG_DEFAULT_VOICE, GEMINI_TTS_VOICES, parseAudioProjectConfig, resolveAudioGenerationKind, serializeAudioProjectConfig, type AudioProjectConfig, type AudioTtsProjectConfig, type Project, type Provider } from '../../../types';
 import { useModelDescriptions } from '../../lib/modelDescriptions';
 import { ChoiceChips, RatioGlyph, SettingField } from '../../ui/ChoiceChips';
 import { ProviderLogo } from '../ProviderLogo';
 import { DockChip, RunDock, type DraftsProgress } from './RunDock';
+import { VoicePicker } from './VoicePicker';
 
 export interface SettingsPanelProps {
   localProject: Project;
@@ -44,10 +45,12 @@ export function SettingsPanel(props: SettingsPanelProps) {
   const audioKind = resolveAudioGenerationKind(model);
   const audioConfig = isAudio ? parseAudioProjectConfig(localProject.systemPrompt, model) : DEFAULT_AUDIO_PROJECT_CONFIG;
   const isMusic = audioConfig.kind === 'remix-audio-music';
+  const tts: AudioTtsProjectConfig | null = audioConfig.kind === 'remix-audio-tts' ? audioConfig : null;
+  const catalogVoices = model?.options.voiceCatalog === 'gemini-prebuilt';
   const audioFormats = (model?.options.audioFormats || (audioKind === 'music' ? ['mp3'] : ['wav', 'mp3', 'aac'])) as Array<'wav' | 'mp3' | 'aac'>;
   const voices = model?.options.voices || [...GEMINI_TTS_VOICES];
-  const primary = !isMusic ? audioConfig.speakers[0] : { name: 'Narrator', voice: 'Kore' as Voice };
-  const secondary = !isMusic && audioConfig.speakers[1] ? audioConfig.speakers[1] : { name: 'Speaker 2', voice: 'Puck' as Voice };
+  const primary = tts ? tts.speakers[0] : { name: 'Narrator', voice: 'Kore' as Voice };
+  const secondary = tts?.speakers[1] ? tts.speakers[1] : { name: 'Speaker 2', voice: 'Puck' as Voice };
 
   const set = (patch: Partial<Project>) => {
     const updated = { ...localProject, ...patch };
@@ -62,12 +65,17 @@ export function SettingsPanel(props: SettingsPanelProps) {
     <DockChip>{t('projectViewer.settings.selectModelToConfigure')}</DockChip>
   ) : isAudio ? (
     <>
-      {isMusic ? (
+      {audioConfig.kind === 'remix-audio-music' ? (
         <DockChip>{audioConfig.mode === 'instrumental' ? t('projectViewer.settings.instrumentalOnly') : t('projectViewer.settings.withLyrics')}</DockChip>
+      ) : catalogVoices ? (
+        <>
+          <DockChip>{tts?.delivery === 'respond' ? t('projectViewer.settings.deliveryRespond') : t('projectViewer.settings.deliveryRead')}</DockChip>
+          <DockChip>{primary.voice}</DockChip>
+        </>
       ) : (
         <>
-          <DockChip>{audioConfig.mode === 'multi' ? t('projectViewer.settings.multiSpeaker') : t('projectViewer.settings.singleSpeaker')}</DockChip>
-          <DockChip>{audioConfig.mode === 'multi' ? `${primary.voice}/${secondary.voice}` : primary.voice}</DockChip>
+          <DockChip>{tts?.mode === 'multi' ? t('projectViewer.settings.multiSpeaker') : t('projectViewer.settings.singleSpeaker')}</DockChip>
+          <DockChip>{tts?.mode === 'multi' ? `${primary.voice}/${secondary.voice}` : primary.voice}</DockChip>
         </>
       )}
       <DockChip>{localProject.format || audioFormats[0] || 'wav'}</DockChip>
@@ -138,7 +146,26 @@ export function SettingsPanel(props: SettingsPanelProps) {
         </>
       ) : isAudio ? (
         <>
-          {isMusic ? (
+          {catalogVoices && tts ? (
+            <>
+              <SettingField label={t('projectViewer.settings.delivery')}>
+                <ChoiceChips
+                  value={tts.delivery || 'read'}
+                  onChange={(delivery) => setAudio({ ...tts, mode: 'single', speakers: [primary], delivery: delivery as 'read' | 'respond' })}
+                  options={[
+                    { value: 'read', label: t('projectViewer.settings.deliveryRead') },
+                    { value: 'respond', label: t('projectViewer.settings.deliveryRespond') },
+                  ]}
+                />
+              </SettingField>
+              <VoicePicker
+                providerId={selectedProviderId}
+                label={t('projectViewer.settings.voice')}
+                value={primary.voice}
+                onChange={(voice) => setAudio({ ...tts, mode: 'single', speakers: [{ ...primary, voice: voice || GEMINI_CATALOG_DEFAULT_VOICE }] })}
+              />
+            </>
+          ) : audioConfig.kind === 'remix-audio-music' ? (
             <SettingField label={t('projectViewer.settings.musicMode')}>
               <ChoiceChips
                 value={audioConfig.mode}
@@ -153,7 +180,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
             <>
               <SettingField label={t('projectViewer.settings.outputMode')}>
                 <ChoiceChips
-                  value={audioConfig.mode}
+                  value={tts?.mode || 'single'}
                   onChange={(mode) => setAudio(mode === 'multi' ? { kind: 'remix-audio-tts', mode: 'multi', speakers: [primary, secondary] } : { kind: 'remix-audio-tts', mode: 'single', speakers: [primary] })}
                   options={[
                     { value: 'single', label: t('projectViewer.settings.singleSpeaker') },
@@ -161,7 +188,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
                   ]}
                 />
               </SettingField>
-              {audioConfig.mode === 'multi' && (
+              {tts?.mode === 'multi' && (
                 <div className="grid grid-cols-2 gap-2">
                   <TextField variant="outlined" label={t('projectViewer.settings.speakerOneName')} value={primary.name} onValueChange={(v) => setAudio({ kind: 'remix-audio-tts', mode: 'multi', speakers: [{ ...primary, name: v || 'Speaker 1' }, secondary] })} />
                   <TextField variant="outlined" label={t('projectViewer.settings.speakerTwoName')} value={secondary.name} onValueChange={(v) => setAudio({ kind: 'remix-audio-tts', mode: 'multi', speakers: [primary, { ...secondary, name: v || 'Speaker 2' }] })} />
@@ -170,12 +197,12 @@ export function SettingsPanel(props: SettingsPanelProps) {
               <div className="grid grid-cols-2 gap-2">
                 <Select
                   variant="outlined"
-                  label={audioConfig.mode === 'multi' ? t('projectViewer.settings.speakerOneVoice') : t('projectViewer.settings.voice')}
+                  label={tts?.mode === 'multi' ? t('projectViewer.settings.speakerOneVoice') : t('projectViewer.settings.voice')}
                   value={primary.voice}
-                  onChange={(v) => setAudio({ kind: 'remix-audio-tts', mode: audioConfig.mode, speakers: [{ ...primary, voice: v as Voice }, audioConfig.mode === 'multi' ? secondary : undefined] } as AudioProjectConfig)}
+                  onChange={(v) => setAudio({ kind: 'remix-audio-tts', mode: tts?.mode || 'single', speakers: [{ ...primary, voice: v as Voice }, tts?.mode === 'multi' ? secondary : undefined] } as AudioProjectConfig)}
                   options={voices.map((v) => ({ value: v, label: v }))}
                 />
-                {audioConfig.mode === 'multi' && (
+                {tts?.mode === 'multi' && (
                   <Select
                     variant="outlined"
                     label={t('projectViewer.settings.speakerTwoVoice')}

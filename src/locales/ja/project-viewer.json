@@ -158,7 +158,16 @@
       "uploadingImages": "画像をアップロード中...",
       "savingDrafts": "下書きを保存中...",
       "composingProgress": "{{current}}/{{total}} を作成中",
-      "addToDraft": "下書きに追加"
+      "addToDraft": "下書きに追加",
+      "delivery": "話し方",
+      "deliveryRead": "テキストを読み上げ",
+      "deliveryRespond": "音声で返答",
+      "searchVoices": "音声を検索",
+      "noVoicesMatch": "一致する音声がありません",
+      "voicesLoading": "音声を読み込み中…",
+      "voicesFailed": "音声一覧を読み込めませんでした。プロバイダーの API キーを確認してください。",
+      "voiceCount_one": "{{count}} 個の音声",
+      "voiceCount_other": "{{count}} 個の音声"
     },
     "workflow": {
       "characterCount": "{{count}} 文字",

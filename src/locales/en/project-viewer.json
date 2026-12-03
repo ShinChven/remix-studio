@@ -158,7 +158,16 @@
       "uploadingImages": "Uploading Images...",
       "savingDrafts": "Saving Drafts...",
       "composingProgress": "Composing {{current}}/{{total}}",
-      "addToDraft": "Add to Draft"
+      "addToDraft": "Add to Draft",
+      "delivery": "Delivery",
+      "deliveryRead": "Read my text",
+      "deliveryRespond": "Spoken reply",
+      "searchVoices": "Search voices",
+      "noVoicesMatch": "No voices match",
+      "voicesLoading": "Loading voices…",
+      "voicesFailed": "Couldn't load the voice list. Check the provider's API key.",
+      "voiceCount_one": "{{count}} voice",
+      "voiceCount_other": "{{count}} voices"
     },
     "workflow": {
       "characterCount": "{{count}} chars",

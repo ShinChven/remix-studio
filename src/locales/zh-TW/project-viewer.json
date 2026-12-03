@@ -158,7 +158,16 @@
       "uploadingImages": "正在上傳圖片...",
       "savingDrafts": "正在儲存草稿...",
       "composingProgress": "正在組合 {{current}}/{{total}}",
-      "addToDraft": "加入草稿"
+      "addToDraft": "加入草稿",
+      "delivery": "表達方式",
+      "deliveryRead": "朗讀我的文字",
+      "deliveryRespond": "語音回覆",
+      "searchVoices": "搜尋聲音",
+      "noVoicesMatch": "沒有符合的聲音",
+      "voicesLoading": "正在載入聲音…",
+      "voicesFailed": "無法載入聲音清單，請檢查供應商的 API 金鑰。",
+      "voiceCount_one": "{{count}} 個聲音",
+      "voiceCount_other": "{{count}} 個聲音"
     },
     "workflow": {
       "characterCount": "{{count}} 字元",

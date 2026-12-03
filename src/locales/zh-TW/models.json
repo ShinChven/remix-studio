@@ -345,6 +345,7 @@
     "apimart-suno-v6-mini": "Suno V6 Mini 歌曲或純音樂生成；有歌詞段落標籤時作為自訂歌詞（最多 5000 字元），一般靈感描述最多 3000 字元。",
     "apimart-flowmusic": "Flow Music 透過 APIMart 將風格描述或含段落標籤的歌詞生成音樂。",
     "apimart-flowmusic-lyria-3-5": "Flow Music Lyria 3.5 透過 APIMart 將風格描述或含段落標籤的歌詞生成音樂。",
-    "apimart-gpt-4o-mini-tts": "透過 APIMart 生成單人語音，提供六種音色，輸入上限 4096 字元。"
+    "apimart-gpt-4o-mini-tts": "透過 APIMart 生成單人語音，提供六種音色，輸入上限 4096 字元。",
+    "google-gemini-4-live-audio": "即時語音模型，提供 2,000 多種預設聲音：可朗讀你的文字，或以語音回答。"
   }
 }

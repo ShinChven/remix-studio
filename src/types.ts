@@ -218,6 +218,11 @@ export interface ModelConfig {
     audioFormats?: ('wav' | 'mp3' | 'aac')[];
     audioGenerationKind?: 'tts' | 'music';
     supportsMultiSpeaker?: boolean;
+    /**
+     * Voices come from the provider's voice catalog instead of `voices`:
+     * any catalog voice ID is accepted and the UI loads the list on demand.
+     */
+    voiceCatalog?: 'gemini-prebuilt';
     supportsReferenceImages?: boolean;
     // Advanced image generation options
     stepsOptions?: number[];
@@ -282,13 +287,22 @@ export const MINIMAX_TTS_VOICES = [
 
 export interface AudioSpeakerConfig {
   name: string;
-  voice: GeminiTtsVoiceName | typeof APIMART_TTS_VOICES[number] | typeof MINIMAX_TTS_VOICES[number];
+  /** A fixed-list voice, or a catalog voice ID for models with `voiceCatalog`. */
+  voice: string;
 }
+
+/**
+ * How a conversational speech model treats the prompt: `read` speaks the
+ * prompt as written, `respond` speaks the model's own reply to it.
+ */
+export type AudioSpeechDelivery = 'read' | 'respond';
 
 export interface AudioTtsProjectConfig {
   kind: 'remix-audio-tts';
   mode: 'single' | 'multi';
   speakers: [AudioSpeakerConfig, AudioSpeakerConfig?];
+  /** Only for conversational speech models such as Gemini 4 Live. */
+  delivery?: AudioSpeechDelivery;
 }
 
 export interface AudioMusicProjectConfig {
@@ -297,6 +311,21 @@ export interface AudioMusicProjectConfig {
 }
 
 export type AudioProjectConfig = AudioTtsProjectConfig | AudioMusicProjectConfig;
+
+
+/**
+ * Catalog voice IDs are lowercase speaker names such as `kore` or
+ * `ja-jp-tutor-1`; this bounds what is stored. Names saved with other casing
+ * (the fixed-list `Kore`) are lowercased when parsed.
+ */
+const CATALOG_VOICE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
+
+/** The Gemini voice catalog's ID for Kore, the default speech voice. */
+export const GEMINI_CATALOG_DEFAULT_VOICE = 'kore';
+
+export function isCatalogVoiceId(value: unknown): value is string {
+  return typeof value === 'string' && CATALOG_VOICE_PATTERN.test(value);
+}
 
 export const DEFAULT_AUDIO_TTS_PROJECT_CONFIG: AudioTtsProjectConfig = {
   kind: 'remix-audio-tts',
@@ -327,12 +356,18 @@ export function getAudioGenerationKindFromConfig(config: AudioProjectConfig): Au
 }
 
 export function parseAudioProjectConfig(value?: string, model?: Pick<ModelConfig, 'options'>): AudioProjectConfig {
-  const voices = model?.options.voices || [...GEMINI_TTS_VOICES, ...APIMART_TTS_VOICES, ...MINIMAX_TTS_VOICES];
-  const primaryVoice = voices.includes('Kore') ? 'Kore' : voices[0] || 'Kore';
-  const secondaryVoice = voices.includes('Puck') ? 'Puck' : voices[1] || primaryVoice;
+  const catalogVoices = model?.options.voiceCatalog === 'gemini-prebuilt';
+  const listedVoices: string[] = model?.options.voices || [...GEMINI_TTS_VOICES, ...APIMART_TTS_VOICES, ...MINIMAX_TTS_VOICES];
+  const voices = { includes: (voice: unknown) => (catalogVoices ? isCatalogVoiceId(voice) : listedVoices.includes(voice as string)) };
+  // Catalog voice IDs are lowercase speaker names (`kore`, `am-et-tutor-1`).
+  const primaryVoice = catalogVoices ? GEMINI_CATALOG_DEFAULT_VOICE : voices.includes('Kore') ? 'Kore' : listedVoices[0] || 'Kore';
+  const secondaryVoice = catalogVoices ? 'puck' : voices.includes('Puck') ? 'Puck' : listedVoices[1] || primaryVoice;
   const defaultConfig = createDefaultAudioProjectConfig(resolveAudioGenerationKind(model));
   if (defaultConfig.kind === 'remix-audio-tts' && model?.options.voices?.length) {
-    defaultConfig.speakers = [{ name: 'Narrator', voice: primaryVoice as AudioSpeakerConfig['voice'] }];
+    defaultConfig.speakers = [{ name: 'Narrator', voice: primaryVoice }];
+  }
+  if (defaultConfig.kind === 'remix-audio-tts' && model?.options.audioGenerationKind === 'tts' && model.options.voiceCatalog) {
+    defaultConfig.delivery = 'read';
   }
   if (!value) return defaultConfig;
 
@@ -356,7 +391,7 @@ export function parseAudioProjectConfig(value?: string, model?: Pick<ModelConfig
               ? 'Narrator'
               : `Speaker ${index + 1}`,
           voice: voices.includes(speaker?.voice)
-            ? speaker.voice
+            ? (catalogVoices ? speaker.voice.toLowerCase() : speaker.voice)
             : index === 0
               ? primaryVoice
               : secondaryVoice,
@@ -367,11 +402,14 @@ export function parseAudioProjectConfig(value?: string, model?: Pick<ModelConfig
       return defaultConfig;
     }
 
-    return {
+    const config: AudioTtsProjectConfig = {
       kind: 'remix-audio-tts',
       mode: parsed.mode === 'multi' && speakers.length > 1 && model?.options.supportsMultiSpeaker !== false ? 'multi' : 'single',
       speakers: speakers as [AudioSpeakerConfig, AudioSpeakerConfig?],
     };
+    if (parsed.delivery === 'read' || parsed.delivery === 'respond') config.delivery = parsed.delivery;
+    else if (defaultConfig.kind === 'remix-audio-tts' && defaultConfig.delivery) config.delivery = defaultConfig.delivery;
+    return config;
   } catch {
     return defaultConfig;
   }
@@ -657,6 +695,20 @@ export const PROVIDER_MODELS_MAP: Record<ProviderType, ModelConfig[]> = {
         audioGenerationKind: 'tts',
         voices: [...GEMINI_TTS_VOICES],
         supportsMultiSpeaker: true,
+      },
+    },
+    {
+      id: 'google-gemini-4-live-audio',
+      name: 'Gemini 4 Live',
+      generatorId: 'GoogleAI',
+      modelId: 'gemini-4-live',
+      category: 'audio',
+      promptLimit: { value: 131072, unit: 'tokens' },
+      options: {
+        audioFormats: ['wav', 'mp3', 'aac'],
+        audioGenerationKind: 'tts',
+        voiceCatalog: 'gemini-prebuilt',
+        supportsMultiSpeaker: false,
       },
     },
   ],

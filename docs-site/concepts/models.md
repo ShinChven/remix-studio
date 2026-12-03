@@ -82,6 +82,7 @@ Vertex AI Veo uses a Google Cloud project endpoint and OAuth credentials. See [V
 | :--- | :--- | :--- |
 | **Google AI** | `Lyria 3.5`, `Lyria 3 Clip`, `Lyria 3 Pro` | Music Generation |
 | **Google AI** | `Gemini 3.8 Flash TTS`, `Gemini 3.8 Flash-Lite TTS` | Text-to-Speech |
+| **Google AI** | `Gemini 4 Live` | Text-to-Speech (2,000+ prebuilt voices; reads the prompt or answers it) |
 | **Vertex AI** | `Lyria 3 Clip`, `Lyria 3 Pro` | Music Generation |
 | **Vertex AI** | `Gemini 3.8 Flash TTS`, `Gemini 3.8 Flash-Lite TTS` | Text-to-Speech |
 | **MiniMax** | `MiniMax Music 3.0` | Music Generation |

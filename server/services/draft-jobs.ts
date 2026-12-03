@@ -49,7 +49,7 @@ export function buildJobSettings(project: Project, model: ModelConfig | undefine
 
   if (type === 'audio') {
     const audioConfig = project.systemPrompt
-      ? parseAudioProjectConfig(project.systemPrompt)
+      ? parseAudioProjectConfig(project.systemPrompt, model)
       : DEFAULT_AUDIO_PROJECT_CONFIG;
     const isMusic = audioConfig.kind === 'remix-audio-music';
     return {

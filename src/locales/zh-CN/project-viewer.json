@@ -158,7 +158,16 @@
       "uploadingImages": "正在上传图片...",
       "savingDrafts": "正在保存草稿...",
       "composingProgress": "正在组合 {{current}}/{{total}}",
-      "addToDraft": "添加到草稿"
+      "addToDraft": "添加到草稿",
+      "delivery": "表达方式",
+      "deliveryRead": "朗读我的文本",
+      "deliveryRespond": "语音回复",
+      "searchVoices": "搜索声音",
+      "noVoicesMatch": "没有匹配的声音",
+      "voicesLoading": "正在加载声音…",
+      "voicesFailed": "无法加载声音列表，请检查提供商的 API 密钥。",
+      "voiceCount_one": "{{count}} 个声音",
+      "voiceCount_other": "{{count}} 个声音"
     },
     "workflow": {
       "characterCount": "{{count}} 字符",

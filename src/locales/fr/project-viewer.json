@@ -158,7 +158,16 @@
       "uploadingImages": "Téléversement des images...",
       "savingDrafts": "Enregistrement des brouillons...",
       "composingProgress": "Composition {{current}}/{{total}}",
-      "addToDraft": "Ajouter au brouillon"
+      "addToDraft": "Ajouter au brouillon",
+      "delivery": "Rendu",
+      "deliveryRead": "Lire mon texte",
+      "deliveryRespond": "Réponse parlée",
+      "searchVoices": "Rechercher une voix",
+      "noVoicesMatch": "Aucune voix trouvée",
+      "voicesLoading": "Chargement des voix…",
+      "voicesFailed": "Impossible de charger les voix. Vérifiez la clé API du fournisseur.",
+      "voiceCount_one": "{{count}} voix",
+      "voiceCount_other": "{{count}} voix"
     },
     "workflow": {
       "characterCount": "{{count}} car.",
