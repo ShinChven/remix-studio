@@ -2312,6 +2312,32 @@ export const PROVIDER_MODELS_MAP: Record<ProviderType, ModelConfig[]> = {
   ],
   BlackForestLabs: [
     {
+      id: 'bfl-flux-3.1-image',
+      name: 'FLUX 3.1 Image',
+      generatorId: 'BlackForestLabs',
+      modelId: 'flux-3.1-image',
+      modelVariant: 'quality',
+      category: 'image',
+      options: {
+        aspectRatios: ['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3', '21:9', '9:21', '2:1', '1:2', '5:4', '4:5', '7:5', '5:7', 'auto'],
+        qualities: ['1MP', '2MP', '4MP', '8MP', '12MP', '16MP'],
+        supportsReferenceImages: true,
+      },
+    },
+    {
+      id: 'bfl-flux-3.1-image-fast',
+      name: 'FLUX 3.1 Image Fast',
+      generatorId: 'BlackForestLabs',
+      modelId: 'flux-3.1-image',
+      modelVariant: 'fast',
+      category: 'image',
+      options: {
+        aspectRatios: ['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3', '21:9', '9:21', '2:1', '1:2', '5:4', '4:5', '7:5', '5:7', 'auto'],
+        qualities: ['1MP', '2MP', '4MP', '8MP', '12MP', '16MP'],
+        supportsReferenceImages: true,
+      },
+    },
+    {
       id: 'bfl-flux-3-image',
       name: 'FLUX 3 Image',
       generatorId: 'BlackForestLabs',

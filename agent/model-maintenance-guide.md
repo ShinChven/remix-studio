@@ -339,6 +339,29 @@ when moving projects off retired upstream models:
 
 The inventory below records the earlier November catalog and request contracts.
 
+## FLUX 3.1 Image (verified December 4, 2026)
+
+FLUX 3.1 Image is served by Black Forest Labs' own API only: Replicate and
+APIMart do not list it yet. Both profiles call `POST /v1/flux-3.1-image` and
+differ by `modelVariant`, which the generator sends as `mode`:
+**FLUX 3.1 Image** sends `quality` (BFL's default) and **FLUX 3.1 Image Fast**
+sends `fast`.
+
+- The request schema rejects unknown fields and has no `seed`, so the 3.1
+  branch in `black-forest-labs-generator.ts` builds its own payload rather than
+  the FLUX.2 one.
+- Qualities are the megapixel tiers `1MP` to `16MP`, sent verbatim (FLUX 3
+  lowercases `1k` to `4k`). BFL also accepts `1k`/`2k`/`4k`, `auto`,
+  `match_first_image` and `hd`/`fhd`/`qhd`/`uhd`; the last four also fix the
+  framing, so they are not offered next to the aspect-ratio picker.
+- Up to ten `images` (URL or base64, 20 MB each). `mask`, `bounding_boxes`,
+  `grounding` and webhooks are left at their defaults.
+- Polling adds `Reasoning` and `Generating` statuses, which the poller treats as
+  still processing.
+
+Source: [API reference](https://docs.bfl.ml/api-reference/utility/generate-an-image-with-flux-3-1)
+and [overview](https://docs.bfl.ml/flux_3_1/flux31_image_overview).
+
 ## Supported generations
 
 Text models start at Gemini 3.5, GPT-6 and Claude 5, on every provider

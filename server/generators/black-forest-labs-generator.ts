@@ -158,6 +158,19 @@ export class BlackForestLabsGenerator extends ImageGenerator {
       output_format: 'jpeg',
     };
 
+    if (model.startsWith('flux-3.1-image')) {
+      // FLUX 3.1 rejects fields outside its schema (no seed). Fast and quality
+      // share one endpoint and differ only by `mode`.
+      const images = this.resolveInputImages(req, 10);
+      return {
+        prompt: req.prompt,
+        mode: req.modelVariant === 'fast' ? 'fast' : 'quality',
+        ...(images.length ? { images } : {}),
+        ...(req.aspectRatio && req.aspectRatio !== 'match_input_image' ? { aspect_ratio: req.aspectRatio } : {}),
+        ...(req.imageSize ? { resolution: req.imageSize } : {}),
+      };
+    }
+
     if (model.startsWith('flux-3-image')) {
       const klein = model === 'flux-3-image-klein';
       const images = this.resolveInputImages(req, 10);

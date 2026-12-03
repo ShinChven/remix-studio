@@ -16,6 +16,8 @@
     "apimart-qwen4-max-text": "Le modèle Qwen phare d’Alibaba pour l’analyse multimodale, le raisonnement complexe et les outils.",
     "alibabacloud-qwen4-max-text": "Le modèle Qwen phare d’Alibaba pour l’analyse multimodale, le raisonnement complexe et les outils.",
     "replicate-seedance-2-5-video": "Seedance 2.5 sur Replicate génère des clips de 30 secondes au plus avec son synchronisé.",
+    "bfl-flux-3.1-image": "FLUX 3.1 Image en mode qualité, idéal pour le texte, les détails fins et la retouche multi-références. Jusqu’à dix références et 16 MP.",
+    "bfl-flux-3.1-image-fast": "FLUX 3.1 Image en mode rapide, environ trois secondes par image de 1 MP, pour les gros volumes et les brouillons. Jusqu’à dix références.",
     "bfl-flux-3-image-klein": "Version compacte de FLUX 3 Image pour la génération rapide et la retouche guidée par référence.",
     "replicate-flux-3-image": "FLUX 3 Image crée des images à partir de texte et les retouche avec dix références au maximum.",
     "bfl-flux-3-image": "FLUX 3 Image crée des images à partir de texte et les retouche avec dix références au maximum.",

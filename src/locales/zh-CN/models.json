@@ -16,6 +16,8 @@
     "apimart-qwen4-max-text": "阿里云旗舰 Qwen，适合多模态理解、复杂推理和工具调用。",
     "alibabacloud-qwen4-max-text": "阿里云旗舰 Qwen，适合多模态理解、复杂推理和工具调用。",
     "replicate-seedance-2-5-video": "Replicate 的 Seedance 2.5 可生成最长 30 秒、带同步音频的短片。",
+    "bfl-flux-3.1-image": "质量模式的 FLUX 3.1 Image，擅长文字、细节和多参考图编辑。最多十张参考图，输出最高 16 MP。",
+    "bfl-flux-3.1-image-fast": "快速模式的 FLUX 3.1 Image，1 MP 图像约三秒出图，适合批量生成和草稿。最多十张参考图。",
     "bfl-flux-3-image-klein": "紧凑版 FLUX 3 Image，适合快速生成和参考图编辑。",
     "replicate-flux-3-image": "FLUX 3 Image 支持文生图和最多十张参考图的编辑。",
     "bfl-flux-3-image": "FLUX 3 Image 支持文生图和最多十张参考图的编辑。",
