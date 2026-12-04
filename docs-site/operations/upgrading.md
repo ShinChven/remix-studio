@@ -11,7 +11,7 @@ In Docker deployments, the application container runs `prisma migrate deploy` au
 ## Pinning Versions
 
 - For default-branch tracking, use the `latest` image tag.
-- For stable production deployments, pin `REMIX_STUDIO_IMAGE` to a release tag such as `ghcr.io/shinchven/remix-studio:2.1.0`, or to `:2.1` to take patch releases automatically.
+- For stable production deployments, pin `REMIX_STUDIO_IMAGE` to a release tag such as `ghcr.io/shinchven/remix-studio:2.2.0`, or to `:2.2` to take patch releases automatically.
 
 See [Docker Deployment](/guide/docker-deployment) for image-tag details.
 
@@ -22,6 +22,15 @@ See [Docker Deployment](/guide/docker-deployment) for image-tag details.
 - Database migrations are forward operations. Restore the pre-upgrade database and matching object-storage snapshot if a rollback requires an older schema.
 
 ## Version Notes
+
+### 2.2.0
+
+No migrations.
+
+Notes for upgrading from 2.1.x:
+
+- **S256 PKCE for public OAuth clients**: MCP clients registered without a secret must send an S256 `code_challenge`, and the `plain` method is refused for every client. Clients with a secret may still sign in without PKCE. A client that signed in without PKCE, or with `plain`, needs to switch to S256.
+- **Campaign social accounts**: `POST` and `PUT /api/campaigns` answer 400 when any `socialAccountIds` entry belongs to another user.
 
 ### 2.1.0
 

@@ -8,6 +8,36 @@ Please open a ticket on [GitHub Issues](https://github.com/ShinChven/remix-studi
 
 ---
 
+## 2.2.0 — FLUX 3.1, Gemini 4 Live voices, and safer sign-in
+
+*New image and speech models, faster file steps in workflows, a steadier assistant, and tighter checks on MCP sign-in.*
+
+**Added**
+
+- **FLUX 3.1 Image** — **FLUX 3.1 Image** and **FLUX 3.1 Image Fast** join the Black Forest Labs models, from 1MP up to 16MP, with every BFL aspect ratio plus auto and up to ten reference images. See [Model Profiles](/concepts/models#_3-image-generation).
+- **Gemini 4 Live** — A Google AI speech model that reads your prompt aloud or answers it out loud, in a voice you pick from more than 2,000 prebuilt voices with a searchable list. See [Model Profiles](/concepts/models#_5-audio-generation).
+- **Upload files from the + menu** — The workflow **+** menu can add several images, videos, or audio files at once as steps, so you no longer need to drag files onto the panel on touch screens.
+
+**Changed**
+
+- **Sign-in approval page** — The page where you approve an MCP client now looks like the rest of Remix Studio, follows your theme in light and dark, and shows progress when you press **Cancel** or **Authorize**.
+
+**Fixed**
+
+- **Assistant writes** — Slow write actions get up to two minutes before timing out, and a timed-out write is checked before it is retried.
+- **Approvals** — Sending a new message declines a pending approval, so an old approval card cannot come back and run later. Approvals from the Agent Side Panel stream live and can be stopped.
+- **Errors after approval** — When an approved action fails, the assistant reads the error and keeps going instead of ending the turn.
+- **Assistant settings** — Settings that fail to load no longer get overwritten with defaults, so saved multi-agent presets stay put.
+- **Web Search** — Answering the assistant's questions keeps Web Search on.
+- **Audio in older chats** — Audio results in chats opened before 2.1.0's fix now play instead of showing a broken image.
+
+**Security**
+
+- **MCP sign-in checks** — Approving or denying an MCP client always returns to an address the client registered, and clients without a secret must use S256 PKCE. See [Upgrading](/operations/upgrading#_2-2-0).
+- **Campaign accounts** — A campaign can only use social accounts that belong to you.
+
+---
+
 ## 2.1.0 — Auto mode, remembered composer modes, and Remix
 
 *The assistant can run in Auto mode, your composer choices stick across chats, and the album Rescale action becomes Remix with an edit-first step.*

@@ -2,6 +2,40 @@
 
 All notable changes to Remix Studio are documented here by version number.
 
+## [2.2.0] - 2026-12-04
+
+### Added
+
+- **FLUX 3.1 Image and FLUX 3.1 Image Fast**: Two Black Forest Labs image profiles call `POST /v1/flux-3.1-image` and differ only by the `mode` they send (`quality` or `fast`). Quality tiers run from 1MP to 16MP and are sent as written, aspect ratios cover all 15 BFL ratios plus `auto`, and up to ten reference images are accepted. FLUX 3.1 has its own payload with no seed and none of the FLUX.2 fields, since its schema rejects unknown fields. Model explanations are available in all six locales.
+- **Gemini 4 Live Speech**: **Gemini 4 Live** joins the Google AI audio models. It speaks the prompt in a chosen prebuilt voice, either reading it as written or answering it out loud, over the Gemini Live API through a new client (`server/utils/gemini-live.ts`) that sends one text turn and gathers 24 kHz PCM audio and transcripts. Voices come from the Gemini voice catalog (2,000+ prebuilt voices) through `GET /api/providers/:id/voices`, cached for an hour, and are picked from a searchable list.
+- **Upload Files from the Add-Step Menu**: The workflow **+** menu can add several images, videos, or audio files at once as workflow steps, the touch counterpart of dropping files on the panel.
+- **Test Suites**: Vitest unit and provider contract tests (replacing the old `scripts/test-*.ts`), integration tests that run the real app (`server/app.ts`, split out of `server.ts`) against a throwaway Postgres and S3 server, and Playwright end-to-end tests that cover every main page at desktop and phone widths with an accessibility baseline. Every AI provider is a local mock, a network guard fails any test that connects outside the machine, and tests refuse databases and buckets not named as test targets. `docker-compose.test.yml` (Postgres and adobe/s3mock) and a GitHub Actions workflow provide the services.
+- **MCP Endpoint Guide**: `agent/mcp-endpoint-implementation-guide.md` walks through building the MCP endpoint: the tool registry, confirmation gate, `/mcp` transport, OAuth authorization server, personal access tokens, MCP Apps views, reuse in the in-app assistant, and which OAuth checks are safe to add.
+
+### Changed
+
+- **OAuth Consent Page Look**: The `/authorize` consent page now matches the sign-in page, using the account's cached theme (with the default palette as fallback, in light and dark), Roboto Flex, and expressive shapes, and stacks its buttons on narrow screens. Pressing **Cancel** or **Authorize** shows a loading indicator on that button and blocks a second submit; the buttons use `aria-disabled` so the pressed button's value is still sent. The page moves to `server/routes/authorize-page.ts`; the form fields and the OAuth flow are unchanged.
+- **MCP App View URIs Carry a Build Hash**: Each MCP App view URI now includes a hash of its built HTML (for example `generation-batch.html?v=<hash>`), so hosts that cache views by URI load the current build after a deploy. The plain URI stays registered and a `{?v}` template serves any version query, so hosts holding an older tool list still read the current view.
+
+### Fixed
+
+- **Assistant Write Timeouts**: Write tools get a 2-minute timeout instead of 15 seconds. When one still times out, the result says its outcome is unknown and asks the model to check before retrying, and the entity lock stays held until the handler finishes.
+- **Errors After Confirmation**: A confirmed tool that reports an error no longer ends the turn; the Coordinator or worker reads the error and continues.
+- **Stale Approvals**: Sending a message while a change awaits approval now declines it and closes the halted call, so the old approval card cannot return and run an outdated write. Confirmations are claimed atomically, so one decided twice runs at most once.
+- **Approvals from the Agent Panel**: Approvals from the Agent Side Panel run as a conversation turn: one at a time, streamed live, and stoppable. Resumed workers can be stopped from the panel and show as running to `message_worker`.
+- **Multi-Agent Runs**: `spawn_workers` starts a new run when the previous one has no live workers instead of inheriting its clock and worker count, and deleting a conversation stops its workers.
+- **Assistant Settings Consistency**: The settings page no longer edits from defaults when the account's settings fail to load, so a new multi-agent preset can no longer replace saved ones. A failed save rolls back, worker-model changes report failures, a worker model whose provider or model was removed falls back to the Coordinator, preset fields are capped at the server's limits, and worker names derived from the role are truncated to 48 characters.
+- **Web Search After Answering Questions**: Answering the assistant's questions keeps Web Search on.
+- **Conversation Titles**: Titles are summarized from message text only, leaving out attached images and capping each message at 1,000 characters.
+- **Audio in Older Conversations**: Conversations that loaded the generation batch view before the audio fix in 2.1.0 now load the current view, so audio results play instead of showing as a broken image.
+
+### Security
+
+- **OAuth Consent Re-checks `redirect_uri`**: `POST /authorize` trusted the `redirect_uri` in the consent form's hidden field, so an edited form could send the code, or the deny answer, to an address the client never registered. It is now checked against the client's registered URIs before any redirect.
+- **S256 PKCE Required for Public Clients**: Clients registered without a secret must now send an S256 `code_challenge`, and the `plain` method is refused for every client; a missing method is still read as S256. The token endpoint refuses codes without S256 PKCE for those clients. Clients with a secret may still sign in without PKCE.
+- **Campaign Social Accounts**: `POST` and `PUT /api/campaigns` connected any `socialAccountIds` they were given, so a user could attach someone else's social account to their own campaign and publish scheduled posts through it. Both routes now answer 400 unless every id belongs to the caller, matching the MCP campaign tools.
+- **Settings Back Link**: `returnTo` only accepts in-app paths, so the settings back link cannot point to another site.
+
 ## [2.1.0] - 2026-11-30
 
 ### Added
