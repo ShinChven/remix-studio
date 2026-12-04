@@ -253,8 +253,8 @@
 .v2-page-header__actions > .m3-button-group > .m3-button { flex-shrink: 1; min-width: 0; }
 /* The chosen segment keeps its whole label; the others give way. */
 .v2-page-header__actions > .m3-button-group > .m3-button[data-selected] { flex-shrink: 0; }
-/* On a narrow phone the icons go first, so the labels keep their room. */
-@media (max-width: 399.98px) {
+/* On a phone the icons go first, so the labels keep their room. */
+@media (max-width: 599.98px) {
   .v2-page-header__actions > .m3-button-group > .m3-button { padding-inline: var(--md-sys-measurement-space150); }
   .v2-page-header__actions > .m3-button-group > .m3-button > .m3-button__icon { display: none; }
 }
@@ -1070,8 +1070,8 @@
   gap: var(--md-sys-measurement-space100);
   min-width: 0;
 }
-/* Smallest phones: the controls cannot share one row, so they wrap rather than squeeze the model chip away. */
-@media (max-width: 359.98px) {
+/* Phones: when the controls cannot share one row, they wrap rather than squeeze the model chip away. */
+@media (max-width: 599.98px) {
   .v2-composer__toolbar { flex-wrap: wrap; row-gap: var(--md-sys-measurement-space50); }
 }
 .v2-model-chip {
