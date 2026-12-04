@@ -1,0 +1,317 @@
+// The sign-in an MCP client goes through: discovery, registration, consent,
+// token exchange, refresh, and the bearer check on /mcp. The first group is
+// what real clients already do and must keep working; the second is what the
+// server refuses.
+import crypto from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { createTestApp, type TestApp, type TestUser } from '../support/test-app';
+
+const REDIRECT_URI = 'http://localhost:33418/callback';
+
+let ctx: TestApp;
+let user: TestUser;
+
+beforeAll(async () => {
+  ctx = await createTestApp();
+  user = await ctx.createUser();
+});
+
+afterAll(async () => { await ctx?.close(); });
+
+type AuthMethod = 'none' | 'client_secret_basic' | 'client_secret_post';
+type RegisteredClient = { client_id: string; client_secret?: string; token_endpoint_auth_method: AuthMethod };
+
+function request(path: string, init: RequestInit = {}) {
+  return ctx.app.request(path, init);
+}
+
+function pkcePair() {
+  const verifier = crypto.randomBytes(32).toString('base64url');
+  const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+  return { verifier, challenge };
+}
+
+async function register(method: AuthMethod): Promise<RegisteredClient> {
+  const res = await request('/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ client_name: 'Test MCP client', redirect_uris: [REDIRECT_URI], token_endpoint_auth_method: method }),
+  });
+  expect(res.status).toBe(201);
+  return res.json();
+}
+
+function authorizePage(params: Record<string, string>) {
+  return request(`/authorize?${new URLSearchParams(params)}`, { headers: { Cookie: user.cookie } });
+}
+
+function submitConsent(fields: Record<string, string>) {
+  return request('/authorize', {
+    method: 'POST',
+    headers: { Cookie: user.cookie, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(fields),
+  });
+}
+
+/** The callback URL a redirect points at, or fails the test when the response is not a redirect. */
+function callback(res: Response): URL {
+  expect(res.status).toBe(302);
+  const location = res.headers.get('location');
+  expect(location).toBeTruthy();
+  return new URL(location!);
+}
+
+async function tokenRequest(client: RegisteredClient, params: Record<string, string>) {
+  const headers: Record<string, string> = { 'Content-Type': 'application/x-www-form-urlencoded' };
+  const body = new URLSearchParams(params);
+  if (client.token_endpoint_auth_method === 'client_secret_basic') {
+    headers.Authorization = `Basic ${Buffer.from(`${encodeURIComponent(client.client_id)}:${encodeURIComponent(client.client_secret!)}`).toString('base64')}`;
+  } else {
+    body.set('client_id', client.client_id);
+    if (client.token_endpoint_auth_method === 'client_secret_post') body.set('client_secret', client.client_secret!);
+  }
+  const res = await request('/token', { method: 'POST', headers, body });
+  return { status: res.status, body: await res.json() };
+}
+
+/** Runs the whole browser leg of the flow and returns the authorization code. */
+async function authorize(client: RegisteredClient, pkce?: { challenge: string; method?: string }) {
+  const state = crypto.randomUUID();
+  const params: Record<string, string> = {
+    client_id: client.client_id,
+    redirect_uri: REDIRECT_URI,
+    response_type: 'code',
+    scope: 'mcp:tools',
+    state,
+  };
+  if (pkce) {
+    params.code_challenge = pkce.challenge;
+    if (pkce.method) params.code_challenge_method = pkce.method;
+  }
+  const page = await authorizePage(params);
+  expect(page.status).toBe(200);
+  const html = await page.text();
+  // Approve with exactly the fields the consent page carries.
+  const fields: Record<string, string> = { action: 'approve' };
+  for (const match of html.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)">/g)) {
+    fields[match[1]] = match[2].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  }
+  const redirect = callback(await submitConsent(fields));
+  expect(`${redirect.origin}${redirect.pathname}`).toBe(REDIRECT_URI);
+  expect(redirect.searchParams.get('state')).toBe(state);
+  const code = redirect.searchParams.get('code');
+  expect(code).toBeTruthy();
+  return code!;
+}
+
+/** Calls /mcp and returns the JSON-RPC response, read out of the SSE body. */
+async function mcpCall(accessToken: string, method: string, params?: unknown) {
+  const res = await request('/mcp', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream',
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, ...(params ? { params } : {}) }),
+  });
+  const text = await res.text();
+  const data = text.split('\n').find((line) => line.startsWith('data: '));
+  return { status: res.status, message: data ? JSON.parse(data.slice(6)) : null };
+}
+
+async function expectToolsListed(accessToken: string) {
+  const { status, message } = await mcpCall(accessToken, 'tools/list');
+  expect(status).toBe(200);
+  const names = message.result.tools.map((tool: { name: string }) => tool.name);
+  expect(names).toContain('list_libraries');
+}
+
+describe('discovery', () => {
+  test('/mcp without a token answers 401 with the resource metadata challenge', async () => {
+    const res = await request('/mcp', { method: 'POST' });
+    expect(res.status).toBe(401);
+    expect(res.headers.get('www-authenticate')).toContain('resource_metadata="http://localhost/.well-known/oauth-protected-resource"');
+  });
+
+  test('metadata names the MCP resource and advertises S256 only', async () => {
+    const resource = await (await request('/.well-known/oauth-protected-resource')).json();
+    expect(resource.resource).toBe('http://localhost/mcp');
+    const server = await (await request('/.well-known/oauth-authorization-server')).json();
+    expect(server.code_challenge_methods_supported).toEqual(['S256']);
+  });
+});
+
+describe('sign-in flows clients use today', () => {
+  test('public client with PKCE (S256) reaches the tools', async () => {
+    const client = await register('none');
+    expect(client.client_secret).toBeUndefined();
+    const { verifier, challenge } = pkcePair();
+    const code = await authorize(client, { challenge, method: 'S256' });
+    const token = await tokenRequest(client, { grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: REDIRECT_URI });
+    expect(token.status).toBe(200);
+    await expectToolsListed(token.body.access_token);
+  });
+
+  test('PKCE without code_challenge_method is read as S256', async () => {
+    const client = await register('none');
+    const { verifier, challenge } = pkcePair();
+    const code = await authorize(client, { challenge });
+    const token = await tokenRequest(client, { grant_type: 'authorization_code', code, code_verifier: verifier });
+    expect(token.status).toBe(200);
+  });
+
+  test('client with a secret (basic auth) and PKCE reaches the tools', async () => {
+    const client = await register('client_secret_basic');
+    const { verifier, challenge } = pkcePair();
+    const code = await authorize(client, { challenge, method: 'S256' });
+    const token = await tokenRequest(client, { grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: REDIRECT_URI });
+    expect(token.status).toBe(200);
+    await expectToolsListed(token.body.access_token);
+  });
+
+  test('client with a secret and no PKCE still signs in', async () => {
+    const client = await register('client_secret_post');
+    const code = await authorize(client);
+    const token = await tokenRequest(client, { grant_type: 'authorization_code', code, redirect_uri: REDIRECT_URI });
+    expect(token.status).toBe(200);
+    await expectToolsListed(token.body.access_token);
+  });
+
+  test('token exchange without redirect_uri still works', async () => {
+    const client = await register('client_secret_post');
+    const code = await authorize(client);
+    const token = await tokenRequest(client, { grant_type: 'authorization_code', code });
+    expect(token.status).toBe(200);
+  });
+
+  test('refresh rotates the pair; the new access token works and the old one stops', async () => {
+    const client = await register('none');
+    const { verifier, challenge } = pkcePair();
+    const code = await authorize(client, { challenge, method: 'S256' });
+    const first = await tokenRequest(client, { grant_type: 'authorization_code', code, code_verifier: verifier });
+    expect(first.status).toBe(200);
+
+    const second = await tokenRequest(client, { grant_type: 'refresh_token', refresh_token: first.body.refresh_token });
+    expect(second.status).toBe(200);
+    expect(second.body.refresh_token).not.toBe(first.body.refresh_token);
+    await expectToolsListed(second.body.access_token);
+    expect((await mcpCall(first.body.access_token, 'tools/list')).status).toBe(401);
+  });
+
+  test('an authorization code works once', async () => {
+    const client = await register('none');
+    const { verifier, challenge } = pkcePair();
+    const code = await authorize(client, { challenge, method: 'S256' });
+    expect((await tokenRequest(client, { grant_type: 'authorization_code', code, code_verifier: verifier })).status).toBe(200);
+    const replay = await tokenRequest(client, { grant_type: 'authorization_code', code, code_verifier: verifier });
+    expect(replay.status).toBe(400);
+    expect(replay.body.error).toBe('invalid_grant');
+  });
+
+  test('a wrong code_verifier is refused', async () => {
+    const client = await register('none');
+    const { challenge } = pkcePair();
+    const code = await authorize(client, { challenge, method: 'S256' });
+    const token = await tokenRequest(client, { grant_type: 'authorization_code', code, code_verifier: pkcePair().verifier });
+    expect(token.status).toBe(400);
+    expect(token.body.error).toBe('invalid_grant');
+  });
+
+  test('denying consent sends access_denied back to the client', async () => {
+    const client = await register('none');
+    const redirect = callback(await submitConsent({ action: 'deny', client_id: client.client_id, redirect_uri: REDIRECT_URI, state: 'xyz' }));
+    expect(redirect.searchParams.get('error')).toBe('access_denied');
+    expect(redirect.searchParams.get('state')).toBe('xyz');
+  });
+
+  test('a personal access token reaches the tools', async () => {
+    const created = await ctx.client(user).post('/api/oauth/tokens', { name: 'MCP test' });
+    expect(created.status).toBe(201);
+    await expectToolsListed(created.body.token);
+  });
+});
+
+describe('what the server refuses', () => {
+  test('approve or deny with a redirect_uri the client never registered gets no redirect', async () => {
+    const client = await register('none');
+    const { challenge } = pkcePair();
+    for (const action of ['approve', 'deny']) {
+      const res = await submitConsent({
+        action,
+        client_id: client.client_id,
+        redirect_uri: 'https://attacker.example/steal',
+        state: 's',
+        code_challenge: challenge,
+        code_challenge_method: 'S256',
+      });
+      expect(res.status).toBe(400);
+      expect(res.headers.get('location')).toBeNull();
+    }
+    expect(await ctx.prisma.oAuthAuthorizationCode.count({ where: { clientId: client.client_id } })).toBe(0);
+  });
+
+  test('a public client without PKCE is sent back with invalid_request', async () => {
+    const client = await register('none');
+    const redirect = callback(await authorizePage({
+      client_id: client.client_id,
+      redirect_uri: REDIRECT_URI,
+      response_type: 'code',
+      state: 'st',
+    }));
+    expect(`${redirect.origin}${redirect.pathname}`).toBe(REDIRECT_URI);
+    expect(redirect.searchParams.get('error')).toBe('invalid_request');
+    expect(redirect.searchParams.get('state')).toBe('st');
+    expect(redirect.searchParams.get('code')).toBeNull();
+
+    // The consent form's hidden fields can be edited; the post is checked too.
+    const posted = callback(await submitConsent({ action: 'approve', client_id: client.client_id, redirect_uri: REDIRECT_URI, state: 'st' }));
+    expect(posted.searchParams.get('error')).toBe('invalid_request');
+    expect(await ctx.prisma.oAuthAuthorizationCode.count({ where: { clientId: client.client_id } })).toBe(0);
+  });
+
+  test('code_challenge_method "plain" is refused for every client', async () => {
+    for (const method of ['none', 'client_secret_basic'] as const) {
+      const client = await register(method);
+      const { challenge } = pkcePair();
+      const redirect = callback(await authorizePage({
+        client_id: client.client_id,
+        redirect_uri: REDIRECT_URI,
+        response_type: 'code',
+        code_challenge: challenge,
+        code_challenge_method: 'plain',
+      }));
+      expect(redirect.searchParams.get('error')).toBe('invalid_request');
+
+      const posted = callback(await submitConsent({
+        action: 'approve',
+        client_id: client.client_id,
+        redirect_uri: REDIRECT_URI,
+        code_challenge: challenge,
+        code_challenge_method: 'plain',
+      }));
+      expect(posted.searchParams.get('error')).toBe('invalid_request');
+      expect(await ctx.prisma.oAuthAuthorizationCode.count({ where: { clientId: client.client_id } })).toBe(0);
+    }
+  });
+
+  test('a stored code without S256 PKCE cannot be exchanged by a public client', async () => {
+    const client = await register('none');
+    const withoutPkce = crypto.randomBytes(32).toString('base64url');
+    const plain = crypto.randomBytes(32).toString('base64url');
+    const verifier = crypto.randomBytes(32).toString('base64url');
+    const expiresAt = new Date(Date.now() + 60_000);
+    await ctx.prisma.oAuthAuthorizationCode.createMany({
+      data: [
+        { code: withoutPkce, clientId: client.client_id, userId: user.id, redirectUri: REDIRECT_URI, scope: 'mcp:tools', codeChallenge: null, codeChallengeMethod: null, expiresAt },
+        { code: plain, clientId: client.client_id, userId: user.id, redirectUri: REDIRECT_URI, scope: 'mcp:tools', codeChallenge: verifier, codeChallengeMethod: 'plain', expiresAt },
+      ],
+    });
+    const missing = await tokenRequest(client, { grant_type: 'authorization_code', code: withoutPkce });
+    expect(missing.status).toBe(400);
+    expect(missing.body.error).toBe('invalid_grant');
+    const plainExchange = await tokenRequest(client, { grant_type: 'authorization_code', code: plain, code_verifier: verifier });
+    expect(plainExchange.status).toBe(400);
+    expect(plainExchange.body.error).toBe('invalid_grant');
+  });
+});
