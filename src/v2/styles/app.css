@@ -82,7 +82,7 @@
   display: flex;
   align-items: center;
   gap: 32px;
-  overflow: hidden;
+  overflow: clip; /* not hidden: focus would scroll it to reveal the off-edge shape */
   padding: 24px 32px 24px 24px;
   border-radius: var(--md-sys-shape-corner-extra-large-increased);
   background: color-mix(in srgb, var(--_tone-container) 32%, var(--md-sys-color-surface-container));
@@ -153,7 +153,8 @@
 }
 @media (max-width: 599.98px) {
   .v2-showcase-hero { padding: 16px 16px 20px 14px; border-radius: var(--md-sys-shape-corner-extra-large); }
-  .v2-showcase-hero__backdrop { top: -170px; inset-inline-end: -170px; }
+  /* Phone: the description runs under the shape, so fade it enough for the text to stay readable. */
+  .v2-showcase-hero__backdrop { top: -170px; inset-inline-end: -170px; opacity: 0.45; }
   .v2-showcase-hero__heading { gap: 12px; }
   .v2-showcase-hero__badge, .v2-showcase-hero__badge-shape { width: 44px; height: 44px; }
   .v2-showcase-hero .v2-showcase-hero__title { font: var(--md-sys-typescale-emphasized-headline-small); }
@@ -247,6 +248,16 @@
 }
 .v2-page-header__actions > * { flex-shrink: 0; }
 .v2-page-header__actions > .v2-search-field { flex-shrink: 1; min-width: 160px; }
+/* A segmented switch wider than a small phone shortens its labels instead of running off the edge. */
+.v2-page-header__actions > .m3-button-group { flex-shrink: 1; min-width: 0; }
+.v2-page-header__actions > .m3-button-group > .m3-button { flex-shrink: 1; min-width: 0; }
+/* The chosen segment keeps its whole label; the others give way. */
+.v2-page-header__actions > .m3-button-group > .m3-button[data-selected] { flex-shrink: 0; }
+/* On a narrow phone the icons go first, so the labels keep their room. */
+@media (max-width: 399.98px) {
+  .v2-page-header__actions > .m3-button-group > .m3-button { padding-inline: var(--md-sys-measurement-space150); }
+  .v2-page-header__actions > .m3-button-group > .m3-button > .m3-button__icon { display: none; }
+}
 @media (max-width: 599.98px) {
   .v2-page-header .m3-typescale-emphasized-headline-large,
   .v2-page-header .m3-typescale-emphasized-headline-medium {
@@ -284,6 +295,7 @@
 }
 .v2-section__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--md-sys-measurement-space150);
   min-width: 0;
@@ -301,7 +313,8 @@
 }
 .v2-section__titles {
   display: flex;
-  flex: 1 1 auto;
+  /* Keeps a readable width; actions that do not fit beside it move to their own line. */
+  flex: 1 1 160px;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
@@ -309,6 +322,7 @@
 .v2-section__actions {
   display: flex;
   flex-wrap: wrap;
+  margin-inline-start: auto;
   align-items: center;
   gap: var(--md-sys-measurement-space50);
 }
@@ -1055,6 +1069,10 @@
   align-items: center;
   gap: var(--md-sys-measurement-space100);
   min-width: 0;
+}
+/* Smallest phones: the controls cannot share one row, so they wrap rather than squeeze the model chip away. */
+@media (max-width: 359.98px) {
+  .v2-composer__toolbar { flex-wrap: wrap; row-gap: var(--md-sys-measurement-space50); }
 }
 .v2-model-chip {
   display: inline-flex;
@@ -1953,6 +1971,12 @@
   align-items: center;
   gap: 2px;
 }
+@media (max-width: 599.98px) {
+  /* Phone: labelled actions that do not fit beside the text drop to their own line instead of overflowing. */
+  .v2-row { flex-wrap: wrap; row-gap: var(--md-sys-measurement-space100); }
+  .v2-row__body { flex-basis: 140px; }
+  .v2-row__actions { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; margin-inline-start: auto; }
+}
 
 /* ---------- Forms ---------- */
 .v2-masked {
@@ -2011,6 +2035,7 @@
   font: var(--md-sys-typescale-body-small);
 }
 .v2-task__meta > span { display: inline-flex; align-items: center; gap: 4px; }
+.v2-task__meta > * { min-width: 0; max-width: 100%; }
 .v2-task__progress {
   display: inline-flex;
   align-items: center;
@@ -2848,6 +2873,8 @@
   place-items: center;
 }
 .v2-profile-hero__avatar > * { grid-area: 1 / 1; }
+/* Wraps below the avatar rather than shrinking the name and badges to nothing. */
+.v2-profile-hero__info { flex: 1 1 180px; }
 .v2-profile-hero__shape {
   color: var(--md-sys-color-primary);
   animation: v2-spin 30s linear infinite;
@@ -3034,6 +3061,8 @@
   align-items: center;
   gap: var(--md-sys-measurement-space200);
 }
+/* Wide enough to read; when it is not, the button drops below instead of the text squeezing. */
+.v2-dropzone__text { flex: 1 1 180px; }
 .v2-standalone {
   display: flex;
   min-height: 100dvh;
@@ -3323,6 +3352,17 @@
 }
 @media (max-width: 599.98px) {
   .v2-editor { padding: var(--md-sys-measurement-space100); }
+  /* Phone: back + title fill the first row; the mode switch (icons only), full screen and save share the second. */
+  .v2-editor__title-col { flex-basis: calc(100% - 40px - var(--md-sys-measurement-space150)); }
+  .v2-editor__mode { margin-inline-end: auto; }
+  .v2-editor__mode .m3-button__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 .v2-text-drop {
   position: relative;
@@ -5200,10 +5240,13 @@
   }
   .v2-erow__lead { grid-column: 1; grid-row: 1 / span 4; width: 44px; height: 44px; align-self: start; }
   .v2-erow__identity { grid-column: 2; grid-row: 1; }
+  /* Badges move under a long name instead of cutting it short. */
+  .v2-erow__title-line { flex-wrap: wrap; row-gap: 2px; }
   .v2-erow__menu { grid-column: 3; grid-row: 1 / span 4; }
   .v2-erow[data-actions] { grid-template-columns: auto minmax(0, 1fr); }
   .v2-erow[data-actions] .v2-erow__lead { width: auto; }
-  .v2-erow__actions { grid-column: 2; justify-content: flex-start; margin-top: 6px; }
+  /* Full row width under the thumbnail, so a status pill and a handful of actions stay on one line. */
+  .v2-erow__actions { grid-column: 1 / -1; justify-content: flex-start; margin-top: 6px; }
   .v2-erow__cell { grid-column: 2; width: auto; flex: none; margin-top: 6px; }
   .v2-erow__cell[data-narrow="hide"] { display: none; }
   .v2-erow__sub { display: -webkit-box; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
@@ -5386,8 +5429,9 @@
   background: var(--md-sys-color-surface-container);
 }
 .v2-compact-top__actions { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; }
-.v2-compact-top:has(.v2-project__mobile-sections) > .v2-brand { min-width: 0; overflow: hidden; white-space: nowrap; }
-.v2-compact-top:has(.v2-project__mobile-sections) > .v2-brand > span { overflow: hidden; text-overflow: ellipsis; }
+.v2-compact-top__actions { flex-shrink: 0; }
+.v2-compact-top > .v2-brand { min-width: 0; overflow: hidden; white-space: nowrap; }
+.v2-compact-top > .v2-brand > span { overflow: hidden; text-overflow: ellipsis; }
 .m3-navigation-rail__expanded-header .m3-search,
 .m3-navigation-rail__expanded-header .m3-search-bar { width: 100%; }
 
@@ -5960,7 +6004,7 @@
   display: flex;
   align-items: center;
   gap: 32px;
-  overflow: hidden;
+  overflow: clip; /* not hidden: focus would scroll it to reveal the off-edge shape */
   padding: 12px 32px 28px 24px;
   border-radius: var(--md-sys-shape-corner-extra-large-increased);
   background: color-mix(in srgb, var(--v2-kind-container) 42%, var(--md-sys-color-surface-container));
@@ -6074,7 +6118,8 @@
 }
 @media (max-width: 599.98px) {
   .v2-lib-hero { padding: 8px 16px 20px 14px; border-radius: var(--md-sys-shape-corner-extra-large); }
-  .v2-lib-hero__backdrop { top: -150px; inset-inline-end: -150px; }
+  /* Phone: the title runs under the shape, so keep it small and faint enough for the title to stay readable. */
+  .v2-lib-hero__backdrop { top: -110px; inset-inline-end: -110px; width: 240px !important; height: 240px !important; opacity: 0.4; }
   .v2-lib-hero__heading { gap: 12px; }
   .v2-lib-hero__badge, .v2-lib-hero__badge .v2-kind__shape { width: 48px !important; height: 48px !important; }
   .v2-lib-hero .v2-lib-hero__title { font: var(--md-sys-typescale-emphasized-headline-small); }
@@ -6312,7 +6357,7 @@
 .v2-note__text[data-lead] { color: var(--md-sys-color-on-surface); font: var(--md-sys-typescale-body-large); -webkit-line-clamp: 5; }
 .v2-note[data-selected] :is(.v2-note__title, .v2-note__text) { color: inherit; }
 .v2-note__foot { display: flex; min-width: 0; min-height: 40px; align-items: center; gap: 8px; padding: 0 14px 8px 18px; }
-.v2-note__foot .v2-tag-line { min-width: 0; flex: 1; flex-wrap: nowrap; overflow: hidden; }
+.v2-note__foot .v2-tag-line { min-width: 0; flex: 1; row-gap: 2px; overflow: hidden; }
 .v2-note__date { flex-shrink: 0; margin-inline-start: auto; color: var(--md-sys-color-on-surface-variant); font: var(--md-sys-typescale-label-small); font-variant-numeric: tabular-nums; }
 .v2-note[data-selected] .v2-note__date { color: inherit; opacity: 0.8; }
 .v2-note__check {
@@ -6484,7 +6529,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 14px;
-  overflow: hidden;
+  overflow: clip; /* not hidden: focus would scroll it to reveal the off-edge shape */
   padding: 12px 20px 24px;
   border-radius: var(--md-sys-shape-corner-extra-large-increased);
   background: color-mix(in srgb, var(--_tone-container) 44%, var(--md-sys-color-surface-container));
@@ -6616,6 +6661,7 @@
   bottom: 12px;
   z-index: 2;
   display: flex;
+  max-width: 100%;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
@@ -6625,6 +6671,9 @@
   background: var(--md-sys-color-surface-container-high);
   box-shadow: var(--md-sys-elevation-level2);
 }
+
+.v2-provider-form__bar > * { min-width: 0; flex-shrink: 1; }
+.v2-provider-form__bar > :first-child { flex-shrink: 0; }
 
 .v2-provider-form__aside {
   display: flex;

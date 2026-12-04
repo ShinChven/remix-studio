@@ -45,7 +45,7 @@ export function ProjectOrphans() {
       <div className="v2-stat-grid mb-6">
         <StatTile icon="layers" label={t('projectOrphans.orphanedFiles')} value={orphans.length} tone="primary" />
         <StatTile icon="image" label={t('projectOrphans.totalWaste')} value={formatBytes(totalSize)} tone="tertiary" />
-        <StatTile icon="warning" label={t('projectOrphans.warning')} value={<span className="m3-typescale-body-small">{t('projectOrphans.warningDesc')}</span>} tone="warning" />
+        <StatTile icon="warning" label={t('projectOrphans.warning')} value={<span className="m3-typescale-body-small block whitespace-normal">{t('projectOrphans.warningDesc')}</span>} tone="warning" />
       </div>
 
       <ListPane

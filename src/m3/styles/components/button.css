@@ -113,8 +113,12 @@
   align-items: center;
 }
 .m3-button__label {
+  /* Block, not flex: a flex box does not draw the ellipsis for its text. */
+  display: block;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Sizes (md.comp.button.<size>) */

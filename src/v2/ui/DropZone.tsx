@@ -48,7 +48,7 @@ export function DropZone({ title, hint, icon = 'upload_file', accept, multiple, 
         <span className="v2-kind-badge bg-tertiary-container text-on-tertiary-container">
           <Icon name={icon} />
         </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="v2-dropzone__text flex min-w-0 flex-col gap-1">
           <Text variant="title-small" emphasized>
             {title}
           </Text>

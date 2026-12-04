@@ -6,6 +6,8 @@
 }
 .m3-chip-set[data-scroll] {
   flex-wrap: nowrap;
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
   padding-block: 4px;

@@ -308,7 +308,7 @@ export function ProviderForm() {
               {t('providerForm.cancel')}
             </Button>
             <Button variant="filled" size="md" icon={isEditing ? 'save' : 'link'} loading={isSubmitting} disabled={!name.trim()} onClick={() => void submit()} emphasized>
-              {isEditing ? t('v2.providers.form.saveChanges') : t('v2.providers.form.connect', { service: service.label })}
+              <span className="truncate">{isEditing ? t('v2.providers.form.saveChanges') : t('v2.providers.form.connect', { service: service.label })}</span>
             </Button>
           </div>
         </form>
