@@ -19,13 +19,39 @@ function generateSecureToken(bytes = 32): string {
   return base64UrlEncode(crypto.randomBytes(bytes));
 }
 
-function verifyCodeChallenge(codeVerifier: string, codeChallenge: string, method: string): boolean {
-  if (method === 'S256') {
-    const hash = crypto.createHash('sha256').update(codeVerifier).digest('base64url');
-    return hash === codeChallenge;
-  }
-  // plain method (not recommended but part of spec)
-  return codeVerifier === codeChallenge;
+function verifyCodeChallenge(codeVerifier: string, codeChallenge: string): boolean {
+  const hash = crypto.createHash('sha256').update(codeVerifier).digest('base64url');
+  return hash === codeChallenge;
+}
+
+/** Registered without a secret (token_endpoint_auth_method "none"): PKCE is all that proves it started the flow. */
+function isPublicClient(client: { clientSecretHash: string | null }): boolean {
+  return !client.clientSecretHash;
+}
+
+/**
+ * Why an authorization request fails the PKCE rules, or null when it passes.
+ * Only S256 is accepted, and a missing method is read as S256. Public clients
+ * must send a challenge; clients with a secret may leave PKCE out, since some
+ * of those registered by hand cannot do it.
+ */
+function pkceProblem(
+  client: { clientSecretHash: string | null },
+  codeChallenge: string | undefined,
+  codeChallengeMethod: string,
+): string | null {
+  if (codeChallengeMethod !== 'S256') return 'Only the S256 code_challenge_method is supported';
+  if (!codeChallenge && isPublicClient(client)) return 'code_challenge is required for clients without a client secret';
+  return null;
+}
+
+/** An error sent back to the client's (already validated) redirect URI, per RFC 6749 §4.1.2.1. */
+function authorizationErrorUrl(redirectUri: string, error: string, description: string, state?: string): string {
+  const url = new URL(redirectUri);
+  url.searchParams.set('error', error);
+  url.searchParams.set('error_description', description);
+  if (state) url.searchParams.set('state', state);
+  return url.toString();
 }
 
 function getBaseUrl(req: Request): string {
@@ -197,6 +223,11 @@ export function createOAuthRouter(prisma: PrismaClient) {
       return c.json({ error: 'invalid_request', error_description: 'Redirect URI not registered' }, 400);
     }
 
+    const pkceError = pkceProblem(client, codeChallenge, codeChallengeMethod);
+    if (pkceError) {
+      return c.redirect(authorizationErrorUrl(redirectUri, 'invalid_request', pkceError, state));
+    }
+
     // Check if user is already logged in via session cookie
     const token = getCookie(c, 'token');
     let loggedInUser: JwtPayload | null = null;
@@ -248,11 +279,22 @@ export function createOAuthRouter(prisma: PrismaClient) {
       return c.json({ error: 'invalid_client' }, 400);
     }
 
+    // The form's hidden fields can be edited, so check them again before
+    // redirecting anywhere, the deny answer included.
+    if (!(client.redirectUris as string[]).includes(redirectUri)) {
+      return c.json({ error: 'invalid_request', error_description: 'Redirect URI not registered' }, 400);
+    }
+
     if (action === 'deny') {
       const url = new URL(redirectUri);
       url.searchParams.set('error', 'access_denied');
       if (state) url.searchParams.set('state', state);
       return c.redirect(url.toString());
+    }
+
+    const pkceError = pkceProblem(client, codeChallenge, codeChallengeMethod);
+    if (pkceError) {
+      return c.redirect(authorizationErrorUrl(redirectUri, 'invalid_request', pkceError, state));
     }
 
     // Resolve user: check session cookie first, then form credentials
@@ -616,9 +658,12 @@ async function handleAuthorizationCodeGrant(
     if (!codeVerifier) {
       return c.json({ error: 'invalid_grant', error_description: 'code_verifier is required' }, 400);
     }
-    if (!verifyCodeChallenge(codeVerifier, authCode.codeChallenge, authCode.codeChallengeMethod || 'S256')) {
+    const method = authCode.codeChallengeMethod || 'S256';
+    if (method !== 'S256' || !verifyCodeChallenge(codeVerifier, authCode.codeChallenge)) {
       return c.json({ error: 'invalid_grant', error_description: 'PKCE verification failed' }, 400);
     }
+  } else if (isPublicClient(client)) {
+    return c.json({ error: 'invalid_grant', error_description: 'PKCE is required for clients without a client secret' }, 400);
   }
 
   // Mark code as used
