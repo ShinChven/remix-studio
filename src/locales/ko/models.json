@@ -16,6 +16,8 @@
     "apimart-qwen4-max-text": "멀티모달 이해, 복잡한 추론 및 도구 사용을 위한 알리바바의 주력 Qwen입니다.",
     "alibabacloud-qwen4-max-text": "멀티모달 이해, 복잡한 추론 및 도구 사용을 위한 알리바바의 주력 Qwen입니다.",
     "replicate-seedance-2-5-video": "Replicate의 Seedance 2.5는 동기화된 음성이 포함된 최대 30초의 클립을 생성합니다.",
+    "bfl-flux-3.1-image": "품질 모드의 FLUX 3.1 Image로 텍스트, 세밀한 디테일, 다중 참조 편집에 적합합니다. 참조 이미지는 최대 10장, 출력은 최대 16MP입니다.",
+    "bfl-flux-3.1-image-fast": "고속 모드의 FLUX 3.1 Image로 1MP 이미지를 약 3초 만에 생성해 대량 생성과 초안에 적합합니다. 참조 이미지는 최대 10장입니다.",
     "bfl-flux-3-image-klein": "빠른 생성과 참조 이미지 편집에 적합한 경량 FLUX 3 Image 모델입니다.",
     "replicate-flux-3-image": "FLUX 3 Image는 텍스트에서 이미지를 생성하고 최대 10장의 참조 이미지로 편집합니다.",
     "bfl-flux-3-image": "FLUX 3 Image는 텍스트에서 이미지를 생성하고 최대 10장의 참조 이미지로 편집합니다.",

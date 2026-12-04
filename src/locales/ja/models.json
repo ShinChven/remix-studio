@@ -16,6 +16,8 @@
     "apimart-qwen4-max-text": "マルチモーダル理解、複雑な推論、ツール利用向けの Alibaba の主力 Qwen です。",
     "alibabacloud-qwen4-max-text": "マルチモーダル理解、複雑な推論、ツール利用向けの Alibaba の主力 Qwen です。",
     "replicate-seedance-2-5-video": "Replicate の Seedance 2.5 は音声が同期した最大30秒の動画を生成します。",
+    "bfl-flux-3.1-image": "品質モードの FLUX 3.1 Image です。文字、細部、複数の参考画像を使う編集に向いています。参考画像は最大10枚、出力は最大16MPです。",
+    "bfl-flux-3.1-image-fast": "高速モードの FLUX 3.1 Image です。1MP の画像を約3秒で生成し、大量生成や下書きに向いています。参考画像は最大10枚です。",
     "bfl-flux-3-image-klein": "高速生成と参考画像による編集に適した小型版 FLUX 3 Image です。",
     "replicate-flux-3-image": "FLUX 3 Image はテキストから画像を生成し、最大10枚の参考画像で編集できます。",
     "bfl-flux-3-image": "FLUX 3 Image はテキストから画像を生成し、最大10枚の参考画像で編集できます。",

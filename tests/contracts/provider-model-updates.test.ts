@@ -238,6 +238,18 @@ test('FLUX 3 uses its native image array instead of FLUX.2 fields', async () => 
   });
 });
 
+test('FLUX 3.1 sends its mode and megapixel resolution without unsupported fields', async () => {
+  await mockFetch(() => Response.json({ polling_url: 'https://api.bfl.ai/v1/get_result?id=job' }), async (calls) => {
+    const generator = buildGenerator('BlackForestLabs', 'key');
+    assert.equal((await generator.generate({ modelId: 'flux-3.1-image', modelVariant: 'fast', prompt: 'A tree', imageSize: '4MP', aspectRatio: '7:5', seed: 7, refImagesBase64: [data] })).ok, true);
+    assert.equal(calls[0].url, 'https://api.bfl.ai/v1/flux-3.1-image');
+    assert.deepEqual(calls[0].body, { prompt: 'A tree', mode: 'fast', resolution: '4MP', aspect_ratio: '7:5', images: [`data:image/png;base64,${data}`] });
+
+    assert.equal((await generator.generate({ modelId: 'flux-3.1-image', modelVariant: 'quality', prompt: 'A tree', imageSize: '16MP', aspectRatio: 'auto' })).ok, true);
+    assert.deepEqual(calls[1].body, { prompt: 'A tree', mode: 'quality', resolution: '16MP', aspect_ratio: 'auto' });
+  });
+});
+
 test('Gemini 3.8 TTS sends individual turns with the matching speaker and voice', async () => {
   await mockFetch(() => Response.json({ candidates: [{
     content: { parts: [{ inlineData: { data, mimeType: 'audio/L16;rate=24000' } }] },
