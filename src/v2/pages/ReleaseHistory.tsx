@@ -65,7 +65,7 @@ export function ReleaseHistory() {
                       </span>
                     )}
                     {url && (
-                      <a href={url} target="_blank" rel="noopener noreferrer" className="v2-link inline-flex max-w-[280px] items-center gap-1" title={url}>
+                      <a href={url} target="_blank" rel="noopener noreferrer" className="v2-link inline-flex min-w-0 max-w-[min(100%,280px)] items-center gap-1" title={url}>
                         <Icon name="open_in_new" size={14} />
                         <span className="truncate">{url}</span>
                       </a>

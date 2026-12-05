@@ -548,7 +548,7 @@ export function Account() {
               <Shape name="cookie-12" size={96} className="v2-profile-hero__shape" />
               <Avatar name={user.email} size={64} />
             </span>
-            <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <div className="v2-profile-hero__info flex min-w-0 flex-col gap-2">
               <Text variant="label-medium" className="uppercase tracking-widest opacity-75">
                 {t('account.overview.profile')}
               </Text>

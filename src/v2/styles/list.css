@@ -83,6 +83,7 @@
   gap: var(--md-sys-measurement-space75);
   padding: 0 var(--md-sys-measurement-space150) var(--md-sys-measurement-space100);
 }
+.v2-list-below > * { min-width: 0; max-width: 100%; }
 .v2-list-pane[data-variant="flush"] .v2-list-below { padding-inline: 0; }
 
 .v2-list-title { display: flex; min-width: 0; align-items: center; gap: var(--md-sys-measurement-space100); padding-inline-start: var(--md-sys-measurement-space50); }
@@ -116,8 +117,8 @@
 /* Last: the tools take a second row, and a long title is cut short. */
 .v2-list-bar[data-fit="5"] { flex-wrap: wrap; row-gap: var(--md-sys-measurement-space100); }
 .v2-list-bar[data-fit="5"] > * { flex-shrink: 1; }
-.v2-list-bar[data-fit="5"] .v2-list-bar__tools { display: contents; }
-.v2-list-bar[data-fit="5"] .v2-list-title { flex: 1 1 0; }
+.v2-list-bar[data-fit="5"] .v2-list-bar__tools { flex-wrap: wrap; justify-content: flex-end; margin-inline-start: auto; }
+.v2-list-bar[data-fit="5"] .v2-list-title { flex: 0 1 auto; }
 .v2-list-bar[data-fit="5"] .v2-list-title__text { overflow: hidden; text-overflow: ellipsis; }
 .v2-list-bar[data-fit="5"] .v2-section-nav { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 
