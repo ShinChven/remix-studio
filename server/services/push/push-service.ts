@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import webpush from 'web-push';
+import * as webpush from 'web-push';
 import { decrypt, encrypt } from '../../utils/crypto';
 
 const VAPID_SETTING_KEY = 'push.vapid';

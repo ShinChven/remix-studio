@@ -12,6 +12,12 @@ import type { ChatMessage } from './types';
 import { geminiSupportsSamplingParameters } from '../../utils/gemini';
 
 /**
+ * The SDK defaults to `v1`, which lacks preview models and some chat
+ * features; the REST generators in this codebase also call `v1beta`.
+ */
+const GEMINI_API_VERSION = 'v1beta';
+
+/**
  * Maps local/synthetic model config IDs and retired preview aliases to the
  * model IDs accepted by the current Google API.
  */
@@ -49,6 +55,7 @@ export class GoogleAIChatProvider implements ChatProvider {
   constructor(apiKey: string, apiUrl?: string) {
     this.ai = new GoogleGenAI({
       apiKey,
+      apiVersion: GEMINI_API_VERSION,
       // The new SDK handles baseUrl internally if provided, but typically defaults correctly.
       ...(apiUrl ? { baseUrl: apiUrl.endsWith('/') ? apiUrl.slice(0, -1) : apiUrl } : {}),
     });
@@ -297,6 +304,7 @@ export async function transcribeAudioWithGemini(
 ): Promise<string> {
   const ai = new GoogleGenAI({
     apiKey,
+    apiVersion: GEMINI_API_VERSION,
     ...(apiUrl ? { baseUrl: apiUrl.endsWith('/') ? apiUrl.slice(0, -1) : apiUrl } : {}),
   });
   const realModel = resolveRealGeminiModelId(modelId);

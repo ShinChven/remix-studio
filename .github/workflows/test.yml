@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 env:
-  NODE_VERSION: '22'
+  NODE_VERSION: '26'
   S3_IMAGE: adobe/s3mock:5.2.3
   # prisma.config.ts reads DATABASE_URL even to generate the client; this one
   # is never connected to.
