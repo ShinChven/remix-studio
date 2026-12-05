@@ -1,5 +1,5 @@
 # Build stage
-FROM node:22-bookworm-slim AS builder
+FROM node:26-bookworm-slim AS builder
 
 # OpenSSL is required by Prisma
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
@@ -31,7 +31,7 @@ ENV VITE_GIT_COMMIT=$GIT_COMMIT
 RUN npm run i18n:check && npm run test:i18n && npm run build
 
 # Production stage
-FROM node:22-bookworm-slim AS runner
+FROM node:26-bookworm-slim AS runner
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
       openssl ca-certificates postgresql-client \
