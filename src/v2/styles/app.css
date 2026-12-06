@@ -3445,6 +3445,7 @@
   background: var(--v2-color-warning-container);
   color: var(--v2-color-on-warning-container);
 }
+.v2-autotag .m3-loading-indicator { color: inherit; }
 .v2-autotag__bar { min-width: 96px; flex: 1; }
 .v2-autotag__errors {
   width: 100%;
