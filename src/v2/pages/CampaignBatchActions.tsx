@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import { batchUnschedulePosts, deletePost, fetchCampaign, fetchCampaignPostIds, fetchCampaignPosts, sendPostNow } from '../../api';
-import { Button, Checkbox, Icon, IconButton, LinearProgress, Text } from '../../m3';
+import { Button, Checkbox, Icon, IconButton, LinearProgress, LoadingIndicator, Text } from '../../m3';
 import { BatchAiGenerateDialog } from '../components/campaigns/BatchAiGenerateDialog';
 import { BatchScheduleDialog, BatchSetTextDialog } from '../components/campaigns/BatchPostDialogs';
 import { formatPostTime } from '../components/campaigns/PostCard';
@@ -188,7 +188,7 @@ export function CampaignBatchActions() {
         before={
           aiTask && (
             <div className="v2-autotag v2-list-pane__notice" data-tone={aiFailureMessage ? 'warning' : undefined}>
-              <Icon name={ai.running ? 'progress_activity' : 'auto_awesome'} size={18} />
+              {ai.running ? <LoadingIndicator size={24} aria-hidden /> : <Icon name="auto_awesome" size={18} />}
               <Text as="span" variant="label-medium">
                 {t('v2.campaigns.ai.progress', { done: aiTask.completed, total: aiTask.total })}
               </Text>
