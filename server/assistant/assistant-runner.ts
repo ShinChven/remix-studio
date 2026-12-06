@@ -65,9 +65,10 @@ export const ASSISTANT_LIMITS = {
   MAX_ITERATIONS: 1000,
   MAX_TOOL_CALLS: 1000,
   MAX_PARALLEL_TOOLS: 12,
-  // 8192 is the ceiling, not a preference: our Anthropic calls are
-  // non-streaming, and the SDK refuses a non-streaming request above 8192
-  // output tokens on Opus 4/4.1. Raising this requires streaming first.
+  // 8192 is the ceiling, not a preference: an Anthropic call is non-streaming
+  // unless thinking is on (then it streams only to surface thought titles),
+  // and the SDK refuses a non-streaming request above 8192 output tokens on
+  // Opus 4/4.1. Raising this requires every Anthropic call to stream first.
   MAX_OUTPUT_TOKENS: 8192,
   MAX_TRUNCATION_RETRIES: 2,
   MAX_TURN_GAP_MS: 60_000,
