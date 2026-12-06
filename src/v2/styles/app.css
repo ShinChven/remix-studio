@@ -1896,6 +1896,7 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.v2-pill .m3-loading-indicator { color: inherit; }
 .v2-pill[data-tone="primary"] { --_bg: var(--md-sys-color-primary-container); --_fg: var(--md-sys-color-on-primary-container); }
 .v2-pill[data-tone="secondary"] { --_bg: var(--md-sys-color-secondary-container); --_fg: var(--md-sys-color-on-secondary-container); }
 .v2-pill[data-tone="tertiary"] { --_bg: var(--md-sys-color-tertiary-container); --_fg: var(--md-sys-color-on-tertiary-container); }

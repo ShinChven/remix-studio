@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { cx, Icon, Text } from '../../m3';
+import { cx, Icon, LoadingIndicator, Text } from '../../m3';
 
 export type Tone = 'neutral' | 'primary' | 'secondary' | 'tertiary' | 'success' | 'warning' | 'error';
 
@@ -25,11 +25,11 @@ export function StatTile({ label, value, icon, tone = 'neutral', hint, className
   );
 }
 
-/** A small status label with an optional icon, colored by tone. */
-export function StatusPill({ tone = 'neutral', icon, children, className, title }: { tone?: Tone; icon?: string; children: ReactNode; className?: string; title?: string }) {
+/** A small status label with an optional icon, colored by tone; `busy` shows a loading indicator in place of the icon. */
+export function StatusPill({ tone = 'neutral', icon, busy, children, className, title }: { tone?: Tone; icon?: string; busy?: boolean; children: ReactNode; className?: string; title?: string }) {
   return (
     <span className={cx('v2-pill', className)} data-tone={tone} title={title}>
-      {icon && <Icon name={icon} size={14} />}
+      {busy ? <LoadingIndicator size={18} aria-hidden /> : icon && <Icon name={icon} size={14} />}
       {children}
     </span>
   );

@@ -332,7 +332,7 @@ export function Exports() {
                     actions={
                       <>
                         {task.status === 'completed' && <StatusPill tone="success" icon="check_circle">{t('exports.status.ready')}</StatusPill>}
-                        {task.status === 'processing' && <StatusPill tone="primary" icon="progress_activity">{t('exports.status.archiving')}</StatusPill>}
+                        {task.status === 'processing' && <StatusPill tone="primary" busy>{t('exports.status.archiving')}</StatusPill>}
                         {task.status === 'pending' && <StatusPill icon="hourglass_top">{t('exports.status.queued')}</StatusPill>}
                         {task.status === 'failed' && <StatusPill tone="error" icon="cancel">{t('exports.status.failed')}</StatusPill>}
                         {task.status === 'completed' && task.downloadUrl && (
