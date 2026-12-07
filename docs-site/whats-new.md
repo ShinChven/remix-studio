@@ -8,6 +8,27 @@ Please open a ticket on [GitHub Issues](https://github.com/ShinChven/remix-studi
 
 ---
 
+## 2.3.0 — Merge projects, Node 26, and tidier phone layouts
+
+*Fold one project into another, a refreshed runtime, and layouts that hold together on the smallest phones.*
+
+**Added**
+
+- **Merge into another project** — The project menu can merge a project into another of the same type: its drafts, jobs, album, batches and recycle bin move over with their files, and you can delete the emptied project in the same step. See [Merging Projects](/concepts/projects#merging-projects).
+
+**Changed**
+
+- **Node 26** — The Docker image now runs on Node 26 LTS, with every dependency upgraded. See [Upgrading](/operations/upgrading#_2-3-0).
+- **Loading indicators** — The batch AI text banner and the export **Archiving** pill show the animated M3 loading indicator.
+
+**Fixed**
+
+- **Pasting images on Android** — Images inserted from Gboard and other Android keyboards now land in the chat composer.
+- **Small phones** — Screens stay inside the display at 320–375px wide, with titles truncating and rows wrapping instead of spilling over.
+- **arm64 images** — The arm64 Docker image builds again.
+
+---
+
 ## 2.2.0 — FLUX 3.1, Gemini 4 Live voices, and safer sign-in
 
 *New image and speech models, faster file steps in workflows, a steadier assistant, and tighter checks on MCP sign-in.*

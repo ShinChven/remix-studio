@@ -11,7 +11,7 @@ In Docker deployments, the application container runs `prisma migrate deploy` au
 ## Pinning Versions
 
 - For default-branch tracking, use the `latest` image tag.
-- For stable production deployments, pin `REMIX_STUDIO_IMAGE` to a release tag such as `ghcr.io/shinchven/remix-studio:2.2.0`, or to `:2.2` to take patch releases automatically.
+- For stable production deployments, pin `REMIX_STUDIO_IMAGE` to a release tag such as `ghcr.io/shinchven/remix-studio:2.3.0`, or to `:2.3` to take patch releases automatically.
 
 See [Docker Deployment](/guide/docker-deployment) for image-tag details.
 
@@ -22,6 +22,14 @@ See [Docker Deployment](/guide/docker-deployment) for image-tag details.
 - Database migrations are forward operations. Restore the pre-upgrade database and matching object-storage snapshot if a rollback requires an older schema.
 
 ## Version Notes
+
+### 2.3.0
+
+No migrations.
+
+Notes for upgrading from 2.2.x:
+
+- **Node 26**: The Docker image runs on Node 26. When running from source, use Node 26 so the runtime matches the image.
 
 ### 2.2.0
 

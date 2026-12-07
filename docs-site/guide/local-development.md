@@ -4,7 +4,7 @@ Run Remix Studio on your own machine with `npm run dev`, backed by local Postgre
 
 ## Requirements
 
-- **Node.js 22.12 or later** (the Docker image uses Node 22; 20.19 is the oldest version Vite and Prisma accept)
+- **Node.js 22.12 or later** (the Docker image uses Node 26, which is recommended; 20.19 is the oldest version Vite and Prisma accept)
 - **Docker** with Docker Compose, for running local PostgreSQL and MinIO
 - At least one **provider API key**
 

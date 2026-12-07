@@ -26,7 +26,7 @@ export default defineConfig({
       },
     ],
     ['meta', { property: 'og:type', content: 'website' }],
-    ['meta', { property: 'og:title', content: 'Remix Studio 2.2' }],
+    ['meta', { property: 'og:title', content: 'Remix Studio 2.3' }],
     [
       'meta',
       {

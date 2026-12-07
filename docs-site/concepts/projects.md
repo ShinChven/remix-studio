@@ -183,6 +183,12 @@ A remembered destination is proposed the next time: the kind of destination per 
 
 Files are copied into the destination's storage folder, and a name already taken there is given a numbered variant so nothing is overwritten. A copy into a project gets its own files and new record ids, so either project can later be cleaned up without affecting the other; a reference to a library file stays a reference. A move into a project deletes a source file only once nothing left in the source project points at it — a reference shared with a workflow step or with a job that stayed behind is left in place, so both sides keep working. A job that is still running does not move; its album item does, and the job stays with the project its worker is writing into. Only completed jobs are copied.
 
+## Merging Projects
+
+**Merge into another project** in a project's menu folds it into another project of the same type. Everything the project holds moves: draft, queued-history, finished and failed jobs, album items, batches, and items in the recycle bin, together with the files they use from the project's storage folder, including uploads referenced by job contexts and workflow snapshots. The source project's workflow is not merged; the destination keeps its own.
+
+The merge is refused while any job in the source project is queued or running. Files are copied into the destination first and the records then move in one step; if anything changed in the source in the meantime, the merge is rolled back and the copies are removed. Once it succeeds, the source project is deleted; clear **Delete this project after merging** to keep it, empty, instead.
+
 ## Watermarking a Single Image
 
 The stamp button on an image album card opens **Quick Watermark** for that one result in a new tab, without queueing an export, so the album stays where you left it. **Close** closes the tab when you are done. The page starts from your saved watermark settings — text, position, padding, font size, opacity, and color — and previews them over the image as you change them. When the result has an optimized version, choose **Raw** or **Optimized**; the preview shows the version that will be rendered.

@@ -2,6 +2,24 @@
 
 All notable changes to Remix Studio are documented here by version number.
 
+## [2.3.0] - 2026-12-07
+
+### Added
+
+- **Merge a Project into Another**: **Merge into another project** in the V2 project menu, backed by `POST /api/projects/:id/merge-into`, moves every job (drafts, finished and failed), album item, batch and trashed album item into a project of the same type, together with the files they reference from the source folder, including uploads in job contexts and workflow snapshots. The source workflow is not merged. Files are copied first, then the rows move in one transaction that refuses while a job is queued or running and rolls back (removing the copies) if anything appeared after the copy was planned. Source files are cleaned up only after commit, or the whole source project is deleted when asked.
+
+### Changed
+
+- **Node 26 LTS**: The Docker image and CI use Node 26, which negotiates the hybrid post-quantum `X25519MLKEM768` key exchange for outbound TLS. All dependencies are upgraded, including majors (`@anthropic-ai/sdk` 1, `@google/genai` 3, `dotenv` 18, `i18next` 27, `react-i18next` 18, `motion` 15, `web-push` 4, `tsup` 9, `esbuild` 0.28); Prisma stays on 7.10.1. The assistant's Gemini clients are pinned to `v1beta`, and packages whose install scripts must run are listed in `allowScripts`.
+- **M3 Loading Indicators**: The batch AI text banner and the export row's **Archiving** pill show the Expressive loading indicator instead of a static icon.
+
+### Fixed
+
+- **Android Keyboard Image Paste**: The chat composer accepts images from Gboard and other Android image keyboards, which arrive as untyped files, inline `data:`/`blob:` images, or `beforeinput` inserts.
+- **Phone Layouts at 320–375px**: List bars, chip sets, buttons, editors, headers, the assistant composer and other rows truncate or wrap instead of overflowing, and phone-only rules now apply below the 600px compact window class.
+- **arm64 Docker Builds**: The builder stage runs on the native build platform, since `prisma generate` failed under QEMU arm64 emulation after the Node 26 move. Only the runner stage is built per platform.
+- **Project Source Sweep**: Cleaning up a project after items move out keeps the context files of trashed items.
+
 ## [2.2.0] - 2026-12-04
 
 ### Added
