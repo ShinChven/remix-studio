@@ -194,6 +194,7 @@ export class PrismaRepository implements IRepository {
   // === Project import CRUD + Queue ===
   getProjectImportTasks(userId: string, page?: number, limit?: number) { return this.projects.getProjectImportTasks(userId, page, limit); }
   getProjectImportTask(userId: string, taskId: string) { return this.projects.getProjectImportTask(userId, taskId); }
+  listProjectImportTaskKeys(userId?: string) { return this.projects.listProjectImportTaskKeys(userId); }
   saveProjectImportTask(userId: string, taskId: string, data: any) { return this.projects.saveProjectImportTask(userId, taskId, data); }
   deleteProjectImportTask(userId: string, taskId: string) { return this.projects.deleteProjectImportTask(userId, taskId); }
   claimNextProjectImportTask(workerId: string) { return this.projects.claimNextProjectImportTask(workerId); }

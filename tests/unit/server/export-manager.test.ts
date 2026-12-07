@@ -6,10 +6,22 @@ const USER = 'user-1';
 const HOUR = 60 * 60_000;
 
 /** In-memory export bucket: an upload lands only if its stream ends cleanly, like an aborted multipart upload. */
-function fakeExportStorage(initial: Record<string, { size: number; lastModified: Date }> = {}) {
+function fakeExportStorage(
+  initial: Record<string, { size: number; lastModified: Date }> = {},
+  initialUploads: Array<{ key: string; uploadId: string; initiated: Date; size: number }> = [],
+) {
   const objects = new Map(Object.entries(initial));
+  const uploads = [...initialUploads];
   return {
     objects,
+    uploads,
+    listMultipartUploads: async (prefix: string) =>
+      uploads.filter((u) => u.key.startsWith(prefix)).map(({ key, uploadId, initiated }) => ({ key, uploadId, initiated })),
+    multipartUploadSize: async (key: string, uploadId: string) => uploads.find((u) => u.key === key && u.uploadId === uploadId)?.size ?? 0,
+    abortMultipartUpload: async (key: string, uploadId: string) => {
+      const index = uploads.findIndex((u) => u.key === key && u.uploadId === uploadId);
+      if (index >= 0) uploads.splice(index, 1);
+    },
     uploadStream: (key: string, stream: Readable) =>
       new Promise<void>((resolve, reject) => {
         let size = 0;
@@ -26,8 +38,9 @@ function fakeExportStorage(initial: Record<string, { size: number; lastModified:
   };
 }
 
-function fakeRepository(tasks: Map<string, any>) {
+function fakeRepository(tasks: Map<string, any>, imports: Array<{ id: string; userId: string; status: string }> = []) {
   return {
+    listProjectImportTaskKeys: async (userId?: string) => imports.filter((t) => !userId || t.userId === userId),
     getExportTask: async (_userId: string, id: string) => (tasks.has(id) ? { ...tasks.get(id) } : undefined),
     updateExportTask: async (_userId: string, id: string, data: any) => {
       if (!tasks.has(id)) return false;
@@ -35,16 +48,22 @@ function fakeRepository(tasks: Map<string, any>) {
       return true;
     },
     heartbeatExportTask: async (id: string) => tasks.has(id),
-    listExportTaskKeys: async (userId?: string) => [...tasks.values()].filter((t) => !userId || (t.userId ?? USER) === userId).map((t) => ({ id: t.id, userId: t.userId ?? USER, s3Key: t.s3Key })),
+    listExportTaskKeys: async (userId?: string) =>
+      [...tasks.values()].filter((t) => !userId || (t.userId ?? USER) === userId).map((t) => ({ id: t.id, userId: t.userId ?? USER, status: t.status ?? 'completed', s3Key: t.s3Key })),
     getStorageUsageAggregate: async () => ({ projects: 0, campaigns: 0, libraries: 0, archives: 0, trash: 0, staging: 0 }),
     getCompletedExportTasksMissingSize: async () => [],
   };
 }
 
-function makeManager(tasks: Map<string, any>, exportStorage: ReturnType<typeof fakeExportStorage>, readStream: (key: string) => Readable) {
+function makeManager(
+  tasks: Map<string, any>,
+  exportStorage: ReturnType<typeof fakeExportStorage>,
+  readStream: (key: string) => Readable,
+  imports: Array<{ id: string; userId: string; status: string }> = [],
+) {
   const imageStorage = { getSize: async () => 10, readStream: async (key: string) => readStream(key), read: async () => Buffer.alloc(10) };
   const userRepository = { findById: async () => ({ storageLimit: 1e12 }) };
-  return new ExportManager(fakeRepository(tasks) as any, imageStorage as any, exportStorage as any, userRepository as any);
+  return new ExportManager(fakeRepository(tasks, imports) as any, imageStorage as any, exportStorage as any, userRepository as any);
 }
 
 function task(id: string, itemCount: number) {
@@ -143,6 +162,56 @@ describe('deleting an export while it builds', () => {
   });
 });
 
+describe('removing an export\'s files', () => {
+  test('also aborts an upload it left unfinished', async () => {
+    const storage = fakeExportStorage(
+      { [`${USER}/exports/t1/A.zip`]: { size: 1, lastModified: new Date() } },
+      [
+        { key: `${USER}/exports/t1/A.zip`, uploadId: 'left-open', initiated: new Date(), size: 10 },
+        { key: `${USER}/exports/t2/B.zip`, uploadId: 'other-task', initiated: new Date(), size: 10 },
+      ],
+    );
+    const manager = makeManager(new Map(), storage, () => Readable.from([]));
+    await manager.removeTaskFiles(USER, 't1');
+    expect([...storage.objects.keys()]).toEqual([]);
+    expect(storage.uploads.map((u) => u.uploadId)).toEqual(['other-task']);
+  });
+});
+
+describe('other leftovers in the export bucket', () => {
+  const day = 24 * HOUR;
+  const at = (ms: number) => new Date(Date.now() - ms);
+
+  test('finds finished-import bundles, dead bundle uploads and expired Gumroad covers, but not live ones', async () => {
+    const storage = fakeExportStorage(
+      {
+        [`${USER}/project-imports/running/bundle.zip`]: { size: 1, lastModified: at(2 * HOUR) },
+        [`${USER}/project-imports/finished/bundle.zip`]: { size: 2, lastModified: at(2 * HOUR) },
+        [`${USER}/project-imports/no-record/bundle.zip`]: { size: 3, lastModified: at(2 * HOUR) },
+        [`${USER}/gumroad-covers/p1/fresh.jpg`]: { size: 4, lastModified: at(30 * 60_000) },
+        [`${USER}/gumroad-covers/p1/expired.jpg`]: { size: 5, lastModified: at(2 * HOUR) },
+        [`${USER}/something-else/file.bin`]: { size: 6, lastModified: at(day) },
+      },
+      [
+        { key: `${USER}/project-imports/uploading/bundle.zip`, uploadId: 'imp-live', initiated: at(2 * HOUR), size: 7 },
+        { key: `${USER}/project-imports/cut-off/bundle.zip`, uploadId: 'imp-dead', initiated: at(2 * day), size: 8 },
+      ],
+    );
+    const manager = makeManager(new Map(), storage, () => Readable.from([]), [
+      { id: 'running', userId: USER, status: 'processing' },
+      { id: 'finished', userId: USER, status: 'completed' },
+    ]);
+
+    const found = (await manager.findOrphanArchives(USER)).map((o) => [o.kind, o.key.replace(`${USER}/`, '')]).sort();
+    expect(found).toEqual([
+      ['gumroadCover', 'gumroad-covers/p1/expired.jpg'],
+      ['import', 'project-imports/finished/bundle.zip'],
+      ['import', 'project-imports/no-record/bundle.zip'],
+      ['importUpload', 'project-imports/cut-off/bundle.zip'],
+    ]);
+  });
+});
+
 describe('orphaned archives', () => {
   const old = new Date(Date.now() - 2 * HOUR);
   const recent = new Date(Date.now() - 60_000);
@@ -151,7 +220,8 @@ describe('orphaned archives', () => {
   function setup() {
     const tasks = new Map<string, any>([
       ['known', { id: 'known', userId: USER, s3Key: `${USER}/exports/known/A.zip` }],
-      ['building', { id: 'building', userId: USER }],
+      ['building', { id: 'building', userId: USER, status: 'processing' }],
+      ['done', { id: 'done', userId: USER, status: 'completed', s3Key: `${USER}/exports/done/F.zip` }],
       [legacyId, { id: legacyId, userId: USER }],
     ]);
     const storage = fakeExportStorage({
@@ -163,14 +233,36 @@ describe('orphaned archives', () => {
       [`${USER}/exports/fresh/D.zip`]: { size: 9, lastModified: recent },
       [`${USER}/project-imports/x/bundle.zip`]: { size: 1, lastModified: old },
       ['user-2/exports/theirs/E.zip']: { size: 4, lastModified: old },
-    });
+      [`${USER}/exports/done/F.zip`]: { size: 2, lastModified: old },
+    }, [
+      // Cut off by a restart after its export was deleted.
+      { key: `${USER}/exports/deleted/Big.zip`, uploadId: 'up-1', initiated: recent, size: 900 },
+      // A live export's upload, still in progress.
+      { key: `${USER}/exports/building/B.zip`, uploadId: 'up-2', initiated: recent, size: 50 },
+      // A stale attempt left behind by an export that later finished.
+      { key: `${USER}/exports/done/F.zip`, uploadId: 'up-3', initiated: old, size: 30 },
+    ]);
     return { storage, manager: makeManager(tasks, storage, () => Readable.from([])) };
   }
 
   test('lists only archives no record points to', async () => {
     const { manager } = setup();
-    const keys = (await manager.findOrphanArchives(USER)).map((o) => o.key).sort();
-    expect(keys).toEqual([`${USER}/exports/Old_Album_99999999.zip`, `${USER}/exports/gone/C.zip`]);
+    const files = (await manager.findOrphanArchives(USER)).filter((o) => o.kind === 'export').map((o) => o.key).sort();
+    expect(files).toEqual([`${USER}/exports/Old_Album_99999999.zip`, `${USER}/exports/gone/C.zip`]);
+  });
+
+  test('lists unfinished uploads of deleted or settled exports, with their size, but not live ones', async () => {
+    const { manager } = setup();
+    const uploads = (await manager.findOrphanArchives(USER)).filter((o) => o.uploadId).map((o) => [o.uploadId, o.size]).sort();
+    expect(uploads).toEqual([['up-1', 900], ['up-3', 30]]);
+  });
+
+  test('deleting an unfinished upload aborts it', async () => {
+    const { manager, storage } = setup();
+    const result = await manager.deleteOrphanArchives([`${USER}/exports/deleted/Big.zip#up-1`]);
+    expect(result).toEqual({ deleted: [`${USER}/exports/deleted/Big.zip#up-1`], bytes: 900 });
+    expect(storage.uploads.map((u) => u.uploadId).sort()).toEqual(['up-2', 'up-3']);
+    expect(storage.objects.has(`${USER}/exports/done/F.zip`)).toBe(true);
   });
 
   test('deletes only the requested archives that are still orphans', async () => {
@@ -183,7 +275,7 @@ describe('orphaned archives', () => {
 
   test('scans every account when no user is given, naming each owner', async () => {
     const { manager } = setup();
-    const found = await manager.findOrphanArchives();
+    const found = (await manager.findOrphanArchives()).filter((o) => o.kind === 'export');
     expect(found.map((o) => [o.userId, o.key]).sort()).toEqual([
       [USER, `${USER}/exports/Old_Album_99999999.zip`],
       [USER, `${USER}/exports/gone/C.zip`],

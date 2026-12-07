@@ -27,18 +27,42 @@ const HEARTBEAT_INTERVAL_MS = 10_000;
 const REAPER_INTERVAL_MS = 60_000;
 
 /**
- * An archive younger than this is never swept: its record may be written a
- * moment after the upload finishes.
+ * An archive younger than this is never treated as an orphan: its record is
+ * written a moment after the upload finishes.
  */
-const ORPHAN_MIN_AGE_MS = 60 * 60_000;
+const ORPHAN_MIN_AGE_MS = 10 * 60_000;
+
+/** Key layouts in the export bucket: `[, owner, taskId?]`. */
+const EXPORT_KEY = /^([^/]+)\/exports\/(?:([^/]+)\/)?[^/]+$/;
+const IMPORT_KEY = /^([^/]+)\/project-imports\/([^/]+)\/[^/]+$/;
+const COVER_KEY = /^([^/]+)\/gumroad-covers\/[^/]+\/[^/]+$/;
+
+/** Gumroad gets a one-hour link to a watermarked cover; after that the file is never read. */
+const COVER_ORPHAN_AGE_MS = 60 * 60_000 + ORPHAN_MIN_AGE_MS;
+
+/**
+ * A bundle upload gets its import record only once it completes, so an
+ * unfinished one looks the same live or dead: give it a day before calling it dead.
+ */
+const IMPORT_UPLOAD_ORPHAN_AGE_MS = 24 * 60 * 60_000;
 
 /** Every archive the worker writes lives under this folder of its task. */
 export function exportTaskPrefix(userId: string, taskId: string): string {
   return `${userId}/exports/${taskId}/`;
 }
 
+export type OrphanKind = 'export' | 'exportUpload' | 'import' | 'importUpload' | 'gumroadCover';
+
 export interface OrphanArchive {
+  /** Unique per entry: the key, plus the upload id for an unfinished upload. */
+  id: string;
+  kind: OrphanKind;
   key: string;
+  /**
+   * Set for a multipart upload that was never completed or aborted (cut off by
+   * a restart): not a file yet, but its uploaded parts take up space.
+   */
+  uploadId?: string;
   /** The account whose export folder holds it. */
   userId: string;
   /** The archive's file name, the last part of its key. */
@@ -257,52 +281,121 @@ export class ExportManager {
    * for archives from before exports had a folder of their own.
    */
   async removeTaskFiles(userId: string, taskId: string, s3Key?: string): Promise<void> {
-    const keys = new Set(await this.exportStorage.listObjects(exportTaskPrefix(userId, taskId)));
+    const prefix = exportTaskPrefix(userId, taskId);
+    const keys = new Set(await this.exportStorage.listObjects(prefix));
     if (s3Key) keys.add(s3Key);
     for (const key of keys) {
       await this.exportStorage.delete(key);
     }
+    // An upload cut off before it completed or aborted keeps its parts.
+    for (const upload of await this.exportStorage.listMultipartUploads(prefix)) {
+      await this.exportStorage.abortMultipartUpload(upload.key, upload.uploadId);
+    }
   }
 
   /**
-   * Archives under `<user>/exports/` that no export record points to — left
-   * behind by an export deleted while it was still building. Every account's
-   * unless `userId` is given; it compares the bucket with the database live.
+   * Files in the export bucket that nothing will ever use again, found by
+   * comparing the bucket with the database — every account's, or one's:
+   * - `export`: an archive no export record points to (deleted mid-build);
+   * - `exportUpload`: an export upload that never finished (cut off by a
+   *   restart) whose task is deleted or settled;
+   * - `import`: an uploaded project bundle whose import is gone or finished;
+   * - `importUpload`: a bundle upload that never finished, a day on — its
+   *   record is only written once the upload completes, so age is the only sign;
+   * - `gumroadCover`: a watermarked cover whose one-hour link has expired.
+   * Anything else in the bucket is left alone.
    */
   async findOrphanArchives(userId?: string, now = Date.now()): Promise<OrphanArchive[]> {
-    const tasks = await this.repository.listExportTaskKeys(userId);
+    const [tasks, imports] = await Promise.all([
+      this.repository.listExportTaskKeys(userId),
+      this.repository.listProjectImportTaskKeys(userId),
+    ]);
     const knownKeys = new Set(tasks.map((t) => t.s3Key).filter((k): k is string => !!k));
     const knownTasks = new Set(tasks.map((t) => `${t.userId}/${t.id}`));
+    const liveTasks = new Set(tasks.filter((t) => t.status === 'pending' || t.status === 'processing').map((t) => `${t.userId}/${t.id}`));
     // The first exports sat flat in `exports/`, named `…_<first 8 of task id>.zip`,
     // and their records kept no key.
     const knownShortIds = new Set(tasks.map((t) => `${t.userId}/${t.id.slice(0, 8)}`));
+    // A bundle is read only while its import is queued or running.
+    const liveImports = new Set(imports.filter((t) => t.status === 'pending' || t.status === 'processing').map((t) => `${t.userId}/${t.id}`));
+
+    const prefix = userId ? `${userId}/` : '';
+    const age = (date: Date | undefined) => (date ? now - date.getTime() : 0);
+    const entry = (kind: OrphanKind, key: string, owner: string, size: number, date: Date | undefined, uploadId?: string): OrphanArchive => ({
+      id: uploadId ? `${key}#${uploadId}` : key,
+      kind,
+      key,
+      uploadId,
+      userId: owner,
+      name: key.split('/').pop() || key,
+      size,
+      lastModified: (date ?? new Date(now)).toISOString(),
+    });
 
     const orphans: OrphanArchive[] = [];
-    for (const obj of await this.exportStorage.listObjectsWithMetadata(userId ? `${userId}/exports/` : '')) {
-      const match = /^([^/]+)\/exports\/(?:([^/]+)\/)?[^/]+$/.exec(obj.key);
-      if (!match) continue;
-      if (knownKeys.has(obj.key)) continue;
-      const [, owner, taskId] = match;
-      if (taskId && knownTasks.has(`${owner}/${taskId}`)) continue;
-      const shortId = /_([0-9a-f]{8})\.zip$/i.exec(obj.key)?.[1];
-      if (!taskId && shortId && knownShortIds.has(`${owner}/${shortId}`)) continue;
-      if (!obj.lastModified || now - obj.lastModified.getTime() < ORPHAN_MIN_AGE_MS) continue;
-      orphans.push({ key: obj.key, userId: owner, name: obj.key.split('/').pop() || obj.key, size: obj.size ?? 0, lastModified: obj.lastModified.toISOString() });
+    for (const obj of await this.exportStorage.listObjectsWithMetadata(prefix)) {
+      const exportMatch = EXPORT_KEY.exec(obj.key);
+      if (exportMatch) {
+        if (knownKeys.has(obj.key)) continue;
+        const [, owner, taskId] = exportMatch;
+        if (taskId && knownTasks.has(`${owner}/${taskId}`)) continue;
+        const shortId = /_([0-9a-f]{8})\.zip$/i.exec(obj.key)?.[1];
+        if (!taskId && shortId && knownShortIds.has(`${owner}/${shortId}`)) continue;
+        if (age(obj.lastModified) < ORPHAN_MIN_AGE_MS) continue;
+        orphans.push(entry('export', obj.key, owner, obj.size ?? 0, obj.lastModified));
+        continue;
+      }
+      const importMatch = IMPORT_KEY.exec(obj.key);
+      if (importMatch) {
+        const [, owner, taskId] = importMatch;
+        if (liveImports.has(`${owner}/${taskId}`) || age(obj.lastModified) < ORPHAN_MIN_AGE_MS) continue;
+        orphans.push(entry('import', obj.key, owner, obj.size ?? 0, obj.lastModified));
+        continue;
+      }
+      const coverMatch = COVER_KEY.exec(obj.key);
+      if (coverMatch) {
+        if (age(obj.lastModified) < COVER_ORPHAN_AGE_MS) continue;
+        orphans.push(entry('gumroadCover', obj.key, coverMatch[1], obj.size ?? 0, obj.lastModified));
+      }
+    }
+
+    for (const upload of await this.exportStorage.listMultipartUploads(prefix)) {
+      let kind: OrphanKind | null = null;
+      let owner = '';
+      const exportMatch = EXPORT_KEY.exec(upload.key);
+      const importMatch = IMPORT_KEY.exec(upload.key);
+      if (exportMatch) {
+        const [, o, taskId] = exportMatch;
+        if (taskId && liveTasks.has(`${o}/${taskId}`)) continue;
+        kind = 'exportUpload';
+        owner = o;
+      } else if (importMatch) {
+        if (age(upload.initiated) < IMPORT_UPLOAD_ORPHAN_AGE_MS) continue;
+        kind = 'importUpload';
+        owner = importMatch[1];
+      }
+      if (!kind) continue;
+      const size = await this.exportStorage.multipartUploadSize(upload.key, upload.uploadId).catch(() => 0);
+      orphans.push(entry(kind, upload.key, owner, size, upload.initiated, upload.uploadId));
     }
     return orphans;
   }
 
-  /** Delete the given archives, each only if it is still an orphan (of `userId`, when given). */
-  async deleteOrphanArchives(keys: string[], userId?: string): Promise<{ deleted: string[]; bytes: number }> {
-    const wanted = new Set(keys);
+  /**
+   * Delete the given orphans (by `OrphanArchive.id`), each only if it is still
+   * an orphan (of `userId`, when given): files are deleted, unfinished uploads aborted.
+   */
+  async deleteOrphanArchives(ids: string[], userId?: string): Promise<{ deleted: string[]; bytes: number }> {
+    const wanted = new Set(ids);
     const deleted: string[] = [];
     let bytes = 0;
     for (const orphan of await this.findOrphanArchives(userId)) {
-      if (!wanted.has(orphan.key)) continue;
-      await this.exportStorage.delete(orphan.key);
-      deleted.push(orphan.key);
+      if (!wanted.has(orphan.id)) continue;
+      if (orphan.uploadId) await this.exportStorage.abortMultipartUpload(orphan.key, orphan.uploadId);
+      else await this.exportStorage.delete(orphan.key);
+      deleted.push(orphan.id);
       bytes += orphan.size;
-      console.log(`[ExportManager] Deleted orphaned archive ${orphan.key}`);
+      console.log(`[ExportManager] Removed orphaned ${orphan.kind} ${orphan.key}`);
     }
     return { deleted, bytes };
   }

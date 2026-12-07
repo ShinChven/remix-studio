@@ -93,6 +93,9 @@
 
 /* Search: a compact pill in the bar. */
 .v2-list-search-wrap { display: contents; }
+/* The account filter on the orphaned-archives page: a list search wide enough for an email. */
+.v2-orphan-account-filter { display: inline-flex; min-width: 0; flex: 0 1 auto; }
+.v2-orphan-account-filter > .v2-list-search.m3-field { width: 260px; max-width: 100%; flex: 0 1 auto; }
 .v2-list-search-wrap .v2-list-search__toggle { display: none; }
 .v2-list-search.m3-field,
 .v2-list-search { flex: 0 0 auto; width: 200px; min-width: 0; margin-inline-end: var(--md-sys-measurement-space50); }
