@@ -32,6 +32,7 @@ export function Projects() {
   const size = list.pageSize === 'all' ? 24 : list.pageSize;
 
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null);
+  const [exportTarget, setExportTarget] = useState<Project | null>(null);
   const [projectForm, setProjectForm] = useState<{ copyFromId?: string } | null>(null);
 
   const projects = useAsyncData(() => fetchProjects(list.page, size, list.q, status), [list.page, size, list.q, status], { live: (event) => event.resource === 'project' });
@@ -50,7 +51,7 @@ export function Projects() {
   };
 
   const exportBundle = (project: Project) =>
-    void action.run(() => startProjectBundleExport(project.id, `${project.name}_Project`), {
+    action.run(() => startProjectBundleExport(project.id, `${project.name}_Project`), {
       key: `export:${project.id}`,
       success: t('projects.exportBundle.queued', { name: project.name }),
       successOptions: { action: { label: t('sidebar.exports'), onClick: () => navigate('/exports') } },
@@ -120,7 +121,7 @@ export function Projects() {
               onStartAssistantChat={(p) => startChat({ id: p.id, name: p.name, type: 'project', subType: p.type || 'image' })}
               onToggleArchive={toggleArchive}
               onDuplicate={(item) => setProjectForm({ copyFromId: item.id })}
-              onExportBundle={exportBundle}
+              onExportBundle={setExportTarget}
               onDelete={setDeleteTarget}
             />
           ))}
@@ -139,6 +140,18 @@ export function Projects() {
           }}
         />
       )}
+      <ConfirmDialog
+        open={!!exportTarget}
+        icon="archive"
+        title={t('projects.exportBundle.confirmTitle')}
+        message={t('projects.exportBundle.confirmMessage', { name: exportTarget?.name })}
+        confirmLabel={t('projects.exportBundle.confirm')}
+        cancelLabel={t('projectViewer.common.cancel', { defaultValue: 'Cancel' })}
+        onConfirm={async () => {
+          if (exportTarget) await exportBundle(exportTarget);
+        }}
+        onClose={() => setExportTarget(null)}
+      />
       <ConfirmDialog
         open={!!deleteTarget}
         tone="danger"

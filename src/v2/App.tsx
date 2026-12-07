@@ -54,6 +54,7 @@ const Account = page(() => import('./pages/Account'), 'Account');
 const AccountTwoFactorSetup = page(() => import('./pages/AccountTwoFactorSetup'), 'AccountTwoFactorSetup');
 const AdminUsers = page(() => import('./pages/AdminUsers'), 'AdminUsers');
 const AdminInvites = page(() => import('./pages/AdminInvites'), 'AdminInvites');
+const AdminExportOrphans = page(() => import('./pages/AdminExportOrphans'), 'AdminExportOrphans');
 const LinkTv = page(() => import('./pages/LinkTv'), 'LinkTv');
 const ProjectImport = page(() => import('./pages/ProjectImport'), 'ProjectImport');
 const QueueMonitor = page(() => import('./pages/QueueMonitor'), 'QueueMonitor');
@@ -203,6 +204,14 @@ function AppRoutes() {
             element={
               <Protected adminOnly>
                 <AdminInvites />
+              </Protected>
+            }
+          />
+          <Route
+            path="admin/export-orphans"
+            element={
+              <Protected adminOnly>
+                <AdminExportOrphans />
               </Protected>
             }
           />

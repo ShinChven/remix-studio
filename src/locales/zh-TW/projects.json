@@ -44,7 +44,10 @@
     "exportBundle": {
       "action": "匯出專案",
       "queued": "正在打包「{{name}}」，可於匯出頁面查看進度。",
-      "failed": "啟動專案匯出失敗"
+      "failed": "啟動專案匯出失敗",
+      "confirmTitle": "匯出專案？",
+      "confirmMessage": "將「{{name}}」的設定、工作流程、相簿及所有引用的媒體檔案打包為 .zip 封存？封存在刪除前會佔用您的儲存空間。",
+      "confirm": "匯出"
     }
   },
   "projectForm": {

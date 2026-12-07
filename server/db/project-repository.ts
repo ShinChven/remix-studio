@@ -1507,13 +1507,27 @@ export class ProjectRepository {
    * keeps the stored payload; settling the task drops it.
    */
   async saveExportTask(userId: string, taskId: string, data: any): Promise<void> {
+    const { create, update } = this.exportTaskWrite(userId, taskId, data);
+    await this.prisma.exportTask.upsert({ where: { id: taskId }, create, update });
+  }
+
+  /**
+   * Like saveExportTask, but never creates the row: a task the user deleted
+   * mid-build stays deleted. Returns false when the row is gone.
+   */
+  async updateExportTask(userId: string, taskId: string, data: any): Promise<boolean> {
+    const { update } = this.exportTaskWrite(userId, taskId, data);
+    const { count } = await this.prisma.exportTask.updateMany({ where: { id: taskId, userId }, data: update });
+    return count > 0;
+  }
+
+  private exportTaskWrite(userId: string, taskId: string, data: any) {
     const { projectId, status, downloadUrl, error, size, createdAt, expiresAt, items, bundleManifest, ...rest } = data;
     const payload = items !== undefined || bundleManifest !== undefined
       ? { ...(items !== undefined ? { items } : {}), ...(bundleManifest !== undefined ? { bundleManifest } : {}) }
       : undefined;
     const settled = status === 'completed' || status === 'failed';
-    await this.prisma.exportTask.upsert({
-      where: { id: taskId },
+    return {
       create: {
         id: taskId,
         userId,
@@ -1537,6 +1551,15 @@ export class ProjectRepository {
         payload: settled ? Prisma.DbNull : payload,
         expiresAt: expiresAt ? new Date(expiresAt) : null,
       },
+    };
+  }
+
+  /** Export tasks' id, owner and archive key (every account's, or one's), for matching stored archives to records. */
+  async listExportTaskKeys(userId?: string): Promise<Array<{ id: string; userId: string; s3Key?: string }>> {
+    const tasks = await this.prisma.exportTask.findMany({ where: userId ? { userId } : undefined, select: { id: true, userId: true, data: true } });
+    return tasks.map((task) => {
+      const data = (task.data as any) ?? {};
+      return { id: task.id, userId: task.userId, s3Key: typeof data.s3Key === 'string' ? data.s3Key : undefined };
     });
   }
 
@@ -1569,11 +1592,13 @@ export class ProjectRepository {
     return this.mapExportTask(rows[0]);
   }
 
-  async heartbeatExportTask(taskId: string): Promise<void> {
-    await this.prisma.exportTask.updateMany({
+  /** Returns false when the task no longer exists (the user deleted it). */
+  async heartbeatExportTask(taskId: string): Promise<boolean> {
+    const { count } = await this.prisma.exportTask.updateMany({
       where: { id: taskId },
       data: { heartbeatAt: new Date() },
     });
+    return count > 0;
   }
 
   /**
