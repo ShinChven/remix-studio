@@ -32,6 +32,7 @@ import { ProviderLogo } from '../ProviderLogo';
 import { useToast } from '../../ui/useToast';
 import { errorText } from '../../lib/errors';
 import { ContextUsage, type ConversationUsage } from './ContextUsage';
+import { asImageFile, imagesFromDataTransfer, mayCarryImage } from './clipboardImages';
 
 export type BoundContextType = 'project' | 'library' | 'campaign' | 'post';
 
@@ -347,7 +348,7 @@ export function Composer({
 
   const processImageFiles = useCallback(
     async (files: File[]) => {
-      const imageFiles = files.filter((f) => f.type.startsWith('image/'));
+      const imageFiles = (await Promise.all(files.map(asImageFile))).filter((f): f is File => f !== null);
       if (imageFiles.length !== files.length) toast.error(t('assistant.invalidImageType'));
       if (imageFiles.length === 0) return;
       const remaining = MAX_IMAGES - attachedImages.length;
@@ -707,12 +708,36 @@ export function Composer({
     }
   };
 
-  const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
-    const items = Array.from(e.clipboardData.items).filter((item) => item.type.startsWith('image/'));
-    if (items.length === 0) return;
-    e.preventDefault();
-    void processImageFiles(items.map((item) => item.getAsFile()).filter(Boolean) as File[]);
+  const pasteImages = async (data: DataTransfer) => {
+    const images = await imagesFromDataTransfer(data);
+    if (images.length > 0) await processImageFiles(images);
+    else toast.error(t('assistant.invalidImageType'));
   };
+
+  // Keyboard pastes and Android IME image inserts (Gboard's clipboard, image keyboards) both land
+  // here; the latter may hand over files with no MIME type or an inline image instead of a file.
+  const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    if (!mayCarryImage(e.clipboardData)) return;
+    e.preventDefault();
+    void pasteImages(e.clipboardData);
+  };
+
+  // Some Android keyboards insert content through `beforeinput` with a DataTransfer and no paste
+  // event. React's onBeforeInput is a synthetic event without `dataTransfer`, so listen natively.
+  const pasteImagesRef = useRef(pasteImages);
+  pasteImagesRef.current = pasteImages;
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    const listener = (e: InputEvent) => {
+      if (e.inputType !== 'insertFromPaste' && e.inputType !== 'insertFromDrop' && e.inputType !== 'insertReplacementText') return;
+      if (!mayCarryImage(e.dataTransfer)) return;
+      e.preventDefault();
+      void pasteImagesRef.current(e.dataTransfer);
+    };
+    textarea.addEventListener('beforeinput', listener);
+    return () => textarea.removeEventListener('beforeinput', listener);
+  }, []);
 
   const onDragOver = (e: DragEvent) => {
     if (isSending) return;
