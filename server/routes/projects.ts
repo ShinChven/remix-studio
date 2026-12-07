@@ -2773,13 +2773,17 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
   });
 
   /**
-   * GET /api/admin/export-orphans
-   * Admin: every account's archives that no export record points to, found by
-   * comparing the export bucket with the database on each request.
+   * GET /api/admin/export-orphans[?userId=]
+   * Admin: archives that no export record points to — every account's, or
+   * only `userId`'s — found by comparing the export bucket with the database
+   * on each request.
    */
   router.get('/api/admin/export-orphans', authMiddleware, adminOnly, async (c) => {
     try {
-      const orphans = await exportManager.findOrphanArchives();
+      const userId = c.req.query('userId')?.trim();
+      // A key prefix: keep it to one path segment.
+      if (userId && userId.includes('/')) return c.json({ error: 'Invalid user' }, 400);
+      const orphans = await exportManager.findOrphanArchives(userId || undefined);
       const owners = new Map<string, string | null>();
       for (const id of new Set(orphans.map((o) => o.userId))) {
         owners.set(id, (await userRepository.findById(id).catch(() => null))?.email ?? null);

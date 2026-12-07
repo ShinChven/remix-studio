@@ -270,7 +270,7 @@ export class ExportManager {
    * unless `userId` is given; it compares the bucket with the database live.
    */
   async findOrphanArchives(userId?: string, now = Date.now()): Promise<OrphanArchive[]> {
-    const tasks = (await this.repository.listExportTaskKeys()).filter((t) => !userId || t.userId === userId);
+    const tasks = await this.repository.listExportTaskKeys(userId);
     const knownKeys = new Set(tasks.map((t) => t.s3Key).filter((k): k is string => !!k));
     const knownTasks = new Set(tasks.map((t) => `${t.userId}/${t.id}`));
     // The first exports sat flat in `exports/`, named `…_<first 8 of task id>.zip`,

@@ -1665,8 +1665,10 @@ export interface OrphanArchive {
   lastModified: string;
 }
 
-export async function fetchExportOrphans(): Promise<OrphanArchive[]> {
-  const res = await apiFetch('/api/admin/export-orphans', { headers: getHeaders(false) });
+/** Admin: every account's orphaned archives, or only `userId`'s. */
+export async function fetchExportOrphans(userId?: string): Promise<OrphanArchive[]> {
+  const query = userId ? `?userId=${encodeURIComponent(userId)}` : '';
+  const res = await apiFetch(`/api/admin/export-orphans${query}`, { headers: getHeaders(false) });
   return handleResponse<OrphanArchive[]>(res, 'Failed to scan for orphaned archives');
 }
 

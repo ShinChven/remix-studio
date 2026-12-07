@@ -1616,6 +1616,9 @@ const messages: V2Messages = {
     failed: "Impossible d'ajouter les brouillons de remix",
   },
   exportOrphans: {
+    accountFilter: "Filtrer par compte",
+    noAccounts: "Aucun compte correspondant",
+    allAccounts: "Tous les comptes",
     title: "Archives d’export orphelines",
     description: "Archives stockées qu’aucun export ne référence — laissées quand un export a été supprimé pendant sa création. Personne ne peut les voir ni les télécharger, mais elles occupent toujours de l’espace dans le bucket. La liste compare en direct le bucket et la base de données.",
     button: "Archives orphelines",

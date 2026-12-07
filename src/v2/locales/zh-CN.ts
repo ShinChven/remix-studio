@@ -1616,6 +1616,9 @@ const messages: V2Messages = {
     failed: '无法添加 Remix 草稿',
   },
   exportOrphans: {
+    accountFilter: "按账户筛选",
+    noAccounts: "没有匹配的账户",
+    allAccounts: "全部账户",
     title: "孤儿导出归档",
     description: "存储中没有任何导出记录指向的归档——导出在打包过程中被删除时留下的。没人能看到或下载它们，但它们仍占用存储桶空间。列表是存储桶与数据库的实时比对结果。",
     button: "孤儿归档",

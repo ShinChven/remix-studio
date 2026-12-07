@@ -35,7 +35,7 @@ function fakeRepository(tasks: Map<string, any>) {
       return true;
     },
     heartbeatExportTask: async (id: string) => tasks.has(id),
-    listExportTaskKeys: async () => [...tasks.values()].map((t) => ({ id: t.id, userId: t.userId ?? USER, s3Key: t.s3Key })),
+    listExportTaskKeys: async (userId?: string) => [...tasks.values()].filter((t) => !userId || (t.userId ?? USER) === userId).map((t) => ({ id: t.id, userId: t.userId ?? USER, s3Key: t.s3Key })),
     getStorageUsageAggregate: async () => ({ projects: 0, campaigns: 0, libraries: 0, archives: 0, trash: 0, staging: 0 }),
     getCompletedExportTasksMissingSize: async () => [],
   };

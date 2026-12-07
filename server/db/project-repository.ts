@@ -1554,9 +1554,9 @@ export class ProjectRepository {
     };
   }
 
-  /** Every export task's id, owner and archive key, for matching stored archives to records. */
-  async listExportTaskKeys(): Promise<Array<{ id: string; userId: string; s3Key?: string }>> {
-    const tasks = await this.prisma.exportTask.findMany({ select: { id: true, userId: true, data: true } });
+  /** Export tasks' id, owner and archive key (every account's, or one's), for matching stored archives to records. */
+  async listExportTaskKeys(userId?: string): Promise<Array<{ id: string; userId: string; s3Key?: string }>> {
+    const tasks = await this.prisma.exportTask.findMany({ where: userId ? { userId } : undefined, select: { id: true, userId: true, data: true } });
     return tasks.map((task) => {
       const data = (task.data as any) ?? {};
       return { id: task.id, userId: task.userId, s3Key: typeof data.s3Key === 'string' ? data.s3Key : undefined };

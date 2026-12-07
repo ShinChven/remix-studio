@@ -1615,6 +1615,9 @@ const en = {
     failed: 'Could not add the remix drafts',
   },
   exportOrphans: {
+    accountFilter: "Filter by account",
+    noAccounts: "No matching accounts",
+    allAccounts: "All accounts",
     title: "Orphaned export archives",
     description: "Archives in storage that no export record points to — left behind when an export was deleted while it was still being built. Nobody can see or download them, but they still take up space in the bucket. The list is a live comparison of the bucket with the database.",
     button: "Orphaned archives",

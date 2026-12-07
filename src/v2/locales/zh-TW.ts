@@ -1616,6 +1616,9 @@ const messages: V2Messages = {
     failed: '無法新增 Remix 草稿',
   },
   exportOrphans: {
+    accountFilter: "依帳戶篩選",
+    noAccounts: "沒有相符的帳戶",
+    allAccounts: "全部帳戶",
     title: "孤兒匯出封存",
     description: "儲存空間中沒有任何匯出紀錄指向的封存——匯出在打包過程中被刪除時留下的。沒人能看到或下載它們，但它們仍佔用儲存桶空間。清單是儲存桶與資料庫的即時比對結果。",
     button: "孤兒封存",

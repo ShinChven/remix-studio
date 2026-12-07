@@ -1616,6 +1616,9 @@ const messages: V2Messages = {
     failed: '리믹스 초안을 추가할 수 없습니다',
   },
   exportOrphans: {
+    accountFilter: "계정으로 필터",
+    noAccounts: "일치하는 계정이 없습니다",
+    allAccounts: "모든 계정",
     title: "고아 내보내기 아카이브",
     description: "어떤 내보내기 기록도 가리키지 않는 저장소의 아카이브입니다. 생성 중에 내보내기가 삭제되면 남습니다. 아무도 보거나 다운로드할 수 없지만 버킷 공간은 계속 차지합니다. 목록은 버킷과 데이터베이스를 실시간으로 비교한 결과입니다.",
     button: "고아 아카이브",
