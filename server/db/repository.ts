@@ -133,10 +133,12 @@ export interface IRepository {
   getCompletedExportTasksMissingSize(userId: string): Promise<Array<{ id: string; s3Key?: string }>>;
   getExportTask(userId: string, taskId: string): Promise<any | undefined>;
   saveExportTask(userId: string, taskId: string, data: any): Promise<void>;
+  updateExportTask(userId: string, taskId: string, data: any): Promise<boolean>;
+  listExportTaskKeys(): Promise<Array<{ id: string; userId: string; s3Key?: string }>>;
   deleteExportTask(userId: string, taskId: string): Promise<void>;
   // Queue operations
   claimNextExportTask(workerId: string): Promise<any | null>;
-  heartbeatExportTask(taskId: string): Promise<void>;
+  heartbeatExportTask(taskId: string): Promise<boolean>;
   reapStaleExportTasks(thresholdMinutes?: number): Promise<number>;
 
   // === Project import CRUD + Queue ===

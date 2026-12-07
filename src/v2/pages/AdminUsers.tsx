@@ -307,6 +307,9 @@ export function AdminUsers() {
             <Button variant="tonal" icon="mail" href="/admin/invites">
               {t('adminUsers.inviteUsers')}
             </Button>
+            <Button variant="tonal" icon="folder_zip" href="/admin/export-orphans">
+              {t('v2.exportOrphans.button')}
+            </Button>
           </>
         }
       />

@@ -1654,6 +1654,31 @@ export async function deleteExport(taskId: string): Promise<void> {
   }
 }
 
+/** A stored archive no export record points to, left by an export deleted while it was building. */
+export interface OrphanArchive {
+  key: string;
+  userId: string;
+  /** Null when the account no longer exists. */
+  ownerEmail: string | null;
+  name: string;
+  size: number;
+  lastModified: string;
+}
+
+export async function fetchExportOrphans(): Promise<OrphanArchive[]> {
+  const res = await apiFetch('/api/admin/export-orphans', { headers: getHeaders(false) });
+  return handleResponse<OrphanArchive[]>(res, 'Failed to scan for orphaned archives');
+}
+
+export async function deleteExportOrphans(keys: string[]): Promise<{ deleted: string[]; bytes: number }> {
+  const res = await apiFetch('/api/admin/export-orphans', {
+    method: 'DELETE',
+    headers: getHeaders(),
+    body: JSON.stringify({ keys }),
+  });
+  return handleResponse<{ deleted: string[]; bytes: number }>(res, 'Failed to delete orphaned archives');
+}
+
 /** Rename a finished archive; the new name is also the folder it unzips into. */
 export async function renameExport(taskId: string, packageName: string): Promise<ExportTask> {
   const res = await apiFetch(`/api/exports/${taskId}`, {

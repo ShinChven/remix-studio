@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import type { PrismaClient } from '@prisma/client';
-import { authMiddleware, JwtPayload } from '../auth/auth';
+import { authMiddleware, adminOnly, JwtPayload } from '../auth/auth';
 import { IRepository } from '../db/repository';
 import { ProjectMergeBlockedError, ProjectMergeConflictError } from '../db/project-repository';
 import { isMissingObjectError, S3Storage } from '../storage/s3-storage';
@@ -1238,16 +1238,14 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
     try {
       const exports = await repository.getExportTasks(userId, projectId);
       for (const task of exports) {
-        if (task.s3Key) {
-          try {
-            await exportStorage.delete(task.s3Key);
-          } catch (s3Err) {
-            console.warn(`[ProjectDelete] Failed to delete export file ${task.s3Key}:`, s3Err);
-          }
-        }
-        // Note: export task records in DB will be cleaned up by deleteProject if cascaded, 
-        // or manually here if they are 'SetNull' records from previous project deletions.
+        // Record first, so an export still building sees it gone and stops;
+        // then every file in its folder, finished or not.
         await repository.deleteExportTask(userId, task.id);
+        try {
+          await exportManager.removeTaskFiles(userId, task.id, task.s3Key);
+        } catch (s3Err) {
+          console.warn(`[ProjectDelete] Failed to delete export files for ${task.id}:`, s3Err);
+        }
       }
     } catch (e) {
       console.warn(`[ProjectDelete] Failed to cleanup exports for project ${projectId}:`, e);
@@ -2774,18 +2772,53 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
     }
   });
 
+  /**
+   * GET /api/admin/export-orphans
+   * Admin: every account's archives that no export record points to, found by
+   * comparing the export bucket with the database on each request.
+   */
+  router.get('/api/admin/export-orphans', authMiddleware, adminOnly, async (c) => {
+    try {
+      const orphans = await exportManager.findOrphanArchives();
+      const owners = new Map<string, string | null>();
+      for (const id of new Set(orphans.map((o) => o.userId))) {
+        owners.set(id, (await userRepository.findById(id).catch(() => null))?.email ?? null);
+      }
+      return c.json(orphans.map((o) => ({ ...o, ownerEmail: owners.get(o.userId) ?? null })));
+    } catch (e) {
+      console.error('[GET /api/admin/export-orphans]', e);
+      return c.json({ error: 'Failed to scan for orphaned archives' }, 500);
+    }
+  });
+
+  /**
+   * DELETE /api/admin/export-orphans  { keys: string[] }
+   * Admin: deletes the listed archives, each only if it is still an orphan.
+   */
+  router.delete('/api/admin/export-orphans', authMiddleware, adminOnly, async (c) => {
+    try {
+      const body = await c.req.json().catch(() => ({}));
+      const keys = Array.isArray(body?.keys) ? body.keys.filter((k: unknown): k is string => typeof k === 'string') : [];
+      if (keys.length === 0) return c.json({ error: 'No archives given' }, 400);
+      return c.json(await exportManager.deleteOrphanArchives(keys));
+    } catch (e) {
+      console.error('[DELETE /api/admin/export-orphans]', e);
+      return c.json({ error: 'Failed to delete orphaned archives' }, 500);
+    }
+  });
+
   router.delete('/api/exports/:taskId', authMiddleware, async (c) => {
     try {
       const user = c.get('user') as JwtPayload;
       const taskId = c.req.param('taskId');
-      // Fetch task to get s3Key for S3 cleanup
       const task = await repository.getExportTask(user.userId, taskId);
-      if (task?.s3Key) {
-        try { await exportStorage.delete(task.s3Key); } catch (s3Err) {
-          console.warn(`[ExportManager] Failed to delete S3 file ${task.s3Key}:`, s3Err);
-        }
-      }
+      if (!task) return c.json({ success: true });
+      // Record first: an export still building notices and stops. Then the
+      // files — whatever it already uploaded, or the finished archive.
       await repository.deleteExportTask(user.userId, taskId);
+      try { await exportManager.removeTaskFiles(user.userId, taskId, task.s3Key); } catch (s3Err) {
+        console.warn(`[ExportManager] Failed to delete files of export ${taskId}:`, s3Err);
+      }
       return c.json({ success: true });
     } catch (e) {
       console.error('[DELETE /api/exports/:taskId]', e);

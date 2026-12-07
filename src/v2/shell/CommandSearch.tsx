@@ -65,6 +65,7 @@ const SETTINGS: Array<{ key: string; icon: string; to: string; keywords: string;
   { key: 'mcp', icon: 'hub', to: '/assistant/settings?tab=mcp', keywords: 'mcp connector server token' },
   { key: 'users', icon: 'group', to: '/admin/users', keywords: 'admin members', adminOnly: true },
   { key: 'invites', icon: 'mail', to: '/admin/invites', keywords: 'admin invitation', adminOnly: true },
+  { key: 'exportOrphans', icon: 'folder_zip', to: '/admin/export-orphans', keywords: 'admin orphan archive storage cleanup', adminOnly: true },
 ];
 
 function parseCreate(query: string): CreateMatch | null {

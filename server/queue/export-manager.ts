@@ -26,6 +26,35 @@ const HEARTBEAT_INTERVAL_MS = 10_000;
 /** Reaper polling interval — how often to check for stuck tasks. */
 const REAPER_INTERVAL_MS = 60_000;
 
+/**
+ * An archive younger than this is never swept: its record may be written a
+ * moment after the upload finishes.
+ */
+const ORPHAN_MIN_AGE_MS = 60 * 60_000;
+
+/** Every archive the worker writes lives under this folder of its task. */
+export function exportTaskPrefix(userId: string, taskId: string): string {
+  return `${userId}/exports/${taskId}/`;
+}
+
+export interface OrphanArchive {
+  key: string;
+  /** The account whose export folder holds it. */
+  userId: string;
+  /** The archive's file name, the last part of its key. */
+  name: string;
+  size: number;
+  lastModified: string;
+}
+
+/** Thrown inside a running export once its task has been deleted. */
+class ExportCancelledError extends Error {
+  constructor(taskId: string) {
+    super(`Export ${taskId} was deleted`);
+    this.name = 'ExportCancelledError';
+  }
+}
+
 type ExportAssetVersion = 'raw' | 'optimized';
 
 /**
@@ -221,6 +250,63 @@ export class ExportManager {
     if (this.reaperTimer) clearInterval(this.reaperTimer);
   }
 
+  // ─── Archive cleanup ──────────────────────────────────────────────────────
+
+  /**
+   * Delete every stored file of one export: its task folder, plus `s3Key`
+   * for archives from before exports had a folder of their own.
+   */
+  async removeTaskFiles(userId: string, taskId: string, s3Key?: string): Promise<void> {
+    const keys = new Set(await this.exportStorage.listObjects(exportTaskPrefix(userId, taskId)));
+    if (s3Key) keys.add(s3Key);
+    for (const key of keys) {
+      await this.exportStorage.delete(key);
+    }
+  }
+
+  /**
+   * Archives under `<user>/exports/` that no export record points to — left
+   * behind by an export deleted while it was still building. Every account's
+   * unless `userId` is given; it compares the bucket with the database live.
+   */
+  async findOrphanArchives(userId?: string, now = Date.now()): Promise<OrphanArchive[]> {
+    const tasks = (await this.repository.listExportTaskKeys()).filter((t) => !userId || t.userId === userId);
+    const knownKeys = new Set(tasks.map((t) => t.s3Key).filter((k): k is string => !!k));
+    const knownTasks = new Set(tasks.map((t) => `${t.userId}/${t.id}`));
+    // The first exports sat flat in `exports/`, named `…_<first 8 of task id>.zip`,
+    // and their records kept no key.
+    const knownShortIds = new Set(tasks.map((t) => `${t.userId}/${t.id.slice(0, 8)}`));
+
+    const orphans: OrphanArchive[] = [];
+    for (const obj of await this.exportStorage.listObjectsWithMetadata(userId ? `${userId}/exports/` : '')) {
+      const match = /^([^/]+)\/exports\/(?:([^/]+)\/)?[^/]+$/.exec(obj.key);
+      if (!match) continue;
+      if (knownKeys.has(obj.key)) continue;
+      const [, owner, taskId] = match;
+      if (taskId && knownTasks.has(`${owner}/${taskId}`)) continue;
+      const shortId = /_([0-9a-f]{8})\.zip$/i.exec(obj.key)?.[1];
+      if (!taskId && shortId && knownShortIds.has(`${owner}/${shortId}`)) continue;
+      if (!obj.lastModified || now - obj.lastModified.getTime() < ORPHAN_MIN_AGE_MS) continue;
+      orphans.push({ key: obj.key, userId: owner, name: obj.key.split('/').pop() || obj.key, size: obj.size ?? 0, lastModified: obj.lastModified.toISOString() });
+    }
+    return orphans;
+  }
+
+  /** Delete the given archives, each only if it is still an orphan (of `userId`, when given). */
+  async deleteOrphanArchives(keys: string[], userId?: string): Promise<{ deleted: string[]; bytes: number }> {
+    const wanted = new Set(keys);
+    const deleted: string[] = [];
+    let bytes = 0;
+    for (const orphan of await this.findOrphanArchives(userId)) {
+      if (!wanted.has(orphan.key)) continue;
+      await this.exportStorage.delete(orphan.key);
+      deleted.push(orphan.key);
+      bytes += orphan.size;
+      console.log(`[ExportManager] Deleted orphaned archive ${orphan.key}`);
+    }
+    return { deleted, bytes };
+  }
+
   private scheduleLoop(delayMs: number): void {
     if (this.loopTimer) clearTimeout(this.loopTimer);
     this.loopTimer = setTimeout(() => this.loop(), delayMs);
@@ -275,11 +361,30 @@ export class ExportManager {
     // download name; keep it ASCII so every storage backend accepts it.
     const s3Key = `${userId}/exports/${taskId}/${asciiFileName(this.normalizePackageName(packageName, projectName))}`;
 
+    // Deleting the task cancels the build: the heartbeat and every progress
+    // write notice the missing row and reject `cancelled`, which every wait
+    // below races against, so even one long file stops at once.
+    let cancel: (err: ExportCancelledError) => void = () => {};
+    const cancelled = new Promise<never>((_, reject) => { cancel = reject; });
+    cancelled.catch(() => {});
+    let isCancelled = false;
+    const onDeleted = () => {
+      if (isCancelled) return;
+      isCancelled = true;
+      cancel(new ExportCancelledError(taskId));
+    };
+    const progress = async (updates: Partial<ExportTask>) => {
+      if (!(await this.updateTask(userId, taskId, updates))) onDeleted();
+      if (isCancelled) throw new ExportCancelledError(taskId);
+    };
+
     // Heartbeat timer
     const heartbeatInterval = setInterval(async () => {
-      await this.repository.heartbeatExportTask(taskId).catch(() => {});
+      const alive = await this.repository.heartbeatExportTask(taskId).catch(() => true);
+      if (!alive) onDeleted();
     }, HEARTBEAT_INTERVAL_MS);
 
+    let uploadPromise: Promise<void> | null = null;
     try {
       // A project bundle is still meaningful with zero media files — the
       // manifest alone carries a text project's whole contents.
@@ -314,9 +419,13 @@ export class ExportManager {
       archive.on('warning', (err) => console.warn(`[ExportManager] Archive warning for ${taskId}:`, err));
 
       archive.pipe(passThrough);
+      cancelled.catch((err) => {
+        archive.abort();
+        passThrough.destroy(err);
+      });
 
       // Run the S3 upload and the append loop concurrently
-      const uploadPromise = this.exportStorage.uploadStream(s3Key, passThrough, 'application/zip', (loaded) => {
+      uploadPromise = this.exportStorage.uploadStream(s3Key, passThrough, 'application/zip', (loaded) => {
         bytesUploaded = loaded;
       });
 
@@ -337,7 +446,7 @@ export class ExportManager {
         archive.append(Buffer.from(JSON.stringify(bundleManifest, null, 2), 'utf-8'), {
           name: PROJECT_BUNDLE_MANIFEST_ENTRY,
         });
-        await manifestEntry;
+        await Promise.race([manifestEntry, cancelled]);
       }
 
       const seenNames = new Set<string>();
@@ -362,20 +471,22 @@ export class ExportManager {
         if (watermarkEnabled) {
           const sourceBuffer = await Promise.race([
             this.imageStorage.read(key),
+            cancelled,
             new Promise<never>((_, rej) => setTimeout(() => rej(new Error(`Idle timeout reading ${key}`)), IDLE_TIMEOUT_MS)),
           ]);
           const watermarkedBuffer = await applyPostWatermark(sourceBuffer, watermarkSettings);
           const entryPromise = once(archive, 'entry');
           archive.append(watermarkedBuffer, { name });
-          await entryPromise;
+          await Promise.race([entryPromise, cancelled]);
           done++;
-          await this.updateTask(userId, taskId, { status: 'processing', current: done });
+          await progress({ status: 'processing', current: done });
           continue;
         }
 
         // Idle-timeout wrapper around the S3 read stream
         const sourceStream = await Promise.race([
           this.imageStorage.readStream(key),
+          cancelled,
           new Promise<never>((_, rej) => setTimeout(() => rej(new Error(`Idle timeout opening ${key}`)), IDLE_TIMEOUT_MS)),
         ]);
 
@@ -390,22 +501,25 @@ export class ExportManager {
         sourceStream.on('data', resetIdle);
         resetIdle();
         sourceStream.once('close', () => { if (idleTimer) clearTimeout(idleTimer); });
+        // No error: nothing listens on the source once the archive is aborted.
+        cancelled.catch(() => sourceStream.destroy());
 
         const entryPromise = once(archive, 'entry');
         archive.append(sourceStream as any, { name });
-        await entryPromise;
+        await Promise.race([entryPromise, cancelled]);
         if (idleTimer) clearTimeout(idleTimer);
 
         done++;
-        await this.updateTask(userId, taskId, { status: 'processing', current: done });
+        await progress({ status: 'processing', current: done });
       }
 
+      if (isCancelled) throw new ExportCancelledError(taskId);
       archive.finalize();
-      await uploadPromise;
+      await Promise.race([uploadPromise, cancelled]);
 
       console.log(`[ExportManager] ${taskId}: upload done — ${(bytesUploaded / 1024 / 1024).toFixed(1)} MB`);
 
-      await this.updateTask(userId, taskId, {
+      await progress({
         status: 'completed',
         current: items.length,
         size: bytesUploaded,
@@ -414,13 +528,26 @@ export class ExportManager {
         ttl: TTL_30D(),
       });
     } catch (err: any) {
-      console.error(`[ExportManager] ${taskId} error:`, err);
-      await this.updateTask(userId, taskId, {
-        status: 'failed',
-        current: 0,
-        error: err.message,
-        ttl: TTL_24H(),
+      clearInterval(heartbeatInterval);
+      // Let an aborted upload finish unwinding before looking for leftovers.
+      if (uploadPromise) await uploadPromise.catch(() => {});
+      if (isCancelled || err instanceof ExportCancelledError) {
+        console.log(`[ExportManager] ${taskId}: deleted while building — stopped and removing its files`);
+      } else {
+        console.error(`[ExportManager] ${taskId} error:`, err);
+      }
+      // No record will point at whatever reached storage, so it goes now.
+      await this.removeTaskFiles(userId, taskId).catch((e) => {
+        console.warn(`[ExportManager] ${taskId}: failed to remove partial files:`, e);
       });
+      if (!isCancelled && !(err instanceof ExportCancelledError)) {
+        await this.updateTask(userId, taskId, {
+          status: 'failed',
+          current: 0,
+          error: err.message,
+          ttl: TTL_24H(),
+        });
+      }
     } finally {
       clearInterval(heartbeatInterval);
     }
@@ -428,14 +555,15 @@ export class ExportManager {
 
   // ─── Helpers ──────────────────────────────────────────────────────────────
 
-  private async updateTask(userId: string, taskId: string, updates: Partial<ExportTask>): Promise<void> {
+  /** Returns false only when the task no longer exists; a failed write counts as alive. */
+  private async updateTask(userId: string, taskId: string, updates: Partial<ExportTask>): Promise<boolean> {
     try {
       const existing = await this.repository.getExportTask(userId, taskId);
-      if (existing) {
-        await this.repository.saveExportTask(userId, taskId, { ...existing, ...updates });
-      }
+      if (!existing) return false;
+      return await this.repository.updateExportTask(userId, taskId, { ...existing, ...updates });
     } catch (e) {
       console.error(`[ExportManager] Failed to update task ${taskId}:`, e);
+      return true;
     }
   }
 

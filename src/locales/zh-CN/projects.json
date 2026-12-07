@@ -44,7 +44,10 @@
     "exportBundle": {
       "action": "导出项目",
       "queued": "正在打包“{{name}}”，可在导出页面查看进度。",
-      "failed": "启动项目导出失败"
+      "failed": "启动项目导出失败",
+      "confirmTitle": "导出项目？",
+      "confirmMessage": "将“{{name}}”的设置、工作流、相册及所有引用的媒体文件打包为 .zip 归档？归档在删除前会占用您的存储空间。",
+      "confirm": "导出"
     }
   },
   "projectForm": {

@@ -201,10 +201,10 @@ export class S3Storage implements IStorage {
     return keys;
   }
 
-  async listObjectsWithMetadata(prefix: string): Promise<{ key: string; size: number | undefined }[]> {
-    const objects: { key: string; size: number | undefined }[] = [];
+  async listObjectsWithMetadata(prefix: string): Promise<{ key: string; size: number | undefined; lastModified?: Date }[]> {
+    const objects: { key: string; size: number | undefined; lastModified?: Date }[] = [];
     for await (const obj of this.iterateObjects(prefix)) {
-      if (obj.Key) objects.push({ key: obj.Key, size: obj.Size });
+      if (obj.Key) objects.push({ key: obj.Key, size: obj.Size, lastModified: obj.LastModified });
     }
     return objects;
   }

@@ -183,6 +183,8 @@ export class PrismaRepository implements IRepository {
   getCompletedExportTasksMissingSize(userId: string) { return this.projects.getCompletedExportTasksMissingSize(userId); }
   getExportTask(userId: string, taskId: string) { return this.projects.getExportTask(userId, taskId); }
   saveExportTask(userId: string, taskId: string, data: any) { return this.projects.saveExportTask(userId, taskId, data); }
+  updateExportTask(userId: string, taskId: string, data: any) { return this.projects.updateExportTask(userId, taskId, data); }
+  listExportTaskKeys() { return this.projects.listExportTaskKeys(); }
   deleteExportTask(userId: string, taskId: string) { return this.projects.deleteExportTask(userId, taskId); }
   // Queue operations
   claimNextExportTask(workerId: string) { return this.projects.claimNextExportTask(workerId); }

@@ -44,7 +44,10 @@
     "exportBundle": {
       "action": "Exporter le projet",
       "queued": "Empaquetage de « {{name}} » — suivez la progression sur la page Exports.",
-      "failed": "Impossible de lancer l'export du projet"
+      "failed": "Impossible de lancer l'export du projet",
+      "confirmTitle": "Exporter le projet ?",
+      "confirmMessage": "Empaqueter « {{name}} » — ses paramètres, son workflow, son album et tous les médias référencés — dans une archive .zip ? L'archive est comptée dans votre stockage jusqu'à sa suppression.",
+      "confirm": "Exporter"
     }
   },
   "projectForm": {

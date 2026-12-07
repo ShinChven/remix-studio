@@ -44,7 +44,10 @@
     "exportBundle": {
       "action": "Export Project",
       "queued": "Packaging \"{{name}}\" — track it on the Exports page.",
-      "failed": "Failed to start the project export"
+      "failed": "Failed to start the project export",
+      "confirmTitle": "Export project?",
+      "confirmMessage": "Package “{{name}}” — its settings, workflow, album and every referenced media file — into a .zip bundle? The archive counts against your storage until you delete it.",
+      "confirm": "Export"
     }
   },
   "projectForm": {
