@@ -1,5 +1,7 @@
-# Build stage
-FROM node:26-bookworm-slim AS builder
+# Build stage. It runs on the build machine's own platform: its output (the frontend, the
+# server bundle and the WebAssembly-only Prisma client) is the same for every target, and
+# Prisma's schema validator fails under QEMU arm64 emulation on Node 26.
+FROM --platform=$BUILDPLATFORM node:26-bookworm-slim AS builder
 
 # OpenSSL is required by Prisma
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
