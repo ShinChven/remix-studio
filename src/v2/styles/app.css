@@ -1070,9 +1070,13 @@
   gap: var(--md-sys-measurement-space100);
   min-width: 0;
 }
-/* Phones: when the controls cannot share one row, they wrap rather than squeeze the model chip away. */
+/* Phones: keep the controls on one row. The mode chip drops its label and the
+   model chip truncates instead of wrapping the icon buttons onto a row of their own. */
 @media (max-width: 599.98px) {
-  .v2-composer__toolbar { flex-wrap: wrap; row-gap: var(--md-sys-measurement-space50); }
+  .v2-composer__toolbar { gap: 2px; }
+  .v2-composer__toolbar > .v2-model-chip { flex: 0 1 auto; min-width: 5.5rem; }
+  .v2-composer__toolbar > .v2-mode-chip > span { display: none; }
+  .v2-composer__toolbar > .ms-auto { flex: none; gap: 0; }
 }
 .v2-model-chip {
   display: inline-flex;
@@ -5720,7 +5724,7 @@
 .v2-chat__scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .v2-chat__thread {
   display: flex; flex-direction: column; gap: 16px;
-  max-width: 860px; margin: 0 auto; padding: 8px 16px 148px; box-sizing: border-box;
+  max-width: 860px; margin: 0 auto; padding: 8px 16px calc(var(--v2-composer-h, 132px) + 24px); box-sizing: border-box;
   --m3-chat-bubble-padding: 10px 16px;
 }
 .v2-chat__thread .m3-chat-bubble { font: var(--md-sys-typescale-body-medium); line-height: 1.55; }

@@ -386,6 +386,25 @@ function summarizePendingConfirmation(
 
 
 
+
+/**
+ * The composer floats over the thread, so the thread's bottom padding has to track
+ * its real height (toolbar wrap, attachments, question panel, phone hint) or the
+ * last message's footer ends up hidden behind it.
+ */
+function composerDockRef(el: HTMLDivElement | null) {
+  const host = el?.parentElement;
+  if (!el || !host || typeof ResizeObserver === 'undefined') return;
+  const ro = new ResizeObserver(() => {
+    host.style.setProperty('--v2-composer-h', `${el.offsetHeight}px`);
+  });
+  ro.observe(el);
+  return () => {
+    ro.disconnect();
+    host.style.removeProperty('--v2-composer-h');
+  };
+}
+
 export function AssistantPage() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -2265,7 +2284,7 @@ function parseBatchCompletedNotice(content: string): {
                 <div ref={messagesEndRef} />
               </div>
             </div>
-            <div className="v2-chat__composer">
+            <div className="v2-chat__composer" ref={composerDockRef}>
               <Composer
                 composerRef={composerHandleRef}
                 selectedProviderId={selectedProviderId}
