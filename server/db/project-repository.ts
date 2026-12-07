@@ -128,6 +128,50 @@ export function normalizeAlbumTags(values: unknown): string[] {
 
 type AlbumCover = Pick<Prisma.AlbumItemGetPayload<{}>, 'id' | 'thumbnailUrl' | 'optimizedUrl' | 'imageUrl'>;
 
+/** Job states a merge cannot carry: the queue still owns these rows and would write back into the source. */
+const MERGE_BLOCKING_JOB_STATUSES = ['pending', 'processing'];
+
+/** The rows a merge planned its file copies for, by id. */
+export interface ProjectMergePlan {
+  jobIds: string[];
+  itemIds: string[];
+  trashIds: string[];
+}
+
+export interface ProjectMergeResult {
+  mergedJobs: number;
+  mergedItems: number;
+  mergedBatches: number;
+  mergedTrash: number;
+}
+
+/** The source still has queued or running jobs, so it cannot be merged yet. */
+export class ProjectMergeBlockedError extends Error {
+  constructor(public readonly pending: number, public readonly processing: number) {
+    super('Project has queued or running jobs');
+    this.name = 'ProjectMergeBlockedError';
+  }
+}
+
+/** The source changed between planning the merge and running it; nothing was moved. */
+export class ProjectMergeConflictError extends Error {
+  constructor() {
+    super('Project changed while it was being merged');
+    this.name = 'ProjectMergeConflictError';
+  }
+}
+
+function sameIdSet(rows: { id: string }[], ids: string[]): boolean {
+  if (rows.length !== new Set(ids).size) return false;
+  const planned = new Set(ids);
+  return rows.every((row) => planned.has(row.id));
+}
+
+/** A remapped JSON column as a plain value for a `jsonb_to_recordset` payload, where SQL NULL is JSON null. */
+function payloadJson(value: unknown): unknown {
+  return value === Prisma.DbNull || value === Prisma.JsonNull ? null : value;
+}
+
 export class ProjectRepository {
   constructor(private prisma: PrismaClient) {}
 
@@ -1021,6 +1065,173 @@ export class ProjectRepository {
 
       return { movedItems, movedJobs };
     });
+  }
+
+  /**
+   * Move everything a project produced — all its jobs, album items, batches
+   * and trashed album items — into another project of the same user, in one
+   * transaction. The source's workflow stays where it is.
+   *
+   * The caller has already copied the files these rows reference and hands
+   * over the old-key → new-key map together with the ids it planned that copy
+   * for. Inside the transaction the source is read again: a queued or running
+   * job blocks the merge, and any row the plan does not name (a draft added,
+   * a job started since) aborts it, because its files were never copied and
+   * would be lost when the source folder is cleared. Either way nothing moves.
+   */
+  async mergeProjectInto(
+    userId: string,
+    sourceProjectId: string,
+    destinationProjectId: string,
+    options: { plan: ProjectMergePlan; keyMap: Record<string, string>; bucket?: string; destinationName: string },
+  ): Promise<ProjectMergeResult> {
+    await this.assertOwnedProject(userId, sourceProjectId);
+    await this.assertOwnedProject(userId, destinationProjectId);
+    if (sourceProjectId === destinationProjectId) throw new Error('Cannot merge a project into itself');
+
+    const { remapKey, remapKeyList, remapSnapshot } = createStorageKeyRemapper(options.keyMap, options.bucket);
+    const changed = (before: unknown, after: unknown) => JSON.stringify(before ?? null) !== JSON.stringify(payloadJson(after) ?? null);
+
+    return this.prisma.$transaction(async (tx) => {
+      const [jobs, items, trash] = await Promise.all([
+        tx.job.findMany({ where: { projectId: sourceProjectId, userId } }),
+        tx.albumItem.findMany({ where: { projectId: sourceProjectId, userId } }),
+        tx.trashItem.findMany({ where: { projectId: sourceProjectId, userId } }),
+      ]);
+
+      const pending = jobs.filter((job) => job.status === 'pending').length;
+      const processing = jobs.filter((job) => job.status === 'processing').length;
+      if (pending > 0 || processing > 0) throw new ProjectMergeBlockedError(pending, processing);
+      if (!sameIdSet(jobs, options.plan.jobIds) || !sameIdSet(items, options.plan.itemIds) || !sameIdSet(trash, options.plan.trashIds)) {
+        throw new ProjectMergeConflictError();
+      }
+
+      // Re-pointing the rows is one statement per table. The status filter
+      // makes a job the queue picked up after the read above stay behind, and
+      // the count check turns that into a rollback.
+      const movedJobs = await tx.job.updateMany({
+        where: { projectId: sourceProjectId, userId, status: { notIn: MERGE_BLOCKING_JOB_STATUSES } },
+        data: { projectId: destinationProjectId },
+      });
+      if (movedJobs.count !== jobs.length) throw new ProjectMergeConflictError();
+      const movedItems = await tx.albumItem.updateMany({
+        where: { projectId: sourceProjectId, userId },
+        data: { projectId: destinationProjectId },
+      });
+      if (movedItems.count !== items.length) throw new ProjectMergeConflictError();
+      const movedBatches = await tx.jobBatch.updateMany({
+        where: { projectId: sourceProjectId, userId },
+        data: { projectId: destinationProjectId },
+      });
+      const movedTrash = await tx.trashItem.updateMany({
+        where: { projectId: sourceProjectId, userId },
+        data: { projectId: destinationProjectId, projectName: options.destinationName },
+      });
+
+      // Storage keys are rewritten only on the rows that reference a copied
+      // file, each table in one UPDATE fed by a JSON payload rather than a
+      // statement per row, so a long-lived project merges well inside the
+      // transaction timeout.
+      const jobRows = jobs
+        .map((job) => ({
+          id: job.id,
+          imageUrl: remapKey(job.imageUrl),
+          thumbnailUrl: remapKey(job.thumbnailUrl),
+          optimizedUrl: remapKey(job.optimizedUrl),
+          imageContexts: payloadJson(remapKeyList(job.imageContexts)),
+          videoContexts: payloadJson(remapKeyList(job.videoContexts)),
+          audioContexts: payloadJson(remapKeyList(job.audioContexts)),
+          workflowSnapshot: payloadJson(remapSnapshot(job.workflowSnapshot)),
+          before: job,
+        }))
+        .filter(({ before: job, ...row }) =>
+          row.imageUrl !== job.imageUrl ||
+          row.thumbnailUrl !== job.thumbnailUrl ||
+          row.optimizedUrl !== job.optimizedUrl ||
+          changed(job.imageContexts, row.imageContexts) ||
+          changed(job.videoContexts, row.videoContexts) ||
+          changed(job.audioContexts, row.audioContexts) ||
+          changed(job.workflowSnapshot, row.workflowSnapshot))
+        .map(({ before: _before, ...row }) => row);
+      if (jobRows.length > 0) {
+        await tx.$executeRaw`
+          UPDATE "Job" AS j SET
+            "imageUrl" = r."imageUrl",
+            "thumbnailUrl" = r."thumbnailUrl",
+            "optimizedUrl" = r."optimizedUrl",
+            "imageContexts" = r."imageContexts",
+            "videoContexts" = r."videoContexts",
+            "audioContexts" = r."audioContexts",
+            "workflowSnapshot" = r."workflowSnapshot"
+          FROM jsonb_to_recordset(${JSON.stringify(jobRows)}::jsonb) AS r(
+            id text, "imageUrl" text, "thumbnailUrl" text, "optimizedUrl" text,
+            "imageContexts" jsonb, "videoContexts" jsonb, "audioContexts" jsonb, "workflowSnapshot" jsonb
+          )
+          WHERE j.id = r.id AND j."userId" = ${userId} AND j."projectId" = ${destinationProjectId}`;
+      }
+
+      const mediaRows = <T extends { id: string; imageUrl: string | null; thumbnailUrl: string | null; optimizedUrl: string | null; imageContexts: Prisma.JsonValue; videoContexts: Prisma.JsonValue; audioContexts: Prisma.JsonValue }>(rows: T[]) =>
+        rows
+          .map((row) => ({
+            id: row.id,
+            imageUrl: remapKey(row.imageUrl),
+            thumbnailUrl: remapKey(row.thumbnailUrl),
+            optimizedUrl: remapKey(row.optimizedUrl),
+            imageContexts: payloadJson(remapKeyList(row.imageContexts)),
+            videoContexts: payloadJson(remapKeyList(row.videoContexts)),
+            audioContexts: payloadJson(remapKeyList(row.audioContexts)),
+            before: row,
+          }))
+          .filter(({ before, ...row }) =>
+            row.imageUrl !== before.imageUrl ||
+            row.thumbnailUrl !== before.thumbnailUrl ||
+            row.optimizedUrl !== before.optimizedUrl ||
+            changed(before.imageContexts, row.imageContexts) ||
+            changed(before.videoContexts, row.videoContexts) ||
+            changed(before.audioContexts, row.audioContexts))
+          .map(({ before: _before, ...row }) => row);
+
+      const itemRows = mediaRows(items);
+      if (itemRows.length > 0) {
+        await tx.$executeRaw`
+          UPDATE "AlbumItem" AS a SET
+            "imageUrl" = r."imageUrl",
+            "thumbnailUrl" = r."thumbnailUrl",
+            "optimizedUrl" = r."optimizedUrl",
+            "imageContexts" = r."imageContexts",
+            "videoContexts" = r."videoContexts",
+            "audioContexts" = r."audioContexts"
+          FROM jsonb_to_recordset(${JSON.stringify(itemRows)}::jsonb) AS r(
+            id text, "imageUrl" text, "thumbnailUrl" text, "optimizedUrl" text,
+            "imageContexts" jsonb, "videoContexts" jsonb, "audioContexts" jsonb
+          )
+          WHERE a.id = r.id AND a."userId" = ${userId} AND a."projectId" = ${destinationProjectId}`;
+      }
+
+      const trashRows = mediaRows(trash);
+      if (trashRows.length > 0) {
+        await tx.$executeRaw`
+          UPDATE "TrashItem" AS t SET
+            "imageUrl" = r."imageUrl",
+            "thumbnailUrl" = r."thumbnailUrl",
+            "optimizedUrl" = r."optimizedUrl",
+            "imageContexts" = r."imageContexts",
+            "videoContexts" = r."videoContexts",
+            "audioContexts" = r."audioContexts"
+          FROM jsonb_to_recordset(${JSON.stringify(trashRows)}::jsonb) AS r(
+            id text, "imageUrl" text, "thumbnailUrl" text, "optimizedUrl" text,
+            "imageContexts" jsonb, "videoContexts" jsonb, "audioContexts" jsonb
+          )
+          WHERE t.id = r.id AND t."userId" = ${userId} AND t."projectId" = ${destinationProjectId}`;
+      }
+
+      return {
+        mergedJobs: movedJobs.count,
+        mergedItems: movedItems.count,
+        mergedBatches: movedBatches.count,
+        mergedTrash: movedTrash.count,
+      };
+    }, { maxWait: 10_000, timeout: 120_000 });
   }
 
   /**
