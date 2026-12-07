@@ -6868,6 +6868,17 @@ button.v2-model-row__id:is(:hover, :focus-visible) .m3-icon { opacity: 1; }
   min-height: 240px;
   max-height: 58vh;
 }
+/* Compact (fullscreen) dialog: fill the whole screen instead of the 58vh desktop cap. */
+.m3-dialog[data-fullscreen] .m3-dialog__content:has(> .v2-history-dialog) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.m3-dialog[data-fullscreen] .v2-history-dialog {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+}
 .v2-history-dialog > .v2-search-field {
   flex: 0 0 auto;
   width: 100%;
