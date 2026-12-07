@@ -1,5 +1,6 @@
 import { AppData, Library, LibraryItem, LibraryType, Project, ProjectStatus, AlbumItem, TrashItem, Job } from '../../src/types';
 import type { AlbumItemSort } from '../../src/types';
+import type { ProjectMergePlan, ProjectMergeResult } from './project-repository';
 
 export interface IRepository {
   // === Library CRUD ===
@@ -102,6 +103,12 @@ export interface IRepository {
     destinationProjectId: string,
     options: { itemIds: string[]; jobIds?: string[]; keyMap?: Record<string, string>; bucket?: string },
   ): Promise<{ copiedItems: number; copiedJobs: number }>;
+  mergeProjectInto(
+    userId: string,
+    sourceProjectId: string,
+    destinationProjectId: string,
+    options: { plan: ProjectMergePlan; keyMap: Record<string, string>; bucket?: string; destinationName: string },
+  ): Promise<ProjectMergeResult>;
   getAlbumTagCounts(userId: string, projectId: string): Promise<{ tag: string; count: number }[]>;
   setAlbumItemTags(userId: string, projectId: string, itemId: string, tags: string[]): Promise<AlbumItem | null>;
   updateAlbumItemsTags(

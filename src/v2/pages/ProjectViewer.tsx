@@ -82,6 +82,7 @@ import { WorkflowPanel } from '../components/project/WorkflowPanel';
 import { usePaginationScroll } from '../lib/usePaginationScroll';
 import { TopBarActions, TopBarSlotContext } from '../shell/TopBarActions';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { MergeProjectDialog } from '../components/project/MergeProjectDialog';
 import { EmptyState, LoadingState } from '../ui/Page';
 import { useToast } from '../ui/useToast';
 import { usePolling } from '../lib/usePolling';
@@ -298,6 +299,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
   const [showDeleteProjectModal, setShowDeleteProjectModal] = useState(false);
+  const [showMergeProject, setShowMergeProject] = useState(false);
   /** Which project form is open: the one editing this project, or the one duplicating it. */
   const [projectFormMode, setProjectFormMode] = useState<'edit' | 'duplicate' | null>(null);
   const [itemToRemoveId, setItemToRemoveId] = useState<string | null>(null);
@@ -2470,6 +2472,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
           // A ComfyUI workflow's items are bound to its own graph's nodes, so they mean nothing elsewhere.
           onImportWorkflow={isComfyProject ? undefined : () => setIsImportingWorkflow(true)}
           onStartAssistantChat={handleStartAssistantChat}
+          onShowMergeProject={() => setShowMergeProject(true)}
           onShowDeleteProject={() => setShowDeleteProjectModal(true)}
           onToggleArchive={handleToggleArchive}
           isTogglingArchive={isTogglingArchive}
@@ -2718,6 +2721,22 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
               return;
             }
             setLocalProject((prev) => ({ ...prev, name: saved.name, description: saved.description, prefix: saved.prefix }));
+          }}
+        />
+      )}
+      {showMergeProject && (
+        <MergeProjectDialog
+          projectId={localProject.id}
+          projectName={localProject.name}
+          projectType={localProject.type || 'image'}
+          albumCount={albumTotal}
+          jobCount={localJobs.length + completedTotal}
+          activeJobCount={localJobs.filter((job) => job.status === 'pending' || job.status === 'processing').length}
+          onClose={() => setShowMergeProject(false)}
+          onMerged={(result) => {
+            setShowMergeProject(false);
+            if (result.sourceDeleted) navigate(`/project/${encodeURIComponent(result.projectId)}?tab=album`);
+            else void runProjectLiveRefresh();
           }}
         />
       )}

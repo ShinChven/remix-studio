@@ -39,6 +39,7 @@ export interface WorkflowPanelProps {
   onNavigateToDuplicate: () => void;
   onImportWorkflow?: () => void;
   onStartAssistantChat: () => void;
+  onShowMergeProject: () => void;
   onShowDeleteProject: () => void;
   onToggleArchive: () => Promise<void>;
   isTogglingArchive: boolean;
@@ -266,6 +267,9 @@ export function WorkflowPanel(props: WorkflowPanelProps) {
             </MenuItem>
             <MenuItem icon="content_copy" onSelect={props.onNavigateToDuplicate}>
               {t('v2.project.duplicateProject')}
+            </MenuItem>
+            <MenuItem icon="merge" onSelect={props.onShowMergeProject}>
+              {t('v2.project.mergeProject')}
             </MenuItem>
             <MenuItem icon="ink_eraser" onSelect={props.onNavigateToOrphans}>
               {t('v2.project.manageOrphans')}

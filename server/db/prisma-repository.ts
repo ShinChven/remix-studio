@@ -3,7 +3,7 @@ import { AppData, Library, LibraryItem, LibraryType, Project, ProjectStatus, Alb
 import type { AlbumItemSort } from '../../src/types';
 import { IRepository } from './repository';
 import { LibraryRepository } from './library-repository';
-import { ProjectRepository } from './project-repository';
+import { ProjectRepository, type ProjectMergePlan } from './project-repository';
 import { DataRepository } from './data-repository';
 
 /**
@@ -135,6 +135,14 @@ export class PrismaRepository implements IRepository {
     options: { itemIds: string[]; jobIds?: string[]; keyMap?: Record<string, string>; bucket?: string },
   ) {
     return this.projects.copyAlbumItemsToProject(userId, sourceProjectId, destinationProjectId, options);
+  }
+  mergeProjectInto(
+    userId: string,
+    sourceProjectId: string,
+    destinationProjectId: string,
+    options: { plan: ProjectMergePlan; keyMap: Record<string, string>; bucket?: string; destinationName: string },
+  ) {
+    return this.projects.mergeProjectInto(userId, sourceProjectId, destinationProjectId, options);
   }
   getAlbumTagCounts(userId: string, projectId: string) { return this.projects.getAlbumTagCounts(userId, projectId); }
   setAlbumItemTags(userId: string, projectId: string, itemId: string, tags: string[]) { return this.projects.setAlbumItemTags(userId, projectId, itemId, tags); }

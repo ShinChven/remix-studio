@@ -4,6 +4,7 @@ import { Readable } from 'node:stream';
 import type { PrismaClient } from '@prisma/client';
 import { authMiddleware, JwtPayload } from '../auth/auth';
 import { IRepository } from '../db/repository';
+import { ProjectMergeBlockedError, ProjectMergeConflictError } from '../db/project-repository';
 import { isMissingObjectError, S3Storage } from '../storage/s3-storage';
 import { QueueManager } from '../queue/queue-manager';
 import { ExportManager } from '../queue/export-manager';
@@ -339,6 +340,12 @@ async function planAlbumStorageMoves(
   sourcePrefix: string,
   destinationPrefix: string,
   storage: S3Storage,
+  /**
+   * Every key already in the destination folder, when the caller listed it.
+   * A whole-project merge plans thousands of files, and one listing beats an
+   * existence check per name.
+   */
+  takenKeys?: Set<string>,
 ): Promise<Record<string, string>> {
   type MoveGroup = { dir: string; stem: string; members: { key: string; suffix: string }[] };
   const groups = new Map<string, MoveGroup>();
@@ -368,7 +375,9 @@ async function planAlbumStorageMoves(
       const candidate = attempt === 1 ? group.stem : `${group.stem}_${attempt}`;
       const paths = group.members.map((member) => `${destinationPrefix}${group.dir}${candidate}${member.suffix}`);
       if (paths.some((path) => claimed.has(path))) continue;
-      const existing = await Promise.all(paths.map((path) => storage.exists(path)));
+      const existing = takenKeys
+        ? paths.map((path) => takenKeys.has(path))
+        : await Promise.all(paths.map((path) => storage.exists(path)));
       if (existing.some(Boolean)) continue;
       chosenStem = candidate;
       break;
@@ -1206,55 +1215,63 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
     }
   });
 
+  /**
+   * Delete a project with everything it keeps outside its rows: the files in
+   * its storage folder, its export archives, and any remote task still
+   * running for it.
+   */
+  async function deleteProjectWithFiles(userId: string, projectId: string) {
+    const safeProjectId = projectId.replace(/[^a-zA-Z0-9-_]/g, '_');
+    const projectPrefix = `${userId}/${safeProjectId}/`;
+
+    // 1. Cleanup main project storage (original, optimized, thumbnails)
+    try {
+      const objects = await storage.listObjects(projectPrefix);
+      for (const key of objects) {
+        await storage.delete(key);
+      }
+    } catch (s3Err) {
+      console.warn(`[ProjectDelete] Failed to cleanup main storage for project ${projectId}:`, s3Err);
+    }
+
+    // 2. Fetch all associated export tasks for S3 cleanup
+    try {
+      const exports = await repository.getExportTasks(userId, projectId);
+      for (const task of exports) {
+        if (task.s3Key) {
+          try {
+            await exportStorage.delete(task.s3Key);
+          } catch (s3Err) {
+            console.warn(`[ProjectDelete] Failed to delete export file ${task.s3Key}:`, s3Err);
+          }
+        }
+        // Note: export task records in DB will be cleaned up by deleteProject if cascaded, 
+        // or manually here if they are 'SetNull' records from previous project deletions.
+        await repository.deleteExportTask(userId, task.id);
+      }
+    } catch (e) {
+      console.warn(`[ProjectDelete] Failed to cleanup exports for project ${projectId}:`, e);
+    }
+
+    // 3. Stop running remote tasks that can be stopped, then delete the
+    //    project and any cascading relations in DB
+    await queueManager.cancelRemoteTasks(userId, projectId).catch((e) => {
+      console.warn(`[ProjectDelete] Failed to cancel remote tasks for project ${projectId}:`, e);
+    });
+    await repository.deleteProject(userId, projectId);
+    projectEvents?.notifyProjectChanged({
+      userId,
+      projectId,
+      reason: 'project.deleted',
+    });
+  }
+
   router.delete('/api/projects/:id', authMiddleware, async (c) => {
     try {
       const user = c.get('user') as JwtPayload;
       const projectId = c.req.param('id');
       if (!projectId) return c.json({ error: 'Project id is required' }, 400);
-      const safeProjectId = projectId.replace(/[^a-zA-Z0-9-_]/g, '_');
-      const projectPrefix = `${user.userId}/${safeProjectId}/`;
-
-      // 1. Cleanup main project storage (original, optimized, thumbnails)
-      try {
-        const objects = await storage.listObjects(projectPrefix);
-        for (const key of objects) {
-          await storage.delete(key);
-        }
-      } catch (s3Err) {
-        console.warn(`[ProjectDelete] Failed to cleanup main storage for project ${projectId}:`, s3Err);
-      }
-
-      // 2. Fetch all associated export tasks for S3 cleanup
-      try {
-        const exports = await repository.getExportTasks(user.userId, projectId);
-        for (const task of exports) {
-          if (task.s3Key) {
-            try {
-              await exportStorage.delete(task.s3Key);
-            } catch (s3Err) {
-              console.warn(`[ProjectDelete] Failed to delete export file ${task.s3Key}:`, s3Err);
-            }
-          }
-          // Note: export task records in DB will be cleaned up by deleteProject if cascaded, 
-          // or manually here if they are 'SetNull' records from previous project deletions.
-          await repository.deleteExportTask(user.userId, task.id);
-        }
-      } catch (e) {
-        console.warn(`[ProjectDelete] Failed to cleanup exports for project ${projectId}:`, e);
-      }
-
-      // 3. Stop running remote tasks that can be stopped, then delete the
-      //    project and any cascading relations in DB
-      await queueManager.cancelRemoteTasks(user.userId, projectId).catch((e) => {
-        console.warn(`[ProjectDelete] Failed to cancel remote tasks for project ${projectId}:`, e);
-      });
-      await repository.deleteProject(user.userId, projectId);
-      projectEvents?.notifyProjectChanged({
-        userId: user.userId,
-        projectId,
-        reason: 'project.deleted',
-      });
-
+      await deleteProjectWithFiles(user.userId, projectId);
       return c.json({ success: true });
     } catch (e) {
       console.error('[DELETE /api/projects/:id]', e);
@@ -1790,6 +1807,89 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
   }
 
   /**
+   * After rows have left a project for another folder, delete the source
+   * copies of their files that nothing left in the project still points at:
+   * its workflow, its remaining jobs (snapshots included), album and trash.
+   * Returns how many were deleted. Never throws — the rows have already moved,
+   * and a file left behind is the orphan tool's to find.
+   */
+  async function removeUnreferencedSourceFiles(userId: string, projectId: string, sourceKeys: string[], bucket: string, logTag: string): Promise<number> {
+    try {
+      const [remainingWorkflow, remainingJobs, remainingAlbum, trashItems] = await Promise.all([
+        repository.getProjectWorkflow(userId, projectId),
+        repository.getProjectJobs(userId, projectId, { includeWorkflowSnapshot: true }),
+        repository.getProjectAlbum(userId, projectId, { limit: 999999 }),
+        repository.getTrashItems(userId),
+      ]);
+
+      const stillReferenced = new Set<string>();
+      const keepKey = (value?: string) => {
+        const key = stripToKey(value, bucket);
+        if (key) stillReferenced.add(key);
+      };
+      const keepKeys = (values?: string[]) => (values || []).forEach(keepKey);
+
+      remainingWorkflow.forEach((item) => {
+        keepKey(item.value);
+        keepKey(item.thumbnailUrl);
+        keepKey(item.optimizedUrl);
+      });
+      remainingJobs.forEach((job) => {
+        keepKey(job.imageUrl);
+        keepKey(job.thumbnailUrl);
+        keepKey(job.optimizedUrl);
+        keepKeys(job.imageContexts);
+        keepKeys(job.videoContexts);
+        keepKeys(job.audioContexts);
+      });
+      remainingAlbum.items.forEach((item) => {
+        keepKey(item.imageUrl);
+        keepKey(item.thumbnailUrl);
+        keepKey(item.optimizedUrl);
+        keepKeys(item.imageContexts);
+        keepKeys(item.videoContexts);
+        keepKeys(item.audioContexts);
+      });
+      trashItems.forEach((item) => {
+        if (item.projectId !== projectId) return;
+        keepKey(item.imageUrl);
+        keepKey(item.thumbnailUrl);
+        keepKey(item.optimizedUrl);
+        keepKeys(item.imageContexts);
+        keepKeys(item.videoContexts);
+        keepKeys(item.audioContexts);
+      });
+
+      // A job left behind keeps the media inside its workflow snapshot, which
+      // is the only place a reference from a since-deleted workflow step
+      // survives — so those keys count as referenced too.
+      for (const job of remainingJobs) {
+        for (const step of job.workflowSnapshot || []) {
+          if (step.type !== 'image' && step.type !== 'video' && step.type !== 'audio') continue;
+          keepKey(step.value);
+          keepKey(step.thumbnailUrl);
+          keepKey(step.optimizedUrl);
+        }
+      }
+
+      const deletable = sourceKeys.filter((sourceKey) => !stillReferenced.has(sourceKey));
+      const deleted = await mapWithConcurrency(deletable, STORAGE_CONCURRENCY, async (sourceKey) => {
+        try {
+          await storage.delete(sourceKey);
+          return true;
+        } catch (e) {
+          console.warn(`[${logTag}] Failed to delete source file ${sourceKey}:`, e);
+          return false;
+        }
+      });
+      return deleted.filter(Boolean).length;
+    } catch (cleanupError) {
+      console.warn(`[${logTag}] Source cleanup failed after a completed move:`, cleanupError);
+      return 0;
+    }
+  }
+
+  /**
    * POST /api/projects/:id/album/move-to-project
    *
    * Move selected album items into another project of the same type, taking
@@ -1880,76 +1980,7 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
       // and swallowed, because reporting a move that happened as one that
       // failed is worse than leaving a few files to the orphan tool.
       createdProjectId = null;
-      let removedFiles = 0;
-      try {
-        const [remainingWorkflow, remainingJobs, remainingAlbum, trashItems] = await Promise.all([
-          repository.getProjectWorkflow(user.userId, projectId),
-          repository.getProjectJobs(user.userId, projectId, { includeWorkflowSnapshot: true }),
-          repository.getProjectAlbum(user.userId, projectId, { limit: 999999 }),
-          repository.getTrashItems(user.userId),
-        ]);
-
-        const stillReferenced = new Set<string>();
-        const keepKey = (value?: string) => {
-          const key = stripToKey(value, bucket);
-          if (key) stillReferenced.add(key);
-        };
-        const keepKeys = (values?: string[]) => (values || []).forEach(keepKey);
-
-        remainingWorkflow.forEach((item) => {
-          keepKey(item.value);
-          keepKey(item.thumbnailUrl);
-          keepKey(item.optimizedUrl);
-        });
-        remainingJobs.forEach((job) => {
-          keepKey(job.imageUrl);
-          keepKey(job.thumbnailUrl);
-          keepKey(job.optimizedUrl);
-          keepKeys(job.imageContexts);
-          keepKeys(job.videoContexts);
-          keepKeys(job.audioContexts);
-        });
-        remainingAlbum.items.forEach((item) => {
-          keepKey(item.imageUrl);
-          keepKey(item.thumbnailUrl);
-          keepKey(item.optimizedUrl);
-          keepKeys(item.imageContexts);
-          keepKeys(item.videoContexts);
-          keepKeys(item.audioContexts);
-        });
-        trashItems.forEach((item) => {
-          if (item.projectId !== projectId) return;
-          keepKey(item.imageUrl);
-          keepKey(item.thumbnailUrl);
-          keepKey(item.optimizedUrl);
-        });
-
-        // A job left behind keeps the media inside its workflow snapshot, which
-        // is the only place a reference from a since-deleted workflow step
-        // survives — so those keys count as referenced too.
-        for (const job of remainingJobs) {
-          for (const step of job.workflowSnapshot || []) {
-            if (step.type !== 'image' && step.type !== 'video' && step.type !== 'audio') continue;
-            keepKey(step.value);
-            keepKey(step.thumbnailUrl);
-            keepKey(step.optimizedUrl);
-          }
-        }
-
-        const deletable = Object.keys(keyMap).filter((sourceKey) => !stillReferenced.has(sourceKey));
-        const deleted = await mapWithConcurrency(deletable, STORAGE_CONCURRENCY, async (sourceKey) => {
-          try {
-            await storage.delete(sourceKey);
-            return true;
-          } catch (e) {
-            console.warn(`[album move] Failed to delete source file ${sourceKey}:`, e);
-            return false;
-          }
-        });
-        removedFiles = deleted.filter(Boolean).length;
-      } catch (cleanupError) {
-        console.warn('[album move] Source cleanup failed after a completed move:', cleanupError);
-      }
+      const removedFiles = await removeUnreferencedSourceFiles(user.userId, projectId, Object.keys(keyMap), bucket, 'album move');
 
       // Published outside the sweep above: an open viewer on either side is
       // stale until this lands, so a failure to clean up files must not also
@@ -1987,6 +2018,138 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
       // The reason stays in the server log: an exception here carries bucket
       // names, object keys and table names, which do not belong in a toast.
       return c.json({ error: 'Failed to move album items' }, 500);
+    }
+  });
+
+  /**
+   * POST /api/projects/:id/merge-into
+   *
+   * Merge this project into another of the same type: every job (drafts,
+   * finished and failed ones), album item, batch and trashed album item moves
+   * over, with each file they reference from this project's folder —
+   * results, and the uploads a job's workflow snapshot and contexts point at —
+   * so "Reuse workflow" keeps working from the destination. This project's
+   * workflow is not merged.
+   *
+   * Files are copied first; the rows then move in one transaction, which
+   * re-reads the source and refuses if a job is queued or running or if
+   * anything appeared since the copy was planned. Only after that commits are
+   * the source copies removed — or, with `deleteSource`, the whole project.
+   */
+  router.post('/api/projects/:id/merge-into', authMiddleware, async (c) => {
+    const user = c.get('user') as JwtPayload;
+    // Destination keys this request copied, taken back if the rows never move.
+    let copiedKeys: string[] = [];
+    let committed = false;
+    try {
+      const projectId = c.req.param('id');
+      if (!projectId) return c.json({ error: 'Project id is required' }, 400);
+      const body = await c.req.json().catch(() => ({}));
+      const targetProjectId = typeof body?.targetProjectId === 'string' ? body.targetProjectId.trim() : '';
+      const deleteSource = body?.deleteSource === true;
+      if (!targetProjectId) return c.json({ error: 'targetProjectId is required' }, 400);
+      if (targetProjectId === projectId) return c.json({ error: 'Destination must be a different project' }, 400);
+
+      const [sourceProject, targetProject] = await Promise.all([
+        repository.getProject(user.userId, projectId),
+        repository.getProject(user.userId, targetProjectId),
+      ]);
+      if (!sourceProject) return c.json({ error: 'Project not found' }, 404);
+      if (!targetProject) return c.json({ error: 'Destination project not found' }, 404);
+      const sourceType = sourceProject.type || 'image';
+      if ((targetProject.type || 'image') !== sourceType) {
+        return c.json({ error: `Destination must be a ${sourceType} project` }, 400);
+      }
+
+      const [jobs, items, allTrash] = await Promise.all([
+        repository.getProjectJobs(user.userId, projectId, { includeWorkflowSnapshot: true }),
+        repository.getAllProjectAlbumItems(user.userId, projectId),
+        repository.getTrashItems(user.userId),
+      ]);
+      const trash = allTrash.filter((item) => item.projectId === projectId);
+
+      const pending = jobs.filter((job) => job.status === 'pending').length;
+      const processing = jobs.filter((job) => job.status === 'processing').length;
+      if (pending > 0 || processing > 0) {
+        return c.json({ error: 'Project has queued or running jobs', code: 'merge_blocked', pending, processing }, 409);
+      }
+
+      const bucket = storage.getBucketName();
+      const sourcePrefix = `${user.userId}/${projectId.replace(/[^a-zA-Z0-9-_]/g, '_')}/`;
+      const destinationPrefix = `${user.userId}/${targetProjectId.replace(/[^a-zA-Z0-9-_]/g, '_')}/`;
+      const keys = Array.from(new Set([
+        ...collectAlbumStorageKeys(items, jobs, sourcePrefix, bucket),
+        ...collectAlbumStorageKeys(trash, [], sourcePrefix, bucket),
+      ]));
+
+      let keyMap: Record<string, string> = {};
+      let missingFiles = 0;
+      if (sourcePrefix !== destinationPrefix && keys.length > 0) {
+        const taken = new Set(await storage.listObjects(destinationPrefix));
+        keyMap = await planAlbumStorageMoves(keys, sourcePrefix, destinationPrefix, storage, taken);
+        copiedKeys = Object.values(keyMap);
+        missingFiles = await copyPlannedStorageObjects(keyMap, storage, 'project merge');
+        copiedKeys = Object.values(keyMap);
+      }
+
+      const result = await repository.mergeProjectInto(user.userId, projectId, targetProjectId, {
+        plan: { jobIds: jobs.map((job) => job.id), itemIds: items.map((item) => item.id), trashIds: trash.map((item) => item.id) },
+        keyMap,
+        bucket,
+        destinationName: targetProject.name,
+      });
+
+      // The rows have moved as of the call above. What follows is cleanup, and
+      // a failure in it is logged rather than reported as a failed merge.
+      committed = true;
+      let sourceDeleted = false;
+      let removedFiles = 0;
+      if (deleteSource) {
+        try {
+          await deleteProjectWithFiles(user.userId, projectId);
+          sourceDeleted = true;
+        } catch (deleteError) {
+          console.warn(`[project merge] Merged, but failed to delete source project ${projectId}:`, deleteError);
+        }
+      } else {
+        removedFiles = await removeUnreferencedSourceFiles(user.userId, projectId, Object.keys(keyMap), bucket, 'project merge');
+      }
+
+      try {
+        if (!sourceDeleted) projectEvents?.notifyProjectChanged({ userId: user.userId, projectId, reason: 'album.moved' });
+        projectEvents?.notifyProjectChanged({ userId: user.userId, projectId: targetProjectId, reason: 'album.moved' });
+      } catch (notifyError) {
+        console.warn('[project merge] Failed to publish merge events:', notifyError);
+      }
+
+      return c.json({
+        success: true,
+        projectId: targetProjectId,
+        projectName: targetProject.name,
+        ...result,
+        movedFiles: Object.keys(keyMap).length,
+        missingFiles,
+        removedFiles,
+        sourceDeleted,
+      });
+    } catch (e) {
+      if (!committed && copiedKeys.length > 0) {
+        await mapWithConcurrency(copiedKeys, STORAGE_CONCURRENCY, async (key) => {
+          try {
+            await storage.delete(key);
+          } catch (cleanupError) {
+            console.warn(`[project merge] Failed to remove copied file ${key}:`, cleanupError);
+          }
+        });
+      }
+      if (e instanceof ProjectMergeBlockedError) {
+        return c.json({ error: 'Project has queued or running jobs', code: 'merge_blocked', pending: e.pending, processing: e.processing }, 409);
+      }
+      if (e instanceof ProjectMergeConflictError) {
+        return c.json({ error: 'Project changed during the merge; try again', code: 'merge_conflict' }, 409);
+      }
+      console.error('[POST /api/projects/:id/merge-into]', e);
+      return c.json({ error: 'Failed to merge project' }, 500);
     }
   });
 

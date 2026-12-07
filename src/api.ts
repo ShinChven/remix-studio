@@ -1584,6 +1584,41 @@ export async function moveAlbumItemsToProject(
   }>(res, 'Failed to move album items');
 }
 
+export interface MergeProjectResult {
+  projectId: string;
+  projectName: string;
+  mergedJobs: number;
+  mergedItems: number;
+  mergedBatches: number;
+  mergedTrash: number;
+  movedFiles: number;
+  missingFiles: number;
+  removedFiles: number;
+  sourceDeleted: boolean;
+}
+
+/**
+ * Merge a project into another of the same type: all its jobs, album items
+ * and trashed album items move over with the files they reference. The
+ * workflow stays behind. Refused while a job is queued or running.
+ */
+export async function mergeProjectInto(
+  projectId: string,
+  params: { targetProjectId: string; deleteSource?: boolean },
+): Promise<MergeProjectResult> {
+  const res = await apiFetch(`/api/projects/${encodeURIComponent(projectId)}/merge-into`, {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify(params),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    // `code` tells the dialog which refusal this was: 'merge_blocked' or 'merge_conflict'.
+    throw Object.assign(new Error(data?.error || 'Failed to merge project'), { code: typeof data?.code === 'string' ? data.code : undefined });
+  }
+  return res.json();
+}
+
 export async function fetchExportStatus(projectId: string, taskId: string): Promise<ExportTask> {
   const res = await apiFetch(`/api/projects/${projectId}/export/${taskId}`, { headers: getHeaders(false) });
   return handleResponse<ExportTask>(res, 'Failed to get export status');
