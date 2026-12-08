@@ -1,0 +1,7 @@
+#!/usr/bin/env sh
+set -e
+
+echo "[pre-push] Running lint, i18n checks, and unit/contract tests..."
+npm run lint
+npm run i18n:check
+npm test

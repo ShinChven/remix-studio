@@ -13,6 +13,8 @@
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit && tsx scripts/check-v2-ui.ts",
     "i18n:check": "tsx scripts/compare-i18n.ts && tsx scripts/check-v2-i18n.ts",
+    "check": "npm run lint && npm run i18n:check && npm test",
+    "prepare": "git config core.hooksPath .githooks || true",
     "test": "vitest run --project unit",
     "test:watch": "vitest --project unit",
     "test:integration": "vitest run --project integration",

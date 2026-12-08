@@ -1,0 +1,6 @@
+#!/usr/bin/env sh
+set -e
+
+echo "[pre-commit] Running lint (tsc + V2 UI rules) and i18n checks..."
+npm run lint
+npm run i18n:check

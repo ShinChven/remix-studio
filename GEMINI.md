@@ -20,3 +20,8 @@
 ## UX
 
 - Ban Window.confirm. should use common component to better UX.
+
+## Pre-Commit & Pre-Push Verification
+- Git hooks in `.githooks/` automatically run `npm run lint` (`tsc --noEmit` + V2 UI checks) and `npm run i18n:check` on `pre-commit`, and additionally `npm test` on `pre-push`.
+- Always run `npm run check` before committing or opening a pull request.
+- **NEVER use `--no-verify`** to bypass Git hooks. Fix the lint, UI rule, i18n, or test failure locally instead.
