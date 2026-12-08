@@ -24,6 +24,20 @@
 
       document.documentElement.dataset.glass = localStorage.getItem('glass') === 'off' ? 'off' : 'on';
       document.documentElement.dataset.motion = localStorage.getItem('motion') === 'off' ? 'off' : 'on';
+
+      // The favicon in the theme's colors, cached by src/v2/theme/brandIcon.ts.
+      try {
+        const icon = JSON.parse(localStorage.getItem('remix:brand-icon') || 'null');
+        if (icon && icon.svg) {
+          document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]').forEach((link) => {
+            if (link.type === 'image/svg+xml') link.href = icon.svg;
+            else {
+              const size = link.sizes.value || (link.rel === 'apple-touch-icon' ? '180x180' : '32x32');
+              if (icon.png && icon.png[size]) link.href = icon.png[size];
+            }
+          });
+        }
+      } catch {}
     })();
   </script>
   <script>

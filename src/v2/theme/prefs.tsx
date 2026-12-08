@@ -7,6 +7,7 @@ import {
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { isHexColor, useTheme, type ThemeMode } from '../../m3';
+import { applyBrandIcon, brandColors, DEFAULT_BRAND_COLORS } from './brandIcon';
 
 /** Layout preferences of the new UI that sit beside the M3 color and motion settings. */
 export interface UiPrefs {
@@ -133,7 +134,7 @@ const UiPrefsContext = createContext<UiPrefsContextValue | null>(null);
 /** Applies and persists the layout preferences and the extended color roles. */
 export function UiPrefsProvider({ children }: { children: ReactNode }) {
   const [prefs, setPrefsState] = useState<UiPrefs>(readPrefs);
-  const { seed } = useTheme();
+  const { seed, variant } = useTheme();
 
   useEffect(() => {
     try {
@@ -178,6 +179,16 @@ export function UiPrefsProvider({ children }: { children: ReactNode }) {
       upsertStyle(CUSTOM_STYLE_ID, customColorCss(DEFAULT_SEED, DEFAULT_UI_PREFS.successSeed, DEFAULT_UI_PREFS.warningSeed));
     }
   }, [seed, prefs.successSeed, prefs.warningSeed]);
+
+  useEffect(() => {
+    let colors = DEFAULT_BRAND_COLORS;
+    try {
+      colors = brandColors(seed, variant);
+    } catch {
+      // An unusable seed keeps the default mark.
+    }
+    void applyBrandIcon(colors);
+  }, [seed, variant]);
 
   const value = useMemo<UiPrefsContextValue>(
     () => ({
