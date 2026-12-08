@@ -2,13 +2,13 @@ import { argbFromHex, Hct, hexFromArgb } from '@material/material-color-utilitie
 import { createTonalPalettes, isHexColor, type SchemeVariant } from '../../m3';
 
 /**
- * The Remix Studio mark: a four-point spark on a dark rounded tile, with a two-color glitch
- * offset. Its colors come from the theme seed so the favicon and logo follow the primary color.
+ * The Remix Studio mark: a four-point spark with a two-color glitch offset, on no background.
+ * Its colors come from the theme seed so the favicon and logo follow the primary color.
  */
 
 /** The three colors of the mark. */
 export interface BrandColors {
-  /** The dark tile behind the spark. */
+  /** Dark background for home-screen icons, which platforms need opaque. */
   tile: string;
   /** Gradient start, the left glitch layer and the larger dot: the primary hue turned one way. */
   from: string;
@@ -36,7 +36,7 @@ const HUE_SPREAD = 60;
 
 /**
  * Derives the mark's colors from the theme: the gradient runs across the primary hue, from one
- * side of it to the other (indigo gives the original cyan-to-pink), on a tile of the same hue.
+ * side of it to the other (indigo gives the original cyan-to-pink), with a dark background of the same hue for home-screen icons.
  * The chroma is raised so the spark keeps its punch with muted scheme variants, except where the
  * scheme is gray.
  */
@@ -52,17 +52,30 @@ export function brandColors(seed: string, variant: SchemeVariant = 'tonal-spot')
   };
 }
 
-/** The mark as a standalone SVG document. `id` keeps the gradient id unique when inlined. */
-export function brandIconSvg({ tile, from, to }: BrandColors, id = 'rs-spark'): string {
+/** Options for `brandIconSvg`. */
+export interface BrandIconOptions {
+  /** Keeps the gradient id unique when several marks are inlined in one document. */
+  id?: string;
+  /**
+   * Fills the square with the dark background, for home-screen icons: the platform cuts its own
+   * shape and needs an opaque image. Without it the spark stands alone and fills the square.
+   */
+  background?: boolean;
+}
+
+/** The mark as a standalone SVG document. */
+export function brandIconSvg({ tile, from, to }: BrandColors, { id = 'rs-spark', background = false }: BrandIconOptions = {}): string {
   const spark = (r: number, w: number) => `M0 -${r} L${w} 0 L0 ${r} L-${w} 0 Z`;
   const bar = (r: number, w: number) => `M-${r} 0 L0 -${w} L${r} 0 L0 ${w} Z`;
+  // On a background the spark stays inside the safe zone of maskable icons; alone it fills the square.
+  const scale = background ? 1 : 1.5;
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">` +
     `<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">` +
     `<stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/>` +
     `</linearGradient></defs>` +
-    `<rect width="256" height="256" rx="48" fill="${tile}"/>` +
-    `<g transform="translate(128 128)">` +
+    (background ? `<rect width="256" height="256" fill="${tile}"/>` : '') +
+    `<g transform="translate(128 128) scale(${scale})">` +
     `<path d="${spark(70, 10)}" fill="${from}" opacity="0.5" transform="translate(-4 0)"/>` +
     `<path d="${spark(70, 10)}" fill="${to}" opacity="0.5" transform="translate(4 0)"/>` +
     `<path d="${spark(80, 12)}" fill="url(#${id})"/>` +
@@ -88,14 +101,20 @@ interface CachedIcon {
   png: Record<string, string>;
 }
 
-const PNG_SIZES = { '16x16': 16, '32x32': 32, '180x180': 180 } as const;
+/** PNG sizes by `<link sizes>`, and whether each is a home-screen icon drawn on the background. */
+const PNG_SIZES = { '16x16': [16, false], '32x32': [32, false], '180x180': [180, true] } as const;
 
-async function rasterize(svgUrl: string): Promise<Record<string, string>> {
-  const image = new Image();
-  image.src = svgUrl;
-  await image.decode();
+async function rasterize(colors: BrandColors): Promise<Record<string, string>> {
+  const load = async (background: boolean) => {
+    const image = new Image();
+    image.src = svgDataUrl(brandIconSvg(colors, { background }));
+    await image.decode();
+    return image;
+  };
+  const [bare, filled] = await Promise.all([load(false), load(true)]);
   const out: Record<string, string> = {};
-  for (const [key, size] of Object.entries(PNG_SIZES)) {
+  for (const [key, [size, background]] of Object.entries(PNG_SIZES)) {
+    const image = background ? filled : bare;
     const canvas = document.createElement('canvas');
     canvas.width = size;
     canvas.height = size;
@@ -144,7 +163,7 @@ export async function applyBrandIcon(colors: BrandColors): Promise<void> {
   setLinks(svg, {});
   let png: Record<string, string> = {};
   try {
-    png = await rasterize(svg);
+    png = await rasterize(colors);
   } catch {
     // The SVG favicon still follows the theme; PNG links keep the static default.
   }
