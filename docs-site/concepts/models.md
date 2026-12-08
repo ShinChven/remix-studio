@@ -48,8 +48,9 @@ Text profiles start at Gemini 3.5, GPT-6 and Claude 5. A generation project save
 
 | Provider | Supported Models |
 | :--- | :--- |
-| **Google AI** | `nano banana 2.1`, `nano banana Pro`, `nano banana 2 Lite` |
-| **Vertex AI** | `nano banana 2.1`, `nano banana Pro`, `nano banana 2 Lite` |
+| **Google AI** | `Nano Banana 3`, `nano banana 2.1`, `nano banana Pro`, `nano banana 2 Lite` |
+| **Vertex AI** | `Nano Banana 3`, `nano banana 2.1`, `nano banana Pro`, `nano banana 2 Lite` |
+| **OpenRouter** | `Nano Banana 3` and other image models you enable in the provider profile |
 | **OpenAI** | `GPT Image 2.6 Sunburst`, `GPT Image 2.6 Flare`, `GPT Image 2.5 Sunburst`, `GPT Image 2.5 Flare`, `GPT Image 2`, `GPT Image 1 Mini` |
 | **Grok** | `Grok Imagine Image 2.0`, `Grok Imagine`, `Grok Imagine Image 2.0 (Low legacy channel)` |
 | **MiniMax** | `MiniMax H3 Image`, `MiniMax Image 01` |
@@ -59,6 +60,11 @@ Text profiles start at Gemini 3.5, GPT-6 and Claude 5. A generation project save
 | **Black Forest Labs** | `FLUX 3.1 Image`, `FLUX 3.1 Image Fast`, `FLUX 3 Image`, `FLUX 3 Image Klein`, `Flux 2 Max`, `Flux 2 Pro (Preview)`, `Flux 2 Pro`, `Flux 2 Flex`, `Flux 2 Klein 9B (Preview)`, `Flux 2 Klein 9B`, `Flux 2 Klein 4B` |
 | **Replicate** | `FLUX 3 Image`, `Flux 2 Pro`, `Flux 2 Flex`, `Flux 2 Max` |
 | **APIMart** | `Kling Image 4.0`, `Kling Image 4.0 Webpage`, `Kling Image 4.0 E-commerce`, `nano banana 2.1`, `nano banana 2.1 Ext`, `nano banana 2`, `nano banana 2 Official`, `nano banana 2 Lite`, `nano banana 2 Lite Ext`, `nano banana Pro`, `nano banana Pro Official`, `nano banana`, `nano banana Official`, `GPT Image 2.5 Sunburst`, `GPT Image 2.5 Flare`, `GPT Image 2.5 Ext`, `GPT Image 2`, `GPT Image 2 Official`, `GPT Image 1 Official`, `GPT Image 1.5 Official`, `GPT-4o Image`, `Seedream 5.0 Pro`, `Seedream 5.0 Flash`, `Seedream 5.0 Lite`, `Seedream 4.5`, `Seedream 4.0`, `FLUX 3 Image`, `FLUX 3 Image Klein`, `FLUX.2 Pro`, `FLUX.2 Max`, `FLUX.2 Flex`, `FLUX Kontext Pro`, `FLUX Kontext Max`, `HY Image 3.5 Preview`, `Muse Image Ext`, `MAI Image 2.6`, `MAI Image 2.6 Flash`, `Qwen Image 3.0`, `Qwen Image 3.0 Pro`, `Qwen Image 2.0`, `Qwen Image 2.0 Pro`, `Z Image Turbo`, `Grok Imagine Image 2.0`, `Grok Imagine 2.0 Ext`, `Grok Imagine Image`, `Grok Imagine Image Quality`, `Grok Imagine 1.5`, `Wan 2.7 Image Pro`, `Wan 2.7 Image`, `Imagen 4.0`, `Midjourney`, `GPT Image 2.6`, `MAI Image 2.7`, `Seedream 5.5`, `MiniMax H3 Image`, `MiniMax H3 Image Highspeed` |
+
+Nano Banana 3 supports reference images on all three providers. Google AI and
+Vertex AI offer 1K through 8K output and a transparent background option with PNG
+or WebP. OpenRouter offers 1K through 4K. On Vertex AI, configure a [global project
+endpoint](/concepts/providers#vertex-ai-nano-banana-3).
 
 ## 4. Video Generation
 

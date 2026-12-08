@@ -7,6 +7,7 @@ import { buildAudioGenerator } from '../../server/generators/build-audio-generat
 import { buildGenerator } from '../../server/generators/build-generator';
 import { buildVideoGenerator } from '../../server/generators/build-video-generator';
 import { buildTextGenerator } from '../../server/generators/build-text-generator';
+import { listProviderModels } from '../../server/services/provider-model-lister';
 import { PROVIDER_MODELS_MAP, createDefaultAudioProjectConfig } from '../../src/types';
 
 type Call = { url: string; method: string; body: any; headers: Headers };
@@ -39,6 +40,71 @@ test('saved model IDs resolve to supported replacements', () => {
   }
   assert.equal(PROVIDER_MODELS_MAP.GoogleAI.find((model) => model.id === 'google-gemini-3.1-flash-tts-audio')?.modelId, 'gemini-3.8-flash-lite-tts');
   assert.equal(PROVIDER_MODELS_MAP.BytePlus.find((model) => model.id === 'byteplus-seedance-1-5-pro-video')?.modelId, 'dreamina-seedance-2-0-mini-260615');
+});
+
+test('Google AI and Vertex use Nano Banana 3 native image settings and return the final image', async () => {
+  const projectUrl = 'https://aiplatform.googleapis.com/v1/projects/project/locations/global';
+  const jpeg = Buffer.from('ffd8ffe000104a4649460001010000010001', 'hex').toString('base64');
+  await mockFetch(() => Response.json({ candidates: [{ content: { parts: [
+    { thought: true, inlineData: { data: 'cHJldmlldw==' } },
+    { inlineData: { mimeType: 'image/png', data } },
+  ] }, finishReason: 'STOP' }] }), async (calls) => {
+    for (const [type, credential, apiUrl] of [
+      ['GoogleAI', 'key', undefined],
+      ['VertexAI', 'token', projectUrl],
+    ] as const) {
+      const model = PROVIDER_MODELS_MAP[type].find((profile) => profile.name === 'Nano Banana 3')!;
+      assert.ok(model.options.qualities?.includes('8K'));
+      const generator = buildGenerator(type, credential, apiUrl);
+      assert.deepEqual(await generator.generate({
+        modelId: model.modelId, prompt: 'Isolate the flower', refImagesBase64: [jpeg],
+        aspectRatio: '4:5', imageSize: '8K', background: 'transparent', format: 'png',
+      }), { ok: true, imageBytes: bytes });
+    }
+    assert.equal(calls[0].url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent?key=key');
+    assert.equal(calls[1].url, `${projectUrl}/publishers/google/models/gemini-nano-banana-3:generateContent`);
+    assert.equal(calls[1].headers.get('authorization'), 'Bearer token');
+    for (const call of calls) {
+      const config = call.body.generationConfig.imageConfig;
+      assert.equal(config.aspectRatio, '4:5');
+      assert.equal(config.imageSize, '8K');
+      assert.equal(config.background, 'TRANSPARENT');
+      assert.equal(call.body.contents[0].parts[1].inline_data.mime_type, 'image/jpeg');
+    }
+  });
+});
+
+test('Vertex lists Nano Banana 3 for global projects and rejects incompatible credentials or locations', async () => {
+  const modelId = 'gemini-nano-banana-3';
+  const globalUrl = 'https://aiplatform.googleapis.com/v1/projects/project/locations/global';
+  const regionUrl = 'https://us-central1-aiplatform.googleapis.com/v1/projects/project/locations/us-central1';
+  await mockFetch(() => Response.json({ models: [{ name: `models/${modelId}` }] }), async (calls) => {
+    const configured = await listProviderModels('VertexAI', 'token', globalUrl);
+    assert.ok(configured.models.some((model) => model.id === modelId && model.category === 'image'));
+    for (const [credential, apiUrl] of [['token', regionUrl], ['AIzakey', globalUrl], ['AIzakey', undefined]] as const) {
+      assert.equal((await buildGenerator('VertexAI', credential, apiUrl).generate({ modelId, prompt: 'A flower' })).ok, false);
+      assert.ok(!(await listProviderModels('VertexAI', credential, apiUrl)).models.some((model) => model.id === modelId));
+    }
+    assert.equal(calls.length, 1);
+    assert.equal((await listProviderModels('GoogleAI', 'key')).models[0]?.category, 'image');
+  });
+});
+
+test('OpenRouter uses the bundled Nano Banana 3 model ID and its supported image tiers', async () => {
+  const model = PROVIDER_MODELS_MAP.OpenRouter.find((profile) => profile.id === 'openrouter-nano-banana-3-image')!;
+  assert.deepEqual(model.options.qualities, ['1K', '2K', '4K']);
+  await mockFetch(() => Response.json({ choices: [{ message: { images: [
+    { type: 'image_url', image_url: { url: `data:image/png;base64,${data}` } },
+  ] } }] }), async (calls) => {
+    const generator = buildGenerator('OpenRouter', 'key');
+    assert.deepEqual(await generator.generate({
+      modelId: model.modelId, prompt: 'A flower', aspectRatio: '4:5', imageSize: '4K', refImagesBase64: [data],
+    }), { ok: true, imageBytes: bytes });
+    assert.equal(calls[0].url, 'https://openrouter.ai/api/v1/chat/completions');
+    assert.equal(calls[0].body.model, 'google/gemini-nano-banana-3');
+    assert.deepEqual(calls[0].body.image_config, { aspect_ratio: '4:5', image_size: '4K' });
+    assert.equal(calls[0].body.messages[0].content[0].image_url.url, `data:image/png;base64,${data}`);
+  });
 });
 
 test('Google Omni can resume a background task after a generator is recreated', async () => {

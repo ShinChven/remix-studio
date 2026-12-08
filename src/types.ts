@@ -448,6 +448,16 @@ export function formatPromptLimit(limit?: PromptLimitMeta): string {
   return `${limit.value.toLocaleString()} ${unit}`;
 }
 
+export const NANO_BANANA_3_MODEL_ID = 'gemini-nano-banana-3';
+
+const NANO_BANANA_3_ASPECT_RATIOS = ['1:1', '4:3', '3:4', '16:9', '9:16', '2:3', '3:2', '1:4', '4:1', '1:8', '8:1', '4:5', '5:4', '21:9'];
+const NANO_BANANA_3_GOOGLE_OPTIONS: ModelConfig['options'] = {
+  aspectRatios: NANO_BANANA_3_ASPECT_RATIOS,
+  qualities: ['1K', '2K', '4K', '8K'],
+  backgrounds: ['auto', 'transparent', 'opaque'],
+  supportsReferenceImages: true,
+};
+
 export const PROVIDER_MODELS_MAP: Record<ProviderType, ModelConfig[]> = {
   GoogleAI: [
     {
@@ -473,6 +483,15 @@ export const PROVIDER_MODELS_MAP: Record<ProviderType, ModelConfig[]> = {
         aspectRatios: ['1:1', '4:3', '3:4', '16:9', '9:16', '2:3', '3:2', '1:4', '4:1', '1:8', '8:1', '4:5', '5:4', '21:9', '9:21'],
         qualities: ['1K', '2K', '4K'],
       },
+    },
+    {
+      id: 'google-nano-banana-3',
+      name: 'Nano Banana 3',
+      generatorId: 'GoogleAI',
+      modelId: NANO_BANANA_3_MODEL_ID,
+      category: 'image',
+      promptLimit: { value: 65536, unit: 'tokens' },
+      options: NANO_BANANA_3_GOOGLE_OPTIONS,
     },
     {
       id: 'google-nano-banana-pro',
@@ -778,6 +797,15 @@ export const PROVIDER_MODELS_MAP: Record<ProviderType, ModelConfig[]> = {
         aspectRatios: ['1:1', '4:3', '3:4', '16:9', '9:16', '2:3', '3:2', '1:4', '4:1', '1:8', '8:1', '4:5', '5:4', '21:9', '9:21'],
         qualities: ['1K', '2K', '4K'],
       },
+    },
+    {
+      id: 'vertex-nano-banana-3',
+      name: 'Nano Banana 3',
+      generatorId: 'VertexAI',
+      modelId: NANO_BANANA_3_MODEL_ID,
+      category: 'image',
+      promptLimit: { value: 131072, unit: 'tokens' },
+      options: NANO_BANANA_3_GOOGLE_OPTIONS,
     },
     {
       id: 'vertex-nano-banana-pro',
@@ -3581,6 +3609,18 @@ export const PROVIDER_MODELS_MAP: Record<ProviderType, ModelConfig[]> = {
       options: { temperatures: [0.0, 0.3, 0.7, 1.0], maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768], supportsReferenceImages: true },
     },
     // --- Image models ---
+    {
+      id: 'openrouter-nano-banana-3-image',
+      name: 'Nano Banana 3',
+      generatorId: 'OpenRouter',
+      modelId: `google/${NANO_BANANA_3_MODEL_ID}`,
+      category: 'image',
+      options: {
+        aspectRatios: NANO_BANANA_3_ASPECT_RATIOS,
+        qualities: ['1K', '2K', '4K'],
+        supportsReferenceImages: true,
+      },
+    },
     {
       id: 'openrouter-nano-banana-2-1-image',
       name: 'nano banana 2.1',

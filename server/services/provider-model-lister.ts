@@ -1,5 +1,5 @@
 import type { ProviderType } from '../../src/types';
-import { PROVIDER_MODELS_MAP } from '../../src/types';
+import { NANO_BANANA_3_MODEL_ID, PROVIDER_MODELS_MAP } from '../../src/types';
 import { APIMartClient } from '../utils/apimart';
 import { vertexProjectRoot } from '../utils/vertex-project';
 
@@ -173,13 +173,16 @@ async function listVertexAIModels(
   apiUrl?: string | null,
 ): Promise<ProviderModelsResult> {
   // Cloud project endpoints do not expose the Gemini Developer API model list.
-  // Show the Veo profiles for a configured project without sending an OAuth
+  // Show the project-scoped profiles without sending an OAuth
   // token or service account JSON to that unrelated API.
-  if (vertexProjectRoot(apiUrl)) {
+  const projectRoot = vertexProjectRoot(apiUrl);
+  if (projectRoot) {
+    const supportsNanoBanana3 = projectRoot.endsWith('/locations/global') && !apiKey.trim().startsWith('AIza');
     return {
-      models: PROVIDER_MODELS_MAP.VertexAI.filter((model) => model.category === 'video' || model.options.audioGenerationKind === 'tts').map((model) => ({
-        id: model.modelId, name: model.name, category: model.category, supported: true,
-      })),
+      models: PROVIDER_MODELS_MAP.VertexAI
+        .filter((model) => model.category === 'video' || model.options.audioGenerationKind === 'tts'
+          || (supportsNanoBanana3 && model.modelId === NANO_BANANA_3_MODEL_ID))
+        .map((model) => ({ id: model.modelId, name: model.name, category: model.category, supported: true })),
     };
   }
 
@@ -199,7 +202,7 @@ async function listVertexAIModels(
       name: m.displayName || m.name || '',
       description: m.description || '',
       category: categorizeGoogleModel(m),
-    }));
+    })).filter((model: ProviderModel) => model.id !== NANO_BANANA_3_MODEL_ID);
     return { models };
   } catch (e: any) {
     return { models: [], error: e.message };

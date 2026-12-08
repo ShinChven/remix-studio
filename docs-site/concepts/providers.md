@@ -90,6 +90,14 @@ An access token expires, while service account credentials allow the adapter to
 obtain fresh tokens. Use a separate provider record for workflows that use the
 Gemini Developer API credential and endpoint.
 
+## Vertex AI Nano Banana 3
+
+Set the provider's API URL to
+`https://aiplatform.googleapis.com/v1/projects/PROJECT/locations/global` and
+enter a Google Cloud service account JSON credential or an OAuth access token
+that can run inference in that project. Then select Nano Banana 3 in your image
+project.
+
 ## Supported Families
 
 The repository includes generation adapters and bundled profiles across Google AI, Vertex AI, OpenAI, Grok, Claude, Alibaba Cloud, Kimi, MiniMax, RunningHub, BytePlus, Kling AI, Black Forest Labs, Replicate, and APIMart. Supported modalities differ by family and model; consult [Model Profiles](/concepts/models) rather than assuming every family supports text, image, video, and audio.
