@@ -26,7 +26,7 @@ import {
   MenuItem,
   Text,
 } from '../../../m3';
-import { getTextModelsForProvider, type Provider } from '../../../types';
+import { getEnabledTextModelsForProvider, type Provider } from '../../../types';
 import { SuggestionList } from '../../ui/SuggestionList';
 import { ProviderLogo } from '../ProviderLogo';
 import { useToast } from '../../ui/useToast';
@@ -257,7 +257,7 @@ export function Composer({
   const isSearchingActivePicker = activePicker === 'skill' ? isSearchingSkills && mergedSkillOptions.length === 0 : isSearchingMentions;
 
   const selectedProvider = providers.find((p) => p.id === selectedProviderId);
-  const selectedModel = selectedProvider ? getTextModelsForProvider(selectedProvider.type).find((m) => m.id === selectedModelId) : null;
+  const selectedModel = selectedProvider ? getEnabledTextModelsForProvider(selectedProvider).find((m) => m.id === selectedModelId) : null;
   const selectedModelLabel = selectedModel?.name || t('assistant.selectModel', 'Select a model');
 
   const sendWithText = useCallback(
@@ -818,7 +818,7 @@ export function Composer({
             {t('assistant.selectModel', 'Select a model')}
           </MenuItem>
           {providers.map((provider) => {
-            const models = getTextModelsForProvider(provider.type);
+            const models = getEnabledTextModelsForProvider(provider);
             if (models.length === 0) return null;
             return [
               <MenuDivider key={`${provider.id}-divider`} />,

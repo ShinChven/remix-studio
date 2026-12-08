@@ -51,10 +51,15 @@ import { CivitaiClient } from '../civitai/civitai-client';
 import { assertSafeProviderApiUrl } from '../utils/url-safety';
 import {
   PROVIDER_MODELS_MAP,
+  getProviderRecordModels,
+  isDeploymentIdRequiredProvider,
+  isManualModelActivationProvider,
+  parseProviderModelSettings,
+  resolveCustomModels,
   resolveSupportedAspectRatio,
   resolveSupportedOption,
 } from '../../src/types';
-import type { AlbumItem, CivitaiBinding, CivitaiGenerationConfig, CivitaiResource, CivitaiVideoEngine, CivitaiVideoSettings, ModelConfig, Project, WorkflowItem } from '../../src/types';
+import type { AlbumItem, CivitaiBinding, CivitaiGenerationConfig, CivitaiResource, CivitaiVideoEngine, CivitaiVideoSettings, CustomModelAlias, ModelConfig, Project, ProviderModelSettings, ProviderType, WorkflowItem } from '../../src/types';
 import { VISUAL_PROJECT_TYPES } from '../../src/lib/project-media';
 
 const MODEL_CATEGORY_VALUES = ['text', 'image', 'audio', 'video'] as const;
@@ -275,9 +280,44 @@ function paginateItems<T>(items: T[], page: number, limit: number) {
   };
 }
 
+function normalizeSearchToken(value: string): string {
+  return value.toLowerCase().replace(/[-_./:]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
 function matchesSearchQuery(fields: Array<string | undefined>, query?: string) {
   if (!query) return true;
-  return fields.some((field) => field?.toLowerCase().includes(query));
+  const rawTokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (rawTokens.length === 0) return true;
+  const combinedRaw = fields.filter(Boolean).join(' ').toLowerCase();
+  const combinedNorm = normalizeSearchToken(combinedRaw);
+  const combinedCompact = combinedRaw.replace(/[-_./:\s]+/g, '');
+  return rawTokens.every((token) => {
+    const normToken = normalizeSearchToken(token);
+    const compactToken = token.replace(/[-_./:\s]+/g, '');
+    return (
+      combinedRaw.includes(token) ||
+      (normToken.length > 0 && combinedNorm.includes(normToken)) ||
+      (compactToken.length > 0 && combinedCompact.includes(compactToken))
+    );
+  });
+}
+
+function scoreModelMatch(
+  model: { modelName: string; modelId: string; modelConfigId: string; providerName: string; providerType: string; category: string },
+  query?: string,
+): number {
+  if (!query) return 0;
+  const q = query.trim().toLowerCase();
+  const qNorm = normalizeSearchToken(q);
+  const name = model.modelName.toLowerCase();
+  const id = model.modelId.toLowerCase();
+  const cfgId = model.modelConfigId.toLowerCase();
+  if (id === q || cfgId === q || name === q) return 100;
+  if (normalizeSearchToken(name) === qNorm || normalizeSearchToken(id) === qNorm) return 90;
+  if (name.startsWith(q) || id.startsWith(q)) return 75;
+  if (name.includes(q) || id.includes(q) || cfgId.includes(q)) return 55;
+  if (normalizeSearchToken(name).includes(qNorm) || normalizeSearchToken(id).includes(qNorm)) return 45;
+  return 20;
 }
 
 function truncateContent(content: string, maxLen: number = MAX_CONTENT_PREVIEW_CHARS): {
@@ -2299,34 +2339,257 @@ Staged files are kept for 24 hours and count toward the storage quota until then
     },
   });
 
+  // Shared helper for list_available_models and search_available_models so both
+  // respect per-provider enabled/disabled models, custom variants, and Azure Foundry deployment IDs.
+  async function queryAvailableModels(
+    userId: string,
+    params: {
+      query?: string;
+      providerType?: (typeof PROVIDER_TYPE_VALUES)[number];
+      providerId?: string;
+      category?: (typeof MODEL_CATEGORY_VALUES)[number];
+      modelConfigId?: string;
+      includeUnusable: boolean;
+      page: number;
+      limit: number;
+    },
+  ) {
+    const {
+      query,
+      providerType: providerTypeFilter,
+      providerId: providerIdFilter,
+      category: categoryFilter,
+      modelConfigId: modelConfigIdFilter,
+      includeUnusable,
+      page,
+      limit,
+    } = params;
+    const normalizedQuery = query?.trim().toLowerCase();
+    const savedProviders = await providerRepository.listProviders(userId);
+
+    const providersByType = new Map<string, typeof savedProviders>();
+    for (const p of savedProviders) {
+      const arr = providersByType.get(p.type) ?? [];
+      arr.push(p);
+      providersByType.set(p.type, arr);
+    }
+
+    const usable: Array<{
+      providerId: string;
+      providerName: string;
+      providerType: string;
+      modelConfigId: string;
+      modelName: string;
+      modelId: string;
+      category: string;
+      promptLimit?: unknown;
+      options?: unknown;
+    }> = [];
+    const unusable: Array<{
+      providerType: string;
+      modelConfigId: string;
+      modelName: string;
+      category: string;
+      reason: string;
+    }> = [];
+
+    for (const instance of savedProviders) {
+      for (const m of instance.models || []) {
+        usable.push({
+          providerId: instance.id,
+          providerName: instance.name,
+          providerType: instance.type,
+          modelConfigId: m.id,
+          modelName: m.name,
+          modelId: m.modelId,
+          category: m.category,
+          promptLimit: m.promptLimit,
+          options: m.options,
+        });
+      }
+    }
+
+    if (includeUnusable) {
+      for (const [providerType, models] of Object.entries(PROVIDER_MODELS_MAP)) {
+        const instances = providersByType.get(providerType) ?? [];
+        if (instances.length === 0) {
+          for (const m of models) {
+            unusable.push({
+              providerType,
+              modelConfigId: m.id,
+              modelName: m.name,
+              category: m.category,
+              reason: `No saved ${providerType} provider. Add one under Settings before using this model.`,
+            });
+          }
+          continue;
+        }
+        const enabledIds = new Set(instances.flatMap((inst) => (inst.models || []).map((m) => m.id)));
+        for (const m of models) {
+          if (!enabledIds.has(m.id)) {
+            unusable.push({
+              providerType,
+              modelConfigId: m.id,
+              modelName: m.name,
+              category: m.category,
+              reason: `Disabled on configured ${providerType} provider(s). Enable it in Provider settings before using.`,
+            });
+          }
+        }
+      }
+    }
+
+    let filteredUsable = usable.filter((model) =>
+      (!providerTypeFilter || model.providerType === providerTypeFilter) &&
+      (!providerIdFilter || model.providerId === providerIdFilter) &&
+      (!categoryFilter || model.category === categoryFilter) &&
+      (!modelConfigIdFilter || model.modelConfigId === modelConfigIdFilter) &&
+      matchesSearchQuery(
+        [
+          model.providerId,
+          model.providerName,
+          model.providerType,
+          model.modelConfigId,
+          model.modelName,
+          model.modelId,
+          model.category,
+        ],
+        normalizedQuery,
+      )
+    );
+
+    if (normalizedQuery) {
+      filteredUsable = [...filteredUsable].sort(
+        (a, b) => scoreModelMatch(b, normalizedQuery) - scoreModelMatch(a, normalizedQuery),
+      );
+    }
+
+    const filteredUnusable = includeUnusable
+      ? unusable.filter((model) =>
+          (!providerTypeFilter || model.providerType === providerTypeFilter) &&
+          (!providerIdFilter) &&
+          (!categoryFilter || model.category === categoryFilter) &&
+          (!modelConfigIdFilter || model.modelConfigId === modelConfigIdFilter) &&
+          matchesSearchQuery(
+            [
+              model.providerType,
+              model.modelConfigId,
+              model.modelName,
+              model.category,
+              model.reason,
+            ],
+            normalizedQuery,
+          )
+        )
+      : [];
+
+    const usablePage = paginateItems(filteredUsable, page, limit);
+    const unusablePage = paginateItems(filteredUnusable, page, limit);
+
+    const providersSummary = savedProviders.map((provider) => {
+      const counts: Record<string, number> = {};
+      for (const m of provider.models || []) {
+        counts[m.category] = (counts[m.category] || 0) + 1;
+      }
+      return {
+        providerId: provider.id,
+        name: provider.name,
+        type: provider.type,
+        enabledModelCount: (provider.models || []).length,
+        countsByCategory: counts,
+      };
+    });
+
+    const truncationWarning = usablePage.hasMore
+      ? `Showing page ${page} of ${usablePage.pages} (${usablePage.items.length} of ${usablePage.total} enabled models). Do NOT assume a model is missing — call search_available_models(query=...) or filter by category/providerType/providerId, or request page=${usablePage.nextPage}.`
+      : null;
+
+    return {
+      usableModels: usablePage.items,
+      unusableModels: unusablePage.items,
+      providersSummary,
+      page,
+      limit,
+      usableTotal: usablePage.total,
+      unusableTotal: unusablePage.total,
+      usablePages: usablePage.pages,
+      unusablePages: unusablePage.pages,
+      usableHasMore: usablePage.hasMore,
+      unusableHasMore: includeUnusable ? unusablePage.hasMore : false,
+      nextUsablePage: usablePage.nextPage,
+      nextUnusablePage: includeUnusable ? unusablePage.nextPage : null,
+      truncationWarning,
+      appliedFilters: {
+        query: query?.trim() || null,
+        providerType: providerTypeFilter ?? null,
+        providerId: providerIdFilter ?? null,
+        category: categoryFilter ?? null,
+        modelConfigId: modelConfigIdFilter ?? null,
+        includeUnusable,
+      },
+      civitaiAccounts: savedProviders
+        .filter((provider) => provider.type === 'Civitai')
+        .map((provider) => ({ providerId: provider.id, name: provider.name })),
+      note: 'Pass providerId and modelConfigId from a usableModels entry directly to create_project_with_workflow. For a specific model or family (e.g. "sora", "flux", "claude", "mai-image"), prefer search_available_models(query=...) so large catalogs are never missed due to pagination. For a Civitai project (type "civitai") pass a civitaiAccounts providerId and no modelConfigId; its checkpoint and LoRAs are workflow items.',
+    };
+  }
+
+  // ─── search_available_models ───
+  tools.push({
+    name: 'search_available_models',
+    title: 'Search Available Models',
+    description: 'Search across ALL enabled AI models on the user’s configured providers by name, model ID, deployment ID, provider name/type, or category (multi-word, punctuation-tolerant, ranked). ALWAYS use this when looking for a specific model or family instead of paging through list_available_models.',
+    inputSchema: {
+      query: z.string().min(1).describe('Search keywords (e.g. "sora", "mai image", "azure claude", "flux 2 pro", "seedream", "tts"). Multi-word queries match across provider and model fields.'),
+      category: z.enum(MODEL_CATEGORY_VALUES).optional().describe('Optional exact model category filter (text, image, video, audio)'),
+      providerType: z.enum(PROVIDER_TYPE_VALUES).optional().describe('Optional exact provider type filter'),
+      providerId: z.string().optional().describe('Optional exact saved provider ID filter'),
+      includeUnusable: z.boolean().default(false).describe('Also search disabled or unconfigured catalog models so you can tell the user which model needs to be enabled or which provider to add.'),
+      limit: z.number().int().min(1).max(100).default(25).describe('Maximum results to return (default 25, max 100)'),
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    category: 'read',
+    handler: async (userId, input) => {
+      const { query, category, providerType, providerId, includeUnusable, limit } = input as {
+        query: string;
+        category?: (typeof MODEL_CATEGORY_VALUES)[number];
+        providerType?: (typeof PROVIDER_TYPE_VALUES)[number];
+        providerId?: string;
+        includeUnusable: boolean;
+        limit: number;
+      };
+      const payload = await queryAvailableModels(userId, {
+        query,
+        category,
+        providerType,
+        providerId,
+        includeUnusable,
+        page: 1,
+        limit,
+      });
+      return { text: JSON.stringify(payload, null, 2) };
+    },
+  });
+
   // ─── list_available_models ───
   tools.push({
     name: 'list_available_models',
     title: 'List Available Models',
-    description: 'List AI models the user can actually invoke, as pre-joined (providerId, modelConfigId) tuples. Supports search, filtering, and pagination to keep responses bounded. Use the returned providerId + modelConfigId verbatim when calling create_project_with_workflow.',
+    description: 'List AI models the user can actually invoke, as pre-joined (providerId, modelConfigId) tuples, plus a summary of all configured providers. Supports search, filtering, and pagination to keep responses bounded. When looking for a specific model, pass query (or call search_available_models) — do NOT assume a model is missing if usableHasMore is true.',
     inputSchema: {
-      query: z.string().min(1).optional().describe('Optional text search across provider name/type, model name/id, category, and config id'),
+      query: z.string().min(1).optional().describe('Optional multi-word text search across provider name/type, model name/id, category, and config id'),
       providerType: z.enum(PROVIDER_TYPE_VALUES).optional().describe('Optional exact provider type filter'),
       providerId: z.string().optional().describe('Optional exact saved provider ID filter'),
       category: z.enum(MODEL_CATEGORY_VALUES).optional().describe('Optional exact model category filter'),
       modelConfigId: z.string().optional().describe('Optional exact model config ID filter'),
-      includeUnusable: z.boolean().default(false).describe('Include models that have no saved provider configured. Disabled by default to keep responses smaller.'),
+      includeUnusable: z.boolean().default(false).describe('Include disabled or unconfigured catalog models. Disabled by default to keep responses smaller.'),
       page: z.number().int().min(1).default(1).describe('Page number for paginated results (default 1)'),
       limit: z.number().int().min(1).max(100).default(25).describe('Maximum results per page for each result bucket (default 25)'),
     },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     category: 'read',
     handler: async (userId, input) => {
-      const {
-        query,
-        providerType: providerTypeFilter,
-        providerId: providerIdFilter,
-        category: categoryFilter,
-        modelConfigId: modelConfigIdFilter,
-        includeUnusable,
-        page,
-        limit,
-      } = input as {
+      const payload = await queryAvailableModels(userId, input as {
         query?: string;
         providerType?: (typeof PROVIDER_TYPE_VALUES)[number];
         providerId?: string;
@@ -2335,133 +2598,333 @@ Staged files are kept for 24 hours and count toward the storage quota until then
         includeUnusable: boolean;
         page: number;
         limit: number;
-      };
-      const normalizedQuery = query?.trim().toLowerCase();
-      const savedProviders = await providerRepository.listProviders(userId);
+      });
+      return { text: JSON.stringify(payload, null, 2) };
+    },
+  });
 
-      const providersByType = new Map<string, typeof savedProviders>();
-      for (const p of savedProviders) {
-        const arr = providersByType.get(p.type) ?? [];
-        arr.push(p);
-        providersByType.set(p.type, arr);
+  // ─── list_providers ───
+  tools.push({
+    name: 'list_providers',
+    title: 'List Providers',
+    description: 'List the user’s configured AI providers (non-secret metadata only: ID, name, type, apiUrl, concurrency, hasKey, hasSecret, enabledModelCount, modelSettings, customModels, and UI links). Never returns API keys or secrets.',
+    inputSchema: {
+      providerType: z.enum(PROVIDER_TYPE_VALUES).optional().describe('Optional exact provider type filter'),
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    category: 'read',
+    handler: async (userId, input) => {
+      const { providerType } = input as { providerType?: (typeof PROVIDER_TYPE_VALUES)[number] };
+      const providers = await providerRepository.listProviders(userId);
+      const filtered = providerType ? providers.filter((p) => p.type === providerType) : providers;
+      return {
+        text: JSON.stringify(
+          {
+            providers: filtered.map((p) => ({
+              providerId: p.id,
+              name: p.name,
+              type: p.type,
+              apiUrl: p.apiUrl ?? null,
+              concurrency: p.concurrency,
+              hasKey: p.hasKey,
+              hasSecret: Boolean(p.hasSecret),
+              enabledModelCount: p.models.length,
+              catalogModelCount: (PROVIDER_MODELS_MAP[p.type] || []).length,
+              manualModelActivation: isManualModelActivationProvider(p.type),
+              modelSettings: p.modelSettings ?? {},
+              customModels: p.customModels ?? [],
+              profileUrl: `/provider/${p.id}`,
+              editUrl: `/provider/${p.id}/edit`,
+            })),
+            total: filtered.length,
+          },
+          null,
+          2,
+        ),
+      };
+    },
+  });
+
+  const providerCustomModelSchema = z.object({
+    customName: z.string().min(1).describe('Display name shown in the model picker'),
+    customModelId: z.string().min(1).describe('API model ID sent to the provider'),
+    baseModelId: z.string().min(1).describe('Base catalog ModelConfig.id to inherit options from'),
+  });
+
+  const providerModelOverrideSchema = z.object({
+    enabled: z.boolean().describe('Whether this model is enabled on the provider'),
+    deploymentId: z.string().min(1).optional().describe('Deployment ID / name (required when enabling a model on AzureFoundry)'),
+  });
+
+  function validateAgentCustomModels(
+    raw: CustomModelAlias[] | undefined,
+    providerType: ProviderType,
+  ): { customModels?: CustomModelAlias[]; error?: string } {
+    if (raw === undefined) return {};
+    const baseModelIds = new Set((PROVIDER_MODELS_MAP[providerType] || []).map((m) => m.id));
+    const cleaned: CustomModelAlias[] = [];
+    for (const item of raw) {
+      const customName = item.customName.trim();
+      const customModelId = item.customModelId.trim();
+      if (!customName || !customModelId) {
+        return { error: 'Each custom model requires a non-empty customName and customModelId.' };
+      }
+      if (!baseModelIds.has(item.baseModelId)) {
+        return { error: `Unknown baseModelId "${item.baseModelId}" for provider type "${providerType}".` };
+      }
+      cleaned.push({ customName, customModelId, baseModelId: item.baseModelId });
+    }
+    return { customModels: cleaned };
+  }
+
+  function validateAgentModelSettings(
+    raw: ProviderModelSettings | undefined,
+    providerType: ProviderType,
+    customModels: CustomModelAlias[],
+  ): { modelSettings?: ProviderModelSettings; error?: string } {
+    if (raw === undefined) return {};
+    const parsed = parseProviderModelSettings(raw);
+    const validIds = new Set<string>([
+      ...(PROVIDER_MODELS_MAP[providerType] || []).map((m) => m.id),
+      ...resolveCustomModels(providerType, customModels).map((m) => m.id),
+    ]);
+    const requiresDeploymentId = isDeploymentIdRequiredProvider(providerType);
+    const sanitized: ProviderModelSettings = {};
+    for (const [modelConfigId, override] of Object.entries(parsed)) {
+      if (!validIds.has(modelConfigId)) {
+        return {
+          error: `Unknown modelConfigId "${modelConfigId}" for provider type "${providerType}". Call search_available_models(query=..., providerType="${providerType}", includeUnusable=true) to see valid catalog IDs.`,
+        };
+      }
+      if (requiresDeploymentId && override.enabled && !override.deploymentId?.trim()) {
+        return {
+          error: `deploymentId is required when enabling model "${modelConfigId}" on ${providerType}.`,
+        };
+      }
+      sanitized[modelConfigId] = override;
+    }
+    return { modelSettings: sanitized };
+  }
+
+  // ─── create_provider ───
+  tools.push({
+    name: 'create_provider',
+    title: 'Create Provider (Keyless)',
+    description: 'Create a new AI provider configuration WITHOUT secrets (name, type, optional apiUrl/endpoint, concurrency, modelSettings, customModels). API keys and secrets are never accepted by agent tools; after creation, direct the user to the returned editUrl (/provider/<id>/edit) to verify settings and enter their API key.',
+    inputSchema: {
+      name: z.string().min(1).max(120).describe('Display name for this provider (e.g. "Azure Foundry Prod")'),
+      type: z.enum(PROVIDER_TYPE_VALUES).describe('Provider service type (e.g. "AzureFoundry", "OpenAI", "GoogleAI")'),
+      apiUrl: z.string().url().optional().describe('Resource endpoint / custom base URL. Required for AzureFoundry (e.g. "https://<resource>.services.ai.azure.com").'),
+      concurrency: z.number().int().min(1).max(1000).default(1).describe('Max parallel generation jobs (default 1)'),
+      modelSettings: z.record(z.string(), providerModelOverrideSchema).optional().describe('Optional per-model enable/disable map keyed by catalog modelConfigId. For AzureFoundry, every enabled model must include its deploymentId.'),
+      customModels: z.array(providerCustomModelSchema).optional().describe('Optional custom model variants inheriting options from a base catalog model'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    category: 'mutate',
+    requiresConfirmation: true,
+    handler: async (userId, input) => {
+      const {
+        name,
+        type,
+        apiUrl,
+        concurrency,
+        modelSettings: rawModelSettings,
+        customModels: rawCustomModels,
+      } = input as {
+        name: string;
+        type: ProviderType;
+        apiUrl?: string;
+        concurrency: number;
+        modelSettings?: ProviderModelSettings;
+        customModels?: CustomModelAlias[];
+      };
+
+      const trimmedName = name.trim();
+      if (!trimmedName) {
+        return { text: JSON.stringify({ error: 'name is required.' }), isError: true };
       }
 
-      const usable: Array<{
-        providerId: string;
-        providerName: string;
-        providerType: string;
-        modelConfigId: string;
-        modelName: string;
-        modelId: string;
-        category: string;
-        promptLimit?: unknown;
-        options?: unknown;
-      }> = [];
-      const unusable: Array<{
-        providerType: string;
-        modelConfigId: string;
-        modelName: string;
-        category: string;
-        reason: string;
-      }> = [];
+      const trimmedUrl = apiUrl?.trim() || undefined;
+      if (type === 'AzureFoundry' && !trimmedUrl) {
+        return { text: JSON.stringify({ error: 'apiUrl (Azure Foundry resource endpoint) is required for AzureFoundry.' }), isError: true };
+      }
 
-      for (const [providerType, models] of Object.entries(PROVIDER_MODELS_MAP)) {
-        const instances = providersByType.get(providerType) ?? [];
-        for (const m of models) {
-          if (instances.length === 0) {
-            unusable.push({
-              providerType,
-              modelConfigId: m.id,
-              modelName: m.name,
-              category: m.category,
-              reason: `No saved ${providerType} provider. Add one under Settings before using this model.`,
-            });
-            continue;
+      let safeApiUrl: string | undefined;
+      try {
+        safeApiUrl = assertSafeProviderApiUrl(type, trimmedUrl);
+      } catch (e: any) {
+        return { text: JSON.stringify({ error: e?.message || 'Invalid apiUrl' }), isError: true };
+      }
+
+      const { customModels, error: customErr } = validateAgentCustomModels(rawCustomModels, type);
+      if (customErr) return { text: JSON.stringify({ error: customErr }), isError: true };
+
+      const { modelSettings, error: settingsErr } = validateAgentModelSettings(rawModelSettings, type, customModels || []);
+      if (settingsErr) return { text: JSON.stringify({ error: settingsErr }), isError: true };
+
+      const id = crypto.randomUUID();
+      await providerRepository.createProvider(userId, {
+        id,
+        name: trimmedName,
+        type,
+        apiUrl: safeApiUrl,
+        concurrency: Math.max(1, Math.floor(concurrency || 1)),
+        customModels,
+        modelSettings,
+      });
+
+      const created = await providerRepository.getPublicProvider(userId, id);
+      return {
+        text: JSON.stringify(
+          {
+            providerId: id,
+            name: created?.name ?? trimmedName,
+            type,
+            apiUrl: created?.apiUrl ?? safeApiUrl ?? null,
+            concurrency: created?.concurrency ?? concurrency,
+            hasKey: false,
+            enabledModelCount: created?.models.length ?? 0,
+            modelSettings: created?.modelSettings ?? {},
+            profileUrl: `/provider/${id}`,
+            editUrl: `/provider/${id}/edit`,
+            nextStep: `Provider created without credentials. Open /provider/${id}/edit in Remix Studio to verify the configuration and enter your API key.`,
+          },
+          null,
+          2,
+        ),
+      };
+    },
+  });
+
+  // ─── update_provider ───
+  tools.push({
+    name: 'update_provider',
+    title: 'Update Provider (Non-Secret Settings)',
+    description: 'Update non-secret provider settings: name, concurrency, modelSettings (enable/disable models and Azure Foundry deployment IDs — merged with existing settings by default), and customModels. Credentials are never accepted or modified. For security, apiUrl can ONLY be changed while the provider has no stored credentials (hasKey=false).',
+    inputSchema: {
+      providerId: z.string().min(1).describe('Saved provider ID (from list_providers)'),
+      name: z.string().min(1).max(120).optional().describe('New display name'),
+      apiUrl: z.string().url().nullable().optional().describe('New resource endpoint / base URL (null to clear). Rejected if the provider already has stored credentials.'),
+      concurrency: z.number().int().min(1).max(1000).optional().describe('New max parallel generation jobs'),
+      modelSettings: z.record(z.string(), providerModelOverrideSchema).optional().describe('Per-model enable/disable and deploymentId overrides keyed by catalog modelConfigId. Merged into existing settings unless replaceModelSettings is true.'),
+      replaceModelSettings: z.boolean().default(false).describe('When true, replaces the entire modelSettings map instead of merging (default false).'),
+      customModels: z.array(providerCustomModelSchema).optional().describe('Replace custom model variants for this provider'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    category: 'mutate',
+    requiresConfirmation: true,
+    handler: async (userId, input) => {
+      const {
+        providerId,
+        name,
+        apiUrl,
+        concurrency,
+        modelSettings: rawModelSettings,
+        replaceModelSettings,
+        customModels: rawCustomModels,
+      } = input as {
+        providerId: string;
+        name?: string;
+        apiUrl?: string | null;
+        concurrency?: number;
+        modelSettings?: ProviderModelSettings;
+        replaceModelSettings: boolean;
+        customModels?: CustomModelAlias[];
+      };
+
+      const existing = await providerRepository.getProvider(userId, providerId);
+      if (!existing) {
+        return { text: JSON.stringify({ error: `Provider "${providerId}" not found.` }), isError: true };
+      }
+
+      const providerType = existing.type as ProviderType;
+      const hasStoredCredentials = Boolean(existing.apiKeyEncrypted) || Boolean(existing.apiSecretEncrypted);
+
+      // Security guardrail: never allow an agent to redirect apiUrl on an already-keyed provider.
+      if (apiUrl !== undefined && hasStoredCredentials) {
+        return {
+          text: JSON.stringify({
+            error: `Cannot change apiUrl on provider "${existing.name}" because it already has stored credentials. Edit the endpoint manually in the UI at /provider/${providerId}/edit.`,
+          }),
+          isError: true,
+        };
+      }
+
+      const updates: {
+        name?: string;
+        apiUrl?: string | null;
+        concurrency?: number;
+        customModels?: CustomModelAlias[];
+        modelSettings?: ProviderModelSettings;
+      } = {};
+
+      if (name !== undefined) {
+        const trimmedName = name.trim();
+        if (!trimmedName) return { text: JSON.stringify({ error: 'name cannot be empty.' }), isError: true };
+        updates.name = trimmedName;
+      }
+
+      if (apiUrl !== undefined) {
+        if (apiUrl === null) {
+          if (providerType === 'AzureFoundry') {
+            return { text: JSON.stringify({ error: 'apiUrl cannot be cleared on an AzureFoundry provider.' }), isError: true };
           }
-          for (const instance of instances) {
-            usable.push({
-              providerId: instance.id,
-              providerName: instance.name,
-              providerType,
-              modelConfigId: m.id,
-              modelName: m.name,
-              modelId: m.modelId,
-              category: m.category,
-              promptLimit: m.promptLimit,
-              options: m.options,
-            });
+          updates.apiUrl = null;
+        } else {
+          try {
+            updates.apiUrl = assertSafeProviderApiUrl(providerType, apiUrl.trim()) ?? null;
+          } catch (e: any) {
+            return { text: JSON.stringify({ error: e?.message || 'Invalid apiUrl' }), isError: true };
           }
         }
       }
 
-      const filteredUsable = usable.filter((model) =>
-        (!providerTypeFilter || model.providerType === providerTypeFilter) &&
-        (!providerIdFilter || model.providerId === providerIdFilter) &&
-        (!categoryFilter || model.category === categoryFilter) &&
-        (!modelConfigIdFilter || model.modelConfigId === modelConfigIdFilter) &&
-        matchesSearchQuery(
-          [
-            model.providerId,
-            model.providerName,
-            model.providerType,
-            model.modelConfigId,
-            model.modelName,
-            model.modelId,
-            model.category,
-          ],
-          normalizedQuery,
-        )
-      );
+      if (concurrency !== undefined) {
+        updates.concurrency = Math.max(1, Math.floor(concurrency));
+      }
 
-      const filteredUnusable = includeUnusable
-        ? unusable.filter((model) =>
-            (!providerTypeFilter || model.providerType === providerTypeFilter) &&
-            (!providerIdFilter) &&
-            (!categoryFilter || model.category === categoryFilter) &&
-            (!modelConfigIdFilter || model.modelConfigId === modelConfigIdFilter) &&
-            matchesSearchQuery(
-              [
-                model.providerType,
-                model.modelConfigId,
-                model.modelName,
-                model.category,
-                model.reason,
-              ],
-              normalizedQuery,
-            )
-          )
-        : [];
+      const existingCustomModels: CustomModelAlias[] = Array.isArray(existing.models) ? existing.models : [];
+      if (rawCustomModels !== undefined) {
+        const { customModels, error: customErr } = validateAgentCustomModels(rawCustomModels, providerType);
+        if (customErr) return { text: JSON.stringify({ error: customErr }), isError: true };
+        updates.customModels = customModels;
+      }
 
-      const usablePage = paginateItems(filteredUsable, page, limit);
-      const unusablePage = paginateItems(filteredUnusable, page, limit);
+      if (rawModelSettings !== undefined) {
+        const effectiveCustomModels = updates.customModels ?? existingCustomModels;
+        const { modelSettings: validatedPatch, error: settingsErr } = validateAgentModelSettings(
+          rawModelSettings,
+          providerType,
+          effectiveCustomModels,
+        );
+        if (settingsErr) return { text: JSON.stringify({ error: settingsErr }), isError: true };
+        const existingSettings = parseProviderModelSettings(existing.modelSettings);
+        updates.modelSettings = replaceModelSettings
+          ? (validatedPatch ?? {})
+          : { ...existingSettings, ...(validatedPatch ?? {}) };
+      }
 
+      await providerRepository.updateProvider(userId, providerId, updates);
+      const updated = await providerRepository.getPublicProvider(userId, providerId);
       return {
-        text: JSON.stringify({
-          usableModels: usablePage.items,
-          unusableModels: unusablePage.items,
-          page,
-          limit,
-          usableTotal: usablePage.total,
-          unusableTotal: unusablePage.total,
-          usablePages: usablePage.pages,
-          unusablePages: unusablePage.pages,
-          usableHasMore: usablePage.hasMore,
-          unusableHasMore: includeUnusable ? unusablePage.hasMore : false,
-          nextUsablePage: usablePage.nextPage,
-          nextUnusablePage: includeUnusable ? unusablePage.nextPage : null,
-          appliedFilters: {
-            query: query?.trim() || null,
-            providerType: providerTypeFilter ?? null,
-            providerId: providerIdFilter ?? null,
-            category: categoryFilter ?? null,
-            modelConfigId: modelConfigIdFilter ?? null,
-            includeUnusable,
+        text: JSON.stringify(
+          {
+            providerId,
+            name: updated?.name ?? existing.name,
+            type: providerType,
+            apiUrl: updated?.apiUrl ?? null,
+            concurrency: updated?.concurrency ?? existing.concurrency,
+            hasKey: Boolean(updated?.hasKey),
+            hasSecret: Boolean(updated?.hasSecret),
+            enabledModelCount: updated?.models.length ?? 0,
+            modelSettings: updated?.modelSettings ?? {},
+            customModels: updated?.customModels ?? [],
+            profileUrl: `/provider/${providerId}`,
+            editUrl: `/provider/${providerId}/edit`,
           },
-          civitaiAccounts: savedProviders
-            .filter((provider) => provider.type === 'Civitai')
-            .map((provider) => ({ providerId: provider.id, name: provider.name })),
-          note: 'Pass providerId and modelConfigId from a usableModels entry directly to create_project_with_workflow. For a Civitai project (type "civitai") pass a civitaiAccounts providerId and no modelConfigId; its checkpoint and LoRAs are workflow items.',
-        }, null, 2),
+          null,
+          2,
+        ),
       };
     },
   });
@@ -2819,16 +3282,32 @@ Recommended workflow:
 
       let modelMeta: { id: string; name: string; category: string; providerType: string } | null = null;
       if (modelConfigId) {
-        for (const [providerType, models] of Object.entries(PROVIDER_MODELS_MAP)) {
-          const match = models.find((m) => m.id === modelConfigId);
-          if (match) {
-            modelMeta = { id: match.id, name: match.name, category: match.category, providerType };
-            break;
+        if (providerRecord) {
+          const enabledMatch = getProviderRecordModels(providerRecord).find((m) => m.id === modelConfigId);
+          if (enabledMatch) {
+            modelMeta = { id: enabledMatch.id, name: enabledMatch.name, category: enabledMatch.category, providerType: providerRecord.type };
+          }
+        }
+        if (!modelMeta) {
+          for (const [providerType, models] of Object.entries(PROVIDER_MODELS_MAP)) {
+            const match = models.find((m) => m.id === modelConfigId);
+            if (match) {
+              if (providerRecord && providerRecord.type === providerType) {
+                return {
+                  text: JSON.stringify({
+                    error: `Model "${match.name}" (${modelConfigId}) is disabled on provider "${providerRecord.name}". Enable it in Provider settings first.`,
+                  }),
+                  isError: true,
+                };
+              }
+              modelMeta = { id: match.id, name: match.name, category: match.category, providerType };
+              break;
+            }
           }
         }
         if (!modelMeta) {
           return {
-            text: JSON.stringify({ error: `modelConfigId "${modelConfigId}" not found in the catalog. Call list_available_models to see valid IDs.` }),
+            text: JSON.stringify({ error: `modelConfigId "${modelConfigId}" not found in the catalog. Call search_available_models or list_available_models to see valid IDs.` }),
             isError: true,
           };
         }
@@ -3165,16 +3644,32 @@ Important workflow behavior:
 
         let modelMeta: { id: string; name: string; category: string; providerType: string } | null = null;
         if (effectiveModelConfigId) {
-          for (const [providerType, models] of Object.entries(PROVIDER_MODELS_MAP)) {
-            const match = models.find((m) => m.id === effectiveModelConfigId);
-            if (match) {
-              modelMeta = { id: match.id, name: match.name, category: match.category, providerType };
-              break;
+          if (providerRecord) {
+            const enabledMatch = getProviderRecordModels(providerRecord).find((m) => m.id === effectiveModelConfigId);
+            if (enabledMatch) {
+              modelMeta = { id: enabledMatch.id, name: enabledMatch.name, category: enabledMatch.category, providerType: providerRecord.type };
+            }
+          }
+          if (!modelMeta) {
+            for (const [providerType, models] of Object.entries(PROVIDER_MODELS_MAP)) {
+              const match = models.find((m) => m.id === effectiveModelConfigId);
+              if (match) {
+                if (providerRecord && providerRecord.type === providerType) {
+                  return {
+                    text: JSON.stringify({
+                      error: `Model "${match.name}" (${effectiveModelConfigId}) is disabled on provider "${providerRecord.name}". Enable it in Provider settings first.`,
+                    }),
+                    isError: true,
+                  };
+                }
+                modelMeta = { id: match.id, name: match.name, category: match.category, providerType };
+                break;
+              }
             }
           }
           if (!modelMeta) {
             return {
-              text: JSON.stringify({ error: `modelConfigId "${effectiveModelConfigId}" not found.` }),
+              text: JSON.stringify({ error: `modelConfigId "${effectiveModelConfigId}" not found. Call search_available_models or list_available_models to see valid IDs.` }),
               isError: true,
             };
           }

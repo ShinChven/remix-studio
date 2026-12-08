@@ -1,4 +1,6 @@
 import { APIMartTextGenerator } from './apimart-text-generator';
+import { AzureFoundryTextGenerator } from './azure-foundry-text-generator';
+import { OpenRouterTextGenerator } from './openrouter-text-generator';
 import type { ProviderType } from '../../src/types';
 import { TextGenerator } from './text-generator';
 import { GoogleAITextGenerator } from './google-ai-text-generator';
@@ -25,6 +27,10 @@ export function buildTextGenerator(
   switch (type) {
     case 'APIMart':
       return new APIMartTextGenerator(apiKey, safeApiUrl);
+    case 'AzureFoundry':
+      return new AzureFoundryTextGenerator(apiKey, safeApiUrl);
+    case 'OpenRouter':
+      return new OpenRouterTextGenerator(apiKey, safeApiUrl);
     case 'GoogleAI':
       return new GoogleAITextGenerator(apiKey, safeApiUrl);
     case 'VertexAI':

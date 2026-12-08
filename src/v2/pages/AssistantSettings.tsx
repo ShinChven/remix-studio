@@ -5,7 +5,7 @@ import { createAssistantSkill, deleteAssistantSkill, fetchAssistantProviders, fe
 import { loadAssistantSettings, normalizeAssistantProviderSelection, resolveAssistantWorkerModel, resolveEnabledAssistantProviderIds, saveAssistantSettings } from '../../lib/assistant-provider-settings';
 import { DEFAULT_MULTI_AGENT_PRESETS } from '../../lib/assistant-multi-agent-presets';
 import { Button, ChipSet, Dialog, FilterChip, Icon, MenuButton, MenuDivider, MenuGroup, MenuItem, Switch, Tab, Tabs, Text, TextField } from '../../m3';
-import { getTextModelsForProvider, type Provider } from '../../types';
+import { getEnabledTextModelsForProvider, type Provider } from '../../types';
 import { McpConnections } from '../components/assistant/McpConnections';
 import { ProviderLogo } from '../components/ProviderLogo';
 import { usePaginationScroll } from '../lib/usePaginationScroll';
@@ -153,7 +153,7 @@ export function AssistantSettings() {
   const providerEntries = useMemo(
     () => providers.map((provider) => ({
       provider,
-      models: getTextModelsForProvider(provider.type),
+      models: getEnabledTextModelsForProvider(provider),
     })),
     [providers],
   );
@@ -545,7 +545,7 @@ export function AssistantSettings() {
                     aria-label={t('v2.assistant.multiAgent.workerModel', { defaultValue: 'Worker model' })}
                     trigger={(props) => {
                       const wp = providers.find((p) => p.id === workerSelection.providerId);
-                      const wm = wp ? getTextModelsForProvider(wp.type).find((m) => m.id === workerSelection.modelId) : null;
+                      const wm = wp ? getEnabledTextModelsForProvider(wp).find((m) => m.id === workerSelection.modelId) : null;
                       return (
                         <button {...props} type="button" disabled={!settingsLoaded} className="v2-model-chip m3-focus-ring">
                           {wp ? <ProviderLogo type={wp.type} size={16} /> : <Icon name="sync" size={16} />}

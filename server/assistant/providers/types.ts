@@ -37,6 +37,7 @@ export interface ToolCall {
 
 export interface ChatRequest {
   modelId: string;
+  modelVariant?: string;
   messages: ChatMessage[];
   tools: AssistantToolDefinition[];
   temperature?: number;

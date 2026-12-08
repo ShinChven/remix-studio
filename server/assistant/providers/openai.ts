@@ -55,13 +55,17 @@ export class OpenAIChatProvider implements ChatProvider {
     return this.constructor === OpenAIChatProvider && this.isOfficialOpenAI;
   }
 
-  constructor(apiKey: string, apiUrl?: string) {
+  constructor(apiKey: string, apiUrl?: string, defaultHeaders?: Record<string, string>) {
     let finalBaseUrl = apiUrl || undefined;
     if (finalBaseUrl && !finalBaseUrl.includes('/v1') && !finalBaseUrl.includes('openai.azure.com') && !finalBaseUrl.includes('localhost') && !finalBaseUrl.includes('127.0.0.1')) {
       finalBaseUrl = `${finalBaseUrl.endsWith('/') ? finalBaseUrl.slice(0, -1) : finalBaseUrl}/v1`;
     }
     this.isOfficialOpenAI = !finalBaseUrl || /https?:\/\/api\.openai\.com(\/|$)/i.test(finalBaseUrl);
-    this.client = new OpenAI({ apiKey, baseURL: finalBaseUrl });
+    this.client = new OpenAI({
+      apiKey,
+      baseURL: finalBaseUrl,
+      ...(defaultHeaders ? { defaultHeaders } : {}),
+    });
   }
 
   async chat(req: ChatRequest): Promise<ChatResponse> {

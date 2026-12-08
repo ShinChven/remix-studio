@@ -17,6 +17,7 @@ import {
   PROVIDER_MODELS_MAP,
   parseAudioProjectConfig,
   resolveCustomModels,
+  getAllProviderRecordModels,
   getProviderRecordModels,
   resolveSupportedAspectRatio,
   resolveSupportedOption,
@@ -152,16 +153,12 @@ export class QueueManager {
     });
     const providers = providerRecords.map((provider) => {
       const providerType = provider.type as ProviderType;
-      const customAliases = Array.isArray(provider.models) ? provider.models : [];
       return {
         id: provider.id,
         name: provider.name,
         type: providerType,
         concurrency: provider.concurrency || 1,
-        models: [
-          ...(PROVIDER_MODELS_MAP[providerType] || []),
-          ...resolveCustomModels(providerType, customAliases as any),
-        ],
+        models: getAllProviderRecordModels(provider),
       };
     });
     const providerById = new Map(providers.map((provider) => [provider.id, provider]));
@@ -949,6 +946,7 @@ export class QueueManager {
         prompt: job.prompt,
         systemPrompt: queued.systemPrompt,
         modelId: modelConfig?.modelId,
+        modelVariant: modelConfig?.modelVariant,
         apiUrl: modelConfig?.apiUrl,
         temperature: queued.temperature ?? 0.7,
         maxTokens: queued.maxTokens ?? 2048,

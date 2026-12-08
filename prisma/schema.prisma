@@ -151,6 +151,7 @@ model Provider {
   apiUrl             String?
   concurrency        Int      @default(1)
   models             Json?
+  modelSettings      Json?
   createdAt          DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

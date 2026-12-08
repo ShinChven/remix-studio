@@ -3,7 +3,7 @@ import { errorText } from '../../lib/errors';
 import React, { useEffect, useMemo, useState } from 'react';
 import { batchGeneratePostText, fetchAssistantProviders, fetchLibraries, fetchLibraryItems, type BatchGenerateTextResult } from '../../../api';
 import { Button, Checkbox, Dialog, Icon, LoadingIndicator, Ripple, Select, Text, useWindowSizeClass } from '../../../m3';
-import { getTextModelsForProvider, type Library, type LibraryItem, type Provider } from '../../../types';
+import { getEnabledTextModelsForProvider, type Library, type LibraryItem, type Provider } from '../../../types';
 import { EmptyState } from '../../ui/Page';
 import { SearchField } from '../../ui/SearchField';
 import { Segmented } from '../../ui/Toolbar';
@@ -79,17 +79,17 @@ function resolveInitialTextModelChoice(providers: Provider[]): { providerId: str
   if (stored) {
     const storedProvider = providers.find((provider) => provider.id === stored.providerId);
     const storedModel = storedProvider
-      ? getTextModelsForProvider(storedProvider.type).find((model) => model.id === stored.modelId)
+      ? getEnabledTextModelsForProvider(storedProvider).find((model) => model.id === stored.modelId)
       : null;
     if (storedProvider && storedModel) return stored;
   }
 
   const firstWithModels = providers.find(
-    (provider) => getTextModelsForProvider(provider.type).length > 0,
+    (provider) => getEnabledTextModelsForProvider(provider).length > 0,
   );
   if (!firstWithModels) return null;
 
-  const firstModel = getTextModelsForProvider(firstWithModels.type)[0];
+  const firstModel = getEnabledTextModelsForProvider(firstWithModels)[0];
   return { providerId: firstWithModels.id, modelId: firstModel.id };
 }
 
@@ -133,7 +133,7 @@ export function BatchAiGenerateDialog({ postIds, onClose, onQueued }: Props) {
     if (!providerId || !modelId || providers.length === 0) return;
     const provider = providers.find((item) => item.id === providerId);
     if (!provider) return;
-    const hasModel = getTextModelsForProvider(provider.type).some((model) => model.id === modelId);
+    const hasModel = getEnabledTextModelsForProvider(provider).some((model) => model.id === modelId);
     if (!hasModel) return;
     writeLastTextModelChoice(providerId, modelId);
   }, [modelId, providerId, providers]);
@@ -210,7 +210,7 @@ export function BatchAiGenerateDialog({ postIds, onClose, onQueued }: Props) {
   const selectedModel = useMemo(() => {
     const provider = providers.find((item) => item.id === providerId);
     if (!provider) return null;
-    return getTextModelsForProvider(provider.type).find((model) => model.id === modelId) || null;
+    return getEnabledTextModelsForProvider(provider).find((model) => model.id === modelId) || null;
   }, [modelId, providerId, providers]);
 
   const filteredPromptItems = useMemo(() => {
@@ -283,7 +283,7 @@ export function BatchAiGenerateDialog({ postIds, onClose, onQueued }: Props) {
   };
 
 
-  const modelOptions = providers.flatMap((p) => getTextModelsForProvider(p.type).map((m) => ({ value: `${p.id}::${m.id}`, label: m.name, supportingText: p.name })));
+  const modelOptions = providers.flatMap((p) => getEnabledTextModelsForProvider(p).map((m) => ({ value: `${p.id}::${m.id}`, label: m.name, supportingText: p.name })));
 
   const options = (
     <div className="v2-ai-gen__options">

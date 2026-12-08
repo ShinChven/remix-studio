@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { createProvider, fetchProvider, updateProvider } from '../../api';
 import { Button, Icon, IconButton, Ripple, Shape, Text, TextField } from '../../m3';
-import { PROVIDER_MODELS_MAP, type ProviderType } from '../../types';
+import { isManualModelActivationProvider, PROVIDER_MODELS_MAP, type ProviderType } from '../../types';
 import { ModelRows, useModelEntries } from '../components/providers/ModelRows';
 import { ProviderHero } from '../components/providers/ProviderHero';
 import { ProviderMark } from '../components/providers/ProviderMark';
@@ -152,11 +152,7 @@ export function ProviderForm() {
   const submit = async (e?: FormEvent) => {
     e?.preventDefault();
     if (!name.trim() || isSubmitting) return;
-    const keyMissing = t(type === 'KlingAI' ? 'providerForm.errors.accessKeyRequired' : 'providerForm.errors.apiKeyRequired');
-    if (!isEditing && !apiKey.trim()) return setError(keyMissing);
-    if (isEditing && !apiKey.trim() && !hasExistingKey) return setError(keyMissing);
-    if (type === 'KlingAI' && !isEditing && !apiSecret.trim()) return setError(t('providerForm.errors.secretKeyRequired'));
-    if (type === 'KlingAI' && isEditing && !apiSecret.trim() && !hasExistingSecret) return setError(t('providerForm.errors.secretKeyRequired'));
+    if (type === 'AzureFoundry' && !apiUrl.trim()) return setError(t('providerForm.errors.apiUrlRequired'));
     setIsSubmitting(true);
     setError(null);
     try {
@@ -174,8 +170,13 @@ export function ProviderForm() {
         navigate(`/provider/${id}`);
       } else {
         const createdId = await createProvider(payload as never);
-        toast.success(t('v2.providers.form.connected', { name: payload.name }), { action: { label: t('v2.providers.open'), onClick: () => navigate(`/provider/${createdId}`) } });
-        navigate('/providers');
+        if (isManualModelActivationProvider(type)) {
+          toast.success(t('v2.providers.form.connectedManual', { name: payload.name }));
+          navigate(`/provider/${createdId}`);
+        } else {
+          toast.success(t('v2.providers.form.connected', { name: payload.name }), { action: { label: t('v2.providers.open'), onClick: () => navigate(`/provider/${createdId}`) } });
+          navigate('/providers');
+        }
       }
     } catch (err) {
       setError((err as Error)?.message || t('providerForm.errors.saveFailed'));
@@ -193,6 +194,7 @@ export function ProviderForm() {
   if (isLoading) return <LoadingState minHeight={400} />;
 
   const kling = type === 'KlingAI';
+  const azureFoundry = type === 'AzureFoundry';
 
   return (
     <Page className="v2-provider-page v2-provider-form" density="compact">
@@ -286,12 +288,13 @@ export function ProviderForm() {
               <TextField
                 variant="outlined"
                 type="url"
-                label={t('providerForm.apiUrlLabel')}
+                label={azureFoundry ? t('providerForm.azureEndpointLabel') : t('providerForm.apiUrlLabel')}
                 leadingIcon="public"
                 value={apiUrl}
                 onValueChange={setApiUrl}
-                placeholder={t('providerForm.apiUrlPlaceholder')}
-                supportingText={t('v2.providers.form.apiUrlHint', { service: service.label })}
+                placeholder={azureFoundry ? t('providerForm.azureEndpointPlaceholder') : t('providerForm.apiUrlPlaceholder')}
+                supportingText={azureFoundry ? t('v2.providers.form.azureEndpointHint') : t('v2.providers.form.apiUrlHint', { service: service.label })}
+                required={azureFoundry}
                 autoComplete="off"
                 spellCheck={false}
                 inputClassName="font-mono"
@@ -324,6 +327,12 @@ export function ProviderForm() {
               </Text>
             )}
           </div>
+          {azureFoundry && (
+            <div className="v2-notice">
+              <Icon name="deployed_code" />
+              <Text variant="body-small">{t('v2.providers.form.manualActivationAside')}</Text>
+            </div>
+          )}
           {groups.length > 0 ? (
             groups.map((group) => (
               <section key={group.kind} className="v2-model-group" data-kind={group.kind}>

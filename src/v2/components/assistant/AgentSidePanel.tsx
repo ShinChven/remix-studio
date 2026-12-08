@@ -32,7 +32,7 @@ import {
   Switch,
   Text,
 } from '../../../m3';
-import { getTextModelsForProvider, type Provider } from '../../../types';
+import { getEnabledTextModelsForProvider, type Provider } from '../../../types';
 import { useCopy } from '../../lib/useCopy';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { JsonView } from '../../ui/JsonView';
@@ -328,7 +328,7 @@ export function AgentSidePanel({
 
   const workerProvider = providers.find((p) => p.id === workerProviderId);
   const workerModel = workerProvider
-    ? getTextModelsForProvider(workerProvider.type).find((m) => m.id === workerModelId)
+    ? getEnabledTextModelsForProvider(workerProvider).find((m) => m.id === workerModelId)
     : null;
 
   const allPresets = useMemo(
@@ -428,8 +428,8 @@ export function AgentSidePanel({
 
   const coordinatorModelLabel = useMemo(() => {
     if (!selectedProviderId || !selectedModelId) return undefined;
-    const providerType = providers.find((p) => p.id === selectedProviderId)?.type ?? 'GoogleAI';
-    return getTextModelsForProvider(providerType).find((m) => m.id === selectedModelId)?.name;
+    const provider = providers.find((p) => p.id === selectedProviderId);
+    return provider ? getEnabledTextModelsForProvider(provider).find((m) => m.id === selectedModelId)?.name : undefined;
   }, [providers, selectedProviderId, selectedModelId]);
 
   const inspectedCoordinatorRun = useMemo(
@@ -519,7 +519,7 @@ export function AgentSidePanel({
               {t('v2.assistant.multiAgent.sameAsCoordinator', 'Same as Coordinator')}
             </MenuItem>
             {providers.map((provider) => {
-              const models = getTextModelsForProvider(provider.type);
+              const models = getEnabledTextModelsForProvider(provider);
               if (models.length === 0) return null;
               return [
                 <MenuDivider key={`${provider.id}-div`} />,

@@ -61,6 +61,18 @@ export function summarizeToolEffect(
   };
 
   switch (tool.name) {
+    case 'create_provider': {
+      const endpoint = typeof objectArgs.apiUrl === 'string' && objectArgs.apiUrl.trim() ? ` (${objectArgs.apiUrl.trim()})` : '';
+      const modelCount = isPlainObject(objectArgs.modelSettings) ? Object.keys(objectArgs.modelSettings).length : 0;
+      const modelNote = modelCount > 0 ? ` with ${modelCount} model setting${modelCount === 1 ? '' : 's'}` : '';
+      return `Create ${String(objectArgs.type ?? '')} provider "${String(objectArgs.name ?? '')}"${endpoint}${modelNote} without credentials. You will add the API key in the UI afterward.`;
+    }
+    case 'update_provider': {
+      const fields = ['name', 'apiUrl', 'concurrency', 'modelSettings', 'customModels'].filter((key) =>
+        Object.prototype.hasOwnProperty.call(objectArgs, key),
+      );
+      return `Update provider ${getLabel(objectArgs.providerId, 'provider')}${fields.length ? ` (${fields.join(', ')})` : ''}. Credentials are never modified by agent tools.`;
+    }
     case 'create_library':
       return `Create a ${String(objectArgs.type ?? 'text')} library named "${String(objectArgs.name ?? '')}".`;
     case 'update_library': {

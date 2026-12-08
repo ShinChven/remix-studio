@@ -47,7 +47,7 @@ import {
   createUpdateStepsTool,
   type AssistantStepItem,
 } from './update-steps-tool';
-import { PROVIDER_MODELS_MAP } from '../../src/types';
+import { getProviderRecordModels } from '../../src/types';
 
 /**
  * Assistant runner — the only place that loops between model and tools.
@@ -1076,7 +1076,8 @@ export class AssistantRunner {
     }
     const { provider, type: providerType } = providerHandle;
 
-    const availableModels = PROVIDER_MODELS_MAP[providerType as keyof typeof PROVIDER_MODELS_MAP] || [];
+    const providerRecord = await this.providerRepo.getProvider(userId, providerIdOriginal);
+    const availableModels = providerRecord ? getProviderRecordModels(providerRecord) : [];
     const modelConfig = availableModels.find(m => m.id === modelConfigId);
     if (!modelConfig) {
       const rawError = `Model config '${modelConfigId}' is not available for provider '${providerType}'`;
@@ -1084,6 +1085,7 @@ export class AssistantRunner {
       return { kind: 'error', error: rawError, partialMessage: partial };
     }
     const realModelId = modelConfig.modelId;
+    const realModelVariant = modelConfig.modelVariant;
 
     let toolCallBudget = maxToolCalls;
     const recentCallHashes: string[] = [];
@@ -1119,6 +1121,7 @@ export class AssistantRunner {
       try {
         response = await this.callProviderWithRetry(provider, {
           modelId: realModelId,
+          modelVariant: realModelVariant,
           messages,
           tools: activeTools,
           maxTokens: ASSISTANT_LIMITS.MAX_OUTPUT_TOKENS,

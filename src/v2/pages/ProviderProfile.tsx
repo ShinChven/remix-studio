@@ -1,9 +1,26 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { deleteProvider, fetchProvider, fetchProviderModels, updateProvider } from '../../api';
-import { Button, Icon, IconButton, LoadingIndicator, Text } from '../../m3';
-import type { Provider } from '../../types';
+import {
+  deleteProvider,
+  fetchOpenRouterCatalog,
+  fetchProvider,
+  fetchProviderModels,
+  syncAzureFoundryDeployments,
+  updateProvider,
+  type AzureFoundrySyncResult,
+  type OpenRouterCatalogItem,
+} from '../../api';
+import { Button, Icon, IconButton, LoadingIndicator, Text, TextField } from '../../m3';
+import {
+  getAllProviderRecordModels,
+  isDeploymentIdRequiredProvider,
+  isManualModelActivationProvider,
+  isProviderModelEnabled,
+  type Provider,
+  type ProviderModelSettings,
+} from '../../types';
+import { KindBadge } from '../ui/KindBadge';
 import { ListBar, SectionNav } from '../ui/ListBar';
 import { ParallelStepper } from '../components/providers/ProviderItem';
 import { ModelRows, useModelEntries, type ModelEntry } from '../components/providers/ModelRows';
@@ -24,7 +41,8 @@ import { useCopy } from '../lib/useCopy';
 import { usePolling } from '../lib/usePolling';
 
 /** Providers whose model list is built in rather than fetched with credentials. */
-const STATIC_MODELS = new Set(['RunningHub', 'KlingAI', 'BytePlus', 'Replicate', 'BlackForestLabs', 'MiniMax', 'Civitai', 'APIMart']);
+const STATIC_MODELS = new Set(['RunningHub', 'KlingAI', 'BytePlus', 'Replicate', 'BlackForestLabs', 'MiniMax', 'Civitai', 'APIMart', 'AzureFoundry', 'OpenRouter']);
+const OPENROUTER_QUICK_CHIPS = ['Claude', 'GPT', 'Gemini', 'DeepSeek', 'MiniMax', 'Kimi', 'Grok', 'Qwen', 'FLUX'];
 const QUEUE_HREF = '/projects/queues?view=providers';
 const LIVE_REFRESH_MS = 15000;
 
@@ -115,11 +133,30 @@ export function ProviderProfile() {
   }, [canCheck, checkModels]);
 
   const customIds = useMemo(() => new Set((provider?.customModels ?? []).map((model) => model.customModelId)), [provider]);
-  const baseEntries = useModelEntries(provider?.models ?? [], customIds);
-  const entries: ModelEntry[] = useMemo(
-    () => baseEntries.map((entry) => (canCheck && reachable && !entry.custom ? { ...entry, reach: reachable.has(entry.modelId) ? ('yes' as const) : ('no' as const) } : entry)),
-    [baseEntries, canCheck, reachable],
+  const allCatalogModels = useMemo(
+    () => (provider ? getAllProviderRecordModels({ type: provider.type, models: provider.customModels, modelSettings: provider.modelSettings }) : []),
+    [provider],
   );
+  const baseEntries = useModelEntries(allCatalogModels, customIds);
+  const manualActivation = provider ? isManualModelActivationProvider(provider.type) : false;
+  const requiresDeploymentId = provider ? isDeploymentIdRequiredProvider(provider.type) : false;
+  const isOpenRouter = provider?.type === 'OpenRouter';
+  const entries: ModelEntry[] = useMemo(() => {
+    const mapped = baseEntries.map((entry) => {
+      const enabled = provider ? isProviderModelEnabled(provider.type, entry.key, provider.modelSettings, { isCustom: entry.custom }) : true;
+      const deploymentId = provider?.modelSettings?.[entry.key]?.deploymentId;
+      return {
+        ...entry,
+        enabled,
+        deploymentId,
+        ...(canCheck && reachable && !entry.custom ? { reach: reachable.has(entry.modelId) ? ('yes' as const) : ('no' as const) } : {}),
+      };
+    });
+    // OpenRouter uses search-to-add, so keep the main list focused on enabled models.
+    return isOpenRouter ? mapped.filter((entry) => entry.enabled !== false) : mapped;
+  }, [baseEntries, canCheck, reachable, provider, isOpenRouter]);
+  const enabledCount = useMemo(() => entries.filter((entry) => entry.enabled !== false).length, [entries]);
+  const totalCatalogCount = baseEntries.length;
   const matching = useMemo(() => {
     const words = q.toLocaleLowerCase().split(/\s+/).filter(Boolean);
     return entries.filter((entry) => words.every((word) => `${entry.name}\n${entry.modelId}\n${entry.description ?? ''}`.toLocaleLowerCase().includes(word)));
@@ -133,6 +170,147 @@ export function ProviderProfile() {
 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [togglingKey, setTogglingKey] = useState<string | null>(null);
+  const [deploymentDialog, setDeploymentDialog] = useState<{ entry: ModelEntry; mode: 'enable' | 'edit' } | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [syncResult, setSyncResult] = useState<AzureFoundrySyncResult | null>(null);
+  const [orQuery, setOrQuery] = useState('');
+  const [orCatalog, setOrCatalog] = useState<OpenRouterCatalogItem[]>([]);
+  const [orLive, setOrLive] = useState(false);
+  const [orLoading, setOrLoading] = useState(false);
+
+  const loadOpenRouterCatalog = useCallback(
+    async (refresh = false) => {
+      if (!id || !isOpenRouter) return;
+      setOrLoading(true);
+      try {
+        const res = await fetchOpenRouterCatalog(id, { refresh });
+        setOrCatalog(res.items);
+        setOrLive(res.live);
+        if (refresh) {
+          toast.success(t('v2.providers.models.openRouterRefreshed', { count: res.items.filter((i) => i.liveMatched).length }));
+        }
+      } catch (err) {
+        if (refresh) toast.error(errorText(err, t('v2.providers.models.openRouterLoadFailed')));
+      } finally {
+        setOrLoading(false);
+      }
+    },
+    [id, isOpenRouter, t, toast],
+  );
+
+  useEffect(() => {
+    if (isOpenRouter) void loadOpenRouterCatalog(false);
+  }, [isOpenRouter, loadOpenRouterCatalog]);
+
+  const orSearchResults = useMemo(() => {
+    const tokens = orQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (tokens.length === 0) return [];
+    return orCatalog.filter((item) => {
+      const hay = `${item.name} ${item.modelId} ${item.modelConfigId} ${item.category} ${item.isFree ? 'free' : ''}`.toLowerCase();
+      return tokens.every((tok) => hay.includes(tok));
+    });
+  }, [orCatalog, orQuery]);
+
+  const handleSyncDeployments = useCallback(async () => {
+    if (!provider || syncing) return;
+    setSyncing(true);
+    try {
+      const result = await syncAzureFoundryDeployments(provider.id);
+      setProvider(result.provider);
+      setSyncResult(result);
+      if (result.matched.length > 0) {
+        toast.success(t('v2.providers.models.syncMatchedToast', { count: result.matched.length }));
+      } else if (result.totalDiscovered === 0) {
+        toast.info(t('v2.providers.models.syncNoneFoundToast'));
+      } else {
+        toast.info(t('v2.providers.models.syncNoneMatchedToast', { total: result.totalDiscovered }));
+      }
+    } catch (err) {
+      toast.error(errorText(err, t('v2.providers.models.syncFailed')));
+    } finally {
+      setSyncing(false);
+    }
+  }, [provider, syncing, t, toast]);
+
+  const persistModelSettings = useCallback(
+    async (entry: ModelEntry, nextSettings: ProviderModelSettings, successMessage: string) => {
+      if (!provider) return;
+      setTogglingKey(entry.key);
+      try {
+        await updateProvider(provider.id, { modelSettings: nextSettings });
+        const refreshed = await fetchProvider(provider.id);
+        setProvider(refreshed);
+        toast.success(successMessage);
+      } catch (err) {
+        toast.error(errorText(err, t('v2.providers.saveFailed')));
+        throw err;
+      } finally {
+        setTogglingKey(null);
+      }
+    },
+    [provider, t, toast],
+  );
+
+  const handleToggleModel = useCallback(
+    (entry: ModelEntry, nextEnabled: boolean) => {
+      if (!provider) return;
+      const currentSettings = provider.modelSettings ?? {};
+      if (requiresDeploymentId && nextEnabled) {
+        setDeploymentDialog({ entry, mode: 'enable' });
+        return;
+      }
+      const existing = currentSettings[entry.key];
+      const nextSettings: ProviderModelSettings = {
+        ...currentSettings,
+        [entry.key]: {
+          ...(existing?.deploymentId ? { deploymentId: existing.deploymentId } : {}),
+          enabled: nextEnabled,
+        },
+      };
+      void persistModelSettings(
+        entry,
+        nextSettings,
+        nextEnabled
+          ? t('v2.providers.models.enabledToast', { name: entry.name })
+          : t('v2.providers.models.disabledToast', { name: entry.name }),
+      ).catch(() => {});
+    },
+    [manualActivation, persistModelSettings, provider, t],
+  );
+
+  const handleEditDeployment = useCallback((entry: ModelEntry) => {
+    setDeploymentDialog({ entry, mode: 'edit' });
+  }, []);
+
+  const handleToggleOpenRouterItem = useCallback(
+    (item: OpenRouterCatalogItem, nextEnabled: boolean) => {
+      if (!provider) return;
+      const currentSettings = provider.modelSettings ?? {};
+      const nextSettings: ProviderModelSettings = {
+        ...currentSettings,
+        [item.modelConfigId]: {
+          enabled: nextEnabled,
+          deploymentId: item.modelId,
+        },
+      };
+      const fakeEntry: ModelEntry = {
+        key: item.modelConfigId,
+        name: item.name,
+        modelId: item.modelId,
+        kind: item.category,
+        traits: [],
+      };
+      void persistModelSettings(
+        fakeEntry,
+        nextSettings,
+        nextEnabled
+          ? t('v2.providers.models.enabledToast', { name: item.name })
+          : t('v2.providers.models.disabledToast', { name: item.name }),
+      ).catch(() => {});
+    },
+    [persistModelSettings, provider, t],
+  );
 
   const copy = (text: string) => void copyText(text, t('v2.providers.copied'), t('v2.providers.copyFailed'));
 
@@ -196,6 +374,11 @@ export function ProviderProfile() {
         }
         actions={
           <>
+            {requiresDeploymentId && ready && (
+              <Button variant="tonal" icon="sync" loading={syncing} onClick={() => void handleSyncDeployments()}>
+                {t('v2.providers.models.syncDeployments')}
+              </Button>
+            )}
             {(provider.type === 'BytePlus' || provider.type === 'APIMart') && (
               <Button variant="tonal" icon="layers" href={`/provider/${provider.id}/custom-models`}>
                 {t('providerProfile.customModels')}
@@ -243,7 +426,13 @@ export function ProviderProfile() {
             </li>
             <li className="v2-provider-hero__stat">
               <span className="v2-provider-hero__stat-label">{t('providerProfile.models')}</span>
-              <strong>{provider.type === 'Civitai' ? t('v2.providers.catalog') : entries.length.toLocaleString(uiLocale())}</strong>
+              <strong>
+                {provider.type === 'Civitai'
+                  ? t('v2.providers.catalog')
+                  : enabledCount !== totalCatalogCount
+                    ? `${enabledCount.toLocaleString(uiLocale())} / ${totalCatalogCount.toLocaleString(uiLocale())}`
+                    : entries.length.toLocaleString(uiLocale())}
+              </strong>
             </li>
             <li className="v2-provider-hero__stat" title={formatDateTime(provider.createdAt)}>
               <span className="v2-provider-hero__stat-label">{t('v2.providers.added')}</span>
@@ -282,6 +471,145 @@ export function ProviderProfile() {
           />
         )}
 
+        {isOpenRouter && (
+          <div className="v2-openrouter-search">
+            <div className="v2-openrouter-search__bar">
+              <TextField
+                variant="outlined"
+                leadingIcon="search"
+                label={t('v2.providers.models.openRouterSearchLabel')}
+                placeholder={t('v2.providers.models.openRouterSearchPlaceholder')}
+                value={orQuery}
+                onValueChange={setOrQuery}
+                trailingIcon={
+                  orQuery ? (
+                    <IconButton icon="close" size="xs" label={t('v2.project.clearFilters')} onClick={() => setOrQuery('')} />
+                  ) : undefined
+                }
+                fullWidth
+              />
+              <IconButton
+                icon="sync"
+                size="sm"
+                label={t('v2.providers.models.openRouterRefresh')}
+                tooltip
+                disabled={orLoading}
+                onClick={() => void loadOpenRouterCatalog(true)}
+              />
+            </div>
+            <div className="v2-openrouter-search__chips">
+              {OPENROUTER_QUICK_CHIPS.map((chip) => (
+                <button
+                  key={chip}
+                  type="button"
+                  className="v2-openrouter-chip m3-focus-ring"
+                  data-active={orQuery.trim().toLowerCase() === chip.toLowerCase() ? '' : undefined}
+                  onClick={() => setOrQuery((prev) => (prev.trim().toLowerCase() === chip.toLowerCase() ? '' : chip))}
+                >
+                  {chip}
+                </button>
+              ))}
+              {orLive && (
+                <span className="v2-openrouter-search__meta">
+                  {t('v2.providers.models.openRouterLiveBadge', { count: orCatalog.filter((c) => c.liveMatched).length })}
+                </span>
+              )}
+            </div>
+            {orQuery.trim() && (
+              <div className="v2-openrouter-search__results">
+                {orLoading && orCatalog.length === 0 ? (
+                  <div className="v2-openrouter-search__empty">
+                    <LoadingIndicator />
+                  </div>
+                ) : orSearchResults.length === 0 ? (
+                  <Text variant="body-small" className="v2-openrouter-search__empty">
+                    {t('v2.providers.models.openRouterNoResults', { query: orQuery.trim() })}
+                  </Text>
+                ) : (
+                  <ul className="v2-openrouter-results-list">
+                    {orSearchResults.map((item) => {
+                      const alreadyEnabled = isProviderModelEnabled('OpenRouter', item.modelConfigId, provider.modelSettings);
+                      return (
+                        <li key={item.modelConfigId} className="v2-openrouter-result">
+                          <KindBadge kind={item.category} size={32} tone="solid" />
+                          <span className="v2-openrouter-result__body">
+                            <span className="v2-model-row__name-line">
+                              <Text as="span" variant="title-small" emphasized className="v2-model-row__name">
+                                {item.name}
+                              </Text>
+                              {item.liveMatched && <span className="v2-openrouter-live-pill">{t('v2.providers.models.openRouterMatched')}</span>}
+                              {item.isFree && <span className="v2-model-row__custom">Free</span>}
+                            </span>
+                            <span className="v2-model-row__traits">
+                              <span className="font-mono">{item.modelId}</span>
+                              {item.contextLength ? `  ·  ${Math.round(item.contextLength / 1000)}K ctx` : ''}
+                              {item.supportsTools ? '  ·  Tools' : ''}
+                              {item.supportsVision ? '  ·  Vision' : ''}
+                            </span>
+                          </span>
+                          <Button
+                            variant={alreadyEnabled ? 'tonal' : 'filled'}
+                            size="xs"
+                            icon={alreadyEnabled ? 'check' : 'add'}
+                            disabled={togglingKey === item.modelConfigId}
+                            onClick={() => handleToggleOpenRouterItem(item, !alreadyEnabled)}
+                          >
+                            {alreadyEnabled ? t('v2.providers.models.openRouterAdded') : t('v2.providers.models.openRouterAdd')}
+                          </Button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+        {requiresDeploymentId && (
+          <div className="v2-notice v2-provider-models__notice" data-tone={enabledCount === 0 ? 'warning' : undefined}>
+            <Icon name="deployed_code" />
+            <Text variant="body-medium" className="flex-1">
+              {t('v2.providers.models.manualActivationNotice')}
+            </Text>
+            {ready ? (
+              <Button variant="tonal" size="xs" icon="sync" loading={syncing} onClick={() => void handleSyncDeployments()}>
+                {t('v2.providers.models.syncDeployments')}
+              </Button>
+            ) : (
+              <Button variant="tonal" size="xs" icon="key" href={editHref}>
+                {t('v2.providers.addKey')}
+              </Button>
+            )}
+          </div>
+        )}
+        {requiresDeploymentId && syncResult && syncResult.unmatched.length > 0 && (
+          <div className="v2-notice v2-provider-models__notice v2-unmatched-deployments">
+            <Icon name="help" />
+            <div className="flex-1">
+              <Text variant="body-medium">
+                {t('v2.providers.models.unmatchedDeploymentsNotice', { count: syncResult.unmatched.length })}
+              </Text>
+              <div className="v2-unmatched-deployments__chips">
+                {syncResult.unmatched.map((item) => (
+                  <button
+                    key={item.deploymentId}
+                    type="button"
+                    className="v2-model-row__id m3-focus-ring"
+                    title={t('v2.providers.models.copyId')}
+                    onClick={() => copy(item.deploymentId)}
+                  >
+                    <span>
+                      {item.deploymentId}
+                      {item.baseModel && item.baseModel !== item.deploymentId ? ` (${item.baseModel})` : ''}
+                    </span>
+                    <Icon name="content_copy" size={14} aria-hidden />
+                  </button>
+                ))}
+              </div>
+            </div>
+            <IconButton icon="close" size="xs" label={t('v2.providers.models.dismissNotice')} onClick={() => setSyncResult(null)} />
+          </div>
+        )}
         {!provider.hasKey && !isStatic && (
           <div className="v2-notice v2-provider-models__notice" data-tone="warning">
             <Icon name="key_off" />
@@ -301,8 +629,14 @@ export function ProviderProfile() {
 
         {entries.length === 0 ? (
           <div className="v2-notice v2-provider-models__notice">
-            <Icon name="info" />
-            <Text variant="body-medium">{provider.type === 'Civitai' ? t('providerForm.civitaiModelsNote') : t('providerProfile.noModels')}</Text>
+            <Icon name={isOpenRouter ? 'search' : 'info'} />
+            <Text variant="body-medium">
+              {provider.type === 'Civitai'
+                ? t('providerForm.civitaiModelsNote')
+                : isOpenRouter
+                  ? t('v2.providers.models.openRouterEmptyHint')
+                  : t('providerProfile.noModels')}
+            </Text>
           </div>
         ) : shown.length === 0 ? (
           <EmptyState
@@ -318,7 +652,13 @@ export function ProviderProfile() {
           />
         ) : (
           <div className="v2-provider-models__body">
-            <ModelRows models={shown} onCopy={copy} />
+            <ModelRows
+              models={shown}
+              onCopy={copy}
+              onToggle={handleToggleModel}
+              onEditDeployment={requiresDeploymentId ? handleEditDeployment : undefined}
+              togglingKey={togglingKey}
+            />
           </div>
         )}
       </section>
@@ -339,6 +679,40 @@ export function ProviderProfile() {
           } catch (err) {
             toast.error(errorText(err, t('providers.errors.delete')));
           }
+        }}
+      />
+
+      <PromptDialog
+        open={deploymentDialog !== null}
+        icon="deployed_code"
+        title={
+          deploymentDialog?.mode === 'edit'
+            ? t('v2.providers.models.editDeploymentTitle', { name: deploymentDialog.entry.name })
+            : t('v2.providers.models.enableDeploymentTitle', { name: deploymentDialog?.entry.name ?? '' })
+        }
+        description={t('v2.providers.models.deploymentDescription')}
+        label={t('v2.providers.models.deploymentIdLabel')}
+        initialValue={deploymentDialog ? deploymentDialog.entry.deploymentId || deploymentDialog.entry.modelId : ''}
+        placeholder={deploymentDialog?.entry.modelId ?? ''}
+        confirmLabel={deploymentDialog?.mode === 'edit' ? t('v2.providers.models.saveDeployment') : t('v2.providers.models.enableAndSave')}
+        maxLength={200}
+        onClose={() => setDeploymentDialog(null)}
+        onConfirm={async (value) => {
+          if (!deploymentDialog || !provider) return;
+          const deploymentId = value.trim();
+          if (!deploymentId) return;
+          const { entry, mode } = deploymentDialog;
+          const nextSettings: ProviderModelSettings = {
+            ...(provider.modelSettings ?? {}),
+            [entry.key]: { enabled: true, deploymentId },
+          };
+          await persistModelSettings(
+            entry,
+            nextSettings,
+            mode === 'edit'
+              ? t('v2.providers.models.deploymentSaved', { name: entry.name })
+              : t('v2.providers.models.enabledToast', { name: entry.name }),
+          );
         }}
       />
 

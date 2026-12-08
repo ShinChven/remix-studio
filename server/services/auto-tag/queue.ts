@@ -280,6 +280,7 @@ export class AutoTagQueue {
           text: input.text,
         }),
         modelId: target.model.modelId,
+        modelVariant: target.model.modelVariant,
         apiUrl: target.model.apiUrl,
         temperature: 0.2,
         maxTokens: 2048,

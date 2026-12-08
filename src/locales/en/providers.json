@@ -60,11 +60,14 @@
       "accessKeyRequired": "Access Key is required.",
       "apiKeyRequired": "API Key is required.",
       "secretKeyRequired": "Secret Key is required for KlingAI.",
-      "saveFailed": "Save failed."
+      "saveFailed": "Save failed.",
+      "apiUrlRequired": "Resource Endpoint URL is required for Azure Foundry."
     },
     "supportedModels": "Supported Models",
     "modelsSubtitle": "These models are natively supported by the selected provider.",
-    "civitaiModelsNote": "Civitai projects pick their checkpoint and LoRAs from Civitai's own catalog, so there is no fixed model list here. Create an API key under Civitai → Account settings → API Keys and paste it on the left; generations are paid with that account's Buzz."
+    "civitaiModelsNote": "Civitai projects pick their checkpoint and LoRAs from Civitai's own catalog, so there is no fixed model list here. Create an API key under Civitai → Account settings → API Keys and paste it on the left; generations are paid with that account's Buzz.",
+    "azureEndpointLabel": "Azure Foundry Resource Endpoint",
+    "azureEndpointPlaceholder": "https://<your-resource>.services.ai.azure.com"
   },
   "providerProfile": {
     "errorLoad": "Failed to load provider.",
