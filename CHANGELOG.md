@@ -2,6 +2,17 @@
 
 All notable changes to Remix Studio are documented here by version number.
 
+## [2.4.0] - 2026-12-08
+
+### Added
+
+- **Microsoft Foundry (`AzureFoundry`) Provider**: Full-modality provider supporting 32 adapted models across Image (MAI-Image 2.7/Flash, GPT Image 2.5/2/1-mini, FLUX.2/1.1/Kontext), Video (Sora 2 async job polling), Text/Assistant/Vision (GPT-6.2/6.1/6, Model Router, DeepSeek R1/V4 Pro/V4.1 Flash, Grok 4.7, Kimi K3.1 Pro/K2.7 Code, MiniMax M3/M2.5, Azure-hosted Claude 5.x), and Audio TTS (GPT-4o Mini TTS, TTS-1 HD/1). Models start disabled and require manual activation with per-model Deployment IDs, plus a **Sync deployments** (`POST /api/providers/:id/sync-deployments`) action that probes Azure Foundry and auto-matches deployed models.
+- **OpenRouter (`OpenRouter`) Provider**: Dedicated provider with 26 Remix Studio–adapted text/assistant/vision and image models (`modalities: ["image", "text"]` + `image_config`), live `/api/v1/models` catalog auto-matching (`GET /api/providers/:id/openrouter-catalog`), and a keyword search-to-add bar with vendor quick-filter chips on the provider profile.
+- **Per-Provider Model Enable/Disable Controls & Keyless Setup**: Added `Provider.modelSettings` (Prisma migration `20261208203300_add_provider_model_settings`) with enable/disable switches on every provider profile, filtered Assistant and campaign text selectors to enabled models only, and enabled creating/editing keyless providers before entering API keys.
+- **MCP Model Search & Secret-Free Provider Setup Tools**: Added `search_available_models` (ranked, multi-word, punctuation-tolerant search), upgraded `list_available_models` with `providersSummary` and `truncationWarning`, and added confirmation-gated `list_providers`, `create_provider`, and `update_provider` tools that never touch secrets and block `apiUrl` changes on already-keyed providers.
+- **Assistant Tool Picker & Composer Redesign**: Redesigned the assistant chat composer with the message box on top and a single control bar below, added a touch-friendly per-conversation tool picker (`ToolsPicker`) to toggle assistant tools on/off by group, and made the favicon and brand logo adapt to the active theme color.
+- **Local Git Hooks & Native ARM64 Docker Builds**: Added zero-dependency `.githooks/` (`pre-commit` lint + i18n, `pre-push` + unit tests) and native `ubuntu-24.04-arm` Docker arm64 builds in CI.
+
 ## [2.3.1] - 2026-12-08
 
 ### Added

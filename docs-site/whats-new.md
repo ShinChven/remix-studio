@@ -8,6 +8,20 @@ Please open a ticket on [GitHub Issues](https://github.com/ShinChven/remix-studi
 
 ---
 
+## 2.4.0 — Azure Foundry, OpenRouter, per-model controls, and redesigned assistant composer
+
+*Connect Microsoft Foundry and OpenRouter, toggle individual models on any provider, search models reliably over MCP, and control assistant tools right from the redesigned composer.*
+
+**Added**
+
+- **Microsoft Foundry (`AzureFoundry`)** — 32 adapted models across image (MAI-Image 2.7, GPT Image, FLUX), video (Sora 2), text/assistant (GPT-6.x, DeepSeek, Kimi, MiniMax, Grok, Model Router, Azure-hosted Claude), and TTS audio, with per-model Deployment IDs and one-click **Sync deployments**.
+- **OpenRouter (`OpenRouter`)** — 26 Remix Studio–adapted text and image models with a keyword search-to-add bar, quick vendor filter chips, and live `/api/v1/models` ID auto-matching so only the models you add appear in pickers.
+- **Per-model enable/disable & keyless providers** — Turn individual models on or off on any provider profile (reflected across projects, Assistant, auto-tagging, and MCP), and set up providers without entering API keys upfront.
+- **MCP model search & provider setup tools** — New `search_available_models` tool for large catalogs plus secret-free, confirmation-gated `list_providers`, `create_provider`, and `update_provider` tools.
+- **Assistant composer & tool picker** — Redesigned chat composer with a single control bar below the input, per-conversation tool toggles grouped by area, and theme-adaptive favicon and brand mark.
+
+---
+
 ## 2.3.1 — Export bucket cleanup, safer project archiving, and mobile fixes
 
 *Stop deleted exports in their tracks, sweep leftover files from the export bucket, keep project workflows safe while loading, and smooth out phone layouts.*
