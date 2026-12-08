@@ -14,8 +14,19 @@ import { formatBytes } from '../../lib/format';
 export type AlbumTransferAction = 'copy' | 'move';
 export type AlbumTransferTarget = 'library' | 'project';
 
-const LIBRARY_PAGE_SIZE = 100;
-const PROJECT_PAGE_SIZE = 200;
+const LIBRARY_PAGE_SIZE = 500;
+const PROJECT_PAGE_SIZE = 500;
+
+async function fetchAllProjectSummaries(): Promise<Project[]> {
+  const firstPage = await fetchProjects(1, PROJECT_PAGE_SIZE, undefined, 'all', false, true);
+  if (firstPage.pages <= 1) return firstPage.items;
+  const rest = await Promise.all(
+    Array.from({ length: firstPage.pages - 1 }, (_, index) =>
+      fetchProjects(index + 2, PROJECT_PAGE_SIZE, undefined, 'all', false, true)
+    )
+  );
+  return [firstPage, ...rest].flatMap((page) => page.items);
+}
 /** Thumbnails shown before the rest collapse into a count. */
 const PREVIEW_LIMIT = 12;
 /**
@@ -108,8 +119,8 @@ export function AlbumTransferDialog({ projectId, projectName, mediaType, project
           const result = await fetchLibraries(1, LIBRARY_PAGE_SIZE);
           if (!cancelled) setLibraries(result.items.filter((library) => library.type === mediaType));
         } else {
-          const result = await fetchProjects(1, PROJECT_PAGE_SIZE, undefined, 'all', false, true);
-          if (!cancelled) setProjects(result.items.filter((candidate) => candidate.id !== projectId && (candidate.type || 'image') === projectType));
+          const allProjects = await fetchAllProjectSummaries();
+          if (!cancelled) setProjects(allProjects.filter((candidate) => candidate.id !== projectId && (candidate.type || 'image') === projectType));
         }
       } catch (error) {
         if (cancelled) return;

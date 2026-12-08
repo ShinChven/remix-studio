@@ -115,7 +115,8 @@ export function ProjectViewerPage() {
   if (loading) return <LoadingState minHeight={400} />;
   if (!project) return <EmptyState icon="folder_off" title={t('projectRoute.notFound')} />;
 
-  const onUpdate = async (updatedProject: Project) => {
+  const onUpdate = async (updatedProject: Project, options?: { includeWorkflow?: boolean }) => {
+    const includeWorkflow = options?.includeWorkflow !== false;
     const idChanged = updatedProject.id !== project.id;
     if (idChanged) {
       try {
@@ -131,7 +132,7 @@ export function ProjectViewerPage() {
         name: updatedProject.name,
         description: updatedProject.description,
         status: updatedProject.status,
-        workflow: updatedProject.workflow,
+        ...(includeWorkflow ? { workflow: updatedProject.workflow } : {}),
         providerId: updatedProject.providerId,
         modelConfigId: updatedProject.modelConfigId,
         aspectRatio: updatedProject.aspectRatio,
@@ -153,7 +154,9 @@ export function ProjectViewerPage() {
         ...(updatedProject.comfyPassword !== project.comfyPassword ? { comfyPassword: updatedProject.comfyPassword ?? '' } : {}),
         civitaiConfig: updatedProject.civitaiConfig,
       });
-      setProject(updatedProject);
+      setProject((prev) => prev
+        ? { ...updatedProject, workflow: includeWorkflow ? updatedProject.workflow : prev.workflow }
+        : updatedProject);
     } catch (e) {
       console.error('Failed to update project:', e);
     }
@@ -175,7 +178,7 @@ export function ProjectViewerPage() {
 
 interface Props {
   project: Project;
-  onUpdate: (project: Project) => void;
+  onUpdate: (project: Project, options?: { includeWorkflow?: boolean }) => void;
   onDelete: () => void;
 }
 
@@ -391,6 +394,8 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
   usePaginationScroll({ page: albumPage, pageSize: albumPageSize, containerRef: tabContentRef, enabled: activeTab === 'album' });
   usePaginationScroll({ page: completedPage, pageSize: completedPageSize, containerRef: tabContentRef, enabled: activeTab === 'completed' });
   const albumFetchTokenRef = useRef(0);
+  const workflowFetchTokenRef = useRef(0);
+  const workflowLoadedRef = useRef(false);
   const jobsFetchTokenRef = useRef(0);
   const isClearingFailedJobsRef = useRef(false);
   const isStartingDraftJobsRef = useRef(false);
@@ -408,6 +413,8 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
   const refreshProjectDefinitionRef = useRef<() => void>(() => {});
 
   useEffect(() => {
+    const workflowFetchToken = ++workflowFetchTokenRef.current;
+    workflowLoadedRef.current = false;
     const jobsFetchToken = ++jobsFetchTokenRef.current;
     isClearingFailedJobsRef.current = false;
     isStartingDraftJobsRef.current = false;
@@ -455,7 +462,11 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
     setCompletedPages(1);
     setCompletedPage(1);
     Promise.all([
-      fetchProjectWorkflow(project.id).then(w => setLocalProject(prev => ({ ...prev, workflow: w }))).catch(console.error),
+      fetchProjectWorkflow(project.id).then((w) => {
+        if (workflowFetchTokenRef.current !== workflowFetchToken) return;
+        workflowLoadedRef.current = true;
+        setLocalProject(prev => ({ ...prev, workflow: w }));
+      }).catch(console.error),
       fetchProjectJobs(project.id, { excludeStatus: ['completed'] }).then((jobs) => {
         if (jobsFetchTokenRef.current === jobsFetchToken) setLocalJobs(jobs);
       }).catch(console.error),
@@ -679,6 +690,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
         : {}),
     };
 
+    workflowLoadedRef.current = true;
     setLocalProject(updated);
     if (newProviderId) setSelectedProviderId(newProviderId);
     if (newModelConfigId) setSelectedModelId(newModelConfigId);
@@ -757,7 +769,9 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
   ]);
 
   const onUpdate = useCallback((updated: Project) => {
-    onUpdateProp(updated);
+    // Never overwrite the server's workflow with the initial empty placeholder
+    // while fetchProjectWorkflow is still in flight (or if it failed).
+    onUpdateProp(updated, { includeWorkflow: workflowLoadedRef.current });
   }, [onUpdateProp]);
 
   const scrollWorkflowToBottom = useCallback(() => {
@@ -1013,6 +1027,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
         fetchProjectWorkflow(projectId),
       ]);
       if (projectDefinitionFetchTokenRef.current !== fetchToken || projectRef.current.id !== projectId) return;
+      workflowLoadedRef.current = true;
       setLocalProject({ ...freshProject, workflow });
     } catch (error) {
       console.error('Failed to refresh project settings:', error);
@@ -1222,17 +1237,14 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
 
   useEffect(() => {
     if (selectedModel) {
-      let needsUpdate = false;
-      const updated = { ...localProject };
+      const patch: Partial<Project> = {};
       if (selectedModel.category === 'text') {
         // Sync text-specific defaults
         if (selectedModel.options.temperatures && localProject.temperature === undefined) {
-          updated.temperature = 0.7;
-          needsUpdate = true;
+          patch.temperature = 0.7;
         }
         if (selectedModel.options.maxTokenOptions && localProject.maxTokens === undefined) {
-          updated.maxTokens = 2048;
-          needsUpdate = true;
+          patch.maxTokens = 2048;
         }
       } else if (selectedModel.category === 'audio') {
         const audioGenerationKind = resolveAudioGenerationKind(selectedModel);
@@ -1241,36 +1253,32 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
         const defaultFormat = allowedFormats[0];
 
         if (!localProject.format || !allowedFormats.includes(localProject.format as any)) {
-          updated.format = defaultFormat as Project['format'];
-          needsUpdate = true;
+          patch.format = defaultFormat as Project['format'];
         }
         if (!localProject.systemPrompt) {
-          updated.systemPrompt = serializeAudioProjectConfig(createDefaultAudioProjectConfig(audioGenerationKind));
-          needsUpdate = true;
+          patch.systemPrompt = serializeAudioProjectConfig(createDefaultAudioProjectConfig(audioGenerationKind));
         } else if (
           audioGenerationKind !== (parseAudioProjectConfig(localProject.systemPrompt).kind === 'remix-audio-music' ? 'music' : 'tts')
         ) {
-          updated.systemPrompt = serializeAudioProjectConfig(createDefaultAudioProjectConfig(audioGenerationKind));
-          needsUpdate = true;
+          patch.systemPrompt = serializeAudioProjectConfig(createDefaultAudioProjectConfig(audioGenerationKind));
         }
       } else {
         // Sync image-specific defaults
         if (selectedModel.options.aspectRatios && !selectedModel.options.aspectRatios.includes(localProject.aspectRatio || '')) {
-          updated.aspectRatio = selectedModel.options.aspectRatios[0];
-          needsUpdate = true;
+          patch.aspectRatio = selectedModel.options.aspectRatios[0];
         }
         if (selectedModel.options.qualities && !selectedModel.options.qualities.includes(localProject.quality || '')) {
-          updated.quality = selectedModel.options.qualities[0];
-          needsUpdate = true;
+          patch.quality = selectedModel.options.qualities[0];
         }
         if (selectedModel.options.backgrounds && !selectedModel.options.backgrounds.includes(localProject.background || '')) {
-          updated.background = selectedModel.options.backgrounds[0];
-          needsUpdate = true;
+          patch.background = selectedModel.options.backgrounds[0];
         }
       }
-      if (needsUpdate) {
-        setLocalProject(updated);
-        onUpdate(updated);
+      if (Object.keys(patch).length > 0) {
+        setLocalProject((prev) => ({ ...prev, ...patch }));
+        void apiUpdateProject(localProject.id, patch).catch((e) => {
+          console.error('Failed to sync model defaults:', e);
+        });
       }
     }
   }, [selectedModelId, selectedModel]);
@@ -1486,7 +1494,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
   };
 
   const handleFilesDrop = (files: File[]) => {
-    if (isComfyProject) return;
+    if (isComfyProject || !workflowLoadedRef.current) return;
     const newItems: WorkflowItemType[] = [];
     const filesToUpload: { type: 'image' | 'video' | 'audio', file: File, id: string }[] = [];
 
@@ -1539,6 +1547,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
         }
       }
 
+      if (!workflowLoadedRef.current) return;
       if (e.clipboardData?.files && e.clipboardData.files.length > 0) {
         e.preventDefault();
         handleFilesDrop(Array.from(e.clipboardData.files));
@@ -1652,12 +1661,12 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
     try {
       // The server builds drafts from the saved workflow, so save it first.
       await apiUpdateProject(localProject.id, {
-        workflow: localProject.workflow,
+        ...(workflowLoadedRef.current ? { workflow: localProject.workflow } : {}),
         format: localProject.format || 'png',
         shuffle: localProject.shuffle,
         lastQueueCount: queueCount,
       });
-      setLocalProject({ ...localProject, lastQueueCount: queueCount });
+      setLocalProject((prev) => ({ ...prev, lastQueueCount: queueCount }));
       const created = await generateDraftsOnServer();
       if (created) await showNewDrafts();
     } catch (error) {
@@ -1704,13 +1713,13 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
         : localProject.format && ['png', 'jpeg', 'webp'].includes(localProject.format) ? localProject.format : 'png';
       // The server builds drafts from the saved workflow, so save it first.
       await apiUpdateProject(localProject.id, {
-        workflow,
+        ...(workflowLoadedRef.current ? { workflow } : {}),
         providerId,
         format,
         shuffle: localProject.shuffle,
         lastQueueCount: queueCount,
       });
-      setLocalProject({ ...localProject, lastQueueCount: queueCount });
+      setLocalProject((prev) => ({ ...prev, lastQueueCount: queueCount }));
       const created = await generateDraftsOnServer();
       if (created) await showNewDrafts();
     } catch (error) {
@@ -1802,14 +1811,15 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
     try {
       // The server builds drafts from the saved project, so save it first.
       await apiUpdateProject(localProject.id, {
-        workflow: localProject.workflow, providerId: selectedProviderId,
+        ...(workflowLoadedRef.current ? { workflow: localProject.workflow } : {}),
+        providerId: selectedProviderId,
         modelConfigId: selectedModelId,
         aspectRatio: localProject.aspectRatio, quality: localProject.quality, background: localProject.background, format: localProject.format || 'png', shuffle: localProject.shuffle,
         systemPrompt: localProject.systemPrompt, temperature: localProject.temperature, maxTokens: localProject.maxTokens,
         duration: localProject.duration, resolution: localProject.resolution, sound: localProject.sound,
         lastQueueCount: queueCount,
       });
-      setLocalProject({ ...localProject, lastQueueCount: queueCount });
+      setLocalProject((prev) => ({ ...prev, lastQueueCount: queueCount }));
       const created = await generateDraftsOnServer();
       if (created) await showNewDrafts();
     } catch (error) {
@@ -2257,26 +2267,26 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
   const albumItems = localAlbum;
   const isArchived = localProject.status === 'archived';
 
-  const handleToggleArchive = async () => {
+  const handleToggleArchive = useCallback(async () => {
     const nextStatus: 'active' | 'archived' = isArchived ? 'active' : 'archived';
-    const updated = { ...localProject, status: nextStatus };
     setIsTogglingArchive(true);
     try {
+      // Written on its own rather than through onUpdate, which re-sends the whole
+      // project (and would wipe workflow if triggered before workflow finishes loading).
       await apiUpdateProject(localProject.id, { status: nextStatus });
-      setLocalProject(updated);
+      setLocalProject((prev) => ({ ...prev, status: nextStatus }));
       toast.success(
         nextStatus === 'archived'
           ? t('projectViewer.toasts.archived', { name: localProject.name })
           : t('projectViewer.toasts.unarchived', { name: localProject.name })
       );
-      onUpdate(updated);
     } catch (e) {
       console.error('Failed to toggle archive status:', e);
       toast.error(t('projectViewer.toasts.archiveFailed'));
     } finally {
       setIsTogglingArchive(false);
     }
-  };
+  }, [isArchived, localProject.id, localProject.name, t, toast]);
 
   // Whether disabled workflow items are shown is a per-project preference stored on
   // the project, so hiding them on one device carries over to the next. Missing means
