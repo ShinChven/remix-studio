@@ -2,6 +2,25 @@
 
 All notable changes to Remix Studio are documented here by version number.
 
+## [2.3.1] - 2026-12-08
+
+### Added
+
+- **Orphaned Export Bucket Cleanup**: Admins get an **Orphaned export archives** page (`/admin/export-orphans`, also in Admin Users and Command Search) that compares the export bucket with the database on each scan and deletes selected leftovers after re-checking each one. It finds finished export archives, unfinished multipart export uploads (sized from their parts and aborted on delete), leftover project-import bundles and stale bundle uploads, and expired watermarked Gumroad covers. An account search field filters scans to a single account's export folder and records.
+
+### Changed
+
+- **Export Project Confirmation**: Choosing **Export Project** from a project card now asks for confirmation before starting an archive build.
+
+### Fixed
+
+- **Deleted Exports Stop Immediately**: Deleting an export while it is building now stops the worker on its heartbeat and on every progress write (even mid-file), aborts open multipart uploads, removes uploaded files, and no longer recreates the deleted row. Deleting an export or project removes the database record first, then clears its storage folder and open uploads.
+- **Project Workflow Preserved When Archiving or Updating Early**: Archiving or unarchiving a project now updates `status` directly, and other project metadata updates omit `workflow` until it has finished loading, preventing an unloaded workflow from wiping saved steps.
+- **Merge and Transfer Target Search**: **Merge into another project** and **Copy/Move to project** now fetch all project pages instead of stopping at the first 200 projects, so older projects remain searchable; the merge dialog also matches project descriptions.
+- **Mobile Assistant Composer & Chat History**: The assistant thread tracks the floating composer's height with a `ResizeObserver` so the last message's timestamp and actions are no longer covered on phones, the composer toolbar stays on one row, and the fullscreen chat history dialog fills the available height instead of capping at `58vh`.
+- **Mobile Layout Overflows & Alignment**: Fixed horizontal overflows, touch targets, and row alignment in MCP connection copy fields, queue monitor prompts, list rows, navigation, and containment components.
+- **Campaign Post Scheduling**: Scheduling a post now updates only `status` and `scheduledAt` instead of re-sending `textContent`.
+
 ## [2.3.0] - 2026-12-07
 
 ### Added

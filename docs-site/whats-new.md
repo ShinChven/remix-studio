@@ -8,6 +8,26 @@ Please open a ticket on [GitHub Issues](https://github.com/ShinChven/remix-studi
 
 ---
 
+## 2.3.1 — Export bucket cleanup, safer project archiving, and mobile fixes
+
+*Stop deleted exports in their tracks, sweep leftover files from the export bucket, keep project workflows safe while loading, and smooth out phone layouts.*
+
+**Added**
+
+- **Orphaned export archives (Admin)** — Admins can scan the export bucket for leftover export archives, unfinished multipart uploads, stale project-import bundles, and expired Gumroad covers, filter by account, and clear selected items safely.
+
+**Changed**
+
+- **Export confirmation** — Starting an export from a project card now asks for confirmation first.
+
+**Fixed**
+
+- **Stopping deleted exports** — Deleting an export mid-build now stops the worker right away, aborts open uploads, and removes leftover files instead of finishing the upload in the background.
+- **Project archiving and merge search** — Archiving or editing a project before its workflow finishes loading no longer clears the workflow. Merging or transferring items into another project now searches across all projects (including descriptions), not just the first 200.
+- **Mobile chat and layout polish** — On phones, the assistant composer no longer covers the last message, its toolbar stays on one row, the fullscreen chat history dialog uses the full height, and MCP copy fields, queue monitor prompts, and list rows fit cleanly without overflowing.
+
+---
+
 ## 2.3.0 — Merge projects, Node 26, and tidier phone layouts
 
 *Fold one project into another, a refreshed runtime, and layouts that hold together on the smallest phones.*
