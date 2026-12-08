@@ -7,6 +7,7 @@ import { Button, Divider, Shape, Text, TextField, type MaterialShapeName } from 
 import type { User } from '../../types';
 import { useAuth } from '../app/auth';
 import { stripLegacyBase } from '../app/paths';
+import { BrandMark } from '../components/BrandMark';
 
 /** Paths the router can show; the OAuth and MCP endpoints need a full page load instead. */
 function isClientRoutablePath(url: string) {
@@ -175,7 +176,7 @@ export function Login() {
       </div>
 
       <main className="v2-login__panel">
-        <img src="/favicon.svg" alt="Remix Studio" width={56} height={56} />
+        <BrandMark size={56} />
         <div className="flex flex-col items-center gap-2 text-center">
           <Text as="h1" variant="headline-medium" emphasized>
             {isTwoFactorStep ? t('login.twoFactorVerification') : registerMode ? t('login.completeRegistration') : t('login.welcomeBack')}
