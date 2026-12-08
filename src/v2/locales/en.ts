@@ -1204,8 +1204,12 @@ const en = {
       search: 'Search the web',
       multiAgent: 'Run with multi-agent mode',
     },
+    options: {
+      label: 'Chat options',
+      webSearch: 'Web search',
+      multiAgent: 'Multi-agent',
+    },
     tools: {
-      chip: 'Tools',
       chipPartial: 'Tools: {{on}} of {{total}} on',
       title: 'Tools',
       summary: '{{on}} of {{total}} on · ≈{{tokens}} tokens',
@@ -1219,6 +1223,7 @@ const en = {
       kindWrite: 'Changes data',
       kindDelete: 'Deletes data',
       footnote: 'Saved for all chats. Applies from your next message; fewer tools leave more room for the conversation.',
+      menuItem: 'Tools…',
       saveFailed: 'Failed to save tool choices',
       groups: {
         libraries: 'Libraries & prompts',

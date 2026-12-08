@@ -1205,8 +1205,12 @@ const messages: V2Messages = {
       search: '单次联网搜索',
       multiAgent: '单次多智能体协作',
     },
+    options: {
+      label: '对话选项',
+      webSearch: '联网搜索',
+      multiAgent: '多智能体',
+    },
     tools: {
-      chip: '工具',
       chipPartial: '工具：已启用 {{on}}/{{total}}',
       title: '工具',
       summary: '已启用 {{on}}/{{total}} · 约 {{tokens}} tokens',
@@ -1220,6 +1224,7 @@ const messages: V2Messages = {
       kindWrite: '会修改数据',
       kindDelete: '会删除数据',
       footnote: '对所有对话生效，从下一条消息起应用；工具越少，留给对话的上下文越多。',
+      menuItem: '工具…',
       saveFailed: '保存工具设置失败',
       groups: {
         libraries: '素材库与提示词',

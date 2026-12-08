@@ -1205,8 +1205,12 @@ const messages: V2Messages = {
       search: '單次聯網搜尋',
       multiAgent: '單次多智慧體協作',
     },
+    options: {
+      label: '對話選項',
+      webSearch: '網路搜尋',
+      multiAgent: '多代理',
+    },
     tools: {
-      chip: '工具',
       chipPartial: '工具：已啟用 {{on}}/{{total}}',
       title: '工具',
       summary: '已啟用 {{on}}/{{total}} · 約 {{tokens}} tokens',
@@ -1220,6 +1224,7 @@ const messages: V2Messages = {
       kindWrite: '會修改資料',
       kindDelete: '會刪除資料',
       footnote: '套用至所有對話，從下一則訊息起生效；工具越少，留給對話的脈絡越多。',
+      menuItem: '工具…',
       saveFailed: '儲存工具設定失敗',
       groups: {
         libraries: '資料庫與提示詞',

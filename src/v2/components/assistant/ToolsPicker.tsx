@@ -10,7 +10,6 @@ import {
   LoadingIndicator,
   Portal,
   Text,
-  Tooltip,
   useAnchorPosition,
   useLayer,
   useMediaQuery,
@@ -56,24 +55,17 @@ function sameSet(a: Set<string>, b: Set<string>) {
   return a.size === b.size && [...a].every((name) => b.has(name));
 }
 
+export type ToolChoice = ReturnType<typeof useToolChoice>;
+
 /**
- * Turns the assistant's tools on and off. A chip in the composer toolbar that stays quiet while
- * every tool is on and shows `on/total` once some are off; it opens a searchable, grouped panel
- * (a bottom sheet on phones) with one-click presets. The choice is saved to the account and
- * applies from the next message, in every chat.
+ * Which assistant tools are on: loaded from the account, changed locally at once and saved
+ * shortly after the last change (and on unmount).
  */
-export function ToolsPicker() {
+export function useToolChoice() {
   const { t } = useTranslation();
   const toast = useToast();
-  const compact = useWindowSizeClass() === 'compact';
-  // Phones held sideways are wide enough for the popover but too short for its list.
-  const short = useMediaQuery('(max-height: 499.98px)');
-  const asSheet = compact || short;
-  const [open, setOpen] = useState(false);
-  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [tools, setTools] = useState<AssistantToolMetadata[] | null>(toolsCache);
   const [disabled, setDisabled] = useState<Set<string>>(new Set());
-  const [query, setQuery] = useState('');
   const savedRef = useRef<Set<string>>(new Set());
   const pendingRef = useRef<Set<string> | null>(null);
   const timerRef = useRef<number | null>(null);
@@ -128,16 +120,43 @@ export function ToolsPicker() {
     [flush],
   );
 
-  const close = useCallback(() => {
-    setOpen(false);
-    setQuery('');
-    flush();
-  }, [flush]);
-
   const switchable = useMemo(() => (tools ?? []).filter((tool) => !tool.locked), [tools]);
   const total = switchable.length;
   const onCount = switchable.filter((tool) => !disabled.has(tool.name)).length;
   const partial = total > 0 && onCount < total;
+  return { tools, disabled, update, flush, switchable, total, onCount, partial };
+}
+
+/**
+ * Turns the assistant's tools on and off: a searchable, grouped panel with one-click presets,
+ * next to `anchor` (a bottom sheet on phones and short screens). The composer's options menu
+ * opens it. The choice is saved to the account and applies from the next message, in every chat.
+ */
+export function ToolsPicker({
+  choice,
+  open,
+  onOpenChange,
+  anchor,
+}: {
+  choice: ToolChoice;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** What the popover is placed against: the control that opened it. */
+  anchor: HTMLElement | null;
+}) {
+  const { t } = useTranslation();
+  const compact = useWindowSizeClass() === 'compact';
+  // Phones held sideways are wide enough for the popover but too short for its list.
+  const short = useMediaQuery('(max-height: 499.98px)');
+  const asSheet = compact || short;
+  const [query, setQuery] = useState('');
+  const { tools, disabled, update, flush, switchable, total, onCount } = choice;
+
+  const close = useCallback(() => {
+    onOpenChange(false);
+    setQuery('');
+    flush();
+  }, [flush, onOpenChange]);
 
   const preset: Preset = useMemo(() => {
     if (disabled.size === 0) return 'all';
@@ -288,27 +307,8 @@ export function ToolsPicker() {
     </div>
   );
 
-  const label = partial
-    ? t('v2.assistant.tools.chipPartial', 'Tools: {{on}} of {{total}} on', { on: onCount, total })
-    : t('v2.assistant.tools.chip', 'Tools');
-
   return (
     <>
-      <Tooltip title={label} describeChild={false} disabled={open} placement="top">
-        <button
-          ref={setAnchor}
-          type="button"
-          className="v2-model-chip v2-tools-chip m3-focus-ring"
-          data-partial={partial ? '' : undefined}
-          aria-label={label}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          onClick={() => (open ? close() : setOpen(true))}
-        >
-          <Icon name="handyman" size={16} />
-          {partial && <span className="tabular-nums">{onCount}<span className="v2-tools-chip__total">/{total}</span></span>}
-        </button>
-      </Tooltip>
       {asSheet ? (
         <BottomSheet open={open} onClose={close} className="v2-tools-sheet" aria-label={t('v2.assistant.tools.title', 'Tools')}>
           {panel}

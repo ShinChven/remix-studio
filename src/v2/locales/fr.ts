@@ -1205,8 +1205,12 @@ const messages: V2Messages = {
       search: 'Rechercher sur le Web',
       multiAgent: 'Lancer en mode multi-agent',
     },
+    options: {
+      label: 'Options de discussion',
+      webSearch: 'Recherche web',
+      multiAgent: 'Multi-agent',
+    },
     tools: {
-      chip: 'Outils',
       chipPartial: 'Outils : {{on}} sur {{total}} actifs',
       title: 'Outils',
       summary: '{{on}} sur {{total}} actifs · ≈{{tokens}} jetons',
@@ -1220,6 +1224,7 @@ const messages: V2Messages = {
       kindWrite: 'Modifie des données',
       kindDelete: 'Supprime des données',
       footnote: 'Enregistré pour toutes les discussions. S’applique dès votre prochain message ; moins d’outils laissent plus de place à la conversation.',
+      menuItem: 'Outils…',
       saveFailed: 'Impossible d’enregistrer le choix des outils',
       groups: {
         libraries: 'Bibliothèques et prompts',

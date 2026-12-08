@@ -1052,25 +1052,20 @@
   font-family: var(--md-ref-typeface-mono);
   text-align: center;
 }
+/* Chat composer: a quiet card with the message box on top and every control in one bar below. */
 .v2-composer {
   position: relative;
   display: flex;
   width: 100%;
   flex-direction: column;
-  gap: var(--md-sys-measurement-space100);
-  padding: var(--md-sys-measurement-space150);
-  border-radius: var(--md-sys-shape-corner-extra-large);
-  background: var(--md-sys-color-surface-container-high);
-  transition:
-    box-shadow var(--md-sys-motion-spring-default-effects-duration) var(--md-sys-motion-spring-default-effects),
-    border-radius var(--md-sys-motion-spring-default-effects-duration) var(--md-sys-motion-spring-default-effects);
+  gap: 4px;
+  padding: 12px 8px 8px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 20px;
+  background: var(--md-sys-color-surface-container-low);
+  transition: border-color var(--md-sys-motion-spring-fast-effects-duration) var(--md-sys-motion-spring-fast-effects);
 }
-.v2-composer:focus-within {
-  box-shadow: var(--md-sys-elevation-level3), 0 0 0 2px var(--md-sys-color-primary);
-}
-.v2-composer.is-dragging {
-  border-radius: var(--md-sys-shape-corner-extra-large);
-}
+.v2-composer:focus-within { border-color: var(--md-sys-color-outline); }
 .v2-composer__drop {
   position: absolute;
   inset: 0;
@@ -1086,32 +1081,7 @@
   color: var(--md-sys-color-on-primary-container);
   pointer-events: none;
 }
-.v2-composer__toolbar {
-  container: v2-composer-toolbar / inline-size;
-  display: flex;
-  align-items: center;
-  gap: var(--md-sys-measurement-space100);
-  min-width: 0;
-}
-/* Phones: keep the controls on one row. The mode chip drops its label and the
-   model chip truncates instead of wrapping the icon buttons onto a row of their own. */
-@media (max-width: 599.98px) {
-  .v2-composer__toolbar { gap: 2px; }
-  .v2-composer__toolbar > .v2-model-chip:not(.v2-mode-chip):not(.v2-tools-chip) { flex: 0 1 auto; min-width: 3.5rem; height: 36px; }
-  .v2-composer__toolbar > .v2-tools-chip { height: 36px; gap: 2px; padding-inline: 8px; }
-  .v2-tools-chip__total { display: none; }
-  .v2-composer__toolbar > .v2-mode-chip { flex: none; min-width: 0; height: 36px; gap: 2px; padding-inline: 8px 2px; }
-  .v2-composer__toolbar > .v2-mode-chip > span:not(.m3-icon) { display: none; }
-  .v2-composer__toolbar > .v2-usage-chip { height: 36px; }
-  .v2-composer__toolbar .m3-icon-button[data-size="xs"] { --_size: 36px; --_width: 36px; }
-  .v2-composer__toolbar > .ms-auto { flex: none; gap: 0; }
-}
-/* The narrowest phones (320px wide): the model and mode chips drop their dropdown arrows. */
-@container v2-composer-toolbar (max-width: 330px) {
-  .v2-composer__toolbar > .v2-model-chip:not(.v2-tools-chip) > .m3-icon:last-child { display: none; }
-  .v2-composer__toolbar > .v2-model-chip:not(.v2-mode-chip):not(.v2-tools-chip) { min-width: 0; padding-inline: 10px; }
-  .v2-composer__toolbar > .v2-mode-chip { padding-inline: 8px; }
-}
+
 .v2-model-chip {
   display: inline-flex;
   min-width: 0;
@@ -1267,36 +1237,66 @@
   font: var(--md-sys-typescale-label-large);
   cursor: pointer;
 }
-.v2-mode-chip {
-  flex: none;
+.v2-composer__bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.v2-composer__bar-end {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+}
+.v2-composer__bar .m3-icon-button[data-size="xs"] { --_size: 32px; --_width: 32px; }
+.v2-composer__send { margin-inline-start: 4px; }
+.v2-composer__chip {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
   gap: 4px;
-  padding-inline: 8px 2px;
-  white-space: nowrap;
-}
-.v2-mode-chip[data-auto] {
-  background: var(--md-sys-color-tertiary-container);
-  color: var(--md-sys-color-on-tertiary-container);
-}
-.v2-mode-chip[data-auto]:hover:not(:disabled),
-.v2-mode-chip[data-auto][aria-expanded="true"] {
-  background: color-mix(in srgb, var(--md-sys-color-on-tertiary-container) 8%, var(--md-sys-color-tertiary-container));
-}
-/* Tool picker: a quiet icon while every tool is on, a tonal `on/total` chip once some are off. */
-.v2-tools-chip {
-  flex: none;
-  gap: 4px;
+  height: 32px;
   padding-inline: 8px;
+  border: none;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-label-large);
   white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--md-sys-motion-spring-fast-effects-duration) var(--md-sys-motion-spring-fast-effects);
 }
-.v2-tools-chip[data-partial] {
-  padding-inline: 8px 10px;
+.v2-composer__chip:hover:not(:disabled),
+.v2-composer__chip[aria-expanded="true"] {
+  background: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-on-surface);
+}
+.v2-composer__chip:disabled { opacity: 0.38; cursor: default; }
+.v2-composer__model { flex: 0 1 auto; max-width: 16rem; padding-inline: 10px 6px; font: var(--md-sys-typescale-label-medium); }
+/* Options chip: a tune icon by default; otherwise the modes switched away from their default. */
+.v2-options-chip { flex: none; gap: 6px; }
+.v2-options-chip[data-active] {
+  padding-inline: 10px;
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
 }
-.v2-tools-chip[data-partial]:hover:not(:disabled),
-.v2-tools-chip[data-partial][aria-expanded="true"] {
-  background: color-mix(in srgb, var(--md-sys-color-on-secondary-container) 8%, var(--md-sys-color-secondary-container));
+/* Auto mode runs writes without asking, so it keeps the tertiary colour it had as its own chip. */
+.v2-options-chip[data-auto] {
+  background: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
 }
+.v2-options-chip[data-active]:hover:not(:disabled),
+.v2-options-chip[data-active][aria-expanded="true"] {
+  background: color-mix(in srgb, currentColor 8%, var(--md-sys-color-secondary-container));
+}
+.v2-options-chip[data-auto]:hover:not(:disabled),
+.v2-options-chip[data-auto][aria-expanded="true"] {
+  background: color-mix(in srgb, currentColor 8%, var(--md-sys-color-tertiary-container));
+}
+.v2-options-chip__mode { display: inline-flex; align-items: center; gap: 3px; font: var(--md-sys-typescale-label-medium); }
 .v2-tools-popover {
   width: 360px;
   max-width: 360px;
@@ -1434,18 +1434,12 @@
   inset-inline-end: -8px;
   --_size: 24px;
 }
-.v2-composer__input {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--md-sys-measurement-space100);
-  padding-inline-start: var(--md-sys-measurement-space100);
-}
-.v2-composer__input textarea {
-  flex: 1 1 auto;
-  min-width: 0;
-  max-height: 200px;
-  min-height: 40px;
-  padding: 8px 0;
+.v2-composer__textarea {
+  width: 100%;
+  min-height: 28px;
+  max-height: 240px;
+  box-sizing: border-box;
+  padding: 0 8px;
   border: none;
   outline: none;
   background: transparent;
@@ -1455,8 +1449,17 @@
   resize: none;
   overflow-y: auto;
 }
-.v2-composer__input textarea::placeholder {
-  color: var(--md-sys-color-on-surface-variant);
+.v2-composer__textarea::placeholder { color: var(--md-sys-color-on-surface-variant); }
+.v2-composer__attachments + .v2-composer__textarea { margin-top: 4px; }
+/* Phones: the model chip gives up width first; the Enter hint shows only while typing. */
+@media (max-width: 599.98px) {
+  .v2-composer { padding: 10px 6px 6px; }
+  .v2-composer__model { max-width: 9.5rem; }
+  .v2-options-chip { gap: 4px; }
+  .v2-options-chip[data-active] { padding-inline: 8px; }
+  /* The ring alone says how full the context is; the percentage is in its label and dialog. */
+  .v2-composer__bar .v2-usage-chip { padding-inline: 7px; }
+  .v2-composer__bar .v2-usage-chip > span { display: none; }
 }
 .v2-composer__mobile-hint {
   display: none;
@@ -1464,10 +1467,10 @@
   color: var(--md-sys-color-outline);
 }
 @media (max-width: 599.98px) {
-  .v2-composer__mobile-hint { display: block; }
+  .v2-composer:has(.v2-composer__textarea:focus) .v2-composer__mobile-hint { display: block; }
 }
 
-/* The assistant's open questions (ask_user), inside the composer above its toolbar. */
+/* The assistant's open questions (ask_user), inside the composer above the message box. */
 .v2-composer__header {
   padding-bottom: var(--md-sys-measurement-space100);
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
@@ -5892,11 +5895,12 @@
 }
 @media (max-width: 599.98px) {
   .v2-chat__thread {
-    padding-bottom: calc(var(--v2-composer-h, 148px) + 32px);
+    padding-bottom: calc(var(--v2-composer-h, 104px) + 20px);
   }
+  .v2-chat__composer { padding: 8px 8px max(8px, env(safe-area-inset-bottom)); }
 }
 .v2-chat__composer > * { pointer-events: auto; }
-.v2-chat__composer .v2-composer { box-shadow: var(--md-sys-elevation-level2); }
+.v2-chat__composer .v2-composer { box-shadow: var(--md-sys-elevation-level1); }
 .v2-chat__sheet { border-inline-start: 1px solid var(--md-sys-color-outline-variant); }
 .v2-chat[data-docked] .v2-chat__sheet .m3-side-sheet__content { padding-top: 24px; }
 /* New chat follows the "Chats" headline; history search goes to the end of the row. */

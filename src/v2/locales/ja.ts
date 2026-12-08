@@ -1205,8 +1205,12 @@ const messages: V2Messages = {
       search: 'ウェブ検索を使う',
       multiAgent: 'マルチエージェントで実行',
     },
+    options: {
+      label: 'チャットのオプション',
+      webSearch: 'ウェブ検索',
+      multiAgent: 'マルチエージェント',
+    },
     tools: {
-      chip: 'ツール',
       chipPartial: 'ツール：{{total}} 個中 {{on}} 個オン',
       title: 'ツール',
       summary: '{{total}} 個中 {{on}} 個オン · 約 {{tokens}} トークン',
@@ -1220,6 +1224,7 @@ const messages: V2Messages = {
       kindWrite: 'データを変更',
       kindDelete: 'データを削除',
       footnote: 'すべてのチャットに保存され、次のメッセージから適用されます。ツールを減らすと会話に使えるコンテキストが増えます。',
+      menuItem: 'ツール…',
       saveFailed: 'ツールの設定を保存できませんでした',
       groups: {
         libraries: 'ライブラリとプロンプト',

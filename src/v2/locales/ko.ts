@@ -1205,8 +1205,12 @@ const messages: V2Messages = {
       search: '웹 검색 사용',
       multiAgent: '멀티 에이전트로 실행',
     },
+    options: {
+      label: '채팅 옵션',
+      webSearch: '웹 검색',
+      multiAgent: '멀티 에이전트',
+    },
     tools: {
-      chip: '도구',
       chipPartial: '도구: {{total}}개 중 {{on}}개 켜짐',
       title: '도구',
       summary: '{{total}}개 중 {{on}}개 켜짐 · 약 {{tokens}} 토큰',
@@ -1220,6 +1224,7 @@ const messages: V2Messages = {
       kindWrite: '데이터 변경',
       kindDelete: '데이터 삭제',
       footnote: '모든 채팅에 저장되며 다음 메시지부터 적용됩니다. 도구가 적을수록 대화에 쓸 컨텍스트가 늘어납니다.',
+      menuItem: '도구…',
       saveFailed: '도구 설정을 저장하지 못했습니다',
       groups: {
         libraries: '라이브러리와 프롬프트',
