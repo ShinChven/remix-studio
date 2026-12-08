@@ -280,6 +280,20 @@
   padding: 16px 24px 24px;
   border-top: 1px solid var(--md-sys-color-outline-variant);
 }
+@media (max-width: 599.98px) {
+  .m3-side-sheet[data-modal] {
+    width: min(var(--_width), calc(100vw - 24px));
+  }
+  .m3-side-sheet__header {
+    padding: 12px 12px 12px 16px;
+  }
+  .m3-side-sheet__content {
+    padding: 0 16px 24px;
+  }
+  .m3-side-sheet__actions {
+    padding: 16px;
+  }
+}
 
 .m3-bottom-sheet {
   position: fixed;

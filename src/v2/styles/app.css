@@ -23,6 +23,9 @@
     --v2-gutter: var(--md-sys-measurement-space200);
     padding-top: var(--md-sys-measurement-space200);
   }
+  .v2-page:has(.v2-mobile-fab) {
+    padding-bottom: 96px;
+  }
 }
 
 /*
@@ -519,6 +522,10 @@
   --_container: var(--md-sys-color-surface-container);
   --_icon: var(--md-sys-color-on-surface);
 }
+@media (max-width: 599.98px) {
+  .v2-mode-switch.m3-button-group > .m3-icon-button { --_size: 34px; }
+  .v2-theme-trigger.m3-icon-button { --_size: 40px; --_width: 40px; }
+}
 .v2-account-row {
   display: flex;
   align-items: center;
@@ -767,8 +774,23 @@
   display: flex;
   gap: 2px;
 }
+@media (max-width: 599.98px) {
+  .v2-media-card__actions {
+    top: var(--md-sys-measurement-space150);
+    bottom: auto;
+  }
+  .v2-media-card__actions .v2-on-scrim.m3-icon-button {
+    --_container: color-mix(in srgb, var(--md-sys-color-scrim) 52%, transparent);
+  }
+}
 .v2-on-scrim.m3-icon-button {
   color: var(--v2-on-media);
+}
+@media (max-width: 599.98px) {
+  .v2-on-scrim.m3-icon-button[data-size="xs"] {
+    --_size: 36px;
+    --_width: 36px;
+  }
 }
 .v2-scrim-chip {
   display: inline-flex;
@@ -1074,8 +1096,11 @@
    model chip truncates instead of wrapping the icon buttons onto a row of their own. */
 @media (max-width: 599.98px) {
   .v2-composer__toolbar { gap: 2px; }
-  .v2-composer__toolbar > .v2-model-chip { flex: 0 1 auto; min-width: 5.5rem; }
-  .v2-composer__toolbar > .v2-mode-chip > span { display: none; }
+  .v2-composer__toolbar > .v2-model-chip:not(.v2-mode-chip) { flex: 0 1 auto; min-width: 5.5rem; height: 36px; }
+  .v2-composer__toolbar > .v2-mode-chip { flex: none; min-width: 0; height: 36px; gap: 2px; padding-inline: 8px 2px; }
+  .v2-composer__toolbar > .v2-mode-chip > span:not(.m3-icon) { display: none; }
+  .v2-composer__toolbar > .v2-usage-chip { height: 36px; }
+  .v2-composer__toolbar .m3-icon-button[data-size="xs"] { --_size: 36px; --_width: 36px; }
   .v2-composer__toolbar > .ms-auto { flex: none; gap: 0; }
 }
 .v2-model-chip {
@@ -2819,6 +2844,8 @@
 /* ---------- Misc ---------- */
 .v2-copy-field {
   display: flex;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
   gap: 4px;
   min-height: 40px;
@@ -2879,7 +2906,13 @@
 }
 .v2-profile-hero__avatar > * { grid-area: 1 / 1; }
 /* Wraps below the avatar rather than shrinking the name and badges to nothing. */
-.v2-profile-hero__info { flex: 1 1 180px; }
+.v2-profile-hero__info { flex: 1 1 220px; }
+@media (max-width: 599.98px) {
+  .v2-profile-hero {
+    gap: var(--md-sys-measurement-space200);
+    padding: var(--md-sys-measurement-space200);
+  }
+}
 .v2-profile-hero__shape {
   color: var(--md-sys-color-primary);
   animation: v2-spin 30s linear infinite;
@@ -4295,6 +4328,14 @@
 .v2-section-nav[data-icon-only] .v2-section-nav__label,
 .v2-section-nav[data-icon-only] .v2-section-nav__count { display: none; }
 .v2-section-nav[data-icon-only] .v2-section-nav__item { padding: 0 10px; }
+@media (max-width: 599.98px) {
+  .v2-section-nav { padding: 2px; }
+  .v2-section-nav__item,
+  .v2-section-nav__indicator { height: 36px; }
+  .v2-section-nav__indicator { top: 2px; }
+  .v2-section-nav[data-icon-only] .v2-section-nav__item { min-width: 40px; justify-content: center; }
+  .v2-page-header__back .m3-button[data-size="xs"] { min-height: 36px; }
+}
 @keyframes v2-pulse { 50% { opacity: 0.25; scale: 0.7; } }
 @container pane (max-width: 560px) {
   .v2-results-section .v2-shots { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-inline: 12px; }
@@ -5526,7 +5567,7 @@
 .v2-post-card__when {
   display: inline-flex;
   min-width: 0;
-  height: 28px;
+  height: 32px;
   align-items: center;
   gap: 6px;
   padding-inline: 8px 10px;
@@ -5732,8 +5773,13 @@
 .v2-chat__hero > * { width: 100%; max-width: 860px; }
 .v2-chat__composer {
   position: absolute; inset-inline: 0; bottom: 0; z-index: 2;
-  width: 100%; max-width: 860px; margin: 0 auto; padding: 0 16px 16px; box-sizing: border-box;
-  background: transparent; pointer-events: none;
+  width: 100%; max-width: 860px; margin: 0 auto; padding: 12px 16px 16px; box-sizing: border-box;
+  background: linear-gradient(to top, var(--md-sys-color-surface) 72%, transparent); pointer-events: none;
+}
+@media (max-width: 599.98px) {
+  .v2-chat__thread {
+    padding-bottom: calc(var(--v2-composer-h, 148px) + 32px);
+  }
 }
 .v2-chat__composer > * { pointer-events: auto; }
 .v2-chat__composer .v2-composer { box-shadow: var(--md-sys-elevation-level2); }

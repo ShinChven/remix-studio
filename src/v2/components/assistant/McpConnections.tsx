@@ -303,13 +303,13 @@ export function McpConnections() {
             </div>
           </div>
           <div className="grid gap-3 md:grid-cols-2">
-            <div className="flex flex-col gap-1">
+            <div className="flex min-w-0 flex-col gap-1">
               <CopyField label={t('mcpConnections.connectSection.appAddress.label')} value={mcpUrl} copiedMessage={t('mcpConnections.toasts.copied', { label: 'MCP URL' })} />
               <Text variant="body-small" className="text-on-surface-variant">
                 {t('mcpConnections.connectSection.appAddress.instruction')}
               </Text>
             </div>
-            <div className="flex flex-col gap-1">
+            <div className="flex min-w-0 flex-col gap-1">
               <CopyField label={t('mcpConnections.connectSection.advancedUrl.label')} value={oauthMetadataUrl} copiedMessage={t('mcpConnections.toasts.copied', { label: 'OAuth metadata URL' })} />
               <Text variant="body-small" className="text-on-surface-variant">
                 {t('mcpConnections.connectSection.advancedUrl.instruction')}

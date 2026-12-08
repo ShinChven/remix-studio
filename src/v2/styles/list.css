@@ -114,6 +114,10 @@
 .v2-list-bar:is([data-fit="4"], [data-fit="5"]) .v2-section-nav__icon { display: inline-flex; }
 .v2-list-bar:is([data-fit="4"], [data-fit="5"]) .v2-section-nav__label { display: none; }
 .v2-list-bar:is([data-fit="4"], [data-fit="5"]) .v2-section-nav__item { padding: 0 10px; }
+@media (max-width: 599.98px) {
+  .v2-list-bar:is([data-fit="4"], [data-fit="5"]) .v2-section-nav__item { min-width: 40px; justify-content: center; }
+  .v2-list-bar :is(.v2-list-bar__tools, .v2-list-search-wrap) .m3-icon-button[data-size="sm"] { --_size: 40px; }
+}
 /* Last: the tools take a second row, and a long title is cut short. */
 .v2-list-bar[data-fit="5"] { flex-wrap: wrap; row-gap: var(--md-sys-measurement-space100); }
 .v2-list-bar[data-fit="5"] > * { flex-shrink: 1; }
