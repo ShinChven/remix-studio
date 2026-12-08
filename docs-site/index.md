@@ -68,6 +68,19 @@ features:
     linkText: Deploy it
 ---
 
+## Watch the demo
+
+<div class="home-video-frame">
+  <iframe
+    src="https://www.youtube-nocookie.com/embed/gPqX6lN5-yM"
+    title="Remix Studio 2.0 Demo"
+    loading="lazy"
+    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+    referrerpolicy="strict-origin-when-cross-origin"
+    allowfullscreen
+  ></iframe>
+</div>
+
 ## Multimodal by design
 
 Remix Studio 2.0 runs text, image, video, and audio generation projects — plus ComfyUI workflows you host and Civitai models — from one workspace. It combines four layers in one product:
