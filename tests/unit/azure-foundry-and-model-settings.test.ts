@@ -15,6 +15,7 @@ import {
   normalizeAzureFoundryOrigin,
 } from '../../server/utils/azure-foundry';
 import { matchAzureFoundryDeployments } from '../../server/services/azure-foundry-deployments';
+import { filterAdaptedOpenRouterModels, matchAdaptedOpenRouterModels } from '../../server/services/openrouter-catalog';
 
 describe('Provider model activation & Azure Foundry deployment IDs', () => {
   it('treats AzureFoundry as manual activation and other providers as enabled by default', () => {
@@ -107,5 +108,32 @@ describe('Azure Foundry URL normalization & deployment auto-matching', () => {
     ]);
     expect(result.matched).toHaveLength(9);
     expect(result.unmatched).toEqual([]);
+  });
+});
+
+describe('OpenRouter adapted catalog live matching & search', () => {
+  it('auto-matches Remix Studio adapted models to OpenRouter live IDs and filters by multi-word query', () => {
+    const matched = matchAdaptedOpenRouterModels([
+      { id: 'anthropic/claude-sonnet-5-5', contextLength: 1000000, supportsTools: true, supportsVision: true },
+      { id: 'anthropic/claude-sonnet-5-5:free', contextLength: 1000000, isFree: true },
+      { id: 'deepseek/deepseek-r1-20250528', contextLength: 128000, supportsTools: true },
+      { id: 'minimax/minimax-m3', contextLength: 1000000, supportsTools: true, supportsVision: true },
+      { id: 'google/gemini-nano-banana-2.1', supportsImageOutput: true },
+      { id: 'some-unadapted/random-model-999' },
+    ]);
+
+    const sonnet = matched.find((m) => m.modelConfigId === 'openrouter-claude-sonnet-5-5-text');
+    expect(sonnet?.liveMatched).toBe(true);
+    expect(sonnet?.modelId).toBe('anthropic/claude-sonnet-5-5');
+    expect(sonnet?.supportsTools).toBe(true);
+
+    const deepseek = matched.find((m) => m.modelConfigId === 'openrouter-deepseek-r1-text');
+    expect(deepseek?.liveMatched).toBe(true);
+    expect(deepseek?.modelId).toBe('deepseek/deepseek-r1-20250528');
+
+    expect(matched.some((m) => m.modelId === 'some-unadapted/random-model-999')).toBe(false);
+
+    const filtered = filterAdaptedOpenRouterModels(matched, 'minimax m3');
+    expect(filtered.map((m) => m.modelConfigId)).toEqual(['openrouter-minimax-m3-text']);
   });
 });

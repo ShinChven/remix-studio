@@ -7,13 +7,14 @@ import crypto from 'crypto';
 import { assertSafeProviderApiUrl } from '../utils/url-safety';
 import { listProviderModels } from '../services/provider-model-lister';
 import { fetchAzureFoundryDeployments, matchAzureFoundryDeployments } from '../services/azure-foundry-deployments';
+import { fetchOpenRouterLiveModels, filterAdaptedOpenRouterModels, matchAdaptedOpenRouterModels } from '../services/openrouter-catalog';
 import { listPrebuiltVoices, type LivePrebuiltVoice } from '../utils/gemini-live';
 
 /** Prebuilt voice catalogs change rarely; one fetch per provider an hour. */
 const VOICE_CACHE_MS = 60 * 60_000;
 const voiceCache = new Map<string, { at: number; voices: Promise<LivePrebuiltVoice[]> }>();
 
-const VALID_TYPES: ProviderType[] = ['GoogleAI', 'VertexAI', 'RunningHub', 'KlingAI', 'OpenAI', 'Grok', 'Claude', 'BytePlus', 'Replicate', 'BlackForestLabs', 'Alibabacloud', 'Kimi', 'MiniMax', 'Civitai', 'APIMart', 'AzureFoundry'];
+const VALID_TYPES: ProviderType[] = ['GoogleAI', 'VertexAI', 'RunningHub', 'KlingAI', 'OpenAI', 'Grok', 'Claude', 'BytePlus', 'Replicate', 'BlackForestLabs', 'Alibabacloud', 'Kimi', 'MiniMax', 'Civitai', 'APIMart', 'AzureFoundry', 'OpenRouter'];
 type Variables = { user: JwtPayload };
 
 function parseCustomModels(raw: unknown, providerType: ProviderType): CustomModelAlias[] | undefined {
@@ -224,7 +225,7 @@ export function createProviderRouter(repo: ProviderRepository) {
 
       const providerType = provider.type as ProviderType;
 
-      if (providerType === 'RunningHub' || providerType === 'KlingAI' || providerType === 'BytePlus' || providerType === 'Replicate' || providerType === 'BlackForestLabs' || providerType === 'APIMart' || providerType === 'AzureFoundry') {
+      if (providerType === 'RunningHub' || providerType === 'KlingAI' || providerType === 'BytePlus' || providerType === 'Replicate' || providerType === 'BlackForestLabs' || providerType === 'APIMart' || providerType === 'AzureFoundry' || providerType === 'OpenRouter') {
         const result = await listProviderModels(providerType, '', provider.apiUrl);
         return c.json(result);
       }
@@ -284,6 +285,37 @@ export function createProviderRouter(repo: ProviderRepository) {
     } catch (e: any) {
       console.error('[POST /api/providers/:id/sync-deployments]', e);
       return c.json({ error: e?.message || 'Failed to sync Azure Foundry deployments' }, 502);
+    }
+  });
+
+  // Search Remix Studio-adapted models auto-matched against OpenRouter's live catalog
+  router.get('/api/providers/:id/openrouter-catalog', authMiddleware, async (c) => {
+    try {
+      const user = c.get('user') as JwtPayload;
+      const providerId = c.req.param('id');
+      const provider = await repo.getProvider(user.userId, providerId);
+      if (!provider) return c.json({ error: 'Provider not found' }, 404);
+      if (provider.type !== 'OpenRouter') {
+        return c.json({ error: 'OpenRouter catalog search is only supported for OpenRouter providers' }, 400);
+      }
+
+      const apiKey = await repo.getDecryptedApiKey(user.userId, providerId);
+      const forceRefresh = c.req.query('refresh') === '1';
+      const q = c.req.query('q') || '';
+      const { models: liveModels, live, error } = await fetchOpenRouterLiveModels(provider.apiUrl, apiKey, { forceRefresh });
+      const matched = matchAdaptedOpenRouterModels(liveModels);
+      const items = filterAdaptedOpenRouterModels(matched, q);
+
+      return c.json({
+        live,
+        liveTotal: liveModels.length,
+        adaptedTotal: matched.length,
+        items,
+        ...(error ? { error } : {}),
+      });
+    } catch (e: any) {
+      console.error('[GET /api/providers/:id/openrouter-catalog]', e);
+      return c.json({ error: e?.message || 'Failed to search OpenRouter catalog' }, 502);
     }
   });
 

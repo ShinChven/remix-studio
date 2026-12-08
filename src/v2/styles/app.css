@@ -6912,6 +6912,20 @@ button.v2-model-row__id:is(:hover, :focus-visible) .m3-icon { opacity: 1; }
 .v2-unmatched-deployments { align-items: flex-start; }
 .v2-unmatched-deployments__chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .v2-unmatched-deployments__chips .v2-model-row__id { justify-self: auto; }
+.v2-openrouter-search { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--md-sys-color-outline-variant); }
+.v2-openrouter-search__bar { display: flex; align-items: center; gap: 8px; }
+.v2-openrouter-search__chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.v2-openrouter-chip { padding: 4px 10px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: var(--md-sys-shape-corner-full); background: transparent; color: var(--md-sys-color-on-surface-variant); font: var(--md-sys-typescale-label-medium); cursor: pointer; transition: background-color var(--md-sys-motion-spring-fast-effects-duration) var(--md-sys-motion-spring-fast-effects), color var(--md-sys-motion-spring-fast-effects-duration) var(--md-sys-motion-spring-fast-effects), border-color var(--md-sys-motion-spring-fast-effects-duration) var(--md-sys-motion-spring-fast-effects); }
+.v2-openrouter-chip:hover { background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface); }
+.v2-openrouter-chip[data-active] { border-color: var(--md-sys-color-primary); background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+.v2-openrouter-search__meta { margin-left: auto; color: var(--md-sys-color-on-surface-variant); font: var(--md-sys-typescale-label-small); }
+.v2-openrouter-search__results { border: 1px solid var(--md-sys-color-outline-variant); border-radius: var(--md-sys-shape-corner-large); background: var(--md-sys-color-surface-container-lowest); overflow: hidden; }
+.v2-openrouter-search__empty { display: flex; justify-content: center; padding: 16px; color: var(--md-sys-color-on-surface-variant); }
+.v2-openrouter-results-list { display: flex; flex-direction: column; margin: 0; padding: 4px; list-style: none; max-height: 360px; overflow-y: auto; }
+.v2-openrouter-result { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 8px 10px; border-radius: var(--md-sys-shape-corner-medium); }
+.v2-openrouter-result:hover { background: var(--md-sys-color-surface-container-low); }
+.v2-openrouter-result__body { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.v2-openrouter-live-pill { flex-shrink: 0; padding: 1px 7px; border-radius: var(--md-sys-shape-corner-full); background: color-mix(in srgb, var(--v2-color-success) 16%, transparent); color: var(--v2-color-success); font: var(--md-sys-typescale-label-small); }
 .v2-model-row[data-reach="yes"] .v2-model-row__reach { color: var(--v2-color-success); }
 /* Narrow lists (the side column, phones): the model ID moves under the description. */
 .v2-model-rows[data-compact] .v2-model-row { grid-template-areas: "art body reach" "art id reach"; grid-template-columns: 32px minmax(0, 1fr) auto; padding: 8px 6px 8px 4px; }

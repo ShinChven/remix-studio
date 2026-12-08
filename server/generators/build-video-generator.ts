@@ -54,7 +54,8 @@ export function buildVideoGenerator(
     case 'Alibabacloud':
       throw new Error(`Provider type 'Alibabacloud' does not support video generation`);
     case 'Kimi':
-      throw new Error(`Provider type 'Kimi' does not support video generation`);
+    case 'OpenRouter':
+      throw new Error(`Provider type '${type}' does not support video generation`);
     default:
       throw new Error(`Unknown provider type: ${type}`);
   }

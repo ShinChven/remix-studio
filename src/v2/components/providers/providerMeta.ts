@@ -29,6 +29,7 @@ export const SERVICES: Record<ProviderType, ServiceMeta> = {
   Civitai: { label: 'Civitai', shape: 'clover-8', tone: 'tertiary' },
   APIMart: { label: 'APIMart', shape: 'sunny', tone: 'primary' },
   AzureFoundry: { label: 'Azure Foundry', shape: 'gem', tone: 'primary' },
+  OpenRouter: { label: 'OpenRouter', shape: 'clover-8', tone: 'secondary' },
 };
 
 export const SERVICE_TYPES = Object.keys(SERVICES) as ProviderType[];
@@ -51,6 +52,7 @@ export const KEY_PAGES: Record<ProviderType, string> = {
   Civitai: 'https://civitai.com/user/account',
   APIMart: 'https://apimart.ai/console/token',
   AzureFoundry: 'https://ai.azure.com',
+  OpenRouter: 'https://openrouter.ai/keys',
 };
 
 export function serviceMeta(type: string): ServiceMeta {

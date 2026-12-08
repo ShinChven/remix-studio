@@ -24,6 +24,7 @@ const MONOGRAM: Partial<Record<ProviderType, string>> = {
   Civitai: 'C',
   APIMart: 'AM',
   AzureFoundry: 'AZ',
+  OpenRouter: 'OR',
 };
 
 /** The letters that stand in for a provider without a brand mark, or null when it has one. */
