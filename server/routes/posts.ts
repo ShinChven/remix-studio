@@ -15,7 +15,7 @@ import { generateOptimized, generateThumbnail } from '../utils/image-utils';
 import { extractFirstFramePng } from '../utils/video-utils';
 import { collectPostMediaStorageKeys, deleteStorageKeys } from '../utils/post-media-cleanup';
 import type { LiveEventPublisher } from '../live/user-live-hub';
-import { getTextModelsForProvider } from '../../src/types';
+import { getProviderRecordModels } from '../../src/types';
 import {
   bufferFromDataUrl,
   createCampaignMediaService,
@@ -258,13 +258,14 @@ export function createPostsRouter(
     task.updatedAt = Date.now();
 
     try {
-      const { provider, type: providerType } = await resolveChatProvider(providerRepository, task.userId, task.providerId);
+      const { provider } = await resolveChatProvider(providerRepository, task.userId, task.providerId);
+      const providerRecord = await providerRepository.getProvider(task.userId, task.providerId);
       // Older clients sent the local ModelConfig id rather than the model id
       // understood by the upstream provider. Accept both so queued/restored
       // selections do not turn into opaque upstream "model not found" errors.
-      const configuredModel = getTextModelsForProvider(providerType).find(
-        (model) => model.id === task.modelId || model.modelId === task.modelId,
-      );
+      const configuredModel = (providerRecord ? getProviderRecordModels(providerRecord) : [])
+        .filter((m) => m.category === 'text')
+        .find((model) => model.id === task.modelId || model.modelId === task.modelId);
       const providerModelId = configuredModel?.modelId || task.modelId;
       const pendingPostIds = [...task.postIds];
 
@@ -313,6 +314,7 @@ export function createPostsRouter(
 
           const response = await provider.chat({
             modelId: providerModelId,
+            modelVariant: configuredModel?.modelVariant,
             messages: [
               { role: 'system', content: 'You write short social media posts for an automated generation job. Reply with only the final post text. Do not include reasoning, analysis, <think> tags, quotes, prefaces, markdown, or explanations.' },
               userMessage,

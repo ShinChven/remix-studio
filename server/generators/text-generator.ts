@@ -2,6 +2,7 @@ export interface TextGenerateRequest {
   prompt: string;
   systemPrompt?: string;
   modelId?: string;
+  modelVariant?: string;
   apiUrl?: string;
   temperature?: number;
   maxTokens?: number;

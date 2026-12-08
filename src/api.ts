@@ -1,5 +1,5 @@
 import { LIVE_CLIENT_HEADER, LIVE_CLIENT_ID } from './lib/live';
-import { AlbumItem, AppData, AutoTagRunStatus, AutoTagScope, AutoTagSettings, CivitaiResource, CivitaiSearchResult, InviteCode, Library, LibraryItem, PasskeySummary, Project, ProjectImportTask, Provider, ProviderType, SecuritySettings, User, UserDetail, UserRole, UserStatus, UserSummary, TrashItem, ExportTask, StorageAnalysis, PaginatedResult, PromptLimitMeta, CustomModelAlias, QueueMonitorStatus, QueueMonitorView } from './types';
+import { AlbumItem, AppData, AutoTagRunStatus, AutoTagScope, AutoTagSettings, CivitaiResource, CivitaiSearchResult, InviteCode, Library, LibraryItem, PasskeySummary, Project, ProjectImportTask, Provider, ProviderModelSettings, ProviderType, SecuritySettings, User, UserDetail, UserRole, UserStatus, UserSummary, TrashItem, ExportTask, StorageAnalysis, PaginatedResult, PromptLimitMeta, CustomModelAlias, QueueMonitorStatus, QueueMonitorView } from './types';
 
 function getHeaders(isJson = true): HeadersInit {
   const headers: Record<string, string> = {};
@@ -1201,11 +1201,12 @@ export async function fetchProvider(id: string): Promise<Provider> {
 export async function createProvider(data: {
   name: string;
   type: ProviderType;
-  apiKey: string;
+  apiKey?: string;
   apiSecret?: string;
   apiUrl?: string;
   concurrency?: number;
   customModels?: CustomModelAlias[];
+  modelSettings?: ProviderModelSettings;
 }): Promise<string> {
   const res = await apiFetch('/api/providers', {
     method: 'POST',
@@ -1218,7 +1219,7 @@ export async function createProvider(data: {
 
 export async function updateProvider(
   id: string,
-  updates: { name?: string; type?: ProviderType; apiKey?: string; apiSecret?: string; apiUrl?: string | null; concurrency?: number; customModels?: CustomModelAlias[] }
+  updates: { name?: string; type?: ProviderType; apiKey?: string; apiSecret?: string; apiUrl?: string | null; concurrency?: number; customModels?: CustomModelAlias[]; modelSettings?: ProviderModelSettings }
 ): Promise<void> {
   const res = await apiFetch(`/api/providers/${id}`, {
     method: 'PUT',

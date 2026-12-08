@@ -65,7 +65,7 @@ import {
   useMediaQuery,
 } from '../../m3';
 import type { Library, Project, Provider } from '../../types';
-import { getTextModelsForProvider } from '../../types';
+import { getEnabledTextModelsForProvider } from '../../types';
 import { AgentSidePanel, type LiveAgentActivity, type LiveStepEntry } from '../components/assistant/AgentSidePanel';
 import { ApprovedToolsDialog } from '../components/assistant/ApprovedToolsDialog';
 import { useAutoModeConfirm } from '../components/assistant/useAutoModeConfirm';
@@ -1257,7 +1257,7 @@ export function AssistantPage() {
   // ─── Available text models for the selected provider ───
   const selectedProvider = providers.find((p) => p.id === selectedProviderId);
   const availableModels = selectedProvider
-    ? getTextModelsForProvider(selectedProvider.type)
+    ? getEnabledTextModelsForProvider(selectedProvider)
     : [];
   const contextUsageTokens = messages.reduce((latest, message) => {
     if (message.role === 'assistant' && typeof message.inputTokens === 'number') {

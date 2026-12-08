@@ -1,6 +1,6 @@
 import { fetchAssistantSettings, updateAssistantSettings, type AssistantSettings } from '../api';
 import type { Provider } from '../types';
-import { getTextModelsForProvider } from '../types';
+import { getEnabledTextModelsForProvider } from '../types';
 
 /** Keys these preferences used to live under in the browser, imported once into the account. */
 const LEGACY_ENABLED_PROVIDERS_KEY = 'assistant_enabled_provider_ids';
@@ -173,7 +173,7 @@ export function resolveAssistantWorkerModel(
   modelId: string | null | undefined,
 ): { providerId: string | null; modelId: string | null } {
   const provider = providerId ? providers.find((p) => p.id === providerId) : undefined;
-  const model = provider ? getTextModelsForProvider(provider.type).find((m) => m.id === modelId) : undefined;
+  const model = provider ? getEnabledTextModelsForProvider(provider).find((m) => m.id === modelId) : undefined;
   return provider && model ? { providerId: provider.id, modelId: model.id } : { providerId: null, modelId: null };
 }
 
@@ -187,7 +187,7 @@ export function rememberAssistantModel(providerId: string, modelId: string) {
 
 export function resolveEnabledAssistantProviderIds(providers: Provider[], storedIds: string[] = cached?.enabledProviderIds ?? []): string[] {
   const availableIds = providers
-    .filter((provider) => getTextModelsForProvider(provider.type).length > 0)
+    .filter((provider) => getEnabledTextModelsForProvider(provider).length > 0)
     .map((provider) => provider.id);
 
   if (availableIds.length === 0) return [];
@@ -207,15 +207,15 @@ export function normalizeAssistantProviderSelection(
   preferredProviderId: string,
   preferredModelId: string,
 ) {
-  const selectedProvider = providers.find((provider) => provider.id === preferredProviderId)
-    || providers.find((provider) => getTextModelsForProvider(provider.type).length > 0)
+  const selectedProvider = providers.find((provider) => provider.id === preferredProviderId && getEnabledTextModelsForProvider(provider).length > 0)
+    || providers.find((provider) => getEnabledTextModelsForProvider(provider).length > 0)
     || null;
 
   if (!selectedProvider) {
     return { providerId: '', modelId: '' };
   }
 
-  const models = getTextModelsForProvider(selectedProvider.type);
+  const models = getEnabledTextModelsForProvider(selectedProvider);
   const selectedModelId = models.find((model) => model.id === preferredModelId)?.id
     || models[0]?.id
     || '';

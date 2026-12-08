@@ -152,11 +152,6 @@ export function ProviderForm() {
   const submit = async (e?: FormEvent) => {
     e?.preventDefault();
     if (!name.trim() || isSubmitting) return;
-    const keyMissing = t(type === 'KlingAI' ? 'providerForm.errors.accessKeyRequired' : 'providerForm.errors.apiKeyRequired');
-    if (!isEditing && !apiKey.trim()) return setError(keyMissing);
-    if (isEditing && !apiKey.trim() && !hasExistingKey) return setError(keyMissing);
-    if (type === 'KlingAI' && !isEditing && !apiSecret.trim()) return setError(t('providerForm.errors.secretKeyRequired'));
-    if (type === 'KlingAI' && isEditing && !apiSecret.trim() && !hasExistingSecret) return setError(t('providerForm.errors.secretKeyRequired'));
     setIsSubmitting(true);
     setError(null);
     try {
