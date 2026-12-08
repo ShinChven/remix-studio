@@ -3057,6 +3057,624 @@ export const PROVIDER_MODELS_MAP: Record<ProviderType, ModelConfig[]> = {
     ...APIMART_VIDEO_MODELS,
     ...APIMART_AUDIO_MODELS,
   ],
+  AzureFoundry: [
+    // --- Image models ---
+    {
+      id: 'azure-foundry-mai-image-2-7',
+      name: 'MAI-Image 2.7',
+      generatorId: 'AzureFoundry',
+      modelId: 'MAI-Image-2.7',
+      modelVariant: 'mai',
+      category: 'image',
+      options: {
+        aspectRatios: ['1024x1024', '1536x1024', '1024x1536', 'auto'],
+        qualities: ['medium', 'high', 'auto'],
+        supportsReferenceImages: true,
+      },
+    },
+    {
+      id: 'azure-foundry-mai-image-2-7-flash',
+      name: 'MAI-Image 2.7 Flash',
+      generatorId: 'AzureFoundry',
+      modelId: 'MAI-Image-2.7-Flash',
+      modelVariant: 'mai',
+      category: 'image',
+      options: {
+        aspectRatios: ['1024x1024', '1536x1024', '1024x1536', 'auto'],
+        qualities: ['medium', 'high', 'auto'],
+        supportsReferenceImages: true,
+      },
+    },
+    {
+      id: 'azure-foundry-gpt-image-2-5-sunburst',
+      name: 'GPT Image 2.5 Sunburst',
+      generatorId: 'AzureFoundry',
+      modelId: 'gpt-image-2.5-sunburst',
+      modelVariant: 'openai',
+      category: 'image',
+      options: {
+        aspectRatios: ['1024x1024', '1536x1024', '1024x1536', '2048x2048', '2048x1152', '1152x2048', '3840x2160', '2160x3840', 'auto'],
+        qualities: ['low', 'medium', 'high', 'xhigh', 'max', 'auto'],
+        backgrounds: ['transparent', 'opaque', 'auto'],
+        supportsReferenceImages: true,
+      },
+    },
+    {
+      id: 'azure-foundry-gpt-image-2-5-flare',
+      name: 'GPT Image 2.5 Flare',
+      generatorId: 'AzureFoundry',
+      modelId: 'gpt-image-2.5-flare',
+      modelVariant: 'openai',
+      category: 'image',
+      options: {
+        aspectRatios: ['1024x1024', '1536x1024', '1024x1536', '2048x2048', '2048x1152', '1152x2048', '3840x2160', '2160x3840', 'auto'],
+        qualities: ['low', 'medium', 'high', 'xhigh', 'max', 'auto'],
+        backgrounds: ['transparent', 'opaque', 'auto'],
+        supportsReferenceImages: true,
+      },
+    },
+    {
+      id: 'azure-foundry-gpt-image-2',
+      name: 'GPT Image 2',
+      generatorId: 'AzureFoundry',
+      modelId: 'gpt-image-2',
+      modelVariant: 'openai',
+      category: 'image',
+      options: {
+        aspectRatios: ['1024x1024', '1536x1024', '1024x1536', 'auto'],
+        qualities: ['low', 'medium', 'high', 'auto'],
+        backgrounds: ['transparent', 'opaque', 'auto'],
+        supportsReferenceImages: true,
+      },
+    },
+    {
+      id: 'azure-foundry-gpt-image-1-mini',
+      name: 'GPT Image 1 Mini',
+      generatorId: 'AzureFoundry',
+      modelId: 'gpt-image-1-mini',
+      modelVariant: 'openai',
+      category: 'image',
+      options: {
+        aspectRatios: ['1024x1024', '1536x1024', '1024x1536', 'auto'],
+        qualities: ['low', 'medium', 'high', 'auto'],
+        backgrounds: ['transparent', 'opaque', 'auto'],
+        supportsReferenceImages: true,
+      },
+    },
+    {
+      id: 'azure-foundry-flux-2-pro',
+      name: 'FLUX.2 Pro',
+      generatorId: 'AzureFoundry',
+      modelId: 'FLUX.2-pro',
+      modelVariant: 'bfl-flux-2-pro',
+      category: 'image',
+      options: {
+        aspectRatios: ['1:1', '16:9', '9:16', '3:2', '2:3', '4:3', '3:4'],
+        supportsReferenceImages: true,
+      },
+    },
+    {
+      id: 'azure-foundry-flux-2-flex',
+      name: 'FLUX.2 Flex',
+      generatorId: 'AzureFoundry',
+      modelId: 'FLUX.2-flex',
+      modelVariant: 'bfl-flux-2-flex',
+      category: 'image',
+      options: {
+        aspectRatios: ['1:1', '16:9', '9:16', '3:2', '2:3', '4:3', '3:4'],
+        supportsReferenceImages: true,
+      },
+    },
+    {
+      id: 'azure-foundry-flux-1-kontext-pro',
+      name: 'FLUX.1 Kontext Pro',
+      generatorId: 'AzureFoundry',
+      modelId: 'FLUX.1-Kontext-pro',
+      modelVariant: 'openai',
+      category: 'image',
+      options: {
+        aspectRatios: ['1024x1024', '1536x1024', '1024x1536', 'auto'],
+        supportsReferenceImages: true,
+      },
+    },
+    {
+      id: 'azure-foundry-flux-1-1-pro',
+      name: 'FLUX 1.1 Pro',
+      generatorId: 'AzureFoundry',
+      modelId: 'FLUX-1.1-pro',
+      modelVariant: 'openai',
+      category: 'image',
+      options: {
+        aspectRatios: ['1024x1024', '1536x1024', '1024x1536', 'auto'],
+      },
+    },
+    // --- Video models ---
+    {
+      id: 'azure-foundry-sora-2-video',
+      name: 'Sora 2',
+      generatorId: 'AzureFoundry',
+      modelId: 'sora-2',
+      modelVariant: 'sora',
+      category: 'video',
+      options: {
+        aspectRatios: ['16:9', '9:16', '1:1'],
+        resolutions: ['720p', '1080p'],
+        durations: [5, 8, 10, 12],
+        supportsReferenceImages: true,
+      },
+    },
+    // --- Text models ---
+    {
+      id: 'azure-foundry-gpt-6-2-astra-text',
+      name: 'GPT-6.2 Astra',
+      generatorId: 'AzureFoundry',
+      modelId: 'gpt-6.2-astra',
+      modelVariant: 'openai',
+      category: 'text',
+      promptLimit: { value: 1050000, unit: 'tokens' },
+      options: { maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 128000], supportsReferenceImages: true },
+    },
+    {
+      id: 'azure-foundry-gpt-6-2-sol-text',
+      name: 'GPT-6.2 Sol',
+      generatorId: 'AzureFoundry',
+      modelId: 'gpt-6.2-sol',
+      modelVariant: 'openai',
+      category: 'text',
+      promptLimit: { value: 1050000, unit: 'tokens' },
+      options: { maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 128000], supportsReferenceImages: true },
+    },
+    {
+      id: 'azure-foundry-gpt-6-1-sol-text',
+      name: 'GPT-6.1 Sol',
+      generatorId: 'AzureFoundry',
+      modelId: 'gpt-6.1-sol',
+      modelVariant: 'openai',
+      category: 'text',
+      promptLimit: { value: 1050000, unit: 'tokens' },
+      options: { maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 128000], supportsReferenceImages: true },
+    },
+    {
+      id: 'azure-foundry-gpt-6-1-terra-text',
+      name: 'GPT-6.1 Terra',
+      generatorId: 'AzureFoundry',
+      modelId: 'gpt-6.1-terra',
+      modelVariant: 'openai',
+      category: 'text',
+      promptLimit: { value: 1050000, unit: 'tokens' },
+      options: { maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 128000], supportsReferenceImages: true },
+    },
+    {
+      id: 'azure-foundry-gpt-6-astra-text',
+      name: 'GPT-6 Astra',
+      generatorId: 'AzureFoundry',
+      modelId: 'gpt-6-astra',
+      modelVariant: 'openai',
+      category: 'text',
+      promptLimit: { value: 1050000, unit: 'tokens' },
+      options: { maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 128000], supportsReferenceImages: true },
+    },
+    {
+      id: 'azure-foundry-gpt-6-luna-text',
+      name: 'GPT-6 Luna',
+      generatorId: 'AzureFoundry',
+      modelId: 'gpt-6-luna',
+      modelVariant: 'openai',
+      category: 'text',
+      promptLimit: { value: 1050000, unit: 'tokens' },
+      options: { maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 128000], supportsReferenceImages: true },
+    },
+    {
+      id: 'azure-foundry-model-router-text',
+      name: 'Foundry Model Router',
+      generatorId: 'AzureFoundry',
+      modelId: 'model-router',
+      modelVariant: 'openai',
+      category: 'text',
+      options: { temperatures: [0.0, 0.3, 0.7, 1.0], maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384], supportsReferenceImages: true },
+    },
+    {
+      id: 'azure-foundry-deepseek-r1-text',
+      name: 'DeepSeek R1',
+      generatorId: 'AzureFoundry',
+      modelId: 'DeepSeek-R1',
+      modelVariant: 'openai',
+      category: 'text',
+      options: { temperatures: [0.0, 0.3, 0.6, 0.7, 1.0], maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768] },
+    },
+    {
+      id: 'azure-foundry-deepseek-v4-pro-text',
+      name: 'DeepSeek V4 Pro',
+      generatorId: 'AzureFoundry',
+      modelId: 'DeepSeek-V4-Pro',
+      modelVariant: 'openai',
+      category: 'text',
+      options: { temperatures: [0.0, 0.3, 0.7, 1.0], maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768] },
+    },
+    {
+      id: 'azure-foundry-deepseek-v4-1-flash-text',
+      name: 'DeepSeek V4.1 Flash',
+      generatorId: 'AzureFoundry',
+      modelId: 'DeepSeek-V4.1-Flash',
+      modelVariant: 'openai',
+      category: 'text',
+      options: { temperatures: [0.0, 0.3, 0.7, 1.0], maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768] },
+    },
+    {
+      id: 'azure-foundry-grok-4-7-text',
+      name: 'Grok 4.7',
+      generatorId: 'AzureFoundry',
+      modelId: 'grok-4.7',
+      modelVariant: 'openai',
+      category: 'text',
+      options: { temperatures: [0.0, 0.3, 0.7, 1.0], maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768], supportsReferenceImages: true },
+    },
+    {
+      id: 'azure-foundry-kimi-k3-1-pro-text',
+      name: 'Kimi K3.1 Pro',
+      generatorId: 'AzureFoundry',
+      modelId: 'Kimi-K3.1-Pro',
+      modelVariant: 'openai',
+      category: 'text',
+      options: { maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768] },
+    },
+    {
+      id: 'azure-foundry-kimi-k2-7-code-text',
+      name: 'Kimi K2.7 Code',
+      generatorId: 'AzureFoundry',
+      modelId: 'Kimi-K2.7-Code',
+      modelVariant: 'openai',
+      category: 'text',
+      options: { temperatures: [0.0, 0.3, 0.7, 1.0], maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768] },
+    },
+    {
+      id: 'azure-foundry-minimax-m3-text',
+      name: 'MiniMax M3',
+      generatorId: 'AzureFoundry',
+      modelId: 'MiniMax-M3',
+      modelVariant: 'openai',
+      category: 'text',
+      promptLimit: { value: 1000000, unit: 'tokens' },
+      options: { temperatures: [0.0, 0.3, 0.7, 1.0], maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768], supportsReferenceImages: true },
+    },
+    {
+      id: 'azure-foundry-minimax-m2-5-text',
+      name: 'MiniMax M2.5',
+      generatorId: 'AzureFoundry',
+      modelId: 'MiniMax-M2.5',
+      modelVariant: 'openai',
+      category: 'text',
+      options: { temperatures: [0.0, 0.3, 0.7, 1.0], maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768] },
+    },
+    {
+      id: 'azure-foundry-claude-opus-5-5-text',
+      name: 'Claude Opus 5.5',
+      generatorId: 'AzureFoundry',
+      modelId: 'claude-opus-5-5',
+      modelVariant: 'anthropic',
+      category: 'text',
+      promptLimit: { value: 1000000, unit: 'tokens' },
+      options: { temperatures: [1.0], maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072], supportsReferenceImages: true },
+    },
+    {
+      id: 'azure-foundry-claude-sonnet-5-5-text',
+      name: 'Claude Sonnet 5.5',
+      generatorId: 'AzureFoundry',
+      modelId: 'claude-sonnet-5-5',
+      modelVariant: 'anthropic',
+      category: 'text',
+      promptLimit: { value: 1000000, unit: 'tokens' },
+      options: { temperatures: [1.0], maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072], supportsReferenceImages: true },
+    },
+    {
+      id: 'azure-foundry-claude-fable-5-2-text',
+      name: 'Claude Fable 5.2',
+      generatorId: 'AzureFoundry',
+      modelId: 'claude-fable-5-2',
+      modelVariant: 'anthropic',
+      category: 'text',
+      promptLimit: { value: 1000000, unit: 'tokens' },
+      options: { temperatures: [1.0], maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072], supportsReferenceImages: true },
+    },
+    // --- Audio / TTS models ---
+    {
+      id: 'azure-foundry-gpt-4o-mini-tts-audio',
+      name: 'GPT-4o Mini TTS',
+      generatorId: 'AzureFoundry',
+      modelId: 'gpt-4o-mini-tts',
+      modelVariant: 'openai-tts',
+      category: 'audio',
+      promptLimit: { value: 4096, unit: 'characters' },
+      options: {
+        audioGenerationKind: 'tts',
+        audioFormats: ['mp3', 'wav', 'aac'],
+        voices: ['alloy', 'ash', 'ballad', 'coral', 'echo', 'fable', 'onyx', 'nova', 'sage', 'shimmer', 'verse', 'marin', 'cedar'],
+        supportsMultiSpeaker: false,
+      },
+    },
+    {
+      id: 'azure-foundry-tts-1-hd-audio',
+      name: 'TTS-1 HD',
+      generatorId: 'AzureFoundry',
+      modelId: 'tts-1-hd',
+      modelVariant: 'openai-tts',
+      category: 'audio',
+      promptLimit: { value: 4096, unit: 'characters' },
+      options: {
+        audioGenerationKind: 'tts',
+        audioFormats: ['mp3', 'wav', 'aac'],
+        voices: ['alloy', 'ash', 'ballad', 'coral', 'echo', 'fable', 'onyx', 'nova', 'sage', 'shimmer'],
+        supportsMultiSpeaker: false,
+      },
+    },
+    {
+      id: 'azure-foundry-tts-1-audio',
+      name: 'TTS-1',
+      generatorId: 'AzureFoundry',
+      modelId: 'tts-1',
+      modelVariant: 'openai-tts',
+      category: 'audio',
+      promptLimit: { value: 4096, unit: 'characters' },
+      options: {
+        audioGenerationKind: 'tts',
+        audioFormats: ['mp3', 'wav', 'aac'],
+        voices: ['alloy', 'ash', 'ballad', 'coral', 'echo', 'fable', 'onyx', 'nova', 'sage', 'shimmer'],
+        supportsMultiSpeaker: false,
+      },
+    },
+  ],
+  OpenRouter: [
+    // --- Text / Assistant / Vision models ---
+    {
+      id: 'openrouter-gpt-6-2-astra-text',
+      name: 'GPT-6.2 Astra',
+      generatorId: 'OpenRouter',
+      modelId: 'openai/gpt-6.2-astra',
+      category: 'text',
+      promptLimit: { value: 1050000, unit: 'tokens' },
+      options: { maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 128000], supportsReferenceImages: true },
+    },
+    {
+      id: 'openrouter-gpt-6-2-sol-text',
+      name: 'GPT-6.2 Sol',
+      generatorId: 'OpenRouter',
+      modelId: 'openai/gpt-6.2-sol',
+      category: 'text',
+      promptLimit: { value: 1050000, unit: 'tokens' },
+      options: { maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 128000], supportsReferenceImages: true },
+    },
+    {
+      id: 'openrouter-gpt-6-1-terra-text',
+      name: 'GPT-6.1 Terra',
+      generatorId: 'OpenRouter',
+      modelId: 'openai/gpt-6.1-terra',
+      category: 'text',
+      promptLimit: { value: 1050000, unit: 'tokens' },
+      options: { maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 128000], supportsReferenceImages: true },
+    },
+    {
+      id: 'openrouter-claude-opus-5-5-text',
+      name: 'Claude Opus 5.5',
+      generatorId: 'OpenRouter',
+      modelId: 'anthropic/claude-opus-5.5',
+      category: 'text',
+      promptLimit: { value: 1000000, unit: 'tokens' },
+      options: { temperatures: [1.0], maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072], supportsReferenceImages: true },
+    },
+    {
+      id: 'openrouter-claude-sonnet-5-5-text',
+      name: 'Claude Sonnet 5.5',
+      generatorId: 'OpenRouter',
+      modelId: 'anthropic/claude-sonnet-5.5',
+      category: 'text',
+      promptLimit: { value: 1000000, unit: 'tokens' },
+      options: { temperatures: [1.0], maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072], supportsReferenceImages: true },
+    },
+    {
+      id: 'openrouter-claude-haiku-5-5-text',
+      name: 'Claude Haiku 5.5',
+      generatorId: 'OpenRouter',
+      modelId: 'anthropic/claude-haiku-5.5',
+      category: 'text',
+      promptLimit: { value: 1000000, unit: 'tokens' },
+      options: { temperatures: [1.0], maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072], supportsReferenceImages: true },
+    },
+    {
+      id: 'openrouter-claude-fable-5-2-text',
+      name: 'Claude Fable 5.2',
+      generatorId: 'OpenRouter',
+      modelId: 'anthropic/claude-fable-5.2',
+      category: 'text',
+      promptLimit: { value: 1000000, unit: 'tokens' },
+      options: { temperatures: [1.0], maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072], supportsReferenceImages: true },
+    },
+    {
+      id: 'openrouter-gemini-4-neon-text',
+      name: 'Gemini 4 Neon',
+      generatorId: 'OpenRouter',
+      modelId: 'google/gemini-4-neon',
+      category: 'text',
+      promptLimit: { value: 1000000, unit: 'tokens' },
+      options: { temperatures: [0.0, 0.3, 0.7, 1.0], maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536], supportsReferenceImages: true },
+    },
+    {
+      id: 'openrouter-gemini-4-carbon-text',
+      name: 'Gemini 4 Carbon',
+      generatorId: 'OpenRouter',
+      modelId: 'google/gemini-4-carbon',
+      category: 'text',
+      promptLimit: { value: 1000000, unit: 'tokens' },
+      options: { temperatures: [0.0, 0.3, 0.7, 1.0], maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536], supportsReferenceImages: true },
+    },
+    {
+      id: 'openrouter-gemini-3-8-flash-text',
+      name: 'Gemini 3.8 Flash',
+      generatorId: 'OpenRouter',
+      modelId: 'google/gemini-3.8-flash',
+      category: 'text',
+      promptLimit: { value: 1000000, unit: 'tokens' },
+      options: { temperatures: [0.0, 0.3, 0.7, 1.0], maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536], supportsReferenceImages: true },
+    },
+    {
+      id: 'openrouter-grok-4-7-text',
+      name: 'Grok 4.7',
+      generatorId: 'OpenRouter',
+      modelId: 'x-ai/grok-4.7',
+      category: 'text',
+      options: { temperatures: [0.0, 0.3, 0.7, 1.0], maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768], supportsReferenceImages: true },
+    },
+    {
+      id: 'openrouter-deepseek-r1-text',
+      name: 'DeepSeek R1',
+      generatorId: 'OpenRouter',
+      modelId: 'deepseek/deepseek-r1',
+      category: 'text',
+      options: { temperatures: [0.0, 0.3, 0.6, 0.7, 1.0], maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768] },
+    },
+    {
+      id: 'openrouter-deepseek-v4-1-flash-text',
+      name: 'DeepSeek V4.1 Flash',
+      generatorId: 'OpenRouter',
+      modelId: 'deepseek/deepseek-v4.1-flash',
+      category: 'text',
+      options: { temperatures: [0.0, 0.3, 0.7, 1.0], maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768] },
+    },
+    {
+      id: 'openrouter-kimi-k3-1-pro-text',
+      name: 'Kimi K3.1 Pro',
+      generatorId: 'OpenRouter',
+      modelId: 'moonshotai/kimi-k3.1-pro',
+      category: 'text',
+      options: { maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768] },
+    },
+    {
+      id: 'openrouter-minimax-m3-text',
+      name: 'MiniMax M3',
+      generatorId: 'OpenRouter',
+      modelId: 'minimax/minimax-m3',
+      category: 'text',
+      promptLimit: { value: 1000000, unit: 'tokens' },
+      options: { temperatures: [0.0, 0.3, 0.7, 1.0], maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768], supportsReferenceImages: true },
+    },
+    {
+      id: 'openrouter-minimax-m2-5-text',
+      name: 'MiniMax M2.5',
+      generatorId: 'OpenRouter',
+      modelId: 'minimax/minimax-m2.5',
+      category: 'text',
+      options: { temperatures: [0.0, 0.3, 0.7, 1.0], maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768] },
+    },
+    {
+      id: 'openrouter-qwen4-max-text',
+      name: 'Qwen4 Max',
+      generatorId: 'OpenRouter',
+      modelId: 'qwen/qwen4-max',
+      category: 'text',
+      options: { maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768], supportsReferenceImages: true },
+    },
+    {
+      id: 'openrouter-qwen3-8-flash-text',
+      name: 'Qwen3.8 Flash',
+      generatorId: 'OpenRouter',
+      modelId: 'qwen/qwen3.8-flash',
+      category: 'text',
+      options: { temperatures: [0.0, 0.3, 0.7, 1.0], maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768], supportsReferenceImages: true },
+    },
+    // --- Image models ---
+    {
+      id: 'openrouter-nano-banana-2-1-image',
+      name: 'nano banana 2.1',
+      generatorId: 'OpenRouter',
+      modelId: 'google/gemini-nano-banana-2.1',
+      category: 'image',
+      options: {
+        aspectRatios: ['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3'],
+        qualities: ['1K', '2K', '4K'],
+        supportsReferenceImages: true,
+      },
+    },
+    {
+      id: 'openrouter-nano-banana-pro-image',
+      name: 'nano banana Pro',
+      generatorId: 'OpenRouter',
+      modelId: 'google/gemini-3-pro-image',
+      category: 'image',
+      options: {
+        aspectRatios: ['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3'],
+        qualities: ['1K', '2K', '4K'],
+        supportsReferenceImages: true,
+      },
+    },
+    {
+      id: 'openrouter-gpt-image-2-5-sunburst-image',
+      name: 'GPT Image 2.5 Sunburst',
+      generatorId: 'OpenRouter',
+      modelId: 'openai/gpt-image-2.5-sunburst',
+      category: 'image',
+      options: {
+        aspectRatios: ['1:1', '3:2', '2:3', '16:9', '9:16'],
+        qualities: ['1K', '2K', '4K'],
+        supportsReferenceImages: true,
+      },
+    },
+    {
+      id: 'openrouter-gpt-image-2-5-flare-image',
+      name: 'GPT Image 2.5 Flare',
+      generatorId: 'OpenRouter',
+      modelId: 'openai/gpt-image-2.5-flare',
+      category: 'image',
+      options: {
+        aspectRatios: ['1:1', '3:2', '2:3', '16:9', '9:16'],
+        qualities: ['1K', '2K', '4K'],
+        supportsReferenceImages: true,
+      },
+    },
+    {
+      id: 'openrouter-gpt-image-2-image',
+      name: 'GPT Image 2',
+      generatorId: 'OpenRouter',
+      modelId: 'openai/gpt-image-2',
+      category: 'image',
+      options: {
+        aspectRatios: ['1:1', '3:2', '2:3', '16:9', '9:16'],
+        qualities: ['1K', '2K'],
+        supportsReferenceImages: true,
+      },
+    },
+    {
+      id: 'openrouter-flux-3-1-image',
+      name: 'FLUX 3.1 Image',
+      generatorId: 'OpenRouter',
+      modelId: 'black-forest-labs/flux-3.1-image',
+      category: 'image',
+      options: {
+        aspectRatios: ['1:1', '16:9', '9:16', '3:2', '2:3', '4:3', '3:4'],
+        supportsReferenceImages: true,
+      },
+    },
+    {
+      id: 'openrouter-flux-2-pro-image',
+      name: 'FLUX.2 Pro',
+      generatorId: 'OpenRouter',
+      modelId: 'black-forest-labs/flux-2-pro',
+      category: 'image',
+      options: {
+        aspectRatios: ['1:1', '16:9', '9:16', '3:2', '2:3', '4:3', '3:4'],
+        supportsReferenceImages: true,
+      },
+    },
+    {
+      id: 'openrouter-flux-2-flex-image',
+      name: 'FLUX.2 Flex',
+      generatorId: 'OpenRouter',
+      modelId: 'black-forest-labs/flux-2-flex',
+      category: 'image',
+      options: {
+        aspectRatios: ['1:1', '16:9', '9:16', '3:2', '2:3', '4:3', '3:4'],
+        supportsReferenceImages: true,
+      },
+    },
+  ],
 };
 
 /**
@@ -3068,7 +3686,8 @@ export function getTextModelsForProvider(providerType: ProviderType): ModelConfi
 
 /**
  * Enabled text-category models on a specific configured provider instance.
- * Respects per-provider disabled models and custom variants.
+ * Respects per-provider disabled models, custom variants, and Azure Foundry
+ * manual activation + deployment IDs.
  */
 export function getEnabledTextModelsForProvider(provider: Pick<Provider, 'type' | 'models'>): ModelConfig[] {
   if (Array.isArray(provider.models)) {
@@ -3082,7 +3701,7 @@ export function getEnabledTextModelsForProvider(provider: Pick<Provider, 'type' 
  * their text models can read an image. Keep in step with
  * `server/generators/*-text-generator.ts`.
  */
-export const IMAGE_INPUT_TEXT_PROVIDER_TYPES: readonly ProviderType[] = ['GoogleAI', 'VertexAI', 'OpenAI', 'Claude', 'Grok', 'MiniMax', 'APIMart'];
+export const IMAGE_INPUT_TEXT_PROVIDER_TYPES: readonly ProviderType[] = ['GoogleAI', 'VertexAI', 'OpenAI', 'Claude', 'Grok', 'MiniMax', 'APIMart', 'AzureFoundry', 'OpenRouter'];
 
 export function providerAcceptsImageInput(providerType: ProviderType): boolean {
   return IMAGE_INPUT_TEXT_PROVIDER_TYPES.includes(providerType);
@@ -3140,13 +3759,13 @@ export function resolveCustomModels(
 }
 
 /** Providers whose models stay disabled by default and must be added/enabled manually. */
-export function isManualModelActivationProvider(_providerType: ProviderType): boolean {
-  return false;
+export function isManualModelActivationProvider(providerType: ProviderType): boolean {
+  return providerType === 'AzureFoundry' || providerType === 'OpenRouter';
 }
 
-/** Providers whose enabled models require an explicit user-supplied deployment ID. */
-export function isDeploymentIdRequiredProvider(_providerType: ProviderType): boolean {
-  return false;
+/** Providers whose enabled models require an explicit user-supplied deployment ID (Azure Foundry). */
+export function isDeploymentIdRequiredProvider(providerType: ProviderType): boolean {
+  return providerType === 'AzureFoundry';
 }
 
 /** Normalize raw persisted provider model settings JSON into a clean typed map. */
@@ -3447,11 +4066,11 @@ export interface Project {
   civitaiConfig?: CivitaiGenerationConfig;
 }
 
-export type ProviderType = 'GoogleAI' | 'VertexAI' | 'RunningHub' | 'KlingAI' | 'OpenAI' | 'Grok' | 'Claude' | 'BytePlus' | 'Replicate' | 'BlackForestLabs' | 'Alibabacloud' | 'Kimi' | 'MiniMax' | 'Civitai' | 'APIMart';
+export type ProviderType = 'GoogleAI' | 'VertexAI' | 'RunningHub' | 'KlingAI' | 'OpenAI' | 'Grok' | 'Claude' | 'BytePlus' | 'Replicate' | 'BlackForestLabs' | 'Alibabacloud' | 'Kimi' | 'MiniMax' | 'Civitai' | 'APIMart' | 'AzureFoundry' | 'OpenRouter';
 
 export interface ProviderModelOverride {
   enabled: boolean;
-  /** Custom deployment ID / model ID override for this model. */
+  /** Custom deployment ID (e.g. Azure Foundry deployment name for this model). */
   deploymentId?: string;
 }
 

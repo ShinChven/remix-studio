@@ -60,11 +60,14 @@
       "accessKeyRequired": "Access Key は必須です。",
       "apiKeyRequired": "API Key は必須です。",
       "secretKeyRequired": "KlingAI には Secret Key が必須です。",
-      "saveFailed": "保存に失敗しました。"
+      "saveFailed": "保存に失敗しました。",
+      "apiUrlRequired": "Azure Foundry にはリソースエンドポイント URL が必要です。"
     },
     "supportedModels": "サポートされているモデル",
     "modelsSubtitle": "これらのモデルは、選択したプロバイダーによってネイティブにサポートされています。",
-    "civitaiModelsNote": "Civitai プロジェクトはチェックポイントと LoRA を Civitai のカタログから直接選ぶため、ここには固定のモデル一覧はありません。Civitai の「アカウント設定 → API Keys」で API キーを作成し、左側に貼り付けてください。生成はそのアカウントの Buzz で支払われます。"
+    "civitaiModelsNote": "Civitai プロジェクトはチェックポイントと LoRA を Civitai のカタログから直接選ぶため、ここには固定のモデル一覧はありません。Civitai の「アカウント設定 → API Keys」で API キーを作成し、左側に貼り付けてください。生成はそのアカウントの Buzz で支払われます。",
+    "azureEndpointLabel": "Azure Foundry リソースエンドポイント",
+    "azureEndpointPlaceholder": "https://<your-resource>.services.ai.azure.com"
   },
   "providerProfile": {
     "errorLoad": "プロバイダーの読み込みに失敗しました。",

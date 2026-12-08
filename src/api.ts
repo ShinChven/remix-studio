@@ -1243,6 +1243,55 @@ export async function deleteProvider(id: string): Promise<void> {
   }
 }
 
+export interface AzureFoundrySyncResult {
+  provider: Provider;
+  totalDiscovered: number;
+  matched: { modelConfigId: string; modelName: string; deploymentId: string; baseModel?: string }[];
+  unmatched: { deploymentId: string; baseModel?: string }[];
+}
+
+export async function syncAzureFoundryDeployments(id: string): Promise<AzureFoundrySyncResult> {
+  const res = await apiFetch(`/api/providers/${id}/sync-deployments`, {
+    method: 'POST',
+    headers: getHeaders(),
+  });
+  return handleResponse<AzureFoundrySyncResult>(res, 'Failed to sync Azure Foundry deployments');
+}
+
+export interface OpenRouterCatalogItem {
+  modelConfigId: string;
+  name: string;
+  category: 'text' | 'image' | 'video' | 'audio';
+  modelId: string;
+  liveMatched: boolean;
+  contextLength?: number;
+  supportsTools?: boolean;
+  supportsVision?: boolean;
+  isFree?: boolean;
+}
+
+export interface OpenRouterCatalogResponse {
+  live: boolean;
+  liveTotal: number;
+  adaptedTotal: number;
+  items: OpenRouterCatalogItem[];
+  error?: string;
+}
+
+export async function fetchOpenRouterCatalog(
+  id: string,
+  options?: { q?: string; refresh?: boolean },
+): Promise<OpenRouterCatalogResponse> {
+  const params = new URLSearchParams();
+  if (options?.q?.trim()) params.set('q', options.q.trim());
+  if (options?.refresh) params.set('refresh', '1');
+  const qs = params.toString();
+  const res = await apiFetch(`/api/providers/${id}/openrouter-catalog${qs ? `?${qs}` : ''}`, {
+    headers: getHeaders(),
+  });
+  return handleResponse<OpenRouterCatalogResponse>(res, 'Failed to fetch OpenRouter catalog');
+}
+
 export interface ProviderModelInfo {
   id: string;
   name: string;

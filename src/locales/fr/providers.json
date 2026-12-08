@@ -60,11 +60,14 @@
       "accessKeyRequired": "L'Access Key est requise.",
       "apiKeyRequired": "L'API Key est requise.",
       "secretKeyRequired": "La Secret Key est requise pour KlingAI.",
-      "saveFailed": "Échec de l'enregistrement."
+      "saveFailed": "Échec de l'enregistrement.",
+      "apiUrlRequired": "L’URL du point de terminaison est requise pour Azure Foundry."
     },
     "supportedModels": "Modèles Pris en Charge",
     "modelsSubtitle": "Ces modèles sont nativement pris en charge par le fournisseur sélectionné.",
-    "civitaiModelsNote": "Les projets Civitai choisissent leur checkpoint et leurs LoRA dans le catalogue de Civitai : il n'y a donc pas de liste de modèles fixe ici. Créez une clé API dans Civitai → Paramètres du compte → API Keys et collez-la à gauche ; les générations sont payées avec les Buzz de ce compte."
+    "civitaiModelsNote": "Les projets Civitai choisissent leur checkpoint et leurs LoRA dans le catalogue de Civitai : il n'y a donc pas de liste de modèles fixe ici. Créez une clé API dans Civitai → Paramètres du compte → API Keys et collez-la à gauche ; les générations sont payées avec les Buzz de ce compte.",
+    "azureEndpointLabel": "Point de terminaison Azure Foundry",
+    "azureEndpointPlaceholder": "https://<votre-ressource>.services.ai.azure.com"
   },
   "providerProfile": {
     "errorLoad": "Échec du chargement du fournisseur.",

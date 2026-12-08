@@ -15,10 +15,11 @@ import type { ChatMessage } from './types';
 export class ClaudeChatProvider implements ChatProvider {
   private client: Anthropic;
 
-  constructor(apiKey: string, apiUrl?: string) {
+  constructor(apiKey: string, apiUrl?: string, defaultHeaders?: Record<string, string>) {
     this.client = new Anthropic({
       apiKey,
       ...(apiUrl ? { baseURL: apiUrl } : {}),
+      ...(defaultHeaders ? { defaultHeaders } : {}),
     });
   }
 
