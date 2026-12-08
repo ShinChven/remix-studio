@@ -267,14 +267,23 @@ export function Composer({
   const selectedModel = selectedProvider ? getTextModelsForProvider(selectedProvider.type).find((m) => m.id === selectedModelId) : null;
   const selectedModelLabel = selectedModel?.name || t('assistant.selectModel', 'Select a model');
 
+  const flushToolChoice = toolChoice.flush;
   const sendWithText = useCallback(
     (text: string) => {
-      onSend(text, boundContexts, attachedImages);
+      // A tool change still saving must reach the server before the message that should use it.
+      const saving = flushToolChoice();
+      if (saving) {
+        const contexts = boundContexts;
+        const images = attachedImages;
+        void saving.then(() => onSend(text, contexts, images));
+      } else {
+        onSend(text, boundContexts, attachedImages);
+      }
       setInputText('');
       setBoundContexts([]);
       setAttachedImages([]);
     },
-    [onSend, boundContexts, attachedImages],
+    [onSend, boundContexts, attachedImages, flushToolChoice],
   );
 
   // Grow the textarea with its content up to the max height set in CSS.
@@ -1087,6 +1096,9 @@ export function Composer({
             conversationId={conversationId}
           />
           {modelMenu}
+          {micProvider && hasContent && !isSending && !isRecording && !isTranscribing && (
+            <IconButton icon="mic" label={t('assistant.micStart')} tooltip size="xs" onClick={toggleRecording} />
+          )}
           {(isRecording || isTranscribing) && recordChip}
           {sendSlot}
         </div>

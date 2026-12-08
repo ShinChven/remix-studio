@@ -1459,7 +1459,7 @@
   .v2-options-chip[data-active] { padding-inline: 8px; }
   /* The ring alone says how full the context is; the percentage is in its label and dialog. */
   .v2-composer__bar .v2-usage-chip { padding-inline: 7px; }
-  .v2-composer__bar .v2-usage-chip > span { display: none; }
+  .v2-composer__bar .v2-usage-chip > .tabular-nums { display: none; }
 }
 .v2-composer__mobile-hint {
   display: none;

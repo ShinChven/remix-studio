@@ -1136,7 +1136,7 @@ export class AssistantRunner {
       // policy simple and ensures confirmation/resume paths see fresh state.
       const messages = await this.buildChatHistory(conversationId, agentId, systemPromptOverride);
       if (disabledToolNames.size > 0 && messages[0]?.role === 'system' && typeof messages[0].content === 'string') {
-        messages[0] = { ...messages[0], content: `${messages[0].content}\n${disabledToolsNote(disabledToolNames)}` };
+        messages[0] = { ...messages[0], content: `${messages[0].content}\n${disabledToolsNote(disabledToolNames, Boolean(agentId))}` };
       }
       if (retryHint) {
         messages.push({ role: 'user', content: retryHint });
@@ -2248,11 +2248,13 @@ function formatMessageTimestamp(raw: Date | string | number | null | undefined):
 }
 
 /** Tells the model which tools the user turned off, so it can say so instead of guessing. */
-function disabledToolsNote(names: Set<string>): string {
+function disabledToolsNote(names: Set<string>, worker = false): string {
   return [
     '',
     '## Turned-off tools',
     `The user turned off these tools for now: ${[...names].sort().join(', ')}.`,
-    'They are not available. When a request needs one, say which tool is off and ask the user to turn it on in the Tools menu above the message box; do not pretend to have done it.',
+    worker
+      ? 'They are not available. When your task needs one, say in your report which tool is off; do not pretend to have done it.'
+      : "They are not available. When a request needs one, say which tool is off and ask the user to turn it on in the composer's options menu (Tools…); do not pretend to have done it.",
   ].join('\n');
 }
