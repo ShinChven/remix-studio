@@ -1,13 +1,13 @@
 import { PrismaClient } from '@prisma/client';
-import type { Provider, ProviderType, ProviderUsageSummary, CustomModelAlias } from '../../src/types';
-import { PROVIDER_MODELS_MAP, resolveCustomModels } from '../../src/types';
+import type { Provider, ProviderType, ProviderUsageSummary, CustomModelAlias, ProviderModelSettings } from '../../src/types';
+import { getProviderRecordModels, parseProviderModelSettings } from '../../src/types';
 import { encrypt, decrypt } from '../utils/crypto';
 
 function toPublic(record: any, usage?: ProviderUsageSummary): Provider {
   const providerType = record.type as ProviderType;
-  const baseModels = PROVIDER_MODELS_MAP[providerType] || [];
   const customAliases: CustomModelAlias[] = Array.isArray(record.models) ? record.models : [];
-  const resolved = resolveCustomModels(providerType, customAliases);
+  const modelSettings = parseProviderModelSettings(record.modelSettings);
+  const models = getProviderRecordModels(record);
 
   return {
     id: record.id,
@@ -18,8 +18,9 @@ function toPublic(record: any, usage?: ProviderUsageSummary): Provider {
     hasKey: !!record.apiKeyEncrypted,
     hasSecret: !!record.apiSecretEncrypted,
     createdAt: record.createdAt instanceof Date ? record.createdAt.getTime() : record.createdAt,
-    models: [...baseModels, ...resolved],
+    models,
     customModels: customAliases.length > 0 ? customAliases : undefined,
+    modelSettings: Object.keys(modelSettings).length > 0 ? modelSettings : undefined,
     usage,
   };
 }
@@ -64,7 +65,7 @@ export class ProviderRepository {
 
   async createProvider(
     userId: string,
-    data: { id: string; name: string; type: ProviderType; apiKey: string; apiSecret?: string; apiUrl?: string; concurrency?: number; customModels?: CustomModelAlias[] }
+    data: { id: string; name: string; type: ProviderType; apiKey?: string; apiSecret?: string; apiUrl?: string; concurrency?: number; customModels?: CustomModelAlias[]; modelSettings?: ProviderModelSettings }
   ): Promise<void> {
     await this.prisma.provider.create({
       data: {
@@ -72,11 +73,12 @@ export class ProviderRepository {
         userId,
         name: data.name,
         type: data.type,
-        apiKeyEncrypted: encrypt(data.apiKey),
+        apiKeyEncrypted: data.apiKey ? encrypt(data.apiKey) : null,
         apiSecretEncrypted: data.apiSecret ? encrypt(data.apiSecret) : null,
         apiUrl: data.apiUrl ?? null,
         concurrency: data.concurrency ?? 1,
         models: data.customModels && data.customModels.length > 0 ? data.customModels as any : undefined,
+        modelSettings: data.modelSettings && Object.keys(data.modelSettings).length > 0 ? data.modelSettings as any : undefined,
       } as any,
     });
   }
@@ -84,7 +86,7 @@ export class ProviderRepository {
   async updateProvider(
     userId: string,
     providerId: string,
-    updates: { name?: string; type?: ProviderType; apiKey?: string; apiSecret?: string; apiUrl?: string | null; concurrency?: number; customModels?: CustomModelAlias[] }
+    updates: { name?: string; type?: ProviderType; apiKey?: string; apiSecret?: string; apiUrl?: string | null; concurrency?: number; customModels?: CustomModelAlias[]; modelSettings?: ProviderModelSettings }
   ): Promise<void> {
     const data: any = {};
     if (updates.name !== undefined) data.name = updates.name;
@@ -94,6 +96,7 @@ export class ProviderRepository {
     if (updates.apiUrl !== undefined) data.apiUrl = updates.apiUrl;
     if (updates.concurrency !== undefined) data.concurrency = updates.concurrency;
     if (updates.customModels !== undefined) data.models = updates.customModels;
+    if (updates.modelSettings !== undefined) data.modelSettings = updates.modelSettings;
 
     const result = await this.prisma.provider.updateMany({ where: { id: providerId, userId }, data: data as any });
     if (result.count === 0) {

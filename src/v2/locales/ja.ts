@@ -596,6 +596,12 @@ const messages: V2Messages = {
       recheck: '再確認',
       search: 'モデルを検索',
       noMatches: '一致するモデルはありません',
+      disabled: '無効',
+      editDeployment: 'デプロイ ID を編集',
+      enableModel: '{{name}} を有効化',
+      disableModel: '{{name}} を無効化',
+      enabledToast: '「{{name}}」を有効にしました',
+      disabledToast: '「{{name}}」を無効にしました',
     },
     variants: {
       yours: 'あなたのバリエーション',

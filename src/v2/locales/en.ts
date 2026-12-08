@@ -595,6 +595,12 @@ const en = {
       recheck: 'Check again',
       search: 'Search models',
       noMatches: 'No models match',
+      disabled: 'Disabled',
+      editDeployment: 'Edit deployment ID',
+      enableModel: 'Enable {{name}}',
+      disableModel: 'Disable {{name}}',
+      enabledToast: 'Enabled “{{name}}”',
+      disabledToast: 'Disabled “{{name}}”',
     },
     variants: {
       yours: 'Your variants',

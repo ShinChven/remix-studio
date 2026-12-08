@@ -3060,10 +3060,21 @@ export const PROVIDER_MODELS_MAP: Record<ProviderType, ModelConfig[]> = {
 };
 
 /**
- * Helper to get all text-category models for a given provider type.
+ * Helper to get all text-category models for a given provider type (static catalog).
  */
 export function getTextModelsForProvider(providerType: ProviderType): ModelConfig[] {
   return (PROVIDER_MODELS_MAP[providerType] || []).filter((m) => m.category === 'text');
+}
+
+/**
+ * Enabled text-category models on a specific configured provider instance.
+ * Respects per-provider disabled models and custom variants.
+ */
+export function getEnabledTextModelsForProvider(provider: Pick<Provider, 'type' | 'models'>): ModelConfig[] {
+  if (Array.isArray(provider.models)) {
+    return provider.models.filter((m) => m.category === 'text');
+  }
+  return getTextModelsForProvider(provider.type);
 }
 
 /**
@@ -3128,11 +3139,91 @@ export function resolveCustomModels(
     .filter((m): m is ModelConfig => m !== null);
 }
 
-/** A provider record's bundled models plus the custom variants saved on it. */
-export function getProviderRecordModels(providerRecord: { type: string; models?: unknown }): ModelConfig[] {
+/** Providers whose models stay disabled by default and must be added/enabled manually. */
+export function isManualModelActivationProvider(_providerType: ProviderType): boolean {
+  return false;
+}
+
+/** Providers whose enabled models require an explicit user-supplied deployment ID. */
+export function isDeploymentIdRequiredProvider(_providerType: ProviderType): boolean {
+  return false;
+}
+
+/** Normalize raw persisted provider model settings JSON into a clean typed map. */
+export function parseProviderModelSettings(raw: unknown): ProviderModelSettings {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const result: ProviderModelSettings = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!key || !value || typeof value !== 'object' || Array.isArray(value)) continue;
+    const entry = value as Record<string, unknown>;
+    if (typeof entry.enabled !== 'boolean') continue;
+    const deploymentId = typeof entry.deploymentId === 'string' && entry.deploymentId.trim() ? entry.deploymentId.trim() : undefined;
+    result[key] = deploymentId ? { enabled: entry.enabled, deploymentId } : { enabled: entry.enabled };
+  }
+  return result;
+}
+
+/** Whether a model is enabled on a provider given its type and saved per-model overrides. */
+export function isProviderModelEnabled(
+  providerType: ProviderType,
+  modelConfigId: string,
+  settings?: ProviderModelSettings | null,
+  options?: { isCustom?: boolean }
+): boolean {
+  const override = settings?.[modelConfigId];
+  if (options?.isCustom) {
+    return override?.enabled !== false;
+  }
+  if (isManualModelActivationProvider(providerType)) {
+    return override?.enabled === true;
+  }
+  return override?.enabled !== false;
+}
+
+/**
+ * Full catalog of bundled + custom models for a provider record, with any
+ * saved deploymentId applied, regardless of enabled/disabled state.
+ */
+export function getAllProviderRecordModels(providerRecord: {
+  type: string;
+  models?: unknown;
+  modelSettings?: unknown;
+}): ModelConfig[] {
   const providerType = providerRecord.type as ProviderType;
+  const settings = parseProviderModelSettings(providerRecord.modelSettings);
+  const baseModels = (PROVIDER_MODELS_MAP[providerType] || []).map((model) => {
+    const deploymentId = settings[model.id]?.deploymentId?.trim();
+    if (deploymentId && deploymentId !== model.modelId) {
+      return { ...model, modelId: deploymentId };
+    }
+    return model;
+  });
   const customAliases = Array.isArray(providerRecord.models) ? providerRecord.models : [];
-  return [...(PROVIDER_MODELS_MAP[providerType] || []), ...resolveCustomModels(providerType, customAliases)];
+  return [...baseModels, ...resolveCustomModels(providerType, customAliases)];
+}
+
+/** A provider record's enabled bundled models plus enabled custom variants saved on it. */
+export function getProviderRecordModels(providerRecord: {
+  type: string;
+  models?: unknown;
+  modelSettings?: unknown;
+}): ModelConfig[] {
+  const providerType = providerRecord.type as ProviderType;
+  const settings = parseProviderModelSettings(providerRecord.modelSettings);
+  const baseModels = (PROVIDER_MODELS_MAP[providerType] || [])
+    .filter((model) => isProviderModelEnabled(providerType, model.id, settings))
+    .map((model) => {
+      const deploymentId = settings[model.id]?.deploymentId?.trim();
+      if (deploymentId && deploymentId !== model.modelId) {
+        return { ...model, modelId: deploymentId };
+      }
+      return model;
+    });
+  const customAliases = Array.isArray(providerRecord.models) ? providerRecord.models : [];
+  const customModels = resolveCustomModels(providerType, customAliases).filter((model) =>
+    isProviderModelEnabled(providerType, model.id, settings, { isCustom: true })
+  );
+  return [...baseModels, ...customModels];
 }
 
 /**
@@ -3358,6 +3449,15 @@ export interface Project {
 
 export type ProviderType = 'GoogleAI' | 'VertexAI' | 'RunningHub' | 'KlingAI' | 'OpenAI' | 'Grok' | 'Claude' | 'BytePlus' | 'Replicate' | 'BlackForestLabs' | 'Alibabacloud' | 'Kimi' | 'MiniMax' | 'Civitai' | 'APIMart';
 
+export interface ProviderModelOverride {
+  enabled: boolean;
+  /** Custom deployment ID / model ID override for this model. */
+  deploymentId?: string;
+}
+
+/** Per-model activation and deployment overrides stored on a Provider, keyed by ModelConfig.id. */
+export type ProviderModelSettings = Record<string, ProviderModelOverride>;
+
 /**
  * A custom model variant that inherits all options from a built-in base model
  * but uses its own model name and model ID for API calls.
@@ -3384,6 +3484,7 @@ export interface Provider {
   createdAt: number;
   models: ModelConfig[];
   customModels?: CustomModelAlias[];
+  modelSettings?: ProviderModelSettings;
   usage?: ProviderUsageSummary;
 }
 

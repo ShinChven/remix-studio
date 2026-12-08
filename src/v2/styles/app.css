@@ -6877,7 +6877,9 @@
   transition: background-color var(--md-sys-motion-spring-fast-effects-duration) var(--md-sys-motion-spring-fast-effects);
 }
 .v2-model-row:hover { background: var(--md-sys-color-surface-container-low); }
-.v2-model-row[data-reach="no"] :is(.v2-model-row__art, .v2-model-row__body) { opacity: 0.56; }
+.v2-model-row[data-reach="no"] :is(.v2-model-row__art, .v2-model-row__body),
+.v2-model-row[data-disabled] :is(.v2-model-row__art, .v2-model-row__body) { opacity: 0.56; }
+.v2-model-row__disabled-pill { flex-shrink: 0; padding: 1px 8px; border-radius: var(--md-sys-shape-corner-full); background: var(--md-sys-color-surface-container-highest); color: var(--md-sys-color-on-surface-variant); font: var(--md-sys-typescale-label-small); }
 .v2-model-row__art { grid-area: art; align-self: start; }
 .v2-model-row__body { display: flex; min-width: 0; grid-area: body; flex-direction: column; gap: 2px; }
 .v2-model-row__name-line { display: flex; min-width: 0; align-items: center; gap: 6px; }
@@ -6905,7 +6907,8 @@ button.v2-model-row__id { cursor: pointer; transition: background-color var(--md
 button.v2-model-row__id .m3-icon { flex-shrink: 0; opacity: 0; transition: opacity var(--md-sys-motion-spring-fast-effects-duration) var(--md-sys-motion-spring-fast-effects); }
 button.v2-model-row__id:hover { border-radius: var(--md-sys-shape-corner-full); background: var(--md-sys-color-surface-container-highest); color: var(--md-sys-color-on-surface); }
 button.v2-model-row__id:is(:hover, :focus-visible) .m3-icon { opacity: 1; }
-.v2-model-row__reach { display: inline-flex; grid-area: reach; color: var(--md-sys-color-outline); }
+.v2-model-row__controls { display: inline-flex; grid-area: reach; align-items: center; gap: 8px; justify-self: end; }
+.v2-model-row__reach { display: inline-flex; color: var(--md-sys-color-outline); }
 .v2-model-row[data-reach="yes"] .v2-model-row__reach { color: var(--v2-color-success); }
 /* Narrow lists (the side column, phones): the model ID moves under the description. */
 .v2-model-rows[data-compact] .v2-model-row { grid-template-areas: "art body reach" "art id reach"; grid-template-columns: 32px minmax(0, 1fr) auto; padding: 8px 6px 8px 4px; }

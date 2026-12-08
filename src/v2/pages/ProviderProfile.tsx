@@ -3,7 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { deleteProvider, fetchProvider, fetchProviderModels, updateProvider } from '../../api';
 import { Button, Icon, IconButton, LoadingIndicator, Text } from '../../m3';
-import type { Provider } from '../../types';
+import {
+  getAllProviderRecordModels,
+  isProviderModelEnabled,
+  type Provider,
+  type ProviderModelSettings,
+} from '../../types';
 import { ListBar, SectionNav } from '../ui/ListBar';
 import { ParallelStepper } from '../components/providers/ProviderItem';
 import { ModelRows, useModelEntries, type ModelEntry } from '../components/providers/ModelRows';
@@ -115,11 +120,26 @@ export function ProviderProfile() {
   }, [canCheck, checkModels]);
 
   const customIds = useMemo(() => new Set((provider?.customModels ?? []).map((model) => model.customModelId)), [provider]);
-  const baseEntries = useModelEntries(provider?.models ?? [], customIds);
-  const entries: ModelEntry[] = useMemo(
-    () => baseEntries.map((entry) => (canCheck && reachable && !entry.custom ? { ...entry, reach: reachable.has(entry.modelId) ? ('yes' as const) : ('no' as const) } : entry)),
-    [baseEntries, canCheck, reachable],
+  const allCatalogModels = useMemo(
+    () => (provider ? getAllProviderRecordModels({ type: provider.type, models: provider.customModels, modelSettings: provider.modelSettings }) : []),
+    [provider],
   );
+  const baseEntries = useModelEntries(allCatalogModels, customIds);
+  const entries: ModelEntry[] = useMemo(
+    () =>
+      baseEntries.map((entry) => {
+        const enabled = provider ? isProviderModelEnabled(provider.type, entry.key, provider.modelSettings, { isCustom: entry.custom }) : true;
+        const deploymentId = provider?.modelSettings?.[entry.key]?.deploymentId;
+        return {
+          ...entry,
+          enabled,
+          deploymentId,
+          ...(canCheck && reachable && !entry.custom ? { reach: reachable.has(entry.modelId) ? ('yes' as const) : ('no' as const) } : {}),
+        };
+      }),
+    [baseEntries, canCheck, reachable, provider],
+  );
+  const enabledCount = useMemo(() => entries.filter((entry) => entry.enabled !== false).length, [entries]);
   const matching = useMemo(() => {
     const words = q.toLocaleLowerCase().split(/\s+/).filter(Boolean);
     return entries.filter((entry) => words.every((word) => `${entry.name}\n${entry.modelId}\n${entry.description ?? ''}`.toLocaleLowerCase().includes(word)));
@@ -133,6 +153,49 @@ export function ProviderProfile() {
 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [togglingKey, setTogglingKey] = useState<string | null>(null);
+
+  const persistModelSettings = useCallback(
+    async (entry: ModelEntry, nextSettings: ProviderModelSettings, successMessage: string) => {
+      if (!provider) return;
+      setTogglingKey(entry.key);
+      try {
+        await updateProvider(provider.id, { modelSettings: nextSettings });
+        const refreshed = await fetchProvider(provider.id);
+        setProvider(refreshed);
+        toast.success(successMessage);
+      } catch (err) {
+        toast.error(errorText(err, t('v2.providers.saveFailed')));
+        throw err;
+      } finally {
+        setTogglingKey(null);
+      }
+    },
+    [provider, t, toast],
+  );
+
+  const handleToggleModel = useCallback(
+    (entry: ModelEntry, nextEnabled: boolean) => {
+      if (!provider) return;
+      const currentSettings = provider.modelSettings ?? {};
+      const existing = currentSettings[entry.key];
+      const nextSettings: ProviderModelSettings = {
+        ...currentSettings,
+        [entry.key]: {
+          ...(existing?.deploymentId ? { deploymentId: existing.deploymentId } : {}),
+          enabled: nextEnabled,
+        },
+      };
+      void persistModelSettings(
+        entry,
+        nextSettings,
+        nextEnabled
+          ? t('v2.providers.models.enabledToast', { name: entry.name })
+          : t('v2.providers.models.disabledToast', { name: entry.name }),
+      ).catch(() => {});
+    },
+    [persistModelSettings, provider, t],
+  );
 
   const copy = (text: string) => void copyText(text, t('v2.providers.copied'), t('v2.providers.copyFailed'));
 
@@ -243,7 +306,13 @@ export function ProviderProfile() {
             </li>
             <li className="v2-provider-hero__stat">
               <span className="v2-provider-hero__stat-label">{t('providerProfile.models')}</span>
-              <strong>{provider.type === 'Civitai' ? t('v2.providers.catalog') : entries.length.toLocaleString(uiLocale())}</strong>
+              <strong>
+                {provider.type === 'Civitai'
+                  ? t('v2.providers.catalog')
+                  : enabledCount !== entries.length
+                    ? `${enabledCount.toLocaleString(uiLocale())} / ${entries.length.toLocaleString(uiLocale())}`
+                    : entries.length.toLocaleString(uiLocale())}
+              </strong>
             </li>
             <li className="v2-provider-hero__stat" title={formatDateTime(provider.createdAt)}>
               <span className="v2-provider-hero__stat-label">{t('v2.providers.added')}</span>
@@ -318,7 +387,7 @@ export function ProviderProfile() {
           />
         ) : (
           <div className="v2-provider-models__body">
-            <ModelRows models={shown} onCopy={copy} />
+            <ModelRows models={shown} onCopy={copy} onToggle={handleToggleModel} togglingKey={togglingKey} />
           </div>
         )}
       </section>

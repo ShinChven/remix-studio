@@ -596,6 +596,12 @@ const messages: V2Messages = {
       recheck: 'Vérifier à nouveau',
       search: 'Rechercher des modèles',
       noMatches: 'Aucun modèle ne correspond',
+      disabled: 'Désactivé',
+      editDeployment: 'Modifier l’ID de déploiement',
+      enableModel: 'Activer {{name}}',
+      disableModel: 'Désactiver {{name}}',
+      enabledToast: '« {{name}} » activé',
+      disabledToast: '« {{name}} » désactivé',
     },
     variants: {
       yours: 'Vos variantes',

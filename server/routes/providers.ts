@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
 import { authMiddleware, JwtPayload } from '../auth/auth';
 import { ProviderRepository } from '../db/provider-repository';
-import type { ProviderType, CustomModelAlias } from '../../src/types';
-import { PROVIDER_MODELS_MAP } from '../../src/types';
+import type { ProviderType, CustomModelAlias, ProviderModelSettings } from '../../src/types';
+import { PROVIDER_MODELS_MAP, isDeploymentIdRequiredProvider, parseProviderModelSettings, resolveCustomModels } from '../../src/types';
 import crypto from 'crypto';
 import { assertSafeProviderApiUrl } from '../utils/url-safety';
 import { listProviderModels } from '../services/provider-model-lister';
@@ -33,6 +33,33 @@ function parseCustomModels(raw: unknown, providerType: ProviderType): CustomMode
       customModelId: item.customModelId.trim(),
       baseModelId: item.baseModelId,
     }));
+}
+
+function validateModelSettings(
+  raw: unknown,
+  providerType: ProviderType,
+  customModels?: CustomModelAlias[]
+): { settings?: ProviderModelSettings; error?: string } {
+  if (raw === undefined) return {};
+  if (raw === null) return { settings: {} };
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    return { error: 'modelSettings must be an object' };
+  }
+  const parsed = parseProviderModelSettings(raw);
+  const validIds = new Set<string>([
+    ...(PROVIDER_MODELS_MAP[providerType] || []).map((m) => m.id),
+    ...resolveCustomModels(providerType, customModels || []).map((m) => m.id),
+  ]);
+  const requiresDeploymentId = isDeploymentIdRequiredProvider(providerType);
+  const sanitized: ProviderModelSettings = {};
+  for (const [modelId, override] of Object.entries(parsed)) {
+    if (!validIds.has(modelId)) continue;
+    if (requiresDeploymentId && override.enabled && !override.deploymentId?.trim()) {
+      return { error: `deploymentId is required when enabling model '${modelId}' on ${providerType}` };
+    }
+    sanitized[modelId] = override;
+  }
+  return { settings: sanitized };
 }
 
 export function createProviderRouter(repo: ProviderRepository) {
@@ -84,21 +111,22 @@ export function createProviderRouter(repo: ProviderRepository) {
 
       if (!name) return c.json({ error: 'name is required' }, 400);
       if (!VALID_TYPES.includes(type)) return c.json({ error: `type must be one of: ${VALID_TYPES.join(', ')}` }, 400);
-      if (!apiKey) return c.json({ error: 'apiKey is required' }, 400);
-      if (type === 'KlingAI' && !apiSecret) return c.json({ error: 'apiSecret is required for KlingAI' }, 400);
 
       const customModels = parseCustomModels(body?.customModels, type);
+      const { settings: modelSettings, error: settingsError } = validateModelSettings(body?.modelSettings, type, customModels);
+      if (settingsError) return c.json({ error: settingsError }, 400);
 
       const id = crypto.randomUUID();
       await repo.createProvider(user.userId, {
         id,
         name,
         type,
-        apiKey,
+        apiKey: apiKey || undefined,
         apiSecret: apiSecret || undefined,
         apiUrl: assertSafeProviderApiUrl(type, apiUrl),
         concurrency,
         customModels,
+        modelSettings,
       });
       return c.json({ id }, 201);
     } catch (e: any) {
@@ -125,6 +153,7 @@ export function createProviderRouter(repo: ProviderRepository) {
         apiUrl?: string | null;
         concurrency?: number;
         customModels?: CustomModelAlias[];
+        modelSettings?: ProviderModelSettings;
       } = {};
 
       if (typeof body?.name === 'string') updates.name = body.name.trim();
@@ -149,19 +178,22 @@ export function createProviderRouter(repo: ProviderRepository) {
         updates.concurrency = normalizeConcurrency(body.concurrency, 1);
       }
 
-      const effectiveType = updates.type ?? body?.type ?? (await repo.getProvider(user.userId, providerId))?.type as ProviderType;
-      if (!effectiveType) return c.json({ error: 'Provider not found' }, 404);
-      if (effectiveType === 'KlingAI') {
-        const currentProvider = await repo.getProvider(user.userId, providerId);
-        const hasSecretAfterUpdate = Boolean(updates.apiSecret) || Boolean(currentProvider?.apiSecretEncrypted);
-        if (!hasSecretAfterUpdate) return c.json({ error: 'apiSecret is required for KlingAI' }, 400);
-      }
+      const currentProvider = await repo.getProvider(user.userId, providerId);
+      const effectiveType = (updates.type ?? body?.type ?? currentProvider?.type) as ProviderType | undefined;
+      if (!currentProvider || !effectiveType) return c.json({ error: 'Provider not found' }, 404);
       if (updates.apiUrl !== undefined) {
         updates.apiUrl = assertSafeProviderApiUrl(effectiveType, updates.apiUrl);
       }
 
       if (body?.customModels !== undefined) {
         updates.customModels = parseCustomModels(body.customModels, effectiveType);
+      }
+
+      if (body?.modelSettings !== undefined) {
+        const effectiveCustomModels = updates.customModels ?? (Array.isArray(currentProvider.models) ? currentProvider.models as CustomModelAlias[] : []);
+        const { settings: modelSettings, error: settingsError } = validateModelSettings(body.modelSettings, effectiveType, effectiveCustomModels);
+        if (settingsError) return c.json({ error: settingsError }, 400);
+        updates.modelSettings = modelSettings;
       }
 
       await repo.updateProvider(user.userId, providerId, updates);

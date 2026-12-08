@@ -596,6 +596,12 @@ const messages: V2Messages = {
       recheck: '重新检查',
       search: '搜索模型',
       noMatches: '没有匹配的模型',
+      disabled: '已禁用',
+      editDeployment: '编辑部署 ID',
+      enableModel: '启用 {{name}}',
+      disableModel: '禁用 {{name}}',
+      enabledToast: '已启用“{{name}}”',
+      disabledToast: '已禁用“{{name}}”',
     },
     variants: {
       yours: '你的变体',

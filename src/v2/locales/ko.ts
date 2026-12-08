@@ -596,6 +596,12 @@ const messages: V2Messages = {
       recheck: '다시 확인',
       search: '모델 검색',
       noMatches: '일치하는 모델이 없습니다',
+      disabled: '비활성화됨',
+      editDeployment: '배포 ID 편집',
+      enableModel: '{{name}} 활성화',
+      disableModel: '{{name}} 비활성화',
+      enabledToast: '“{{name}}” 활성화됨',
+      disabledToast: '“{{name}}” 비활성화됨',
     },
     variants: {
       yours: '내 변형',
