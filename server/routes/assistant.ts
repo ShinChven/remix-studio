@@ -750,6 +750,7 @@ export function createAssistantRouter(
     multiAgentPresets: z.array(multiAgentPresetSchema).max(50).optional(),
     webSearchEnabled: z.boolean().optional(),
     autoModeEnabled: z.boolean().optional(),
+    disabledTools: z.array(z.string().min(1).max(200)).max(500).optional(),
   }).strict();
 
   router.get('/api/assistant/settings', authMiddleware, async (c) => {

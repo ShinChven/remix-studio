@@ -25,6 +25,7 @@ import {
   MenuGroup,
   MenuItem,
   Text,
+  useWindowSizeClass,
 } from '../../../m3';
 import { getTextModelsForProvider, type Provider } from '../../../types';
 import { SuggestionList } from '../../ui/SuggestionList';
@@ -32,6 +33,7 @@ import { ProviderLogo } from '../ProviderLogo';
 import { useToast } from '../../ui/useToast';
 import { errorText } from '../../lib/errors';
 import { ContextUsage, type ConversationUsage } from './ContextUsage';
+import { ToolsPicker, useToolChoice } from './ToolsPicker';
 import { asImageFile, imagesFromDataTransfer, mayCarryImage } from './clipboardImages';
 
 export type BoundContextType = 'project' | 'library' | 'campaign' | 'post';
@@ -213,6 +215,11 @@ export function Composer({
   const recordingTimerRef = useRef<number | null>(null);
   const recordingStartRef = useRef(0);
   const sendAfterTranscribeRef = useRef(false);
+  // Phones get icon-only chips and the tool picker as a bottom sheet.
+  const compact = useWindowSizeClass() === 'compact';
+  const toolChoice = useToolChoice();
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [optionsAnchor, setOptionsAnchor] = useState<HTMLElement | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [isTranscribing, setIsTranscribing] = useState(false);
@@ -260,14 +267,23 @@ export function Composer({
   const selectedModel = selectedProvider ? getTextModelsForProvider(selectedProvider.type).find((m) => m.id === selectedModelId) : null;
   const selectedModelLabel = selectedModel?.name || t('assistant.selectModel', 'Select a model');
 
+  const flushToolChoice = toolChoice.flush;
   const sendWithText = useCallback(
     (text: string) => {
-      onSend(text, boundContexts, attachedImages);
+      // A tool change still saving must reach the server before the message that should use it.
+      const saving = flushToolChoice();
+      if (saving) {
+        const contexts = boundContexts;
+        const images = attachedImages;
+        void saving.then(() => onSend(text, contexts, images));
+      } else {
+        onSend(text, boundContexts, attachedImages);
+      }
       setInputText('');
       setBoundContexts([]);
       setAttachedImages([]);
     },
-    [onSend, boundContexts, attachedImages],
+    [onSend, boundContexts, attachedImages, flushToolChoice],
   );
 
   // Grow the textarea with its content up to the max height set in CSS.
@@ -778,6 +794,242 @@ export function Composer({
           supportingText: <span className="capitalize">{`${o.type}${o.subType ? ` • ${o.subType}` : ''}`}</span>,
         }));
 
+  const recordChip = (
+    <button type="button" className="v2-record-chip m3-focus-ring" onClick={toggleRecording} disabled={isSending || isTranscribing} data-transcribing={isTranscribing ? '' : undefined}>
+      {isTranscribing ? (
+        <>
+          <LoadingIndicator size={20} aria-hidden />
+          <span>{t('assistant.micTranscribing')}</span>
+        </>
+      ) : (
+        <>
+          <span className="v2-record-dot" />
+          <span className="tabular-nums">{formatTime(recordingSeconds)}</span>
+          <Icon name="stop" size={18} />
+        </>
+      )}
+    </button>
+  );
+
+  const addMenu = (
+    <MenuButton
+      placement="top-start"
+      aria-label={t('v2.assistant.addMenu.label', 'Add to message')}
+      trigger={(props) => (
+        <IconButton
+          {...props}
+          icon="add"
+          label={t('v2.assistant.addMenu.label', 'Add to message')}
+          tooltip
+          size="xs"
+          disabled={isSending}
+          badge={attachedImages.length > 0 ? <span className="v2-count-badge">{attachedImages.length}</span> : undefined}
+        />
+      )}
+    >
+      <MenuItem icon="add_photo_alternate" disabled={attachedImages.length >= MAX_IMAGES} onSelect={() => fileInputRef.current?.click()}>
+        {t('assistant.attachImage', 'Attach image')}
+      </MenuItem>
+      <MenuItem icon="alternate_email" trailingText="@" onSelect={() => openTriggerFromMenu('@')}>
+        {t('v2.assistant.addMenu.resource', 'Mention resource')}
+      </MenuItem>
+      <MenuItem icon="bolt" trailingText="/" onSelect={() => openTriggerFromMenu('/')}>
+        {t('v2.assistant.addMenu.skill', 'Insert skill')}
+      </MenuItem>
+      <MenuDivider />
+      <MenuItem icon="public" trailingText="/search" onSelect={insertSearchCommand}>
+        {t('v2.assistant.addMenu.search', 'Search the web')}
+      </MenuItem>
+      <MenuItem icon="hub" trailingText="/agents" onSelect={insertAgentsCommand}>
+        {t('v2.assistant.addMenu.multiAgent', 'Run with multi-agent mode')}
+      </MenuItem>
+    </MenuButton>
+  );
+
+  // Permission mode, web search, multi-agent and tools share one menu. Its chip is a quiet tune
+  // icon by default and otherwise shows only what is switched away from the default.
+  const activeModes = [
+    autoMode && onChangeAutoMode ? { icon: 'bolt', label: t('v2.assistant.autoMode.auto', 'Auto') } : null,
+    webSearchMode && onToggleWebSearchMode ? { icon: 'public', label: t('v2.assistant.options.webSearch', 'Web search') } : null,
+    multiAgentMode && onToggleMultiAgentMode ? { icon: 'hub', label: t('v2.assistant.options.multiAgent', 'Multi-agent') } : null,
+  ].filter((mode): mode is { icon: string; label: string } => mode !== null);
+  const optionsActive = activeModes.length > 0 || toolChoice.partial;
+  const optionsLabel = [
+    t('v2.assistant.options.label', 'Chat options'),
+    ...activeModes.map((mode) => mode.label),
+    ...(toolChoice.partial ? [t('v2.assistant.tools.chipPartial', 'Tools: {{on}} of {{total}} on', { on: toolChoice.onCount, total: toolChoice.total })] : []),
+  ].join(' · ');
+  const optionsMenu = (
+    <MenuButton
+      placement="top-start"
+      aria-label={t('v2.assistant.options.label', 'Chat options')}
+      trigger={(props) => (
+        <button
+          {...props}
+          ref={(el) => {
+            props.ref(el);
+            setOptionsAnchor(el);
+          }}
+          type="button"
+          className="v2-composer__chip v2-options-chip m3-focus-ring"
+          data-auto={autoMode && onChangeAutoMode ? '' : undefined}
+          data-active={optionsActive ? '' : undefined}
+          aria-label={optionsLabel}
+          title={optionsLabel}
+          disabled={isSending}
+        >
+          {!optionsActive && <Icon name="tune" size={18} />}
+          {activeModes.map((mode) => (
+            <span key={mode.icon} className="v2-options-chip__mode">
+              <Icon name={mode.icon} size={16} />
+              {/* The risky one is spelled out where there is room. */}
+              {mode.icon === 'bolt' && !compact && <span>{mode.label}</span>}
+            </span>
+          ))}
+          {toolChoice.partial && (
+            <span className="v2-options-chip__mode">
+              <Icon name="handyman" size={16} />
+              <span className="tabular-nums">{compact ? toolChoice.onCount : `${toolChoice.onCount}/${toolChoice.total}`}</span>
+            </span>
+          )}
+        </button>
+      )}
+    >
+      {onChangeAutoMode && (
+        <MenuGroup label={t('v2.assistant.autoMode.picker', 'Permission mode')}>
+          <MenuItem
+            icon="front_hand"
+            type="radio"
+            checked={!autoMode}
+            supportingText={t('v2.assistant.autoMode.askDesc', 'Confirm each write action.')}
+            onSelect={() => autoMode && onChangeAutoMode(false)}
+          >
+            {t('v2.assistant.autoMode.askLabel', 'Ask before writes')}
+          </MenuItem>
+          <MenuItem
+            icon="bolt"
+            type="radio"
+            checked={autoMode}
+            supportingText={t('v2.assistant.autoMode.autoDesc', 'Skip confirmations. Deletes still ask.')}
+            onSelect={() => !autoMode && onChangeAutoMode(true)}
+          >
+            {t('v2.assistant.autoMode.auto', 'Auto')}
+          </MenuItem>
+        </MenuGroup>
+      )}
+      {onChangeAutoMode && <MenuDivider />}
+      {onToggleWebSearchMode && (
+        <MenuItem
+          icon="public"
+          type="checkbox"
+          checked={webSearchMode}
+          trailingIcon={webSearchMode ? 'check' : undefined}
+          supportingText={t('v2.assistant.webSearch.toggleHint', 'Enable Web Search grounding')}
+          keepOpen
+          onSelect={() => onToggleWebSearchMode(!webSearchMode)}
+        >
+          {t('v2.assistant.options.webSearch', 'Web search')}
+        </MenuItem>
+      )}
+      {onToggleMultiAgentMode && (
+        <MenuItem
+          icon="hub"
+          type="checkbox"
+          checked={multiAgentMode}
+          trailingIcon={multiAgentMode ? 'check' : undefined}
+          supportingText={t('v2.assistant.multiAgent.toggleHint', 'Enable multi-agent mode')}
+          keepOpen
+          onSelect={() => onToggleMultiAgentMode(!multiAgentMode)}
+        >
+          {t('v2.assistant.options.multiAgent', 'Multi-agent')}
+        </MenuItem>
+      )}
+      <MenuItem
+        icon="handyman"
+        trailingText={toolChoice.total > 0 ? `${toolChoice.onCount}/${toolChoice.total}` : undefined}
+        onSelect={() => setToolsOpen(true)}
+      >
+        {t('v2.assistant.tools.menuItem', 'Tools…')}
+      </MenuItem>
+    </MenuButton>
+  );
+
+  const modelMenu = (
+    <MenuButton
+      placement="top-end"
+      aria-label={t('assistant.selectModel', 'Select a model')}
+      trigger={(props) => (
+        <button {...props} type="button" className="v2-composer__chip v2-composer__model m3-focus-ring" title={selectedModelLabel} disabled={isSending}>
+          {selectedProvider ? <ProviderLogo type={selectedProvider.type} size={14} /> : <Icon name="smart_toy" size={16} />}
+          <span className="truncate">{selectedModelLabel}</span>
+          <Icon name="expand_more" size={16} />
+        </button>
+      )}
+    >
+      <MenuItem
+        icon="block"
+        onSelect={() => {
+          setSelectedProviderId('');
+          setSelectedModelId('');
+        }}
+        selected={!selectedProviderId}
+      >
+        {t('assistant.selectModel', 'Select a model')}
+      </MenuItem>
+      {providers.map((provider) => {
+        const models = getTextModelsForProvider(provider.type);
+        if (models.length === 0) return null;
+        return [
+          <MenuDivider key={`${provider.id}-divider`} />,
+          <MenuGroup key={provider.id} label={provider.name}>
+            {models.map((model) => (
+              <MenuItem
+                key={`${provider.id}::${model.id}`}
+                icon={<ProviderLogo type={provider.type} size={16} />}
+                type="radio"
+                checked={provider.id === selectedProviderId && model.id === selectedModelId}
+                onSelect={() => {
+                  setSelectedProviderId(provider.id);
+                  setSelectedModelId(model.id);
+                }}
+              >
+                {model.name}
+              </MenuItem>
+            ))}
+          </MenuGroup>,
+        ];
+      })}
+    </MenuButton>
+  );
+
+  // The mic takes the send button's place while the message box is empty.
+  const micInSendSlot = Boolean(micProvider) && !hasContent && !isRecording && !isTranscribing;
+  const sendSlot = isSending ? (
+    <IconButton
+      icon="stop"
+      label={isStopping ? t('assistant.stopping', 'Stopping...') : t('assistant.stop')}
+      tooltip
+      variant="tonal"
+      size="xs"
+      onClick={onStop}
+      disabled={!onStop || isStopping}
+      className="v2-composer__send v2-composer__stop"
+    />
+  ) : micInSendSlot ? (
+    <IconButton icon="mic" label={t('assistant.micStart')} tooltip size="xs" onClick={toggleRecording} className="v2-composer__send" />
+  ) : (
+    <IconButton
+      icon={isTranscribing ? 'hourglass_top' : 'arrow_upward'}
+      label={isTranscribing ? t('assistant.micTranscribing') : isRecording ? t('assistant.sendWhileRecording') : t('assistant.send')}
+      tooltip
+      variant="filled"
+      size="xs"
+      onClick={handleSendClick}
+      disabled={!canSend}
+      className="v2-composer__send"
+    />
+  );
+
   return (
     <div
       ref={shellRef}
@@ -794,144 +1046,6 @@ export function Composer({
       )}
 
       {header && <div className="v2-composer__header">{header}</div>}
-
-      <div className="v2-composer__toolbar">
-        <MenuButton
-          placement="bottom-start"
-          aria-label={t('assistant.selectModel', 'Select a model')}
-          trigger={(props) => (
-            <button {...props} type="button" className="v2-model-chip m3-focus-ring" disabled={isSending}>
-              {selectedProvider ? <ProviderLogo type={selectedProvider.type} size={16} /> : <Icon name="smart_toy" size={18} />}
-              <span className="truncate">{selectedModelLabel}</span>
-              <Icon name="arrow_drop_down" size={18} />
-            </button>
-          )}
-        >
-          <MenuItem
-            icon="block"
-            onSelect={() => {
-              setSelectedProviderId('');
-              setSelectedModelId('');
-            }}
-            selected={!selectedProviderId}
-          >
-            {t('assistant.selectModel', 'Select a model')}
-          </MenuItem>
-          {providers.map((provider) => {
-            const models = getTextModelsForProvider(provider.type);
-            if (models.length === 0) return null;
-            return [
-              <MenuDivider key={`${provider.id}-divider`} />,
-              <MenuGroup key={provider.id} label={provider.name}>
-                {models.map((model) => (
-                  <MenuItem
-                    key={`${provider.id}::${model.id}`}
-                    icon={<ProviderLogo type={provider.type} size={16} />}
-                    type="radio"
-                    checked={provider.id === selectedProviderId && model.id === selectedModelId}
-                    onSelect={() => {
-                      setSelectedProviderId(provider.id);
-                      setSelectedModelId(model.id);
-                    }}
-                  >
-                    {model.name}
-                  </MenuItem>
-                ))}
-              </MenuGroup>,
-            ];
-          })}
-        </MenuButton>
-        {onChangeAutoMode && (
-          <MenuButton
-            placement="bottom-start"
-            aria-label={t('v2.assistant.autoMode.picker', 'Permission mode')}
-            trigger={(props) => (
-              <button
-                {...props}
-                type="button"
-                className="v2-model-chip v2-mode-chip m3-focus-ring"
-                data-auto={autoMode ? '' : undefined}
-                disabled={isSending}
-              >
-                <Icon name={autoMode ? 'bolt' : 'front_hand'} size={16} />
-                <span>{autoMode ? t('v2.assistant.autoMode.auto', 'Auto') : t('v2.assistant.autoMode.ask', 'Ask')}</span>
-                <Icon name="arrow_drop_down" size={18} />
-              </button>
-            )}
-          >
-            <MenuItem
-              icon="front_hand"
-              type="radio"
-              checked={!autoMode}
-              supportingText={t('v2.assistant.autoMode.askDesc', 'Confirm each write action.')}
-              onSelect={() => autoMode && onChangeAutoMode(false)}
-            >
-              {t('v2.assistant.autoMode.askLabel', 'Ask before writes')}
-            </MenuItem>
-            <MenuItem
-              icon="bolt"
-              type="radio"
-              checked={autoMode}
-              supportingText={t('v2.assistant.autoMode.autoDesc', 'Skip confirmations. Deletes still ask.')}
-              onSelect={() => !autoMode && onChangeAutoMode(true)}
-            >
-              {t('v2.assistant.autoMode.auto', 'Auto')}
-            </MenuItem>
-          </MenuButton>
-        )}
-        <ContextUsage
-          used={contextUsageTokens ?? 0}
-          limit={selectedModel?.promptLimit?.value}
-          unit={selectedModel?.promptLimit?.unit}
-          modelLabel={selectedModelLabel}
-          usage={usage}
-          conversationId={conversationId}
-        />
-
-        <div className="ms-auto flex items-center gap-1">
-          {onToggleWebSearchMode && (
-            <IconButton
-              icon="public"
-              label={t('v2.assistant.webSearch.toggleHint', 'Enable Web Search grounding')}
-              tooltip
-              size="xs"
-              selected={webSearchMode}
-              disabled={isSending}
-              onClick={() => onToggleWebSearchMode(!webSearchMode)}
-            />
-          )}
-          {onToggleMultiAgentMode && (
-            <IconButton
-              icon="hub"
-              label={t('v2.assistant.multiAgent.toggleHint', 'Enable multi-agent mode')}
-              tooltip
-              size="xs"
-              selected={multiAgentMode}
-              disabled={isSending}
-              onClick={() => onToggleMultiAgentMode(!multiAgentMode)}
-            />
-          )}
-          {micProvider &&
-            (isRecording || isTranscribing ? (
-              <button type="button" className="v2-record-chip m3-focus-ring" onClick={toggleRecording} disabled={isSending || isTranscribing} data-transcribing={isTranscribing ? '' : undefined}>
-                {isTranscribing ? (
-                  <>
-                    <LoadingIndicator size={20} aria-hidden />
-                    <span>{t('assistant.micTranscribing')}</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="v2-record-dot" />
-                    <span className="tabular-nums">{formatTime(recordingSeconds)}</span>
-                    <Icon name="stop" size={18} />
-                  </>
-                )}
-              </button>
-            ) : (
-              <IconButton icon="mic" label={t('assistant.micStart')} tooltip size="xs" onClick={toggleRecording} disabled={isSending} />
-            ))}
-        </div>
-      </div>
 
       {(boundContexts.length > 0 || attachedImages.length > 0) && (
         <div className="v2-composer__attachments">
@@ -953,94 +1067,43 @@ export function Composer({
         </div>
       )}
 
-      <div className="v2-composer__input">
-        <MenuButton
-          placement="top-start"
-          aria-label={t('v2.assistant.addMenu.label', 'Add to message')}
-          trigger={(props) => (
-            <IconButton
-              {...props}
-              icon="add"
-              label={t('v2.assistant.addMenu.label', 'Add to message')}
-              tooltip
-              size="sm"
-              disabled={isSending}
-              badge={attachedImages.length > 0 ? <span className="v2-count-badge">{attachedImages.length}</span> : undefined}
-            />
+      <textarea
+        ref={textareaRef}
+        className="v2-composer__textarea"
+        value={inputText}
+        onChange={onInput}
+        onKeyDown={onKeyDown}
+        onPaste={onPaste}
+        onBlur={() => window.setTimeout(closePickers, 150)}
+        placeholder={placeholder || t('assistant.typePlaceholder')}
+        enterKeyHint="enter"
+        disabled={isSending}
+        rows={1}
+        aria-label={placeholder || t('assistant.typePlaceholder')}
+      />
+      <input ref={fileInputRef} type="file" accept="image/*" multiple hidden onChange={onFilePicked} />
+
+      <div className="v2-composer__bar">
+        {addMenu}
+        {optionsMenu}
+        <div className="v2-composer__bar-end">
+          <ContextUsage
+            used={contextUsageTokens ?? 0}
+            limit={selectedModel?.promptLimit?.value}
+            unit={selectedModel?.promptLimit?.unit}
+            modelLabel={selectedModelLabel}
+            usage={usage}
+            conversationId={conversationId}
+          />
+          {modelMenu}
+          {micProvider && hasContent && !isSending && !isRecording && !isTranscribing && (
+            <IconButton icon="mic" label={t('assistant.micStart')} tooltip size="xs" onClick={toggleRecording} />
           )}
-        >
-          <MenuItem
-            icon="add_photo_alternate"
-            disabled={attachedImages.length >= MAX_IMAGES}
-            onSelect={() => fileInputRef.current?.click()}
-          >
-            {t('assistant.attachImage', 'Attach image')}
-          </MenuItem>
-          <MenuItem
-            icon="alternate_email"
-            trailingText="@"
-            onSelect={() => openTriggerFromMenu('@')}
-          >
-            {t('v2.assistant.addMenu.resource', 'Mention resource')}
-          </MenuItem>
-          <MenuItem
-            icon="bolt"
-            trailingText="/"
-            onSelect={() => openTriggerFromMenu('/')}
-          >
-            {t('v2.assistant.addMenu.skill', 'Insert skill')}
-          </MenuItem>
-          <MenuDivider />
-          <MenuItem
-            icon="public"
-            trailingText="/search"
-            onSelect={insertSearchCommand}
-          >
-            {t('v2.assistant.addMenu.search', 'Search the web')}
-          </MenuItem>
-          <MenuItem
-            icon="hub"
-            trailingText="/agents"
-            onSelect={insertAgentsCommand}
-          >
-            {t('v2.assistant.addMenu.multiAgent', 'Run with multi-agent mode')}
-          </MenuItem>
-        </MenuButton>
-        <textarea
-          ref={textareaRef}
-          value={inputText}
-          onChange={onInput}
-          onKeyDown={onKeyDown}
-          onPaste={onPaste}
-          onBlur={() => window.setTimeout(closePickers, 150)}
-          placeholder={placeholder || t('assistant.typePlaceholder')}
-          enterKeyHint="enter"
-          disabled={isSending}
-          rows={1}
-          aria-label={placeholder || t('assistant.typePlaceholder')}
-        />
-        <input ref={fileInputRef} type="file" accept="image/*" multiple hidden onChange={onFilePicked} />
-        {isSending ? (
-          <IconButton
-            icon="stop"
-            label={isStopping ? t('assistant.stopping', 'Stopping...') : t('assistant.stop')}
-            tooltip
-            variant="tonal"
-            onClick={onStop}
-            disabled={!onStop || isStopping}
-            className="v2-composer__stop"
-          />
-        ) : (
-          <IconButton
-            icon={isTranscribing ? 'hourglass_top' : 'arrow_upward'}
-            label={isTranscribing ? t('assistant.micTranscribing') : isRecording ? t('assistant.sendWhileRecording') : t('assistant.send')}
-            tooltip
-            variant="filled"
-            onClick={handleSendClick}
-            disabled={!canSend}
-          />
-        )}
+          {(isRecording || isTranscribing) && recordChip}
+          {sendSlot}
+        </div>
       </div>
+      <ToolsPicker choice={toolChoice} open={toolsOpen} onOpenChange={setToolsOpen} anchor={optionsAnchor} />
       <Text as="span" variant="body-small" className="v2-composer__mobile-hint">
         {t('assistant.mobileInputHint', 'Enter for a new line · Tap the arrow to send')}
       </Text>
