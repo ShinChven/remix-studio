@@ -134,7 +134,7 @@ export interface IRepository {
   getExportTask(userId: string, taskId: string): Promise<any | undefined>;
   saveExportTask(userId: string, taskId: string, data: any): Promise<void>;
   updateExportTask(userId: string, taskId: string, data: any): Promise<boolean>;
-  listExportTaskKeys(userId?: string): Promise<Array<{ id: string; userId: string; s3Key?: string }>>;
+  listExportTaskKeys(userId?: string): Promise<Array<{ id: string; userId: string; status: string; s3Key?: string }>>;
   deleteExportTask(userId: string, taskId: string): Promise<void>;
   // Queue operations
   claimNextExportTask(workerId: string): Promise<any | null>;
@@ -144,6 +144,7 @@ export interface IRepository {
   // === Project import CRUD + Queue ===
   getProjectImportTasks(userId: string, page?: number, limit?: number): Promise<{ items: any[]; total: number; page: number; pages: number }>;
   getProjectImportTask(userId: string, taskId: string): Promise<any | undefined>;
+  listProjectImportTaskKeys(userId?: string): Promise<Array<{ id: string; userId: string; status: string }>>;
   saveProjectImportTask(userId: string, taskId: string, data: any): Promise<void>;
   deleteProjectImportTask(userId: string, taskId: string): Promise<void>;
   claimNextProjectImportTask(workerId: string): Promise<any | null>;

@@ -2796,15 +2796,16 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
   });
 
   /**
-   * DELETE /api/admin/export-orphans  { keys: string[] }
-   * Admin: deletes the listed archives, each only if it is still an orphan.
+   * DELETE /api/admin/export-orphans  { ids: string[] }
+   * Admin: deletes the listed orphans (files, or aborts unfinished uploads),
+   * each only if it is still an orphan.
    */
   router.delete('/api/admin/export-orphans', authMiddleware, adminOnly, async (c) => {
     try {
       const body = await c.req.json().catch(() => ({}));
-      const keys = Array.isArray(body?.keys) ? body.keys.filter((k: unknown): k is string => typeof k === 'string') : [];
-      if (keys.length === 0) return c.json({ error: 'No archives given' }, 400);
-      return c.json(await exportManager.deleteOrphanArchives(keys));
+      const ids = Array.isArray(body?.ids) ? body.ids.filter((k: unknown): k is string => typeof k === 'string') : [];
+      if (ids.length === 0) return c.json({ error: 'No archives given' }, 400);
+      return c.json(await exportManager.deleteOrphanArchives(ids));
     } catch (e) {
       console.error('[DELETE /api/admin/export-orphans]', e);
       return c.json({ error: 'Failed to delete orphaned archives' }, 500);

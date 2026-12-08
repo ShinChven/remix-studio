@@ -1654,9 +1654,18 @@ export async function deleteExport(taskId: string): Promise<void> {
   }
 }
 
-/** A stored archive no export record points to, left by an export deleted while it was building. */
+/** What a leftover file in the export bucket is. */
+export type OrphanKind = 'export' | 'exportUpload' | 'import' | 'importUpload' | 'gumroadCover';
+
+/** A file in the export bucket that nothing will use again, or an upload that never finished. */
 export interface OrphanArchive {
+  /** Unique per entry; what deleting takes. */
+  id: string;
   key: string;
+  /** What the file is: see `OrphanKind`. */
+  kind: OrphanKind;
+  /** Set for an upload that never finished: its parts take space but it is not a file. */
+  uploadId?: string;
   userId: string;
   /** Null when the account no longer exists. */
   ownerEmail: string | null;
@@ -1672,11 +1681,11 @@ export async function fetchExportOrphans(userId?: string): Promise<OrphanArchive
   return handleResponse<OrphanArchive[]>(res, 'Failed to scan for orphaned archives');
 }
 
-export async function deleteExportOrphans(keys: string[]): Promise<{ deleted: string[]; bytes: number }> {
+export async function deleteExportOrphans(ids: string[]): Promise<{ deleted: string[]; bytes: number }> {
   const res = await apiFetch('/api/admin/export-orphans', {
     method: 'DELETE',
     headers: getHeaders(),
-    body: JSON.stringify({ keys }),
+    body: JSON.stringify({ ids }),
   });
   return handleResponse<{ deleted: string[]; bytes: number }>(res, 'Failed to delete orphaned archives');
 }

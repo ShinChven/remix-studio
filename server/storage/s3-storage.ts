@@ -5,7 +5,10 @@ import {
   HeadObjectCommand,
   DeleteObjectCommand,
   CopyObjectCommand,
+  ListMultipartUploadsCommand,
+  AbortMultipartUploadCommand,
   paginateListObjectsV2,
+  ListPartsCommand,
 } from '@aws-sdk/client-s3';
 import type { _Object } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
@@ -207,6 +210,52 @@ export class S3Storage implements IStorage {
       if (obj.Key) objects.push({ key: obj.Key, size: obj.Size, lastModified: obj.LastModified });
     }
     return objects;
+  }
+
+  /**
+   * Multipart uploads under a prefix that were started but never completed
+   * or aborted — e.g. cut off by a restart. They are not objects, so object
+   * listings never show them, yet their uploaded parts stay in the bucket.
+   */
+  async listMultipartUploads(prefix: string): Promise<{ key: string; uploadId: string; initiated?: Date }[]> {
+    const uploads: { key: string; uploadId: string; initiated?: Date }[] = [];
+    let keyMarker: string | undefined;
+    let uploadIdMarker: string | undefined;
+    for (;;) {
+      const page = await this.client.send(
+        new ListMultipartUploadsCommand({ Bucket: this.bucket, Prefix: prefix, KeyMarker: keyMarker, UploadIdMarker: uploadIdMarker })
+      );
+      for (const upload of page.Uploads || []) {
+        if (upload.Key && upload.UploadId) uploads.push({ key: upload.Key, uploadId: upload.UploadId, initiated: upload.Initiated });
+      }
+      if (!page.IsTruncated) break;
+      // Stop unless the markers move: some S3-compatible stores never clear IsTruncated.
+      if ((!page.NextKeyMarker && !page.NextUploadIdMarker) || (page.NextKeyMarker === keyMarker && page.NextUploadIdMarker === uploadIdMarker)) break;
+      keyMarker = page.NextKeyMarker;
+      uploadIdMarker = page.NextUploadIdMarker;
+    }
+    return uploads;
+  }
+
+  /** Bytes already uploaded to an unfinished multipart upload. */
+  async multipartUploadSize(key: string, uploadId: string): Promise<number> {
+    // Paged by hand: the SDK paginator never ends on stores (MinIO) that do not
+    // advance the part marker on the last page.
+    let total = 0;
+    let marker: string | undefined;
+    for (;;) {
+      const page = await this.client.send(new ListPartsCommand({ Bucket: this.bucket, Key: key, UploadId: uploadId, PartNumberMarker: marker }));
+      for (const part of page.Parts || []) total += part.Size ?? 0;
+      const next = page.NextPartNumberMarker;
+      if (!page.IsTruncated || !next || next === marker) break;
+      marker = next;
+    }
+    return total;
+  }
+
+  /** Abort an unfinished multipart upload, freeing its uploaded parts. */
+  async abortMultipartUpload(key: string, uploadId: string): Promise<void> {
+    await this.client.send(new AbortMultipartUploadCommand({ Bucket: this.bucket, Key: key, UploadId: uploadId }));
   }
 
   async getPresignedUrl(
