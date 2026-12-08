@@ -232,3 +232,21 @@ test('tool results are wrapped in a delimited, marked block', () => {
   expect(wrapToolResult('list_projects', '[]')).toBe('<tool_result name="list_projects">\n[]\n</tool_result>');
   expect(wrapToolResult('x', 'bad', { error: true })).toContain('error="true"');
 });
+
+describe('assistant tool groups', () => {
+  test('every tool the in-app assistant is offered has an explicit picker group', async () => {
+    const { createAssistantToolDefinitions } = await import('../../../server/mcp/tool-definitions');
+    const { GROUP_BY_TOOL } = await import('../../../server/assistant/tool-groups');
+    const names = createAssistantToolDefinitions({} as any).filter((tool) => !tool.mcpOnly).map((tool) => tool.name);
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.filter((name) => !(name in GROUP_BY_TOOL))).toEqual([]);
+  });
+
+  test('conversation tools are locked in the core group; unknown tools are placed by name', async () => {
+    const { assistantToolGroup, LOCKED_ASSISTANT_TOOLS } = await import('../../../server/assistant/tool-groups');
+    expect([...LOCKED_ASSISTANT_TOOLS].sort()).toEqual(['ask_user', 'update_steps']);
+    expect(assistantToolGroup('ask_user')).toBe('core');
+    expect(assistantToolGroup('delete_post')).toBe('campaigns');
+    expect(assistantToolGroup('retry_jobs')).toBe('generation');
+  });
+});

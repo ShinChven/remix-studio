@@ -33,6 +33,7 @@ import { toolParametersJsonSchema } from './providers/types';
 import { ASSISTANT_SYSTEM_PROMPT, MULTI_AGENT_COORDINATOR_APPENDIX, wrapToolResult } from './system-prompt';
 import { estimateMessages, estimateToolDefinitions, sumCategories, type ContextCategories, type ToolDefinitionEstimate } from './context-estimate';
 import { extractAssistantResourceTarget } from './resource-target';
+import { assistantToolGroup, LOCKED_ASSISTANT_TOOLS, type AssistantToolGroup } from './tool-groups';
 import {
   ASK_USER_DISMISSED_RESULT,
   ASK_USER_SKIPPED_RESULT,
@@ -106,6 +107,12 @@ export interface AssistantToolMetadata {
   appResourceUri?: string;
   requiresConfirmation: boolean;
   inputSchema: Record<string, unknown>;
+  /** Area the tool picker lists it under. */
+  group: AssistantToolGroup;
+  /** Always offered: the user cannot turn it off. */
+  locked: boolean;
+  /** Rough tokens its definition adds to every model call. */
+  tokens: number;
 }
 
 export interface MultiAgentEventContext {
@@ -326,6 +333,7 @@ export class AssistantRunner {
   }
 
   listToolMetadata(): AssistantToolMetadata[] {
+    const tokens = new Map(estimateToolDefinitions(this.tools, toolParametersJsonSchema).map((e) => [e.name, e.tokens]));
     return this.tools.map((tool) => ({
       name: tool.name,
       title: tool.title,
@@ -334,7 +342,21 @@ export class AssistantRunner {
       requiresConfirmation: toolRequiresConfirmation(tool),
       inputSchema: toolParametersJsonSchema(tool),
       ...(getMcpAppResourceUri(tool.name) ? { appResourceUri: getMcpAppResourceUri(tool.name) } : {}),
+      group: assistantToolGroup(tool.name),
+      locked: LOCKED_ASSISTANT_TOOLS.has(tool.name),
+      tokens: tokens.get(tool.name) ?? 0,
     }));
+  }
+
+  /** Tools the user turned off in the composer. Locked tools are never in it. */
+  private async loadDisabledToolNames(userId: string): Promise<Set<string>> {
+    try {
+      const settings = await this.repo.getSettings(userId);
+      return new Set(settings.disabledTools.filter((name) => !LOCKED_ASSISTANT_TOOLS.has(name) && this.toolsByName.has(name)));
+    } catch (e) {
+      console.warn('[assistant] Could not load disabled tools; offering every tool.', e);
+      return new Set();
+    }
   }
 
   /** The HTML of an MCP App view, for the chat to render in a sandboxed frame. */
@@ -1047,7 +1069,11 @@ export class AssistantRunner {
     };
 
     // Resolve the active tool set for this loop (Coordinator or scoped Worker).
-    let activeTools: AssistantToolDefinition[] = this.tools;
+    // Tools the user turned off are left out of every agent's set, workers included.
+    const disabledToolNames = await this.loadDisabledToolNames(userId);
+    let activeTools: AssistantToolDefinition[] = disabledToolNames.size > 0
+      ? this.tools.filter((t) => !disabledToolNames.has(t.name))
+      : this.tools;
     // A worker runs with nobody watching it, so it has nobody to ask
     // and reports its progress through the agent side panel instead of the main checklist.
     if (agentId) {
@@ -1109,6 +1135,9 @@ export class AssistantRunner {
       // Rebuild chat history from DB on every iteration — keeps the truncation
       // policy simple and ensures confirmation/resume paths see fresh state.
       const messages = await this.buildChatHistory(conversationId, agentId, systemPromptOverride);
+      if (disabledToolNames.size > 0 && messages[0]?.role === 'system' && typeof messages[0].content === 'string') {
+        messages[0] = { ...messages[0], content: `${messages[0].content}\n${disabledToolsNote(disabledToolNames)}` };
+      }
       if (retryHint) {
         messages.push({ role: 'user', content: retryHint });
         retryHint = undefined;
@@ -1249,7 +1278,11 @@ export class AssistantRunner {
               toolCallId: call.id,
               toolName: call.name,
               toolArgsJson: call.arguments,
-              content: wrapToolResult(call.name, JSON.stringify({ error: `Unknown or disallowed tool '${call.name}'` }), { error: true }),
+              content: wrapToolResult(call.name, JSON.stringify({
+                error: disabledToolNames.has(call.name)
+                  ? `Tool '${call.name}' is turned off by the user. Ask them to turn it on in the composer's Tools menu, or do the task another way.`
+                  : `Unknown or disallowed tool '${call.name}'`,
+              }), { error: true }),
               status: 'error',
             });
             processedCalls.push(call);
@@ -1622,7 +1655,8 @@ export class AssistantRunner {
     if (!conversation) return null;
     const records = await this.repo.listMessages(conversationId);
 
-    const tools = estimateToolDefinitions(this.tools, toolParametersJsonSchema);
+    const disabledToolNames = await this.loadDisabledToolNames(userId);
+    const tools = estimateToolDefinitions(this.tools.filter((t) => !disabledToolNames.has(t.name)), toolParametersJsonSchema);
     const toolTokens = tools.reduce((sum, tool) => sum + tool.tokens, 0);
     const estimate = (history: ChatMessage[]): ContextCategories => {
       const { imageCount: _imageCount, ...parts } = estimateMessages(history);
@@ -2211,4 +2245,14 @@ function formatMessageTimestamp(raw: Date | string | number | null | undefined):
     `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} `
     + `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())} UTC${offsetStr}`
   );
+}
+
+/** Tells the model which tools the user turned off, so it can say so instead of guessing. */
+function disabledToolsNote(names: Set<string>): string {
+  return [
+    '',
+    '## Turned-off tools',
+    `The user turned off these tools for now: ${[...names].sort().join(', ')}.`,
+    'They are not available. When a request needs one, say which tool is off and ask the user to turn it on in the Tools menu above the message box; do not pretend to have done it.',
+  ].join('\n');
 }

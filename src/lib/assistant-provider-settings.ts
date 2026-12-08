@@ -17,6 +17,7 @@ const EMPTY_SETTINGS: AssistantSettings = {
   multiAgentPresets: [],
   webSearchEnabled: false,
   autoModeEnabled: false,
+  disabledTools: [],
 };
 
 let cached: AssistantSettings | null = null;
@@ -135,6 +136,10 @@ export async function saveAssistantSettings(patch: Partial<AssistantSettings>): 
   }
   if (patch.autoModeEnabled !== undefined && patch.autoModeEnabled !== current.autoModeEnabled) {
     changed.autoModeEnabled = patch.autoModeEnabled;
+  }
+  if (patch.disabledTools !== undefined) {
+    const next = [...new Set(patch.disabledTools)].sort();
+    if (next.join('\n') !== [...(current.disabledTools ?? [])].sort().join('\n')) changed.disabledTools = next;
   }
   if (Object.keys(changed).length === 0) return current;
   // Update the cache first so quick successive picks compare against the latest choice.

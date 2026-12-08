@@ -391,6 +391,8 @@ export interface AssistantSettingsRecord {
   multiAgentPresets: AssistantMultiAgentPreset[];
   webSearchEnabled: boolean;
   autoModeEnabled: boolean;
+  /** Tools the in-app assistant is not offered. */
+  disabledTools: string[];
 }
 
 export type AssistantSettingsPatch = Partial<AssistantSettingsRecord>;
@@ -432,6 +434,7 @@ function toSettings(row: any): AssistantSettingsRecord {
     multiAgentPresets: Array.isArray(row?.multiAgentPresetsJson) ? (row.multiAgentPresetsJson as AssistantMultiAgentPreset[]) : [],
     webSearchEnabled: Boolean(row?.webSearchEnabled),
     autoModeEnabled: Boolean(row?.autoModeEnabled),
+    disabledTools: Array.isArray(row?.disabledTools) ? row.disabledTools : [],
   };
 }
 
@@ -456,6 +459,7 @@ export class AssistantRepository {
     if (patch.multiAgentPresets !== undefined) data.multiAgentPresetsJson = patch.multiAgentPresets;
     if (patch.webSearchEnabled !== undefined) data.webSearchEnabled = patch.webSearchEnabled;
     if (patch.autoModeEnabled !== undefined) data.autoModeEnabled = patch.autoModeEnabled;
+    if (patch.disabledTools !== undefined) data.disabledTools = [...new Set(patch.disabledTools)];
     const row = await this.prisma.assistantSetting.upsert({
       where: { userId },
       create: { userId, ...data },

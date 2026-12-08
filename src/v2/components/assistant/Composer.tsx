@@ -32,6 +32,7 @@ import { ProviderLogo } from '../ProviderLogo';
 import { useToast } from '../../ui/useToast';
 import { errorText } from '../../lib/errors';
 import { ContextUsage, type ConversationUsage } from './ContextUsage';
+import { ToolsPicker } from './ToolsPicker';
 import { asImageFile, imagesFromDataTransfer, mayCarryImage } from './clipboardImages';
 
 export type BoundContextType = 'project' | 'library' | 'campaign' | 'post';
@@ -879,6 +880,7 @@ export function Composer({
             </MenuItem>
           </MenuButton>
         )}
+        <ToolsPicker />
         <ContextUsage
           used={contextUsageTokens ?? 0}
           limit={selectedModel?.promptLimit?.value}

@@ -2154,7 +2154,15 @@ export interface AssistantToolMetadata {
   inputSchema: Record<string, unknown>;
   /** `ui://` MCP App view the chat renders this tool's result with. */
   appResourceUri?: string;
+  /** Area the composer's tool picker lists it under. */
+  group: AssistantToolGroup;
+  /** Always offered to the model: the user cannot turn it off. */
+  locked: boolean;
+  /** Rough tokens its definition adds to every model call. */
+  tokens: number;
 }
+
+export type AssistantToolGroup = 'core' | 'account' | 'libraries' | 'projects' | 'generation' | 'campaigns' | 'skills';
 
 export interface AssistantStatusEvent {
   type: string;
@@ -2583,6 +2591,8 @@ export interface AssistantSettings {
   multiAgentPresets: AssistantMultiAgentPreset[];
   webSearchEnabled: boolean;
   autoModeEnabled: boolean;
+  /** Tools the in-app assistant is not offered, from the composer's tool picker. */
+  disabledTools: string[];
 }
 
 export async function fetchAssistantSettings(): Promise<AssistantSettings> {

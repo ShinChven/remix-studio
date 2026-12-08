@@ -1015,6 +1015,8 @@ model AssistantSetting {
   webSearchEnabled           Boolean  @default(false)
   /// Last Ask/Auto choice; new chats start with it.
   autoModeEnabled            Boolean  @default(false)
+  /// Assistant tools the user turned off. Stored as the off list so new tools start on.
+  disabledTools              String[] @default([])
   createdAt                  DateTime @default(now())
   updatedAt                  DateTime @updatedAt
 
