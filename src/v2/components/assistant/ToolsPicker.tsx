@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { fetchAssistantTools, type AssistantToolGroup, type AssistantToolMetadata } from '../../../api';
 import {
   BottomSheet,
+  Button,
   Checkbox,
   cx,
   Icon,
@@ -12,6 +13,7 @@ import {
   Tooltip,
   useAnchorPosition,
   useLayer,
+  useMediaQuery,
   useWindowSizeClass,
 } from '../../../m3';
 import { loadAssistantSettings, saveAssistantSettings } from '../../../lib/assistant-provider-settings';
@@ -64,6 +66,9 @@ export function ToolsPicker() {
   const { t } = useTranslation();
   const toast = useToast();
   const compact = useWindowSizeClass() === 'compact';
+  // Phones held sideways are wide enough for the popover but too short for its list.
+  const short = useMediaQuery('(max-height: 499.98px)');
+  const asSheet = compact || short;
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [tools, setTools] = useState<AssistantToolMetadata[] | null>(toolsCache);
@@ -177,7 +182,7 @@ export function ToolsPicker() {
     })[group];
 
   const panel = (
-    <div className="v2-tools-panel" data-density="compact">
+    <div className="v2-tools-panel" data-density="compact" data-mode={asSheet ? 'sheet' : 'popover'}>
       <div className="v2-tools-panel__head">
         <div className="v2-tools-panel__summary">
           <Text as="span" variant="title-small">{t('v2.assistant.tools.title', 'Tools')}</Text>
@@ -195,14 +200,14 @@ export function ToolsPicker() {
             { value: 'none', label: t('v2.assistant.tools.presetNone', 'All off') },
           ]}
         />
+        <SearchField
+          shape="field"
+          value={query}
+          onChange={setQuery}
+          placeholder={t('v2.assistant.tools.search', 'Search tools')}
+          className="v2-tools-panel__search"
+        />
       </div>
-      <SearchField
-        shape="field"
-        value={query}
-        onChange={setQuery}
-        placeholder={t('v2.assistant.tools.search', 'Search tools')}
-        className="v2-tools-panel__search"
-      />
       <div className="v2-tools-panel__list">
         {tools === null ? (
           <div className="v2-center-pad">
@@ -270,9 +275,16 @@ export function ToolsPicker() {
           })
         )}
       </div>
-      <Text as="p" variant="body-small" className="v2-tools-panel__foot text-on-surface-variant">
-        {t('v2.assistant.tools.footnote', 'Saved for all chats. Applies from your next message; fewer tools leave more room for the conversation.')}
-      </Text>
+      <div className="v2-tools-panel__foot">
+        <Text as="p" variant="body-small" className="text-on-surface-variant">
+          {t('v2.assistant.tools.footnote', 'Saved for all chats. Applies from your next message; fewer tools leave more room for the conversation.')}
+        </Text>
+        {asSheet && (
+          <Button variant="filled" size="sm" onClick={close}>
+            {t('v2.common.done', 'Done')}
+          </Button>
+        )}
+      </div>
     </div>
   );
 
@@ -297,9 +309,9 @@ export function ToolsPicker() {
           {partial && <span className="tabular-nums">{onCount}<span className="v2-tools-chip__total">/{total}</span></span>}
         </button>
       </Tooltip>
-      {compact ? (
-        <BottomSheet open={open} onClose={close} aria-label={t('v2.assistant.tools.title', 'Tools')}>
-          <div className="px-4 pb-4">{panel}</div>
+      {asSheet ? (
+        <BottomSheet open={open} onClose={close} className="v2-tools-sheet" aria-label={t('v2.assistant.tools.title', 'Tools')}>
+          {panel}
         </BottomSheet>
       ) : (
         <ToolsPopover open={open} anchor={anchor} onClose={close} label={t('v2.assistant.tools.title', 'Tools')}>
