@@ -20,3 +20,11 @@ const MODELS_WITHOUT_SAMPLING_PARAMETERS = new Set([
 export function geminiSupportsSamplingParameters(modelId: string): boolean {
   return !MODELS_WITHOUT_SAMPLING_PARAMETERS.has(modelId);
 }
+
+export function nanoBanana3Background(background?: string, format?: string): string | undefined {
+  const mode = background?.toUpperCase();
+  if (mode === 'TRANSPARENT' && /^(jpe?g)$/i.test(format || '')) {
+    throw new Error('Transparent background requires PNG or WebP output format');
+  }
+  if (mode === 'AUTO' || mode === 'TRANSPARENT' || mode === 'OPAQUE') return mode;
+}

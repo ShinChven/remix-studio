@@ -1,3 +1,7 @@
+import { NANO_BANANA_3_MODEL_ID } from '../../src/types';
+import { nanoBanana3Background } from '../utils/gemini';
+import { detectImageMimeType } from '../utils/image-utils';
+import { VertexProjectClient, vertexProjectRoot } from '../utils/vertex-project';
 import { ImageGenerator, GenerateRequest, GenerateResult } from './image-generator';
 
 const DEFAULT_ENDPOINT = 'aiplatform.googleapis.com';
@@ -17,6 +21,7 @@ export class VertexAIGenerator extends ImageGenerator {
   async generate(req: GenerateRequest): Promise<GenerateResult> {
     const { prompt, aspectRatio = '2:3', imageSize = '1K', refImagesBase64, modelId, apiUrl: reqApiUrl } = req;
     const model = modelId || DEFAULT_MODEL;
+    const isNanoBanana3 = model === NANO_BANANA_3_MODEL_ID;
     let actualApiUrl = reqApiUrl;
 
     if (!actualApiUrl) {
@@ -37,37 +42,49 @@ export class VertexAIGenerator extends ImageGenerator {
     const parts: object[] = [{ text: prompt }];
     if (refImagesBase64 && refImagesBase64.length > 0) {
       for (const base64 of refImagesBase64) {
-        parts.push({ inline_data: { mime_type: 'image/png', data: base64 } });
+        parts.push({ inline_data: { mime_type: detectImageMimeType(base64), data: base64 } });
       }
     }
 
-    const payload = {
-      contents: [{ role: 'user', parts }],
-      generationConfig: {
-        responseModalities: ['IMAGE'],
-        imageConfig: {
-          aspectRatio,
-          imageSize,
-          personGeneration: 'ALLOW_ALL',
-          imageOutputOptions: { mimeType: 'image/png' },
-        },
-      },
-      safetySettings: [
-        { category: 'HARM_CATEGORY_HATE_SPEECH',       threshold: 'OFF' },
-        { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'OFF' },
-        { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'OFF' },
-        { category: 'HARM_CATEGORY_HARASSMENT',        threshold: 'OFF' },
-      ],
-    };
-
     try {
-      const res = await fetch(`${actualApiUrl}${actualApiUrl.includes('?') ? '&' : '?'}key=${this.apiKey}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        // @ts-ignore — node-fetch timeout
-        timeout: 180_000,
-      });
+      const background = isNanoBanana3 ? nanoBanana3Background(req.background, req.format) : undefined;
+      const payload = {
+        contents: [{ role: 'user', parts }],
+        generationConfig: {
+          responseModalities: ['IMAGE'],
+          imageConfig: {
+            aspectRatio,
+            imageSize,
+            background,
+            imageOutputOptions: { mimeType: 'image/png' },
+            ...(!isNanoBanana3 && { personGeneration: 'ALLOW_ALL' }),
+          },
+        },
+      };
+
+      let res: Response;
+      if (isNanoBanana3) {
+        const root = vertexProjectRoot(reqApiUrl || this.apiUrl);
+        if (!root?.endsWith('/locations/global') || this.apiKey.trim().startsWith('AIza')) {
+          return { ok: false, error: 'Nano Banana 3 requires a Vertex AI project URL with /locations/global and a service account or OAuth access token' };
+        }
+        const project = new VertexProjectClient(this.apiKey, root);
+        res = await project.post(project.modelUrl(model, 'generateContent'), payload, 300_000);
+      } else {
+        res = await fetch(`${actualApiUrl}${actualApiUrl.includes('?') ? '&' : '?'}key=${this.apiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...payload,
+            safetySettings: [
+              { category: 'HARM_CATEGORY_HATE_SPEECH',       threshold: 'OFF' },
+              { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'OFF' },
+              { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'OFF' },
+              { category: 'HARM_CATEGORY_HARASSMENT',        threshold: 'OFF' },
+            ],
+          }),
+        });
+      }
 
       if (!res.ok) {
         const text = await res.text();
@@ -88,7 +105,7 @@ export class VertexAIGenerator extends ImageGenerator {
         return { ok: false, error: `Finish reason: ${finishReason}` };
       }
 
-      const imagePart = candidate.content?.parts?.find((p: any) => p.inlineData);
+      const imagePart = candidate.content?.parts?.find((p: any) => !p.thought && p.inlineData?.data);
       if (!imagePart) return { ok: false, error: 'No image data in response' };
 
       return { ok: true, imageBytes: Buffer.from(imagePart.inlineData.data, 'base64') };

@@ -1,3 +1,4 @@
+import { detectImageMimeType } from '../utils/image-utils';
 import { ImageGenerator, GenerateRequest, GenerateResult } from './image-generator';
 
 export const OPENROUTER_DEFAULT_BASE_URL = 'https://openrouter.ai/api/v1';
@@ -41,7 +42,7 @@ export class OpenRouterGenerator extends ImageGenerator {
         for (const b64 of req.refImagesBase64) {
           content.push({
             type: 'image_url',
-            image_url: { url: `data:image/png;base64,${b64}` },
+            image_url: { url: `data:${detectImageMimeType(b64)};base64,${b64}` },
           });
         }
       }

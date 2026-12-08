@@ -1,4 +1,5 @@
 import sharp from 'sharp';
+import { detectImageMimeType } from '../utils/image-utils';
 import { ImageGenerator, GenerateRequest, GenerateResult } from './image-generator';
 import {
   MINIMAX_DEFAULT_BASE_URL,
@@ -60,25 +61,6 @@ const DEFAULT_RATIO = '1:1';
 
 /** Subject references must be JPG, JPEG or PNG; anything else is re-encoded. */
 const SUBJECT_REFERENCE_MIME_TYPES = new Set(['image/jpeg', 'image/png']);
-
-function detectImageMimeType(base64: string): string {
-  const header = Buffer.from(base64.slice(0, 24), 'base64');
-  if (header.length < 12) return 'image/png';
-
-  if (header.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
-    return 'image/png';
-  }
-  if (header[0] === 0xff && header[1] === 0xd8) return 'image/jpeg';
-  if (
-    header.subarray(0, 4).toString('ascii') === 'RIFF' &&
-    header.subarray(8, 12).toString('ascii') === 'WEBP'
-  ) {
-    return 'image/webp';
-  }
-  if (header.subarray(0, 3).toString('ascii') === 'GIF') return 'image/gif';
-
-  return 'image/png';
-}
 
 export class MiniMaxGenerator extends ImageGenerator {
   private apiKey: string;
