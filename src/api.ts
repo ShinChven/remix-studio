@@ -1243,6 +1243,21 @@ export async function deleteProvider(id: string): Promise<void> {
   }
 }
 
+export interface AzureFoundrySyncResult {
+  provider: Provider;
+  totalDiscovered: number;
+  matched: { modelConfigId: string; modelName: string; deploymentId: string; baseModel?: string }[];
+  unmatched: { deploymentId: string; baseModel?: string }[];
+}
+
+export async function syncAzureFoundryDeployments(id: string): Promise<AzureFoundrySyncResult> {
+  const res = await apiFetch(`/api/providers/${id}/sync-deployments`, {
+    method: 'POST',
+    headers: getHeaders(),
+  });
+  return handleResponse<AzureFoundrySyncResult>(res, 'Failed to sync Azure Foundry deployments');
+}
+
 export interface ProviderModelInfo {
   id: string;
   name: string;

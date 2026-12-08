@@ -1,4 +1,5 @@
 import { APIMartVideoGenerator } from './apimart-video-generator';
+import { AzureFoundryVideoGenerator } from './azure-foundry-video-generator';
 import type { ProviderType } from '../../src/types';
 import { VideoGenerator } from './video-generator';
 import { GoogleAIVideoGenerator } from './google-ai-video-generator';
@@ -26,6 +27,8 @@ export function buildVideoGenerator(
   switch (type) {
     case 'APIMart':
       return new APIMartVideoGenerator(apiKey, safeApiUrl);
+    case 'AzureFoundry':
+      return new AzureFoundryVideoGenerator(apiKey, safeApiUrl);
     case 'GoogleAI':
       return new GoogleAIVideoGenerator(apiKey, safeApiUrl);
     case 'VertexAI':

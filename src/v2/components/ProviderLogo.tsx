@@ -23,6 +23,7 @@ const MONOGRAM: Partial<Record<ProviderType, string>> = {
   Kimi: 'Ki',
   Civitai: 'C',
   APIMart: 'AM',
+  AzureFoundry: 'AZ',
 };
 
 /** The letters that stand in for a provider without a brand mark, or null when it has one. */

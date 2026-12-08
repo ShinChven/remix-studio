@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { deleteProvider, fetchProvider, fetchProviderModels, updateProvider } from '../../api';
+import { deleteProvider, fetchProvider, fetchProviderModels, syncAzureFoundryDeployments, updateProvider, type AzureFoundrySyncResult } from '../../api';
 import { Button, Icon, IconButton, LoadingIndicator, Text } from '../../m3';
 import {
   getAllProviderRecordModels,
+  isDeploymentIdRequiredProvider,
   isProviderModelEnabled,
   type Provider,
   type ProviderModelSettings,
@@ -29,7 +30,7 @@ import { useCopy } from '../lib/useCopy';
 import { usePolling } from '../lib/usePolling';
 
 /** Providers whose model list is built in rather than fetched with credentials. */
-const STATIC_MODELS = new Set(['RunningHub', 'KlingAI', 'BytePlus', 'Replicate', 'BlackForestLabs', 'MiniMax', 'Civitai', 'APIMart']);
+const STATIC_MODELS = new Set(['RunningHub', 'KlingAI', 'BytePlus', 'Replicate', 'BlackForestLabs', 'MiniMax', 'Civitai', 'APIMart', 'AzureFoundry']);
 const QUEUE_HREF = '/projects/queues?view=providers';
 const LIVE_REFRESH_MS = 15000;
 
@@ -125,6 +126,7 @@ export function ProviderProfile() {
     [provider],
   );
   const baseEntries = useModelEntries(allCatalogModels, customIds);
+  const requiresDeploymentId = provider ? isDeploymentIdRequiredProvider(provider.type) : false;
   const entries: ModelEntry[] = useMemo(
     () =>
       baseEntries.map((entry) => {
@@ -154,6 +156,30 @@ export function ProviderProfile() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [togglingKey, setTogglingKey] = useState<string | null>(null);
+  const [deploymentDialog, setDeploymentDialog] = useState<{ entry: ModelEntry; mode: 'enable' | 'edit' } | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [syncResult, setSyncResult] = useState<AzureFoundrySyncResult | null>(null);
+
+  const handleSyncDeployments = useCallback(async () => {
+    if (!provider || syncing) return;
+    setSyncing(true);
+    try {
+      const result = await syncAzureFoundryDeployments(provider.id);
+      setProvider(result.provider);
+      setSyncResult(result);
+      if (result.matched.length > 0) {
+        toast.success(t('v2.providers.models.syncMatchedToast', { count: result.matched.length }));
+      } else if (result.totalDiscovered === 0) {
+        toast.info(t('v2.providers.models.syncNoneFoundToast'));
+      } else {
+        toast.info(t('v2.providers.models.syncNoneMatchedToast', { total: result.totalDiscovered }));
+      }
+    } catch (err) {
+      toast.error(errorText(err, t('v2.providers.models.syncFailed')));
+    } finally {
+      setSyncing(false);
+    }
+  }, [provider, syncing, t, toast]);
 
   const persistModelSettings = useCallback(
     async (entry: ModelEntry, nextSettings: ProviderModelSettings, successMessage: string) => {
@@ -178,6 +204,10 @@ export function ProviderProfile() {
     (entry: ModelEntry, nextEnabled: boolean) => {
       if (!provider) return;
       const currentSettings = provider.modelSettings ?? {};
+      if (requiresDeploymentId && nextEnabled) {
+        setDeploymentDialog({ entry, mode: 'enable' });
+        return;
+      }
       const existing = currentSettings[entry.key];
       const nextSettings: ProviderModelSettings = {
         ...currentSettings,
@@ -194,8 +224,12 @@ export function ProviderProfile() {
           : t('v2.providers.models.disabledToast', { name: entry.name }),
       ).catch(() => {});
     },
-    [persistModelSettings, provider, t],
+    [persistModelSettings, provider, requiresDeploymentId, t],
   );
+
+  const handleEditDeployment = useCallback((entry: ModelEntry) => {
+    setDeploymentDialog({ entry, mode: 'edit' });
+  }, []);
 
   const copy = (text: string) => void copyText(text, t('v2.providers.copied'), t('v2.providers.copyFailed'));
 
@@ -259,6 +293,11 @@ export function ProviderProfile() {
         }
         actions={
           <>
+            {requiresDeploymentId && ready && (
+              <Button variant="tonal" icon="sync" loading={syncing} onClick={() => void handleSyncDeployments()}>
+                {t('v2.providers.models.syncDeployments')}
+              </Button>
+            )}
             {(provider.type === 'BytePlus' || provider.type === 'APIMart') && (
               <Button variant="tonal" icon="layers" href={`/provider/${provider.id}/custom-models`}>
                 {t('providerProfile.customModels')}
@@ -351,6 +390,51 @@ export function ProviderProfile() {
           />
         )}
 
+        {requiresDeploymentId && (
+          <div className="v2-notice v2-provider-models__notice" data-tone={enabledCount === 0 ? 'warning' : undefined}>
+            <Icon name="deployed_code" />
+            <Text variant="body-medium" className="flex-1">
+              {t('v2.providers.models.manualActivationNotice')}
+            </Text>
+            {ready ? (
+              <Button variant="tonal" size="xs" icon="sync" loading={syncing} onClick={() => void handleSyncDeployments()}>
+                {t('v2.providers.models.syncDeployments')}
+              </Button>
+            ) : (
+              <Button variant="tonal" size="xs" icon="key" href={editHref}>
+                {t('v2.providers.addKey')}
+              </Button>
+            )}
+          </div>
+        )}
+        {requiresDeploymentId && syncResult && syncResult.unmatched.length > 0 && (
+          <div className="v2-notice v2-provider-models__notice v2-unmatched-deployments">
+            <Icon name="help" />
+            <div className="flex-1">
+              <Text variant="body-medium">
+                {t('v2.providers.models.unmatchedDeploymentsNotice', { count: syncResult.unmatched.length })}
+              </Text>
+              <div className="v2-unmatched-deployments__chips">
+                {syncResult.unmatched.map((item) => (
+                  <button
+                    key={item.deploymentId}
+                    type="button"
+                    className="v2-model-row__id m3-focus-ring"
+                    title={t('v2.providers.models.copyId')}
+                    onClick={() => copy(item.deploymentId)}
+                  >
+                    <span>
+                      {item.deploymentId}
+                      {item.baseModel && item.baseModel !== item.deploymentId ? ` (${item.baseModel})` : ''}
+                    </span>
+                    <Icon name="content_copy" size={14} aria-hidden />
+                  </button>
+                ))}
+              </div>
+            </div>
+            <IconButton icon="close" size="xs" label={t('v2.providers.models.dismissNotice')} onClick={() => setSyncResult(null)} />
+          </div>
+        )}
         {!provider.hasKey && !isStatic && (
           <div className="v2-notice v2-provider-models__notice" data-tone="warning">
             <Icon name="key_off" />
@@ -387,7 +471,13 @@ export function ProviderProfile() {
           />
         ) : (
           <div className="v2-provider-models__body">
-            <ModelRows models={shown} onCopy={copy} onToggle={handleToggleModel} togglingKey={togglingKey} />
+            <ModelRows
+              models={shown}
+              onCopy={copy}
+              onToggle={handleToggleModel}
+              onEditDeployment={requiresDeploymentId ? handleEditDeployment : undefined}
+              togglingKey={togglingKey}
+            />
           </div>
         )}
       </section>
@@ -408,6 +498,40 @@ export function ProviderProfile() {
           } catch (err) {
             toast.error(errorText(err, t('providers.errors.delete')));
           }
+        }}
+      />
+
+      <PromptDialog
+        open={deploymentDialog !== null}
+        icon="deployed_code"
+        title={
+          deploymentDialog?.mode === 'edit'
+            ? t('v2.providers.models.editDeploymentTitle', { name: deploymentDialog.entry.name })
+            : t('v2.providers.models.enableDeploymentTitle', { name: deploymentDialog?.entry.name ?? '' })
+        }
+        description={t('v2.providers.models.deploymentDescription')}
+        label={t('v2.providers.models.deploymentIdLabel')}
+        initialValue={deploymentDialog ? deploymentDialog.entry.deploymentId || deploymentDialog.entry.modelId : ''}
+        placeholder={deploymentDialog?.entry.modelId ?? ''}
+        confirmLabel={deploymentDialog?.mode === 'edit' ? t('v2.providers.models.saveDeployment') : t('v2.providers.models.enableAndSave')}
+        maxLength={200}
+        onClose={() => setDeploymentDialog(null)}
+        onConfirm={async (value) => {
+          if (!deploymentDialog || !provider) return;
+          const deploymentId = value.trim();
+          if (!deploymentId) return;
+          const { entry, mode } = deploymentDialog;
+          const nextSettings: ProviderModelSettings = {
+            ...(provider.modelSettings ?? {}),
+            [entry.key]: { enabled: true, deploymentId },
+          };
+          await persistModelSettings(
+            entry,
+            nextSettings,
+            mode === 'edit'
+              ? t('v2.providers.models.deploymentSaved', { name: entry.name })
+              : t('v2.providers.models.enabledToast', { name: entry.name }),
+          );
         }}
       />
 

@@ -6,13 +6,14 @@ import { PROVIDER_MODELS_MAP, isDeploymentIdRequiredProvider, parseProviderModel
 import crypto from 'crypto';
 import { assertSafeProviderApiUrl } from '../utils/url-safety';
 import { listProviderModels } from '../services/provider-model-lister';
+import { fetchAzureFoundryDeployments, matchAzureFoundryDeployments } from '../services/azure-foundry-deployments';
 import { listPrebuiltVoices, type LivePrebuiltVoice } from '../utils/gemini-live';
 
 /** Prebuilt voice catalogs change rarely; one fetch per provider an hour. */
 const VOICE_CACHE_MS = 60 * 60_000;
 const voiceCache = new Map<string, { at: number; voices: Promise<LivePrebuiltVoice[]> }>();
 
-const VALID_TYPES: ProviderType[] = ['GoogleAI', 'VertexAI', 'RunningHub', 'KlingAI', 'OpenAI', 'Grok', 'Claude', 'BytePlus', 'Replicate', 'BlackForestLabs', 'Alibabacloud', 'Kimi', 'MiniMax', 'Civitai', 'APIMart'];
+const VALID_TYPES: ProviderType[] = ['GoogleAI', 'VertexAI', 'RunningHub', 'KlingAI', 'OpenAI', 'Grok', 'Claude', 'BytePlus', 'Replicate', 'BlackForestLabs', 'Alibabacloud', 'Kimi', 'MiniMax', 'Civitai', 'APIMart', 'AzureFoundry'];
 type Variables = { user: JwtPayload };
 
 function parseCustomModels(raw: unknown, providerType: ProviderType): CustomModelAlias[] | undefined {
@@ -111,6 +112,7 @@ export function createProviderRouter(repo: ProviderRepository) {
 
       if (!name) return c.json({ error: 'name is required' }, 400);
       if (!VALID_TYPES.includes(type)) return c.json({ error: `type must be one of: ${VALID_TYPES.join(', ')}` }, 400);
+      if (type === 'AzureFoundry' && !apiUrl) return c.json({ error: 'apiUrl is required for AzureFoundry' }, 400);
 
       const customModels = parseCustomModels(body?.customModels, type);
       const { settings: modelSettings, error: settingsError } = validateModelSettings(body?.modelSettings, type, customModels);
@@ -181,6 +183,10 @@ export function createProviderRouter(repo: ProviderRepository) {
       const currentProvider = await repo.getProvider(user.userId, providerId);
       const effectiveType = (updates.type ?? body?.type ?? currentProvider?.type) as ProviderType | undefined;
       if (!currentProvider || !effectiveType) return c.json({ error: 'Provider not found' }, 404);
+      if (effectiveType === 'AzureFoundry') {
+        const effectiveApiUrl = updates.apiUrl !== undefined ? updates.apiUrl : currentProvider.apiUrl;
+        if (!effectiveApiUrl) return c.json({ error: 'apiUrl is required for AzureFoundry' }, 400);
+      }
       if (updates.apiUrl !== undefined) {
         updates.apiUrl = assertSafeProviderApiUrl(effectiveType, updates.apiUrl);
       }
@@ -218,7 +224,7 @@ export function createProviderRouter(repo: ProviderRepository) {
 
       const providerType = provider.type as ProviderType;
 
-      if (providerType === 'RunningHub' || providerType === 'KlingAI' || providerType === 'BytePlus' || providerType === 'Replicate' || providerType === 'BlackForestLabs' || providerType === 'APIMart') {
+      if (providerType === 'RunningHub' || providerType === 'KlingAI' || providerType === 'BytePlus' || providerType === 'Replicate' || providerType === 'BlackForestLabs' || providerType === 'APIMart' || providerType === 'AzureFoundry') {
         const result = await listProviderModels(providerType, '', provider.apiUrl);
         return c.json(result);
       }
@@ -231,6 +237,53 @@ export function createProviderRouter(repo: ProviderRepository) {
     } catch (e) {
       console.error('[GET /api/providers/:id/models]', e);
       return c.json({ error: 'Failed to list provider models' }, 500);
+    }
+  });
+
+  // Sync deployed models from an Azure Foundry resource and auto-match deployment IDs
+  router.post('/api/providers/:id/sync-deployments', authMiddleware, async (c) => {
+    try {
+      const user = c.get('user') as JwtPayload;
+      const providerId = c.req.param('id');
+      const provider = await repo.getProvider(user.userId, providerId);
+      if (!provider) return c.json({ error: 'Provider not found' }, 404);
+      if (provider.type !== 'AzureFoundry') {
+        return c.json({ error: 'Deployment sync is only supported for AzureFoundry providers' }, 400);
+      }
+      if (!provider.apiUrl) {
+        return c.json({ error: 'Azure Foundry resource endpoint (API URL) is not configured' }, 400);
+      }
+      const apiKey = await repo.getDecryptedApiKey(user.userId, providerId);
+      if (!apiKey) {
+        return c.json({ error: 'No API key configured for this provider' }, 400);
+      }
+
+      const deployments = await fetchAzureFoundryDeployments(apiKey, provider.apiUrl);
+      const matchResult = matchAzureFoundryDeployments(deployments);
+
+      const existingSettings = parseProviderModelSettings(provider.modelSettings);
+      const nextSettings: ProviderModelSettings = { ...existingSettings };
+      for (const item of matchResult.matched) {
+        nextSettings[item.modelConfigId] = {
+          enabled: true,
+          deploymentId: item.deploymentId,
+        };
+      }
+
+      if (matchResult.matched.length > 0) {
+        await repo.updateProvider(user.userId, providerId, { modelSettings: nextSettings });
+      }
+
+      const updated = await repo.getPublicProvider(user.userId, providerId);
+      return c.json({
+        provider: updated,
+        totalDiscovered: matchResult.totalDiscovered,
+        matched: matchResult.matched,
+        unmatched: matchResult.unmatched,
+      });
+    } catch (e: any) {
+      console.error('[POST /api/providers/:id/sync-deployments]', e);
+      return c.json({ error: e?.message || 'Failed to sync Azure Foundry deployments' }, 502);
     }
   });
 

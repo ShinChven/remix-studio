@@ -64,7 +64,8 @@ export async function listProviderModels(
     case 'Replicate':
     case 'BlackForestLabs':
     case 'MiniMax':
-    case 'Civitai': {
+    case 'Civitai':
+    case 'AzureFoundry': {
       // These providers have no model listing API — return our static supported models
       const staticModels: ProviderModel[] = (PROVIDER_MODELS_MAP[type] || []).map(c => ({
         id: c.modelId,

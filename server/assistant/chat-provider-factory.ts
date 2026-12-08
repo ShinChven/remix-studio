@@ -1,4 +1,5 @@
 import { APIMartChatProvider } from './providers/apimart';
+import { AzureFoundryChatProvider } from './providers/azure-foundry';
 import type { ProviderType } from '../../src/types';
 import { ChatProvider } from './providers/types';
 import { OpenAIChatProvider } from './providers/openai';
@@ -18,6 +19,7 @@ export const ASSISTANT_SUPPORTED_PROVIDER_TYPES: ProviderType[] = [
   'Kimi',
   'MiniMax',
   'APIMart',
+  'AzureFoundry',
 ];
 
 export function isAssistantCapableProviderType(type: ProviderType): boolean {
@@ -29,6 +31,8 @@ export function buildChatProvider(type: ProviderType, apiKey: string, apiUrl?: s
   switch (type) {
     case 'APIMart':
       return new APIMartChatProvider(apiKey, safeApiUrl);
+    case 'AzureFoundry':
+      return new AzureFoundryChatProvider(apiKey, safeApiUrl);
     case 'OpenAI':
       return new OpenAIChatProvider(apiKey, safeApiUrl);
     case 'Claude':

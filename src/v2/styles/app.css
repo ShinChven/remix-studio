@@ -6909,6 +6909,9 @@ button.v2-model-row__id:hover { border-radius: var(--md-sys-shape-corner-full); 
 button.v2-model-row__id:is(:hover, :focus-visible) .m3-icon { opacity: 1; }
 .v2-model-row__controls { display: inline-flex; grid-area: reach; align-items: center; gap: 8px; justify-self: end; }
 .v2-model-row__reach { display: inline-flex; color: var(--md-sys-color-outline); }
+.v2-unmatched-deployments { align-items: flex-start; }
+.v2-unmatched-deployments__chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.v2-unmatched-deployments__chips .v2-model-row__id { justify-self: auto; }
 .v2-model-row[data-reach="yes"] .v2-model-row__reach { color: var(--v2-color-success); }
 /* Narrow lists (the side column, phones): the model ID moves under the description. */
 .v2-model-rows[data-compact] .v2-model-row { grid-template-areas: "art body reach" "art id reach"; grid-template-columns: 32px minmax(0, 1fr) auto; padding: 8px 6px 8px 4px; }

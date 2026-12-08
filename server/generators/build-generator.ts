@@ -12,6 +12,7 @@ import { BlackForestLabsGenerator } from './black-forest-labs-generator';
 import { MiniMaxGenerator } from './minimax-generator';
 import { CivitaiGenerator } from './civitai-generator';
 import { APIMartGenerator } from './apimart-generator';
+import { AzureFoundryGenerator } from './azure-foundry-generator';
 import { assertSafeProviderApiUrl } from '../utils/url-safety';
 
 /**
@@ -52,6 +53,8 @@ export function buildGenerator(
       return new CivitaiGenerator(apiKey, safeApiUrl);
     case 'APIMart':
       return new APIMartGenerator(apiKey, safeApiUrl);
+    case 'AzureFoundry':
+      return new AzureFoundryGenerator(apiKey, safeApiUrl);
     case 'Claude':
       throw new Error(`Provider type 'Claude' does not support image generation`);
     case 'Alibabacloud':
