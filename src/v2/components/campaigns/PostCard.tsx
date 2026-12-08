@@ -61,7 +61,7 @@ export function usePostSchedule(post: PostCardPost, onChanged: () => void | Prom
     }
     await action.run(
       async () => {
-        await updatePost(post.id, { textContent: post.textContent || '', status: 'scheduled', scheduledAt: new Date(value).toISOString() });
+        await updatePost(post.id, { status: 'scheduled', scheduledAt: new Date(value).toISOString() });
         setEditing(false);
         await onChanged();
       },

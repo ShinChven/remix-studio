@@ -6,7 +6,19 @@ import type { Project, ProjectType } from '../../../types';
 import { SearchField } from '../../ui/SearchField';
 import { useToast } from '../../ui/useToast';
 
-const PROJECT_PAGE_SIZE = 200;
+const PROJECT_PAGE_SIZE = 500;
+
+/** Load every project summary across all pages so older projects remain searchable. */
+async function fetchAllProjectSummaries(): Promise<Project[]> {
+  const firstPage = await fetchProjects(1, PROJECT_PAGE_SIZE, undefined, 'all', false, true);
+  if (firstPage.pages <= 1) return firstPage.items;
+  const rest = await Promise.all(
+    Array.from({ length: firstPage.pages - 1 }, (_, index) =>
+      fetchProjects(index + 2, PROJECT_PAGE_SIZE, undefined, 'all', false, true)
+    )
+  );
+  return [firstPage, ...rest].flatMap((page) => page.items);
+}
 
 export interface MergeProjectDialogProps {
   projectId: string;
@@ -35,9 +47,9 @@ export function MergeProjectDialog({ projectId, projectName, projectType, albumC
     let cancelled = false;
     (async () => {
       try {
-        const result = await fetchProjects(1, PROJECT_PAGE_SIZE, undefined, 'all', false, true);
+        const allProjects = await fetchAllProjectSummaries();
         if (cancelled) return;
-        const candidates = result.items.filter((candidate) => candidate.id !== projectId && (candidate.type || 'image') === projectType);
+        const candidates = allProjects.filter((candidate) => candidate.id !== projectId && (candidate.type || 'image') === projectType);
         // No preselected destination: merging into the wrong project is not one click away.
         setProjects(candidates);
       } catch (error) {
@@ -55,7 +67,13 @@ export function MergeProjectDialog({ projectId, projectName, projectType, albumC
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     const list = projects || [];
-    return needle ? list.filter((p) => p.name.toLowerCase().includes(needle) || p.id.toLowerCase().includes(needle)) : list;
+    return needle
+      ? list.filter((p) =>
+          p.name.toLowerCase().includes(needle)
+          || p.id.toLowerCase().includes(needle)
+          || (p.description?.toLowerCase().includes(needle) ?? false)
+        )
+      : list;
   }, [projects, query]);
 
   const destination = projects?.find((p) => p.id === destinationId);
