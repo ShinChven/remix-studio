@@ -713,6 +713,16 @@
 .m3-tabs[data-scrollable] .m3-tab {
   flex: 0 0 auto;
 }
+@media (max-width: 599.98px) {
+  .m3-tabs {
+    scroll-snap-type: x proximity;
+  }
+  .m3-tab {
+    min-width: 0;
+    padding: 0 12px;
+    scroll-snap-align: start;
+  }
+}
 .m3-tab:focus-visible {
   outline: var(--md-sys-focus-ring-width) solid var(--md-sys-focus-ring-color);
   outline-offset: calc(var(--md-sys-focus-ring-width) * -1);

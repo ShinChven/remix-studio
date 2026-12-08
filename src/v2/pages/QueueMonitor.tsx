@@ -55,7 +55,7 @@ function JobRow({ job, showProject, showProvider }: { job: QueueMonitorJob; show
           <Icon name={STATE_ICONS[job.queueState]} className={job.queueState === 'running' ? 'v2-queue-row__spin' : undefined} />
         </span>
       }
-      title={expanded ? <span className="whitespace-pre-wrap break-words">{job.prompt}</span> : <span title={job.prompt}>{job.prompt}</span>}
+      title={expanded ? <span className="whitespace-pre-wrap break-words">{job.prompt}</span> : <span className="block truncate" title={job.prompt}>{job.prompt}</span>}
       meta={
         <>
           <span className="v2-queue-row__state" data-tone={tone}>
