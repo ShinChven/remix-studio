@@ -2502,6 +2502,14 @@ export const PROVIDER_MODELS_MAP: Record<ProviderType, ModelConfig[]> = {
       options: { qualities: ['1K', '2K'], supportsReferenceImages: true },
     },
     {
+      id: 'apimart-nano-banana-3',
+      name: 'Nano Banana 3',
+      generatorId: 'APIMart',
+      modelId: NANO_BANANA_3_MODEL_ID,
+      category: 'image',
+      options: { ...NANO_BANANA_3_GOOGLE_OPTIONS, aspectRatios: [...NANO_BANANA_3_ASPECT_RATIOS, 'auto'] },
+    },
+    {
       id: 'apimart-nano-banana-2-1',
       name: 'nano banana 2.1',
       generatorId: 'APIMart',
