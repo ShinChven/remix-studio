@@ -388,30 +388,149 @@ function mapTool(tool: Parameters<typeof toolParametersJsonSchema>[0]) {
   return {
     name: tool.name,
     description: tool.description,
-    parameters: stripAdditionalProperties(toolParametersJsonSchema(tool)) as any,
+    parameters: sanitizeSchemaForGemini(toolParametersJsonSchema(tool)) as any,
   };
 }
 
 /**
- * Recursively remove `additionalProperties` from a JSON Schema tree.
- * Gemini's API does not support this keyword.
+ * Fields accepted by Gemini's OpenAPI 3.03 `Schema` proto (`FunctionDeclaration.parameters`).
+ * Any other JSON Schema keyword (e.g. `additionalProperties`, `propertyNames`,
+ * `exclusiveMinimum`, `const`, `$schema`) causes Gemini to reject the entire
+ * request with 400 INVALID_ARGUMENT ("Unknown name ... Cannot find field").
  */
-function stripAdditionalProperties(schema: Record<string, unknown>): Record<string, unknown> {
-  const result = { ...schema };
-  delete result.additionalProperties;
+const GEMINI_SCHEMA_ALLOWED_KEYS = new Set([
+  'anyOf',
+  'default',
+  'description',
+  'enum',
+  'example',
+  'format',
+  'items',
+  'maxItems',
+  'maxLength',
+  'maxProperties',
+  'maximum',
+  'minItems',
+  'minLength',
+  'minProperties',
+  'minimum',
+  'nullable',
+  'pattern',
+  'properties',
+  'propertyOrdering',
+  'required',
+  'title',
+  'type',
+]);
 
-  if (result.properties && typeof result.properties === 'object') {
-    const props: Record<string, unknown> = {};
-    for (const [key, val] of Object.entries(result.properties as Record<string, unknown>)) {
-      props[key] = val && typeof val === 'object' && !Array.isArray(val)
-        ? stripAdditionalProperties(val as Record<string, unknown>)
-        : val;
-    }
-    result.properties = props;
+function isNullSchema(node: unknown): boolean {
+  return Boolean(
+    node
+    && typeof node === 'object'
+    && !Array.isArray(node)
+    && (node as Record<string, unknown>).type === 'null',
+  );
+}
+
+/**
+ * Recursively convert a JSON Schema Draft-7 object into a Gemini-compatible
+ * OpenAPI 3.03 `Schema` object, preserving semantics where possible and
+ * stripping any unsupported keywords via an allowlist.
+ */
+export function sanitizeSchemaForGemini(schema: Record<string, unknown>): Record<string, unknown> {
+  const working: Record<string, unknown> = { ...schema };
+
+  // Convert Draft-7 `exclusiveMinimum` / `exclusiveMaximum` into inclusive bounds when possible.
+  if (typeof working.exclusiveMinimum === 'number' && working.minimum === undefined) {
+    working.minimum = working.type === 'integer'
+      ? working.exclusiveMinimum + 1
+      : working.exclusiveMinimum;
+  }
+  if (typeof working.exclusiveMaximum === 'number' && working.maximum === undefined) {
+    working.maximum = working.type === 'integer'
+      ? working.exclusiveMaximum - 1
+      : working.exclusiveMaximum;
   }
 
-  if (result.items && typeof result.items === 'object' && !Array.isArray(result.items)) {
-    result.items = stripAdditionalProperties(result.items as Record<string, unknown>);
+  // Convert `const` string literals to single-element `enum`.
+  if (typeof working.const === 'string' && working.enum === undefined) {
+    working.enum = [working.const];
+  }
+
+  // Convert Draft-7 nullable type arrays like `["string", "null"]` into `type` + `nullable`.
+  if (Array.isArray(working.type)) {
+    const hasNull = working.type.includes('null');
+    const nonNull = working.type.filter((t) => t !== 'null');
+    if (hasNull) working.nullable = true;
+    if (nonNull.length === 1) {
+      working.type = nonNull[0];
+    } else if (nonNull.length > 1) {
+      delete working.type;
+      if (working.anyOf === undefined) {
+        working.anyOf = nonNull.map((t) => ({ type: t }));
+      }
+    } else {
+      delete working.type;
+    }
+  }
+
+  // Normalize `oneOf` to `anyOf` since Gemini's Schema proto only supports `anyOf`.
+  const unionBranches = Array.isArray(working.anyOf)
+    ? working.anyOf
+    : Array.isArray(working.oneOf)
+      ? working.oneOf
+      : null;
+
+  if (unionBranches) {
+    const hasNullBranch = unionBranches.some(isNullSchema);
+    const nonNullBranches = unionBranches.filter(
+      (branch): branch is Record<string, unknown> =>
+        Boolean(branch && typeof branch === 'object' && !Array.isArray(branch) && !isNullSchema(branch)),
+    );
+
+    if (hasNullBranch && nonNullBranches.length === 1) {
+      // Collapse `anyOf: [T, { type: "null" }]` into `{ ...T, nullable: true }`,
+      // keeping outer metadata like `description` / `default` / `title`.
+      const sanitizedBranch = sanitizeSchemaForGemini(nonNullBranches[0]);
+      delete working.anyOf;
+      delete working.oneOf;
+      Object.assign(working, {
+        ...sanitizedBranch,
+        ...(working.description !== undefined ? { description: working.description } : {}),
+        ...(working.default !== undefined ? { default: working.default } : {}),
+        ...(working.title !== undefined ? { title: working.title } : {}),
+        nullable: true,
+      });
+    } else {
+      if (hasNullBranch) working.nullable = true;
+      working.anyOf = nonNullBranches.map((branch) => sanitizeSchemaForGemini(branch));
+      delete working.oneOf;
+    }
+  }
+
+  const result: Record<string, unknown> = {};
+  for (const [key, val] of Object.entries(working)) {
+    if (!GEMINI_SCHEMA_ALLOWED_KEYS.has(key) || val === undefined) continue;
+
+    if (key === 'properties' && val && typeof val === 'object' && !Array.isArray(val)) {
+      const props: Record<string, unknown> = {};
+      for (const [propKey, propVal] of Object.entries(val as Record<string, unknown>)) {
+        props[propKey] = propVal && typeof propVal === 'object' && !Array.isArray(propVal)
+          ? sanitizeSchemaForGemini(propVal as Record<string, unknown>)
+          : propVal;
+      }
+      result.properties = props;
+    } else if (key === 'items' && val && typeof val === 'object' && !Array.isArray(val)) {
+      result.items = sanitizeSchemaForGemini(val as Record<string, unknown>);
+    } else if (key === 'anyOf' && Array.isArray(val)) {
+      result.anyOf = val.map((branch) => (
+        branch && typeof branch === 'object' && !Array.isArray(branch)
+          ? sanitizeSchemaForGemini(branch as Record<string, unknown>)
+          : branch
+      ));
+    } else {
+      result[key] = val;
+    }
   }
 
   return result;

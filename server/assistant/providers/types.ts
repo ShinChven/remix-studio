@@ -85,6 +85,67 @@ export interface ChatProvider {
 }
 
 /**
+ * Recursively normalize a Draft-7 JSON Schema emitted by Zod so it is safe
+ * across all chat providers:
+ * - Strip `propertyNames` (emitted by Zod v4 for `z.record(z.string(), ...)`,
+ *   redundant for JSON objects and rejected by Gemini, Kimi, and strict modes).
+ * - Convert `exclusiveMinimum` / `exclusiveMaximum` into inclusive
+ *   `minimum` / `maximum` bounds (which every provider understands).
+ */
+function normalizeSharedJsonSchema(node: Record<string, unknown>): Record<string, unknown> {
+  const result: Record<string, unknown> = { ...node };
+
+  delete result.propertyNames;
+
+  if (typeof result.exclusiveMinimum === 'number') {
+    if (result.minimum === undefined) {
+      result.minimum = result.type === 'integer'
+        ? result.exclusiveMinimum + 1
+        : result.exclusiveMinimum;
+    }
+    delete result.exclusiveMinimum;
+  }
+  if (typeof result.exclusiveMaximum === 'number') {
+    if (result.maximum === undefined) {
+      result.maximum = result.type === 'integer'
+        ? result.exclusiveMaximum - 1
+        : result.exclusiveMaximum;
+    }
+    delete result.exclusiveMaximum;
+  }
+
+  if (result.properties && typeof result.properties === 'object' && !Array.isArray(result.properties)) {
+    const props: Record<string, unknown> = {};
+    for (const [key, val] of Object.entries(result.properties as Record<string, unknown>)) {
+      props[key] = val && typeof val === 'object' && !Array.isArray(val)
+        ? normalizeSharedJsonSchema(val as Record<string, unknown>)
+        : val;
+    }
+    result.properties = props;
+  }
+
+  if (result.items && typeof result.items === 'object' && !Array.isArray(result.items)) {
+    result.items = normalizeSharedJsonSchema(result.items as Record<string, unknown>);
+  }
+
+  if (result.additionalProperties && typeof result.additionalProperties === 'object' && !Array.isArray(result.additionalProperties)) {
+    result.additionalProperties = normalizeSharedJsonSchema(result.additionalProperties as Record<string, unknown>);
+  }
+
+  for (const unionKey of ['anyOf', 'oneOf', 'allOf'] as const) {
+    if (Array.isArray(result[unionKey])) {
+      result[unionKey] = (result[unionKey] as unknown[]).map((branch) => (
+        branch && typeof branch === 'object' && !Array.isArray(branch)
+          ? normalizeSharedJsonSchema(branch as Record<string, unknown>)
+          : branch
+      ));
+    }
+  }
+
+  return result;
+}
+
+/**
  * Convert a tool's Zod shape into a JSON Schema object suitable for each
  * provider's tool declarations. We strip `$schema` and other wrapper fields
  * so the payload is a direct JSONSchema object.
@@ -94,7 +155,7 @@ export function toolParametersJsonSchema(tool: AssistantToolDefinition): Record<
   const { $schema, definitions, ...rest } = schema ?? {};
   if (!rest.type) rest.type = 'object';
   if (!rest.properties) rest.properties = {};
-  return rest;
+  return normalizeSharedJsonSchema(rest);
 }
 
 /**

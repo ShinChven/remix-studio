@@ -250,3 +250,189 @@ describe('assistant tool groups', () => {
     expect(assistantToolGroup('retry_jobs')).toBe('generation');
   });
 });
+
+describe('Gemini tool schema sanitization', () => {
+  const GEMINI_ALLOWED_KEYS = new Set([
+    'anyOf',
+    'default',
+    'description',
+    'enum',
+    'example',
+    'format',
+    'items',
+    'maxItems',
+    'maxLength',
+    'maxProperties',
+    'maximum',
+    'minItems',
+    'minLength',
+    'minProperties',
+    'minimum',
+    'nullable',
+    'pattern',
+    'properties',
+    'propertyOrdering',
+    'required',
+    'title',
+    'type',
+  ]);
+
+  function collectDisallowedKeys(node: unknown, path = '$', found: string[] = []): string[] {
+    if (!node || typeof node !== 'object') return found;
+    if (Array.isArray(node)) {
+      node.forEach((item, idx) => collectDisallowedKeys(item, `${path}[${idx}]`, found));
+      return found;
+    }
+    for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+      if (!GEMINI_ALLOWED_KEYS.has(k)) {
+        found.push(`${path}.${k}`);
+      }
+      if (k === 'properties' && v && typeof v === 'object' && !Array.isArray(v)) {
+        for (const [pk, pv] of Object.entries(v as Record<string, unknown>)) {
+          collectDisallowedKeys(pv, `${path}.properties.${pk}`, found);
+        }
+      } else if (k === 'items' || k === 'anyOf') {
+        collectDisallowedKeys(v, `${path}.${k}`, found);
+      }
+    }
+    return found;
+  }
+
+  test('strips propertyNames, additionalProperties, and exclusiveMinimum while preserving semantics', async () => {
+    const { sanitizeSchemaForGemini } = await import('../../../server/assistant/providers/google');
+    const cleaned = sanitizeSchemaForGemini({
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        modelSettings: {
+          type: 'object',
+          description: 'Per-model overrides',
+          propertyNames: { type: 'string' },
+          additionalProperties: {
+            type: 'object',
+            properties: { enabled: { type: 'boolean' } },
+          },
+        },
+        size: {
+          type: 'integer',
+          exclusiveMinimum: 0,
+        },
+        apiUrl: {
+          description: 'Base URL',
+          anyOf: [{ type: 'string', format: 'uri' }, { type: 'null' }],
+        },
+      },
+    });
+
+    expect(cleaned).toEqual({
+      type: 'object',
+      properties: {
+        modelSettings: {
+          type: 'object',
+          description: 'Per-model overrides',
+        },
+        size: {
+          type: 'integer',
+          minimum: 1,
+        },
+        apiUrl: {
+          type: 'string',
+          format: 'uri',
+          description: 'Base URL',
+          nullable: true,
+        },
+      },
+    });
+  });
+
+  test('every assistant tool produces a Gemini-compatible schema with no unsupported fields', async () => {
+    const { createAssistantToolDefinitions } = await import('../../../server/mcp/tool-definitions');
+    const { toolParametersJsonSchema } = await import('../../../server/assistant/providers/types');
+    const { sanitizeSchemaForGemini } = await import('../../../server/assistant/providers/google');
+
+    const tools = createAssistantToolDefinitions({} as any);
+    expect(tools.length).toBeGreaterThan(0);
+
+    const violations: string[] = [];
+    for (const tool of tools) {
+      const sanitized = sanitizeSchemaForGemini(toolParametersJsonSchema(tool));
+      const bad = collectDisallowedKeys(sanitized, tool.name);
+      violations.push(...bad);
+    }
+    expect(violations).toEqual([]);
+  });
+
+  test('shared toolParametersJsonSchema strips propertyNames and exclusive bounds across all tools', async () => {
+    const { createAssistantToolDefinitions } = await import('../../../server/mcp/tool-definitions');
+    const { toolParametersJsonSchema } = await import('../../../server/assistant/providers/types');
+
+    const forbidden = new Set(['propertyNames', 'exclusiveMinimum', 'exclusiveMaximum']);
+    const hits: string[] = [];
+    const scan = (node: unknown, path: string) => {
+      if (!node || typeof node !== 'object') return;
+      if (Array.isArray(node)) {
+        node.forEach((item, i) => scan(item, `${path}[${i}]`));
+        return;
+      }
+      for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+        if (forbidden.has(k)) hits.push(`${path}.${k}`);
+        scan(v, `${path}.${k}`);
+      }
+    };
+
+    for (const tool of createAssistantToolDefinitions({} as any)) {
+      scan(toolParametersJsonSchema(tool), tool.name);
+    }
+    expect(hits).toEqual([]);
+  });
+
+  test('OpenRouter and APIMart apply Gemini sanitization when targeting Gemini models', async () => {
+    const { createAssistantToolDefinitions } = await import('../../../server/mcp/tool-definitions');
+    const { OpenRouterChatProvider } = await import('../../../server/assistant/providers/openrouter');
+    const { APIMartChatProvider } = await import('../../../server/assistant/providers/apimart');
+
+    const createProviderTool = createAssistantToolDefinitions({} as any).find((t) => t.name === 'create_provider')!;
+    const openRouter = new OpenRouterChatProvider('test-key') as any;
+    const apiMart = new APIMartChatProvider('test-key') as any;
+
+    const orGemini = openRouter.formatToolParameters(createProviderTool, 'google/gemini-3.5-flash');
+    expect(collectDisallowedKeys(orGemini, 'openrouter:gemini')).toEqual([]);
+    expect(orGemini.additionalProperties).toBeUndefined();
+
+    const orOpenAI = openRouter.formatToolParameters(createProviderTool, 'openai/gpt-5');
+    expect(orOpenAI.additionalProperties).toBe(false);
+
+    const amGemini = apiMart.formatToolParameters(createProviderTool, 'gemini-3.5-flash');
+    expect(collectDisallowedKeys(amGemini, 'apimart:gemini')).toEqual([]);
+    expect(amGemini.additionalProperties).toBeUndefined();
+  });
+
+  test('Kimi sanitization ensures every property across all tools has an explicit type', async () => {
+    const { createAssistantToolDefinitions } = await import('../../../server/mcp/tool-definitions');
+    const { toolParametersJsonSchema } = await import('../../../server/assistant/providers/types');
+    const { sanitizeSchemaForKimi } = await import('../../../server/assistant/providers/kimi');
+
+    const missingType: string[] = [];
+    const checkProps = (node: Record<string, unknown>, path: string) => {
+      const props = node.properties;
+      if (!props || typeof props !== 'object' || Array.isArray(props)) return;
+      for (const [key, val] of Object.entries(props as Record<string, unknown>)) {
+        if (!val || typeof val !== 'object' || Array.isArray(val)) continue;
+        const prop = val as Record<string, unknown>;
+        if (typeof prop.type !== 'string') {
+          missingType.push(`${path}.${key}`);
+        }
+        checkProps(prop, `${path}.${key}`);
+        if (prop.items && typeof prop.items === 'object' && !Array.isArray(prop.items)) {
+          checkProps(prop.items as Record<string, unknown>, `${path}.${key}[]`);
+        }
+      }
+    };
+
+    for (const tool of createAssistantToolDefinitions({} as any)) {
+      const sanitized = sanitizeSchemaForKimi(toolParametersJsonSchema(tool));
+      checkProps(sanitized, tool.name);
+    }
+    expect(missingType).toEqual([]);
+  });
+});
