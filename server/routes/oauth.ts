@@ -5,6 +5,7 @@ import { PrismaClient } from '@prisma/client';
 import crypto from 'crypto';
 import { authMiddleware, verifyToken, type JwtPayload } from '../auth/auth';
 import { renderAuthorizePage } from './authorize-page';
+import { DEFAULT_SCOPE, formatScopes, OPEN_API_SCOPES, parseScopeParam, SCOPES, scopesFromStored, sortScopes, type Scope } from '../auth/scopes';
 
 type Variables = { user: JwtPayload };
 
@@ -105,18 +106,30 @@ export function createOAuthRouter(prisma: PrismaClient) {
       grant_types_supported: ['authorization_code', 'refresh_token'],
       token_endpoint_auth_methods_supported: ['client_secret_basic', 'client_secret_post', 'none'],
       code_challenge_methods_supported: ['S256'],
-      scopes_supported: ['mcp:tools'],
+      scopes_supported: SCOPES,
     });
   });
 
-  // RFC 9728 — OAuth 2.0 Protected Resource Metadata
-  router.get('/.well-known/oauth-protected-resource', (c) => {
+  // RFC 9728 — OAuth 2.0 Protected Resource Metadata. The bare path and its
+  // /mcp form both describe the MCP server; /api/open has its own document.
+  const mcpResourceMetadata = (c: { req: { raw: Request } }) => {
     const baseUrl = getBaseUrl(c.req.raw);
-    return c.json({
+    return {
       resource: `${baseUrl}/mcp`,
       authorization_servers: [baseUrl],
       bearer_methods_supported: ['header'],
       scopes_supported: ['mcp:tools'],
+    };
+  };
+  router.get('/.well-known/oauth-protected-resource', (c) => c.json(mcpResourceMetadata(c)));
+  router.get('/.well-known/oauth-protected-resource/mcp', (c) => c.json(mcpResourceMetadata(c)));
+  router.get('/.well-known/oauth-protected-resource/api/open', (c) => {
+    const baseUrl = getBaseUrl(c.req.raw);
+    return c.json({
+      resource: `${baseUrl}/api/open`,
+      authorization_servers: [baseUrl],
+      bearer_methods_supported: ['header'],
+      scopes_supported: OPEN_API_SCOPES,
     });
   });
 
@@ -159,7 +172,19 @@ export function createOAuthRouter(prisma: PrismaClient) {
       const responseTypes = body.response_types ?? ['code'];
       const tokenEndpointAuthMethod = body.token_endpoint_auth_method ?? 'client_secret_basic';
       const clientName = body.client_name ?? null;
-      const scope = body.scope ?? 'mcp:tools';
+      // The registered scope is what the client says it will ask for. What a
+      // token gets is decided at /authorize, where the user sees every scope.
+      let scope: string = DEFAULT_SCOPE;
+      if (body.scope !== undefined && body.scope !== null) {
+        const parsed = typeof body.scope === 'string' ? parseScopeParam(body.scope) : null;
+        if (!parsed || parsed.ok === false) {
+          return c.json({
+            error: 'invalid_client_metadata',
+            error_description: parsed && parsed.ok === false ? `Unknown scope: ${parsed.unknown.join(', ')}` : 'scope must be a space-separated string',
+          }, 400);
+        }
+        scope = formatScopes(parsed.scopes);
+      }
       const clientSecret = tokenEndpointAuthMethod === 'none' ? null : generateSecureToken(32);
       const clientSecretHash = clientSecret ? sha256(clientSecret) : null;
 
@@ -229,6 +254,11 @@ export function createOAuthRouter(prisma: PrismaClient) {
       return c.redirect(authorizationErrorUrl(redirectUri, 'invalid_request', pkceError, state));
     }
 
+    const requestedScopes = parseScopeParam(scope);
+    if (requestedScopes.ok === false) {
+      return c.redirect(authorizationErrorUrl(redirectUri, 'invalid_scope', `Unknown scope: ${requestedScopes.unknown.join(', ')}`, state));
+    }
+
     // Check if user is already logged in via session cookie
     const token = getCookie(c, 'token');
     let loggedInUser: JwtPayload | null = null;
@@ -245,7 +275,7 @@ export function createOAuthRouter(prisma: PrismaClient) {
     // Render the consent page
     const html = renderAuthorizePage({
       clientName: client.clientName || clientId,
-      scope: scope || 'mcp:tools',
+      scopes: requestedScopes.scopes,
       clientId,
       redirectUri,
       state: state || '',
@@ -268,6 +298,7 @@ export function createOAuthRouter(prisma: PrismaClient) {
     const state = body.state as string;
     const codeChallenge = body.code_challenge as string;
     const codeChallengeMethod = (body.code_challenge_method as string) || 'S256';
+    const scopeField = typeof body.scope === 'string' ? body.scope : '';
     const action = body.action as string;
 
     if (!clientId || !redirectUri) {
@@ -298,6 +329,13 @@ export function createOAuthRouter(prisma: PrismaClient) {
       return c.redirect(authorizationErrorUrl(redirectUri, 'invalid_request', pkceError, state));
     }
 
+    // The scope the consent page showed travels in a hidden field; check it
+    // again, since the form can be edited.
+    const grantedScopes = parseScopeParam(scopeField);
+    if (grantedScopes.ok === false) {
+      return c.redirect(authorizationErrorUrl(redirectUri, 'invalid_scope', `Unknown scope: ${grantedScopes.unknown.join(', ')}`, state));
+    }
+
     // Resolve user: check session cookie first, then form credentials
     let userId: string | null = null;
     const token = getCookie(c, 'token');
@@ -320,7 +358,7 @@ export function createOAuthRouter(prisma: PrismaClient) {
         clientId,
         userId,
         redirectUri,
-        scope: 'mcp:tools',
+        scope: formatScopes(grantedScopes.scopes),
         codeChallenge: codeChallenge || null,
         codeChallengeMethod: codeChallenge ? codeChallengeMethod : null,
         expiresAt: new Date(Date.now() + 10 * 60 * 1000), // 10 minutes
@@ -416,16 +454,34 @@ export function createOAuthRouter(prisma: PrismaClient) {
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       });
 
-      return c.json(clients.map((client) => ({
-        id: client.id,
-        clientId: client.clientId,
-        clientName: client.clientName,
-        redirectUris: client.redirectUris,
-        scope: client.scope,
-        activeTokens: client._count.accessTokens,
-        createdAt: client.createdAt.getTime(),
-        isOwned: client.createdByUserId === user.userId,
-      })));
+      // What the user's live tokens for each client allow, and when one was last used.
+      const liveTokens = await prisma.oAuthAccessToken.findMany({
+        where: { userId: user.userId, revoked: false, expiresAt: { gt: new Date() }, clientId: { in: clients.map((client) => client.clientId) } },
+        select: { clientId: true, scope: true, lastUsedAt: true },
+      });
+      const grants = new Map<string, { scopes: Set<Scope>; lastUsedAt: number | null }>();
+      for (const token of liveTokens) {
+        const grant = grants.get(token.clientId) ?? { scopes: new Set<Scope>(), lastUsedAt: null };
+        for (const scope of scopesFromStored(token.scope)) grant.scopes.add(scope);
+        if (token.lastUsedAt) grant.lastUsedAt = Math.max(grant.lastUsedAt ?? 0, token.lastUsedAt.getTime());
+        grants.set(token.clientId, grant);
+      }
+
+      return c.json(clients.map((client) => {
+        const grant = grants.get(client.clientId);
+        return {
+          id: client.id,
+          clientId: client.clientId,
+          clientName: client.clientName,
+          redirectUris: client.redirectUris,
+          scope: client.scope,
+          grantedScopes: grant ? sortScopes(grant.scopes) : [],
+          lastUsedAt: grant?.lastUsedAt ?? null,
+          activeTokens: client._count.accessTokens,
+          createdAt: client.createdAt.getTime(),
+          isOwned: client.createdByUserId === user.userId,
+        };
+      }));
     } catch (e) {
       console.error('[GET /api/oauth/clients]', e);
       return c.json({ error: 'Failed to list OAuth clients' }, 500);
@@ -545,6 +601,7 @@ export function createOAuthRouter(prisma: PrismaClient) {
 
       return c.json(tokens.map((t) => ({
         ...t,
+        scopes: sortScopes(scopesFromStored(t.scope)),
         lastUsedAt: t.lastUsedAt?.getTime() ?? null,
         expiresAt: t.expiresAt?.getTime() ?? null,
         createdAt: t.createdAt.getTime(),
@@ -561,10 +618,26 @@ export function createOAuthRouter(prisma: PrismaClient) {
       const user = c.get('user') as JwtPayload;
       const body = await c.req.json();
       const name = typeof body?.name === 'string' ? body.name.trim() : '';
-      const expiresInDays = typeof body?.expiresInDays === 'number' ? body.expiresInDays : null;
+      const expiresInDays = typeof body?.expiresInDays === 'number' && body.expiresInDays !== 0 ? body.expiresInDays : null;
 
       if (!name || name.length > 128) {
         return c.json({ error: 'Name is required (max 128 characters)' }, 400);
+      }
+
+      // Without a scope list the token is for MCP, as every token was before scopes.
+      let scopes: Scope[] = [DEFAULT_SCOPE];
+      if (body?.scopes !== undefined) {
+        if (!Array.isArray(body.scopes) || body.scopes.length === 0 || body.scopes.some((scope: unknown) => typeof scope !== 'string' || !/^\S+$/.test(scope))) {
+          return c.json({ error: 'scopes must be a non-empty list of scope names' }, 400);
+        }
+        const parsed = parseScopeParam((body.scopes as string[]).join(' '));
+        if (parsed.ok === false) {
+          return c.json({ error: `Unknown scope: ${parsed.unknown.join(', ')}` }, 400);
+        }
+        scopes = parsed.scopes;
+      }
+      if (expiresInDays !== null && (!Number.isInteger(expiresInDays) || expiresInDays < 1 || expiresInDays > 3650)) {
+        return c.json({ error: 'expiresInDays must be a whole number of days from 1 to 3650' }, 400);
       }
 
       const rawToken = `pat_${generateSecureToken(32)}`;
@@ -577,13 +650,13 @@ export function createOAuthRouter(prisma: PrismaClient) {
           name,
           tokenHash,
           tokenPrefix,
-          scope: 'mcp:tools',
+          scope: formatScopes(scopes),
           expiresAt: expiresInDays ? new Date(Date.now() + expiresInDays * 24 * 3600 * 1000) : null,
         },
       });
 
       // Return the raw token ONCE — it cannot be retrieved again
-      return c.json({ token: rawToken, name, tokenPrefix }, 201);
+      return c.json({ token: rawToken, name, tokenPrefix, scopes }, 201);
     } catch (e) {
       console.error('[POST /api/oauth/tokens]', e);
       return c.json({ error: 'Failed to create token' }, 500);

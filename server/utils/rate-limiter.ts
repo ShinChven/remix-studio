@@ -111,3 +111,14 @@ export function checkRateLimit(options: RateLimitOptions): boolean {
 export function resetRateLimit(options: RateLimitKey) {
   rateLimitBuckets.get(options.bucket)?.delete(buildRateLimitKey(options.keyParts));
 }
+
+/**
+ * Seconds until a key that has used up its attempts may try again, or 0 when
+ * it still has attempts left. Counts nothing, so it can gate a request before
+ * the attempt is known to be a failure.
+ */
+export function rateLimitRetryAfter(options: Pick<RateLimitOptions, 'bucket' | 'keyParts' | 'maxAttempts'>, now = Date.now()): number {
+  const entry = rateLimitBuckets.get(options.bucket)?.get(buildRateLimitKey(options.keyParts));
+  if (!entry || now > entry.resetAt || entry.count < options.maxAttempts) return 0;
+  return Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+}

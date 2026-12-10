@@ -2,7 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { Hono } from 'hono';
 import { PrismaClient } from '@prisma/client';
-import crypto from 'crypto';
+import { bearerChallenge, requestBaseUrl, resolveBearer } from '../auth/bearer';
 import { createAssistantToolDefinitions, AssistantToolDefinition, ToolDependencies } from './tool-definitions';
 import { getTransportInputSchema, resolveExternalToolCall } from './tool-confirmation';
 import { RESOURCE_REF_GUIDE } from './resource-refs';
@@ -14,45 +14,9 @@ function isStructuredContent(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function sha256(value: string): string {
-  return crypto.createHash('sha256').update(value).digest('hex');
-}
-
-function getBaseUrl(req: Request): string {
-  const forwardedProto = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
-  const forwardedHost = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
-  if (forwardedProto && forwardedHost) {
-    return `${forwardedProto.toLowerCase()}://${forwardedHost}`;
-  }
-  return new URL(req.url).origin;
-}
-
-function setOAuthChallengeHeader(c: any) {
-  const baseUrl = getBaseUrl(c.req.raw);
-  const resourceMetadata = `${baseUrl}/.well-known/oauth-protected-resource`;
-  c.header(
-    'WWW-Authenticate',
-    `Bearer realm="remix-studio", scope="mcp:tools", resource_metadata="${resourceMetadata}"`,
-  );
-}
-
-async function resolveBearer(prisma: PrismaClient, authHeader: string | undefined): Promise<string | null> {
-  if (!authHeader?.startsWith('Bearer ')) return null;
-  const rawToken = authHeader.slice(7);
-  const tokenHash = sha256(rawToken);
-
-  const oauthToken = await prisma.oAuthAccessToken.findUnique({ where: { token: tokenHash } });
-  if (oauthToken && !oauthToken.revoked && oauthToken.expiresAt > new Date()) {
-    return oauthToken.userId;
-  }
-
-  const pat = await prisma.personalAccessToken.findUnique({ where: { tokenHash } });
-  if (pat && !pat.revoked && (!pat.expiresAt || pat.expiresAt > new Date())) {
-    prisma.personalAccessToken.update({ where: { id: pat.id }, data: { lastUsedAt: new Date() } }).catch(() => {});
-    return pat.userId;
-  }
-
-  return null;
+/** Metadata for the /mcp resource (RFC 9728). */
+function mcpResourceMetadataUrl(req: Request): string {
+  return `${requestBaseUrl(req)}/.well-known/oauth-protected-resource`;
 }
 
 function registerToolOnServer(server: McpServer, tool: AssistantToolDefinition, userId: string, toolDeps: ToolDependencies) {
@@ -117,13 +81,23 @@ export function createMcpRouter(prisma: PrismaClient, toolDeps: ToolDependencies
   const router = new Hono<{ Variables: Variables }>();
 
   const authMiddleware = async (c: any, next: any) => {
-    const authHeader = c.req.header('authorization');
-    const userId = await resolveBearer(prisma, authHeader);
-    if (!userId) {
-      setOAuthChallengeHeader(c);
+    const principal = await resolveBearer(prisma, c.req.header('authorization'));
+    const resourceMetadataUrl = mcpResourceMetadataUrl(c.req.raw);
+    if (!principal) {
+      c.header('WWW-Authenticate', bearerChallenge({ resourceMetadataUrl, scope: 'mcp:tools' }));
       return c.json({ error: 'Unauthorized' }, 401);
     }
-    c.set('mcpUserId', userId);
+    // Tokens issued for the external API alone cannot drive the MCP tools.
+    if (!principal.scopes.has('mcp:tools')) {
+      c.header('WWW-Authenticate', bearerChallenge({
+        resourceMetadataUrl,
+        scope: 'mcp:tools',
+        error: 'insufficient_scope',
+        errorDescription: 'This token does not have the mcp:tools scope.',
+      }));
+      return c.json({ error: 'insufficient_scope', error_description: 'This token does not have the mcp:tools scope.' }, 403);
+    }
+    c.set('mcpUserId', principal.userId);
     return next();
   };
 
@@ -132,7 +106,7 @@ export function createMcpRouter(prisma: PrismaClient, toolDeps: ToolDependencies
 
   router.all('/mcp', async (c) => {
     const userId = c.get('mcpUserId');
-    const server = createMcpServerInstance(toolDeps, userId, getBaseUrl(c.req.raw));
+    const server = createMcpServerInstance(toolDeps, userId, requestBaseUrl(c.req.raw));
 
     const transport = new WebStandardStreamableHTTPServerTransport();
 

@@ -1,23 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router-dom';
-import { createAssistantSkill, deleteAssistantSkill, fetchAssistantProviders, fetchAssistantSkills, fetchAssistantTools, updateAssistantSkill, type AssistantSkill, type AssistantMultiAgentPreset, type AssistantMultiAgentToolScope, type AssistantToolMetadata } from '../../api';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { createAssistantSkill, deleteAssistantSkill, fetchAssistantProviders, fetchAssistantSkills, updateAssistantSkill, type AssistantSkill, type AssistantMultiAgentPreset, type AssistantMultiAgentToolScope } from '../../api';
 import { loadAssistantSettings, normalizeAssistantProviderSelection, resolveAssistantWorkerModel, resolveEnabledAssistantProviderIds, saveAssistantSettings } from '../../lib/assistant-provider-settings';
 import { DEFAULT_MULTI_AGENT_PRESETS } from '../../lib/assistant-multi-agent-presets';
-import { Button, ChipSet, Dialog, FilterChip, Icon, MenuButton, MenuDivider, MenuGroup, MenuItem, Switch, Tab, Tabs, Text, TextField } from '../../m3';
+import { Button, ChipSet, Dialog, FilterChip, Icon, MenuButton, MenuDivider, MenuGroup, MenuItem, Switch, Tab, TabGroup, TabPanel, Tabs, TextField } from '../../m3';
 import { getEnabledTextModelsForProvider, type Provider } from '../../types';
-import { McpConnections } from '../components/assistant/McpConnections';
+import { ToolCatalog } from '../components/tools/ToolCatalog';
 import { ProviderLogo } from '../components/ProviderLogo';
 import { usePaginationScroll } from '../lib/usePaginationScroll';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { EmptyState, LoadingState, Page, PageHeader, Section } from '../ui/Page';
 import { PagedFooter } from '../ui/PagedFooter';
 import { Row, RowList } from '../ui/Rows';
-import { ListSearch } from '../ui/ListSearch';
 import { StatusPill } from '../ui/Stat';
 import { useToast } from '../ui/useToast';
 
-type AssistantSettingsTab = 'providers' | 'multi-agent' | 'skills' | 'tools' | 'mcp';
+type AssistantSettingsTab = 'providers' | 'multi-agent' | 'skills' | 'tools';
 
 type SkillEditorState = {
   mode: 'create' | 'edit';
@@ -41,7 +40,7 @@ function workerNameFromRole(role: string) {
 }
 
 function isAssistantSettingsTab(value: string | null): value is AssistantSettingsTab {
-  return value === 'providers' || value === 'multi-agent' || value === 'skills' || value === 'tools' || value === 'mcp';
+  return value === 'providers' || value === 'multi-agent' || value === 'skills' || value === 'tools';
 }
 
 function summarizeSkillContent(content: string) {
@@ -50,58 +49,16 @@ function summarizeSkillContent(content: string) {
   return normalized.length > 180 ? `${normalized.slice(0, 177)}...` : normalized;
 }
 
-function getToolProperties(tool: AssistantToolMetadata) {
-  const properties = tool.inputSchema.properties;
-  if (!properties || typeof properties !== 'object' || Array.isArray(properties)) return [];
-
-  const required = Array.isArray(tool.inputSchema.required)
-    ? new Set(tool.inputSchema.required.filter((item): item is string => typeof item === 'string'))
-    : new Set<string>();
-
-  return Object.entries(properties as Record<string, Record<string, unknown>>).map(([name, schema]) => ({
-    name,
-    required: required.has(name),
-    type: formatSchemaType(schema),
-    description: typeof schema.description === 'string' ? schema.description : '',
-  }));
-}
-
-function formatSchemaType(schema: Record<string, unknown>) {
-  if (Array.isArray(schema.enum) && schema.enum.length > 0) {
-    return schema.enum.map(String).join(' | ');
-  }
-  if (schema.type === 'array' && schema.items && typeof schema.items === 'object') {
-    return `${formatSchemaType(schema.items as Record<string, unknown>)}[]`;
-  }
-  if (Array.isArray(schema.type)) return schema.type.map(String).join(' | ');
-  if (typeof schema.type === 'string') return schema.type;
-  return 'value';
-}
-
-const TOOL_CATEGORY_ICONS: Record<string, string> = {
-  read: 'visibility',
-  mutate: 'edit',
-  destructive: 'delete',
-};
-
-function getToolCategoryLabel(category: AssistantToolMetadata['category']) {
-  switch (category) {
-    case 'read':
-      return 'Read';
-    case 'mutate':
-      return 'Write';
-    case 'destructive':
-      return 'Destructive';
-    default:
-      return category;
-  }
-}
-
 /** Assistant settings: chat providers, composer skills, the tools it can call, and MCP connections. */
 export function AssistantSettings() {
   const toast = useToast();
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  // MCP connections moved to their own page; old links still arrive here.
+  useEffect(() => {
+    if (searchParams.get('tab') === 'mcp') navigate('/connected-apps', { replace: true });
+  }, [navigate, searchParams]);
   const returnTo = safeReturnPath(searchParams.get('returnTo'));
   const activeTab = isAssistantSettingsTab(searchParams.get('tab'))
     ? (searchParams.get('tab') as AssistantSettingsTab)
@@ -141,12 +98,7 @@ export function AssistantSettings() {
   const [deleteTarget, setDeleteTarget] = useState<AssistantSkill | null>(null);
   const [isDeletingSkill, setIsDeletingSkill] = useState(false);
 
-  const [tools, setTools] = useState<AssistantToolMetadata[]>([]);
-  const [isLoadingTools, setIsLoadingTools] = useState(false);
-  const [toolSearch, setToolSearch] = useState('');
-  const [toolCategory, setToolCategory] = useState<'all' | AssistantToolMetadata['category']>('all');
-  const [inspectedTool, setInspectedTool] = useState<AssistantToolMetadata | null>(null);
-  const inspectedProperties = useMemo(() => (inspectedTool ? getToolProperties(inspectedTool) : []), [inspectedTool]);
+
 
   const returnPath = returnTo || '/assistant';
 
@@ -162,25 +114,6 @@ export function AssistantSettings() {
     () => resolveAssistantWorkerModel(providers, multiAgentWorkerProviderId, multiAgentWorkerModelId),
     [providers, multiAgentWorkerProviderId, multiAgentWorkerModelId],
   );
-
-  const toolCounts = useMemo(() => ({
-    total: tools.length,
-    read: tools.filter((tool) => tool.category === 'read').length,
-    mutate: tools.filter((tool) => tool.category === 'mutate').length,
-    destructive: tools.filter((tool) => tool.category === 'destructive').length,
-  }), [tools]);
-
-  const visibleTools = useMemo(() => {
-    const query = toolSearch.trim().toLowerCase();
-    return tools.filter((tool) => {
-      const matchesCategory = toolCategory === 'all' || tool.category === toolCategory;
-      const matchesQuery = !query
-        || tool.name.toLowerCase().includes(query)
-        || tool.title.toLowerCase().includes(query)
-        || tool.description.toLowerCase().includes(query);
-      return matchesCategory && matchesQuery;
-    });
-  }, [toolCategory, toolSearch, tools]);
 
   useEffect(() => {
     let active = true;
@@ -219,35 +152,6 @@ export function AssistantSettings() {
       active = false;
     };
   }, [t]);
-
-  useEffect(() => {
-    if (activeTab !== 'tools' || tools.length > 0) return;
-
-    let active = true;
-
-    const loadTools = async () => {
-      setIsLoadingTools(true);
-      try {
-        const result = await fetchAssistantTools();
-        if (active) {
-          setTools(result.tools);
-        }
-      } catch (error) {
-        console.error('Failed to load assistant tools:', error);
-        if (active) {
-          toast.error(t('assistant.errorOccurred', { defaultValue: 'Something went wrong. Try again.' }));
-        }
-      } finally {
-        if (active) setIsLoadingTools(false);
-      }
-    };
-
-    void loadTools();
-
-    return () => {
-      active = false;
-    };
-  }, [activeTab, t, tools.length]);
 
   const skillsRequest = useRef(0);
   const loadSkills = useCallback(async (page: number) => {
@@ -440,15 +344,15 @@ export function AssistantSettings() {
         description={t('v2.assistant.chatSettingsDescription', { defaultValue: 'Enable the providers available to chat across the app and manage the preset prompts shown from the composer.' })}
         backLink={{ to: returnPath, label: returnTo ? t('v2.assistant.backToConversation', { defaultValue: 'Back to chat' }) : t('v2.chatHistory.backToAssistant', { defaultValue: 'Back to assistant' }) }}
       />
-      <Tabs value={activeTab} onChange={(v) => handleTabChange(v as AssistantSettingsTab)} variant="secondary" scrollable className="mb-4">
+      <TabGroup value={activeTab} onChange={(v) => handleTabChange(v as AssistantSettingsTab)}>
+      <Tabs variant="secondary" scrollable className="mb-4">
         <Tab value="providers" icon="key" inlineIcon label={t('v2.assistant.providersTab', { defaultValue: 'Providers' })} />
         <Tab value="multi-agent" icon="hub" inlineIcon label={t('v2.assistant.multiAgentTab', { defaultValue: 'Multi-agent' })} />
         <Tab value="skills" icon="auto_awesome" inlineIcon label={t('v2.assistant.skillsTab', { defaultValue: 'Skills' })} />
         <Tab value="tools" icon="build" inlineIcon label={t('v2.assistant.toolsTab', { defaultValue: 'Tools' })} />
-        <Tab value="mcp" icon="hub" inlineIcon label={t('sidebar.mcp', { defaultValue: 'MCP' })} />
       </Tabs>
 
-      {activeTab === 'providers' && (
+      <TabPanel value="providers">
         <Section
           variant="plain"
           title={t('assistant.chatProvidersTitle', { defaultValue: 'Enable providers for Assistant' })}
@@ -504,9 +408,9 @@ export function AssistantSettings() {
             </RowList>
           )}
         </Section>
-      )}
+      </TabPanel>
 
-      {activeTab === 'multi-agent' && (
+      <TabPanel value="multi-agent">
         <>
           <Section
             variant="plain"
@@ -712,9 +616,9 @@ export function AssistantSettings() {
             onClose={() => setDeletePresetTarget(null)}
           />
         </>
-      )}
+      </TabPanel>
 
-      {activeTab === 'skills' && (
+      <TabPanel value="skills">
         <Section
           aria-busy={isLoadingSkills}
           variant="plain"
@@ -760,126 +664,14 @@ export function AssistantSettings() {
           )}
           <PagedFooter page={skillPage} pageSize={SKILLS_PAGE_SIZE} total={skillTotal} pages={skillPages} onPageChange={setSkillPage} />
         </Section>
-      )}
+      </TabPanel>
 
-      {activeTab === 'tools' && (
-        <Section variant="plain" title={t('v2.assistant.toolsTitle', { defaultValue: 'Available MCP tools' })} description={t('v2.assistant.toolsDescription', { defaultValue: 'These are the actions the assistant can call during chat. Write actions pause for approval before they run.' })}>
-          <div className="flex flex-col gap-3">
-            <div className="v2-tool-toolbar">
-              <ListSearch value={toolSearch} onChange={setToolSearch} label={t('v2.assistant.searchTools', { defaultValue: 'Search tools' })} />
-              <ChipSet>
-                {(
-                  [
-                    ['all', t('v2.assistant.toolsAll', { defaultValue: 'All' }), toolCounts.total],
-                    ['read', t('v2.assistant.toolsRead', { defaultValue: 'Read' }), toolCounts.read],
-                    ['mutate', t('v2.assistant.toolsWrite', { defaultValue: 'Write' }), toolCounts.mutate],
-                    ['destructive', t('v2.assistant.toolsDestructive', { defaultValue: 'Destructive' }), toolCounts.destructive],
-                  ] as const
-                ).map(([value, label, count]) => (
-                  <FilterChip
-                    key={value}
-                    label={<>{label}<span className="v2-tool-count">{count}</span></>}
-                    selected={toolCategory === value}
-                    onClick={() => setToolCategory(value as typeof toolCategory)}
-                  />
-                ))}
-              </ChipSet>
-            </div>
-            {isLoadingTools ? (
-              <LoadingState minHeight={200} />
-            ) : visibleTools.length === 0 ? (
-              <EmptyState icon="build" size="inline" title={t('v2.assistant.noToolsFound', { defaultValue: 'No tools found' })} description={t('v2.assistant.noToolsFoundDescription', { defaultValue: 'Try a different search term or category filter.' })} />
-            ) : (
-              <RowList>
-                {visibleTools.map((tool) => (
-                  <Row
-                    key={tool.name}
-                    className="v2-tool-row"
-                    lead={
-                      <span className="v2-tool-row__icon" data-category={tool.category}>
-                        <Icon name={TOOL_CATEGORY_ICONS[tool.category] ?? 'build'} size={20} />
-                      </span>
-                    }
-                    title={tool.title}
-                    meta={<span className="v2-tool-row__desc">{tool.description}</span>}
-                    actions={
-                      <>
-                        {tool.requiresConfirmation && (
-                          <span
-                            className="v2-tool-row__approval"
-                            title={t('v2.assistant.toolNeedsApproval', { defaultValue: 'Asks for approval before it runs' })}
-                          >
-                            <Icon name="verified_user" size={18} />
-                          </span>
-                        )}
-                        <Icon name="chevron_right" size={20} className="text-on-surface-variant" />
-                      </>
-                    }
-                    onClick={() => setInspectedTool(tool)}
-                  />
-                ))}
-              </RowList>
-            )}
-          </div>
+      <TabPanel value="tools">
+        <Section variant="plain" title={t('v2.assistant.toolsTitle')} description={t('v2.assistant.toolsDescription')}>
+          <ToolCatalog surface="assistant" />
         </Section>
-      )}
-
-      {activeTab === 'mcp' && <McpConnections />}
-
-      <Dialog
-        open={!!inspectedTool}
-        onClose={() => setInspectedTool(null)}
-        icon={inspectedTool ? TOOL_CATEGORY_ICONS[inspectedTool.category] ?? 'build' : 'build'}
-        headline={inspectedTool?.title}
-        maxWidth={640}
-        actions={
-          <Button variant="text" onClick={() => setInspectedTool(null)}>
-            {t('projectViewer.common.close', { defaultValue: 'Close' })}
-          </Button>
-        }
-      >
-        {inspectedTool && (
-          <div className="v2-tool-detail">
-            <div className="flex flex-wrap items-center gap-2">
-              <StatusPill tone={inspectedTool.category === 'read' ? 'tertiary' : inspectedTool.category === 'mutate' ? 'success' : 'error'}>
-                {getToolCategoryLabel(inspectedTool.category)}
-              </StatusPill>
-              {inspectedTool.requiresConfirmation && (
-                <StatusPill tone="warning" icon="verified_user">
-                  {t('v2.assistant.confirmationRequired', { defaultValue: 'Approval' })}
-                </StatusPill>
-              )}
-              <code className="v2-tool-detail__name">{inspectedTool.name}</code>
-            </div>
-            <Text variant="body-medium" className="text-on-surface-variant">
-              {inspectedTool.description}
-            </Text>
-            <Text variant="title-small" emphasized>
-              {t('v2.assistant.toolInputs', { defaultValue: 'Inputs' })}
-            </Text>
-            {inspectedProperties.length === 0 ? (
-              <Text variant="body-small" className="text-on-surface-variant">
-                {t('v2.assistant.noToolInputs', { defaultValue: 'No inputs required.' })}
-              </Text>
-            ) : (
-              <ul className="v2-tool-inputs">
-                {inspectedProperties.map((p) => (
-                  <li key={p.name} className="v2-tool-inputs__item">
-                    <span className="v2-tool-inputs__head">
-                      <code className="v2-tool-inputs__name">{p.name}</code>
-                      <span className="v2-info-chip">{p.type}</span>
-                      <span className="v2-info-chip" data-tone={p.required ? 'error' : undefined}>
-                        {p.required ? t('v2.assistant.requiredInput', { defaultValue: 'Required' }) : t('v2.assistant.optionalInput', { defaultValue: 'Optional' })}
-                      </span>
-                    </span>
-                    {p.description && <span className="v2-tool-inputs__desc">{p.description}</span>}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-      </Dialog>
+      </TabPanel>
+      </TabGroup>
 
       <Dialog
         open={!!editorState}

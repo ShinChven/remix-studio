@@ -84,7 +84,7 @@ Provider credentials, social/store access tokens, connected-service refresh toke
 
 A ComfyUI project's optional access password is the exception: it is stored on the project as typed, masked in the form but not encrypted, and is left out of project bundles. Use a password you use nowhere else.
 
-MCP personal access tokens are stored as hashes and displayed only at creation. OAuth/PAT access is scoped to `mcp:tools`; revoke unused tokens and clients from **Assistant Settings → MCP**.
+Personal access tokens are stored as hashes and displayed only at creation. Each OAuth grant and personal access token carries scopes: `mcp:tools` for MCP, and `library:read`, `library:write`, `album:read`, `album:write` for the [open API](/integrations/open-api). Review what each app may do, and revoke unused tokens and apps, under **Connected apps**.
 
 ## TV and Device Tokens
 

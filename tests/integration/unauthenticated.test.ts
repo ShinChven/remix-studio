@@ -20,6 +20,9 @@ const PUBLIC_ROUTES = new Set<string>([
   // Called by Meta's servers, verified by their signed request.
   'POST /api/social/threads/deauthorize',
   'POST /api/social/threads/data-deletion',
+  // The open API's description and index: no data, only how to call it.
+  'GET /api/open/openapi.json',
+  'GET /api/open',
   // A TV pairs with a code before it has an account session.
   'POST /api/tv/pair/start',
   'POST /api/tv/pair/poll',
