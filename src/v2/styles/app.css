@@ -5220,7 +5220,75 @@
   cursor: pointer;
 }
 .v2-color-swatch[data-selected] { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
-.v2-image-editor { display: flex; justify-content: center; }
+.v2-image-editor { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.v2-image-editor__bar.m3-toolbar {
+  flex-shrink: 0;
+  align-self: center;
+  max-width: 100%;
+  height: 56px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.v2-image-editor [data-fade="end"] { mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+.v2-image-editor [data-fade="start"] { mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent); }
+.v2-image-editor [data-fade="both"] { mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent); }
+.v2-image-editor__group { display: flex; flex-shrink: 0; align-items: center; gap: 2px; }
+.v2-image-editor__divider { flex-shrink: 0; width: 1px; height: 20px; margin-inline: 4px; background: var(--md-sys-color-outline-variant); }
+.v2-image-editor__options {
+  display: flex;
+  justify-content: safe center;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.v2-image-editor__hint { color: var(--md-sys-color-on-surface-variant); text-align: center; }
+.v2-image-editor__readout { color: var(--md-sys-color-on-surface-variant); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.v2-image-editor__swatches,
+.v2-image-editor__sizes { display: flex; flex-shrink: 0; align-items: center; gap: 4px; }
+.v2-image-editor__swatches { gap: 6px; padding-inline: 2px; }
+.v2-image-editor__size {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+  cursor: pointer;
+}
+.v2-image-editor__size > span { border-radius: 50%; background: currentColor; }
+.v2-image-editor__size:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent); }
+.v2-image-editor__size[data-selected] { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
+.v2-image-editor__canvas { display: flex; justify-content: center; align-items: center; min-height: 200px; }
+.v2-image-editor__stage { position: relative; max-width: 100%; line-height: 0; }
+.v2-image-editor__stage > canvas {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: min(62vh, 760px, max(220px, calc(100dvh - 340px)));
+  border-radius: var(--md-sys-shape-corner-small);
+  touch-action: none;
+}
+.v2-image-editor__text {
+  position: absolute;
+  box-sizing: content-box;
+  min-width: 60px;
+  margin: 0;
+  padding: 0 2px;
+  border: 1px dashed var(--md-sys-color-primary);
+  border-radius: 3px;
+  outline: none;
+  background: transparent;
+  line-height: 1.2;
+}
+@media (max-width: 599.98px) {
+  .v2-image-editor__stage > canvas { max-height: calc(100dvh - 280px); }
+}
 
 .v2-comfy { display: flex; flex-direction: column; gap: 12px; }
 .v2-comfy__section {
