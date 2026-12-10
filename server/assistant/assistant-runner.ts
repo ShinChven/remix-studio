@@ -113,7 +113,11 @@ export interface AssistantToolMetadata {
   locked: boolean;
   /** Rough tokens its definition adds to every model call. */
   tokens: number;
+  /** Where the tool can be called: the in-app assistant, the MCP server, or both. */
+  surfaces: ToolSurface[];
 }
+
+export type ToolSurface = 'assistant' | 'mcp';
 
 export interface MultiAgentEventContext {
   multiAgentRunId?: string;
@@ -308,6 +312,8 @@ export interface AssistantContextEstimate {
 export class AssistantRunner {
   private tools: AssistantToolDefinition[];
   private toolsByName: Map<string, AssistantToolDefinition>;
+  /** What the MCP server offers: the shared tools plus those only MCP clients get. */
+  private mcpTools: AssistantToolDefinition[];
   private sessionApprovedToolsByConversation = new Map<string, Set<string>>();
   /** Conversations in auto mode: every 'mutate' tool runs without asking. */
   private autoModeConversations = new Set<string>();
@@ -320,11 +326,13 @@ export class AssistantRunner {
     toolDeps: ToolDependencies,
   ) {
     this.storage = toolDeps.storage;
+    const shared = createAssistantToolDefinitions(toolDeps);
     this.tools = [
-      ...createAssistantToolDefinitions(toolDeps).filter((tool) => !tool.mcpOnly),
+      ...shared.filter((tool) => !tool.mcpOnly),
       createAskUserTool(),
       createUpdateStepsTool(),
     ];
+    this.mcpTools = shared;
     this.toolsByName = new Map(this.tools.map((t) => [t.name, t]));
   }
 
@@ -332,9 +340,16 @@ export class AssistantRunner {
     this.multiAgentToolProvider = provider;
   }
 
-  listToolMetadata(): AssistantToolMetadata[] {
-    const tokens = new Map(estimateToolDefinitions(this.tools, toolParametersJsonSchema).map((e) => [e.name, e.tokens]));
-    return this.tools.map((tool) => ({
+  /**
+   * The tools one surface offers, each marked with every surface that has it.
+   * The assistant's list is what its composer can turn on and off; the MCP
+   * list is what an MCP client sees.
+   */
+  listToolMetadata(surface: ToolSurface = 'assistant'): AssistantToolMetadata[] {
+    const list = surface === 'mcp' ? this.mcpTools : this.tools;
+    const mcpNames = new Set(this.mcpTools.map((tool) => tool.name));
+    const tokens = new Map(estimateToolDefinitions(list, toolParametersJsonSchema).map((e) => [e.name, e.tokens]));
+    return list.map((tool) => ({
       name: tool.name,
       title: tool.title,
       description: tool.description,
@@ -343,8 +358,12 @@ export class AssistantRunner {
       inputSchema: toolParametersJsonSchema(tool),
       ...(getMcpAppResourceUri(tool.name) ? { appResourceUri: getMcpAppResourceUri(tool.name) } : {}),
       group: assistantToolGroup(tool.name),
-      locked: LOCKED_ASSISTANT_TOOLS.has(tool.name),
+      locked: surface === 'assistant' && LOCKED_ASSISTANT_TOOLS.has(tool.name),
       tokens: tokens.get(tool.name) ?? 0,
+      surfaces: [
+        ...(this.toolsByName.has(tool.name) ? ['assistant' as const] : []),
+        ...(mcpNames.has(tool.name) ? ['mcp' as const] : []),
+      ],
     }));
   }
 

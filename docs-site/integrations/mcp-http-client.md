@@ -17,7 +17,7 @@ If your client already speaks MCP (Claude Desktop, Claude Code, the MCP Inspecto
 | Body | A single [JSON-RPC 2.0](https://www.jsonrpc.org/specification) message |
 | Response | An SSE frame (`text/event-stream`) carrying the JSON-RPC response |
 
-Create a personal access token under **Assistant Settings → MCP**. The token is shown only once, carries the `mcp:tools` scope, and acts as the user it belongs to — treat it like a password and use HTTPS outside local development.
+Create a personal access token on the **Connected apps** page, under **Access tokens**, with the **MCP tools** scope ticked. The token is shown only once, needs the `mcp:tools` scope to reach `/mcp`, and acts as the user it belongs to — treat it like a password and use HTTPS outside local development.
 
 ### No session, no handshake
 

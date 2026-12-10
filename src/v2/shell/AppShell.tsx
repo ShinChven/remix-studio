@@ -18,6 +18,7 @@ function activeKey(pathname: string): string | null {
   if (pathname === '/libraries' || pathname.startsWith('/library/')) return 'libraries';
   if (pathname === '/campaigns' || pathname.startsWith('/campaigns/') || pathname.startsWith('/campaign/')) return 'campaigns';
   if (pathname === '/providers' || pathname.startsWith('/provider/')) return 'providers';
+  if (pathname === '/connected-apps') return 'connected-apps';
   if (pathname === '/exports' || pathname.startsWith('/exports/')) return 'exports';
   if (pathname === '/trash') return 'trash';
   if (pathname.startsWith('/admin/')) return 'users';
@@ -45,12 +46,13 @@ export function AppShell() {
   const libraries = item('libraries', '/libraries', 'folder', t('sidebar.libraries'));
   const campaigns = item('campaigns', '/campaigns', 'send', t('sidebar.campaigns'));
   const providers = item('providers', '/providers', 'key', t('sidebar.providers'));
+  const connectedApps = item('connected-apps', '/connected-apps', 'cable', t('v2.shell.connectedApps'));
   const exports = item('exports', '/exports', 'folder_zip', t('sidebar.exports'));
   const trash = item('trash', '/trash', 'delete', t('sidebar.recycleBin'));
   // User management is an admin's own Manage destination.
   const isAdmin = useAuth().user?.role === 'admin';
   const users = item('users', '/admin/users', 'shield_person', t('v2.shell.users'));
-  const manage = isAdmin ? [providers, exports, trash, users] : [providers, exports, trash];
+  const manage = isAdmin ? [providers, connectedApps, exports, trash, users] : [providers, connectedApps, exports, trash];
   const items = [home, assistant, projects, libraries, campaigns, ...manage];
   const sections: NavSection[] = [
     { items: [home, assistant] },

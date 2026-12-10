@@ -670,6 +670,8 @@ model OAuthAccessToken {
   // replay) and detect genuine refresh-token reuse.
   rotatedToId      String?
   rotatedAt        DateTime?
+  // When the token last authorized a request, written at most once a minute.
+  lastUsedAt       DateTime?
   createdAt        DateTime  @default(now())
 
   client OAuthClient @relation(fields: [clientId], references: [clientId], onDelete: Cascade)

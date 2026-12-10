@@ -75,13 +75,13 @@ async function tokenRequest(client: RegisteredClient, params: Record<string, str
 }
 
 /** Runs the whole browser leg of the flow and returns the authorization code. */
-async function authorize(client: RegisteredClient, pkce?: { challenge: string; method?: string }) {
+async function authorize(client: RegisteredClient, pkce?: { challenge: string; method?: string }, scope = 'mcp:tools') {
   const state = crypto.randomUUID();
   const params: Record<string, string> = {
     client_id: client.client_id,
     redirect_uri: REDIRECT_URI,
     response_type: 'code',
-    scope: 'mcp:tools',
+    scope,
     state,
   };
   if (pkce) {
@@ -313,5 +313,172 @@ describe('what the server refuses', () => {
     const plainExchange = await tokenRequest(client, { grant_type: 'authorization_code', code: plain, code_verifier: verifier });
     expect(plainExchange.status).toBe(400);
     expect(plainExchange.body.error).toBe('invalid_grant');
+  });
+});
+
+describe('scopes', () => {
+  async function signIn(scope: string) {
+    const client = await register('none');
+    const { verifier, challenge } = pkcePair();
+    const code = await authorize(client, { challenge, method: 'S256' }, scope);
+    const token = await tokenRequest(client, { grant_type: 'authorization_code', code, code_verifier: verifier });
+    expect(token.status).toBe(200);
+    return { client, token: token.body };
+  }
+
+  test('metadata lists every scope, and each resource its own', async () => {
+    const server = await (await request('/.well-known/oauth-authorization-server')).json();
+    expect(server.scopes_supported).toEqual(['mcp:tools', 'library:read', 'library:write', 'album:read', 'album:write']);
+    const mcp = await (await request('/.well-known/oauth-protected-resource')).json();
+    expect(mcp.scopes_supported).toEqual(['mcp:tools']);
+    const mcpSuffixed = await (await request('/.well-known/oauth-protected-resource/mcp')).json();
+    expect(mcpSuffixed).toEqual(mcp);
+    const open = await (await request('/.well-known/oauth-protected-resource/api/open')).json();
+    expect(open.resource).toBe('http://localhost/api/open');
+    expect(open.scopes_supported).toEqual(['library:read', 'library:write', 'album:read', 'album:write']);
+  });
+
+  test('the consent page shows each requested scope and carries it to the post', async () => {
+    const client = await register('none');
+    const page = await authorizePage({
+      client_id: client.client_id,
+      redirect_uri: REDIRECT_URI,
+      response_type: 'code',
+      code_challenge: pkcePair().challenge,
+      code_challenge_method: 'S256',
+      scope: 'album:read library:read',
+    });
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    expect(html).toContain('<code>library:read</code>');
+    expect(html).toContain('<code>album:read</code>');
+    expect(html).not.toContain('<code>mcp:tools</code>');
+    expect(html).toContain('<input type="hidden" name="scope" value="library:read album:read">');
+  });
+
+  test('the token carries the scopes approved, and only those open their resource', async () => {
+    const { token } = await signIn('library:read album:read');
+    expect(token.scope).toBe('library:read album:read');
+
+    const mcp = await request('/mcp', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token.access_token}`, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+    });
+    expect(mcp.status).toBe(403);
+    expect((await mcp.json()).error).toBe('insufficient_scope');
+    expect(mcp.headers.get('www-authenticate')).toContain('error="insufficient_scope"');
+    expect(mcp.headers.get('www-authenticate')).toContain('scope="mcp:tools"');
+
+    const info = await request('/api/open/token', { headers: { Authorization: `Bearer ${token.access_token}` } });
+    expect(info.status).toBe(200);
+    expect(await info.json()).toEqual({ scopes: ['library:read', 'album:read'], tokenType: 'oauth' });
+  });
+
+  test('refreshing keeps the scopes', async () => {
+    const { client, token } = await signIn('album:write');
+    const refreshed = await tokenRequest(client, { grant_type: 'refresh_token', refresh_token: token.refresh_token });
+    expect(refreshed.status).toBe(200);
+    expect(refreshed.body.scope).toBe('album:write');
+  });
+
+  test('no scope still means MCP, as before', async () => {
+    const { token } = await signIn('');
+    expect(token.scope).toBe('mcp:tools');
+    await expectToolsListed(token.access_token);
+    const open = await request('/api/open/token', { headers: { Authorization: `Bearer ${token.access_token}` } });
+    expect(open.status).toBe(403);
+  });
+
+  test('an unknown scope is refused at authorize and at the post', async () => {
+    const client = await register('none');
+    const { challenge } = pkcePair();
+    const redirect = callback(await authorizePage({
+      client_id: client.client_id,
+      redirect_uri: REDIRECT_URI,
+      response_type: 'code',
+      code_challenge: challenge,
+      code_challenge_method: 'S256',
+      scope: 'library:read post:read',
+      state: 'sc',
+    }));
+    expect(redirect.searchParams.get('error')).toBe('invalid_scope');
+    expect(redirect.searchParams.get('state')).toBe('sc');
+
+    const posted = callback(await submitConsent({
+      action: 'approve',
+      client_id: client.client_id,
+      redirect_uri: REDIRECT_URI,
+      code_challenge: challenge,
+      code_challenge_method: 'S256',
+      scope: 'campaign:write',
+    }));
+    expect(posted.searchParams.get('error')).toBe('invalid_scope');
+    expect(await ctx.prisma.oAuthAuthorizationCode.count({ where: { clientId: client.client_id } })).toBe(0);
+  });
+
+  test('registration refuses an unknown scope and keeps a known one', async () => {
+    const bad = await request('/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ client_name: 'x', redirect_uris: [REDIRECT_URI], token_endpoint_auth_method: 'none', scope: 'everything' }),
+    });
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).error).toBe('invalid_client_metadata');
+
+    const good = await request('/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ client_name: 'x', redirect_uris: [REDIRECT_URI], token_endpoint_auth_method: 'none', scope: 'album:read library:read' }),
+    });
+    expect(good.status).toBe(201);
+    expect((await good.json()).scope).toBe('library:read album:read');
+  });
+
+  test('the user sees what each app may do and when it was last used', async () => {
+    const { client, token } = await signIn('library:read');
+    const before = await ctx.client(user).get('/api/oauth/clients');
+    const listed = before.body.find((c: { clientId: string }) => c.clientId === client.client_id);
+    expect(listed).toMatchObject({ grantedScopes: ['library:read'], lastUsedAt: null, activeTokens: 1 });
+
+    expect((await request('/api/open/token', { headers: { Authorization: `Bearer ${token.access_token}` } })).status).toBe(200);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const after = await ctx.client(user).get('/api/oauth/clients');
+    const used = after.body.find((c: { clientId: string }) => c.clientId === client.client_id);
+    expect(typeof used.lastUsedAt).toBe('number');
+  });
+
+  test('personal access tokens take scopes and validate them', async () => {
+    const api = ctx.client(user);
+    const scoped = await api.post('/api/oauth/tokens', { name: 'Library reader', scopes: ['library:read', 'library:read'] });
+    expect(scoped.status).toBe(201);
+    expect(scoped.body.scopes).toEqual(['library:read']);
+    expect((await mcpCall(scoped.body.token, 'tools/list')).status).toBe(403);
+
+    const listed = await api.get('/api/oauth/tokens');
+    const row = listed.body.find((t: { name: string }) => t.name === 'Library reader');
+    expect(row.scopes).toEqual(['library:read']);
+    expect(JSON.stringify(listed.body)).not.toContain(scoped.body.token);
+
+    const plain = await api.post('/api/oauth/tokens', { name: 'Default' });
+    expect(plain.body.scopes).toEqual(['mcp:tools']);
+
+    for (const scopes of [[], ['post:read'], [''], ['library:read album:read'], 'library:read', [1]]) {
+      expect((await api.post('/api/oauth/tokens', { name: 'Bad', scopes })).status).toBe(400);
+    }
+    for (const expiresInDays of [-1, 1.5, 4000]) {
+      expect((await api.post('/api/oauth/tokens', { name: 'Bad expiry', expiresInDays })).status).toBe(400);
+    }
+    expect((await api.post('/api/oauth/tokens', { name: 'Week', expiresInDays: 7 })).status).toBe(201);
+  });
+
+  test("a disabled account's tokens stop working", async () => {
+    const other = await ctx.createUser();
+    const created = await ctx.client(other).post('/api/oauth/tokens', { name: 'Soon disabled', scopes: ['mcp:tools', 'library:read'] });
+    expect(created.status).toBe(201);
+    await expectToolsListed(created.body.token);
+    await ctx.prisma.user.update({ where: { id: other.id }, data: { status: 'disabled' } });
+    expect((await mcpCall(created.body.token, 'tools/list')).status).toBe(401);
+    expect((await request('/api/open/token', { headers: { Authorization: `Bearer ${created.body.token}` } })).status).toBe(401);
   });
 });

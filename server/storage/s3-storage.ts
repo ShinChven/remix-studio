@@ -258,6 +258,11 @@ export class S3Storage implements IStorage {
     await this.client.send(new AbortMultipartUploadCommand({ Bucket: this.bucket, Key: key, UploadId: uploadId }));
   }
 
+  /** Whether getPresignedUrl returns plain public URLs, which do not expire, instead of signed ones. */
+  get servesPublicUrls(): boolean {
+    return !!(this.publicCustomDomain && this.publicEndpoint);
+  }
+
   async getPresignedUrl(
     key: string,
     expiresIn = 3600,

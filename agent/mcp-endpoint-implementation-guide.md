@@ -35,7 +35,7 @@ Remix Studio (Hono on Node.js, Prisma on PostgreSQL, React with Vite) implements
 | `/api/oauth/clients`, `/api/oauth/clients/:clientId`, `…/revoke` | GET, PATCH, DELETE | Connected OAuth clients (session-cookie auth) | `server/routes/oauth.ts` |
 | `/api/staged-uploads/:id` | PUT | Raw file bytes for the `create_upload` tool | `server/routes/staged-uploads.ts` |
 | `/login?next=…` | SPA page | Sends the user back to `/authorize` after sign-in | `src/v2/pages/Login.tsx` |
-| `/assistant/settings?tab=mcp` | SPA page | Tokens, clients, setup snippets | `src/v2/components/assistant/McpConnections.tsx` |
+| `/connected-apps` | SPA page | Setup guide, MCP tool list, authorized apps, tokens | `src/v2/pages/ConnectedApps.tsx`, `src/v2/components/connected-apps/` |
 
 ### Decisions the rest of the guide builds on
 
@@ -673,7 +673,7 @@ When `/authorize` finds no session, it redirects to `/login?next=/authorize?...`
 
 ## Step 11: Frontend, part 2: the connections page
 
-Users need a page in the app for MCP access. In Remix Studio it is `src/v2/components/assistant/McpConnections.tsx`, shown at `/assistant/settings?tab=mcp` (`/account/mcp` redirects there). Its API calls live in `src/api.ts` (`fetchOAuthClients`, `registerOAuthClient`, `updateOAuthClientRedirectUris`, `revokeOAuthClient`, `fetchPersonalAccessTokens`, `createPersonalAccessToken`, `revokePersonalAccessToken`).
+Users need a page in the app for MCP access. In Remix Studio it is the **Connected apps** page, `src/v2/pages/ConnectedApps.tsx` at `/connected-apps` (`/account/mcp` and `/assistant/settings?tab=mcp` redirect there), built from the parts in `src/v2/components/connected-apps/`. Its API calls live in `src/api.ts` (`fetchOAuthClients`, `registerOAuthClient`, `updateOAuthClientRedirectUris`, `revokeOAuthClient`, `fetchPersonalAccessTokens`, `createPersonalAccessToken`, `revokePersonalAccessToken`).
 
 The page has four parts:
 

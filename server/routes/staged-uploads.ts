@@ -8,7 +8,8 @@ import {
 } from '../services/staged-uploads';
 
 /**
- * Receives the bytes for an upload slot made by the create_upload MCP tool.
+ * Receives the bytes for an upload slot made by the create_upload MCP tool or
+ * POST /api/open/uploads.
  * The single-use token in the URL is the only credential: the client sending
  * the file (often curl in an agent's shell) has no session or Bearer token.
  */
@@ -29,7 +30,7 @@ export function createStagedUploadRouter(deps: StagedUploadDependencies) {
       );
       return c.json({
         ...describeStagedUpload(upload),
-        next: 'Attach it with add_files_to_library, update_project, create_project_with_workflow, create_posts_from_files or add_media_to_post, passing this uploadId.',
+        next: 'Attach it by passing this uploadId: to the MCP tools add_files_to_library, update_project, create_project_with_workflow, create_posts_from_files or add_media_to_post, or to POST /api/open/libraries/{libraryId}/items or /api/open/albums/{albumId}/items.',
       });
     } catch (error) {
       if (error instanceof StagedUploadError) {

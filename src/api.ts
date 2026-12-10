@@ -1918,12 +1918,21 @@ export async function fetchActiveDeliveries(): Promise<DeliveryStatus[]> {
 
 // ========== MCP / OAuth Clients ==========
 
+/** What an access token may do: `mcp:tools` for the MCP server, the rest for the external API at /api/open. */
+export type AccessScope = 'mcp:tools' | 'library:read' | 'library:write' | 'album:read' | 'album:write';
+
+export const ACCESS_SCOPES: readonly AccessScope[] = ['mcp:tools', 'library:read', 'library:write', 'album:read', 'album:write'];
+
 export interface OAuthClientSummary {
   id: string;
   clientId: string;
   clientName: string | null;
   redirectUris: string[];
   scope: string | null;
+  /** Scopes the user's live tokens for this client carry. */
+  grantedScopes?: AccessScope[];
+  /** When one of those tokens last made a request. */
+  lastUsedAt?: number | null;
   activeTokens: number;
   createdAt: number;
   isOwned: boolean;
@@ -1934,6 +1943,7 @@ export interface PersonalAccessTokenSummary {
   name: string;
   tokenPrefix: string;
   scope: string;
+  scopes: AccessScope[];
   lastUsedAt: number | null;
   expiresAt: number | null;
   expired: boolean;
@@ -1999,13 +2009,13 @@ export async function fetchPersonalAccessTokens(): Promise<PersonalAccessTokenSu
   return handleResponse<PersonalAccessTokenSummary[]>(res, 'Failed to load tokens');
 }
 
-export async function createPersonalAccessToken(name: string, expiresInDays?: number): Promise<{ token: string; name: string; tokenPrefix: string }> {
+export async function createPersonalAccessToken(name: string, expiresInDays?: number, scopes?: AccessScope[]): Promise<{ token: string; name: string; tokenPrefix: string; scopes: AccessScope[] }> {
   const res = await apiFetch('/api/oauth/tokens', {
     method: 'POST',
     headers: getHeaders(),
-    body: JSON.stringify({ name, expiresInDays: expiresInDays ?? null }),
+    body: JSON.stringify({ name, expiresInDays: expiresInDays ?? null, ...(scopes ? { scopes } : {}) }),
   });
-  return handleResponse<{ token: string; name: string; tokenPrefix: string }>(res, 'Failed to create token');
+  return handleResponse<{ token: string; name: string; tokenPrefix: string; scopes: AccessScope[] }>(res, 'Failed to create token');
 }
 
 export async function revokePersonalAccessToken(id: string): Promise<void> {
@@ -2210,7 +2220,11 @@ export interface AssistantToolMetadata {
   locked: boolean;
   /** Rough tokens its definition adds to every model call. */
   tokens: number;
+  /** Where the tool can be called: the in-app assistant, the MCP server, or both. */
+  surfaces: AssistantToolSurface[];
 }
+
+export type AssistantToolSurface = 'assistant' | 'mcp';
 
 export type AssistantToolGroup = 'core' | 'account' | 'libraries' | 'projects' | 'generation' | 'campaigns' | 'skills';
 
@@ -2701,8 +2715,9 @@ export async function deleteAssistantSkill(id: string): Promise<void> {
   await handleResponse<{ success: boolean }>(res, 'Failed to delete assistant skill');
 }
 
-export async function fetchAssistantTools(): Promise<{ tools: AssistantToolMetadata[] }> {
-  const res = await apiFetch('/api/assistant/tools', { headers: getHeaders(false) });
+/** The assistant's tools, or with surface "mcp" the tools MCP clients see. */
+export async function fetchAssistantTools(surface: AssistantToolSurface = 'assistant'): Promise<{ tools: AssistantToolMetadata[] }> {
+  const res = await apiFetch(surface === 'mcp' ? '/api/assistant/tools?surface=mcp' : '/api/assistant/tools', { headers: getHeaders(false) });
   return handleResponse<{ tools: AssistantToolMetadata[] }>(res, 'Failed to list assistant tools');
 }
 

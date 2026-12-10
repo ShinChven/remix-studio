@@ -62,7 +62,7 @@ const SETTINGS: Array<{ key: string; icon: string; to: string; keywords: string;
   { key: 'assistantProviders', icon: 'smart_toy', to: '/assistant/settings?tab=providers', keywords: 'chat model ai' },
   { key: 'assistantSkills', icon: 'auto_awesome', to: '/assistant/settings?tab=skills', keywords: 'ai prompt' },
   { key: 'assistantTools', icon: 'build', to: '/assistant/settings?tab=tools', keywords: 'ai' },
-  { key: 'mcp', icon: 'hub', to: '/assistant/settings?tab=mcp', keywords: 'mcp connector server token' },
+  { key: 'mcp', icon: 'cable', to: '/connected-apps', keywords: 'mcp connector server token api oauth scope' },
   { key: 'users', icon: 'group', to: '/admin/users', keywords: 'admin members', adminOnly: true },
   { key: 'invites', icon: 'mail', to: '/admin/invites', keywords: 'admin invitation', adminOnly: true },
   { key: 'exportOrphans', icon: 'folder_zip', to: '/admin/export-orphans', keywords: 'admin orphan archive storage cleanup', adminOnly: true },

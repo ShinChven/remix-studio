@@ -135,7 +135,7 @@ MCP requests require a bearer token obtained through either:
 - **OAuth 2.0 authorization code flow**, with PKCE support and refresh tokens.
 - A **personal access token (PAT)** created in Remix Studio.
 
-Manage connections under **Assistant Settings → MCP**. PATs are shown only when created, are stored as hashes, can have an expiry, and can be revoked. All MCP tools use the `mcp:tools` scope and enforce the authenticated user's ownership in their handlers.
+Manage connections on the **Connected apps** page, which also lists every MCP tool and its approximate token cost. PATs are shown only when created, are stored as hashes, can have an expiry, and can be revoked. A token reaches `/mcp` only if it holds the `mcp:tools` scope, which is the default for OAuth clients that ask for no scope; tokens without it get `403 insufficient_scope`. All MCP tools and enforce the authenticated user's ownership in their handlers.
 
 OAuth discovery metadata is available at:
 

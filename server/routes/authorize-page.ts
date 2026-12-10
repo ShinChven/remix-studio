@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { shapePath, type MaterialShapeName } from '../../src/m3/shapes/materialShapes';
 import { themeInitScript } from '../../src/m3/theme/initScript';
+import { formatScopes, SCOPE_DESCRIPTIONS, type Scope } from '../auth/scopes';
 
 /**
  * The OAuth consent page at GET /authorize, in the v2 app's Material 3
@@ -107,12 +108,6 @@ function shape(name: MaterialShapeName, className: string): string {
   return `<svg class="${className}" viewBox="0 0 1 1" aria-hidden="true"><path d="${shapePath(name)}"/></svg>`;
 }
 
-const PERMISSIONS = [
-  'Access your configured Model Context Protocol (MCP) connections',
-  'Read and execute available tools on your behalf',
-  'Integrate with your personal workspace resources',
-];
-
 const STYLES = `
 :root {
   color-scheme: light dark;
@@ -185,8 +180,8 @@ h1 { font: 500 1.75rem / 2.25rem var(--font); overflow-wrap: anywhere; }
 .permissions ul { list-style: none; display: flex; flex-direction: column; }
 .permissions li { display: flex; gap: 16px; align-items: center; min-height: 48px; padding: 8px 12px; font: 400 1rem / 1.5rem var(--font); }
 .permissions li .icon { color: var(--md-sys-color-primary); }
-.chip { align-self: flex-start; margin: 4px 12px 8px; padding: 6px 12px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 8px; color: var(--md-sys-color-on-surface-variant); font: 500 0.75rem / 1rem var(--font); }
-.chip code { font-family: "Roboto Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; color: var(--md-sys-color-on-surface); }
+.permissions li .text { display: flex; flex-direction: column; min-width: 0; }
+.permissions li code { color: var(--md-sys-color-on-surface-variant); font: 400 0.75rem / 1rem "Roboto Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; overflow-wrap: anywhere; }
 
 .account { display: flex; align-items: center; gap: 16px; min-width: 0; padding: 12px 16px; border-radius: 28px; background: var(--md-sys-color-surface-container-high); }
 .account .avatar { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 9999px; background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); font: 500 1rem / 1 var(--font); }
@@ -279,7 +274,8 @@ const SUBMIT_SCRIPT = `(function(){
 
 export interface AuthorizePageOptions {
   clientName: string;
-  scope: string;
+  /** What the client asked for; each is listed with what it allows. */
+  scopes: Scope[];
   clientId: string;
   redirectUri: string;
   state: string;
@@ -329,9 +325,8 @@ export function renderAuthorizePage(opts: AuthorizePageOptions): string {
     <section class="permissions" aria-labelledby="permissions-title">
       <h2 id="permissions-title">This application will be able to</h2>
       <ul>
-        ${PERMISSIONS.map((text) => `<li>${icon(ICON_CHECK)}<span>${escHtml(text)}</span></li>`).join('\n        ')}
+        ${opts.scopes.map((scope) => `<li>${icon(ICON_CHECK)}<span class="text"><span>${escHtml(SCOPE_DESCRIPTIONS[scope])}</span><code>${escHtml(scope)}</code></span></li>`).join('\n        ')}
       </ul>
-      <span class="chip">Scope <code>${escHtml(opts.scope)}</code></span>
     </section>
 
     <div class="account">
@@ -348,13 +343,14 @@ export function renderAuthorizePage(opts: AuthorizePageOptions): string {
       <input type="hidden" name="state" value="${escHtml(opts.state)}">
       <input type="hidden" name="code_challenge" value="${escHtml(opts.codeChallenge)}">
       <input type="hidden" name="code_challenge_method" value="${escHtml(opts.codeChallengeMethod)}">
+      <input type="hidden" name="scope" value="${escHtml(formatScopes(opts.scopes))}">
       <div class="actions">
         <button type="submit" name="action" value="deny" class="outlined">${loader}<span class="label">Cancel</span></button>
         <button type="submit" name="action" value="approve" class="filled">${loader}<span class="label">Authorize app</span></button>
       </div>
     </form>
 
-    <p class="footnote">Only authorize applications you trust. You can revoke access at any time in Assistant settings, on the MCP tab.</p>
+    <p class="footnote">Only authorize applications you trust. You can revoke access at any time on the Connected apps page.</p>
   </main>
   <script>${SUBMIT_SCRIPT}</script>
 </body>

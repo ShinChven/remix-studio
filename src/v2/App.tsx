@@ -46,6 +46,7 @@ const ProviderProfile = page(() => import('./pages/ProviderProfile'), 'ProviderP
 const ProviderForm = page(() => import('./pages/ProviderForm'), 'ProviderForm');
 const ProviderCustomModels = page(() => import('./pages/ProviderCustomModels'), 'ProviderCustomModels');
 const Exports = page(() => import('./pages/Exports'), 'Exports');
+const ConnectedApps = page(() => import('./pages/ConnectedApps'), 'ConnectedApps');
 const Releases = page(() => import('./pages/Releases'), 'Releases');
 const ReleaseHistory = page(() => import('./pages/ReleaseHistory'), 'ReleaseHistory');
 const SellExport = page(() => import('./pages/SellExport'), 'SellExport');
@@ -183,6 +184,7 @@ function AppRoutes() {
           <Route path="provider/:id" element={<ProviderProfile />} />
           <Route path="provider/:id/edit" element={<ProviderForm />} />
           <Route path="provider/:id/custom-models" element={<ProviderCustomModels />} />
+          <Route path="connected-apps" element={<ConnectedApps />} />
           <Route path="exports" element={<Exports />} />
           <Route path="exports/releases" element={<Releases />} />
           <Route path="exports/history" element={<ReleaseHistory />} />
@@ -225,7 +227,7 @@ function AppRoutes() {
           <Route path="releases" element={<LegacyRedirect to="/exports/releases" />} />
           <Route path="releases/history" element={<LegacyRedirect to="/exports/history" />} />
           <Route path="storage" element={<Navigate to="/account?tab=storage" replace />} />
-          <Route path="account/mcp" element={<Navigate to="/assistant/settings?tab=mcp" replace />} />
+          <Route path="account/mcp" element={<Navigate to="/connected-apps" replace />} />
         </Route>
       </Routes>
     </Suspense>

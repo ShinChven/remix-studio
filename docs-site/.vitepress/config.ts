@@ -154,6 +154,7 @@ export default defineConfig({
               text: 'Calling MCP Tools over HTTP',
               link: '/integrations/mcp-http-client',
             },
+            { text: 'Open API', link: '/integrations/open-api' },
             {
               text: 'Browser Extension',
               link: '/integrations/chrome-extension',

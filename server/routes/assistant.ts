@@ -846,7 +846,9 @@ export function createAssistantRouter(
   // ─── List assistant tools ───
   router.get('/api/assistant/tools', authMiddleware, async (c) => {
     try {
-      return c.json({ tools: runner.listToolMetadata() });
+      // ?surface=mcp lists what MCP clients see instead of the assistant's tools.
+      const surface = c.req.query('surface') === 'mcp' ? 'mcp' : 'assistant';
+      return c.json({ tools: runner.listToolMetadata(surface) });
     } catch (e) {
       console.error('[GET /api/assistant/tools]', e);
       return c.json({ error: 'Failed to list assistant tools' }, 500);
