@@ -449,6 +449,7 @@ export function formatPromptLimit(limit?: PromptLimitMeta): string {
 }
 
 export const NANO_BANANA_3_MODEL_ID = 'gemini-nano-banana-3';
+export const NANO_BANANA_3_EXT_MODEL_ID = 'gemini-nano-banana-3-ext';
 
 const NANO_BANANA_3_ASPECT_RATIOS = ['1:1', '4:3', '3:4', '16:9', '9:16', '2:3', '3:2', '1:4', '4:1', '1:8', '8:1', '4:5', '5:4', '21:9'];
 const NANO_BANANA_3_GOOGLE_OPTIONS: ModelConfig['options'] = {
@@ -2506,6 +2507,14 @@ export const PROVIDER_MODELS_MAP: Record<ProviderType, ModelConfig[]> = {
       name: 'Nano Banana 3',
       generatorId: 'APIMart',
       modelId: NANO_BANANA_3_MODEL_ID,
+      category: 'image',
+      options: { ...NANO_BANANA_3_GOOGLE_OPTIONS, aspectRatios: [...NANO_BANANA_3_ASPECT_RATIOS, 'auto'] },
+    },
+    {
+      id: 'apimart-nano-banana-3-ext',
+      name: 'Nano Banana 3 Ext',
+      generatorId: 'APIMart',
+      modelId: NANO_BANANA_3_EXT_MODEL_ID,
       category: 'image',
       options: { ...NANO_BANANA_3_GOOGLE_OPTIONS, aspectRatios: [...NANO_BANANA_3_ASPECT_RATIOS, 'auto'] },
     },

@@ -185,6 +185,7 @@
     "apimart-qwen-image-3-0": "Qwen Image 3.0 — 1K·2K 생성과 편집, 최대 3장의 참조 이미지와 약 4,500토큰의 프롬프트를 지원합니다.",
     "apimart-imagen-4-0": "Imagen 4.0 — 5가지 화면 비율의 텍스트 이미지 생성만 지원하며 참조 이미지와 해상도 선택은 지원하지 않습니다.",
     "apimart-nano-banana-3": "Nano Banana 3 — 공식 채널입니다. 1K~8K 이미지 생성과 편집을 지원하며, 참조 이미지 최대 14장, 14가지 화면 비율과 자동, 투명 배경을 제공합니다.",
+    "apimart-nano-banana-3-ext": "Nano Banana 3 Ext — Ext 채널입니다. 1K~8K 이미지 생성과 편집을 지원하며, 참조 이미지 최대 14장, 14가지 화면 비율과 자동, 투명 배경을 제공합니다.",
     "apimart-nano-banana-2-1": "nano banana 2.1 — 공식 채널입니다. 1K·2K·4K 이미지 생성과 편집을 지원하며, 초광각을 포함한 14가지 화면 비율을 제공합니다.",
     "apimart-nano-banana-2-1-ext": "nano banana 2.1 Ext — Ext 채널입니다. 1K·2K·4K 이미지 생성과 편집을 지원하며, 초광각을 포함한 14가지 화면 비율을 제공합니다.",
     "apimart-nano-banana-2-official": "nano banana 2 Official — 공식 채널입니다. 0.5K·1K·2K·4K 생성 및 편집과 최대 14장의 참조 이미지를 지원합니다.",
