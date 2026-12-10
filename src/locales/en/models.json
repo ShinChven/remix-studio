@@ -185,6 +185,7 @@
     "apimart-qwen-image-3-0": "Qwen Image 3.0 — Generate and edit at 1K or 2K with up to three reference images; prompts up to approximately 4,500 tokens.",
     "apimart-imagen-4-0": "Imagen 4.0 — Text-to-image only with five aspect ratios. Reference images and resolution selection are unsupported.",
     "apimart-nano-banana-3": "Nano Banana 3 — Official channel. Generate and edit at 1K to 8K with up to 14 reference images, 14 aspect ratios plus auto, and transparent backgrounds.",
+    "apimart-nano-banana-3-ext": "Nano Banana 3 Ext — Ext channel. Generate and edit at 1K to 8K with up to 14 reference images, 14 aspect ratios plus auto, and transparent backgrounds.",
     "apimart-nano-banana-2-1": "nano banana 2.1 — Official channel. Generate and edit at 1K, 2K or 4K with 14 aspect ratios, including extreme panoramas.",
     "apimart-nano-banana-2-1-ext": "nano banana 2.1 Ext — Ext channel. Generate and edit at 1K, 2K or 4K with 14 aspect ratios, including extreme panoramas.",
     "apimart-nano-banana-2-official": "nano banana 2 Official — Official channel. Generate and edit at 0.5K, 1K, 2K or 4K with up to 14 reference images.",

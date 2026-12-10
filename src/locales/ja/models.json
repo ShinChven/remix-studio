@@ -185,6 +185,7 @@
     "apimart-qwen-image-3-0": "Qwen Image 3.0 — 1K・2Kで生成・編集でき、参照画像は最大3枚。プロンプトは約4,500トークンまでです。",
     "apimart-imagen-4-0": "Imagen 4.0 — 5種類の縦横比でテキスト画像生成のみ対応。参照画像と解像度選択は非対応です。",
     "apimart-nano-banana-3": "Nano Banana 3 — 公式チャネル。1K〜8Kで画像生成と編集に対応。参照画像は最大14枚、14種類の縦横比と自動、透過背景を選べます。",
+    "apimart-nano-banana-3-ext": "Nano Banana 3 Ext — Extチャネル。1K〜8Kで画像生成と編集に対応。参照画像は最大14枚、14種類の縦横比と自動、透過背景を選べます。",
     "apimart-nano-banana-2-1": "nano banana 2.1 — 公式チャネル。1K・2K・4Kで画像生成と編集に対応。極端なパノラマを含む14種類の縦横比を選べます。",
     "apimart-nano-banana-2-1-ext": "nano banana 2.1 Ext — Extチャネル。1K・2K・4Kで画像生成と編集に対応。極端なパノラマを含む14種類の縦横比を選べます。",
     "apimart-nano-banana-2-official": "nano banana 2 Official — 公式チャネル。0.5K・1K・2K・4Kで生成・編集でき、参照画像は最大14枚です。",

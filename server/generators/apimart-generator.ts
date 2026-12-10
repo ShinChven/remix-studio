@@ -1,6 +1,6 @@
 import { base64ImageBytes, cachedUpload } from './upload-cache';
 import { nanoBanana3Background } from '../utils/gemini';
-import { NANO_BANANA_3_MODEL_ID } from '../../src/types';
+import { NANO_BANANA_3_EXT_MODEL_ID, NANO_BANANA_3_MODEL_ID } from '../../src/types';
 import {
   CheckStatusContext,
   CheckStatusResult,
@@ -93,6 +93,10 @@ const MINIMAX_H3_RESOLUTIONS = ['1K', '2K', '4K'];
 
 function isMinimaxH3Image(model: string): boolean {
   return model === 'minimax-h3-image' || model === 'minimax-h3-image-highspeed';
+}
+
+function isNanoBanana3(model: string): boolean {
+  return model === NANO_BANANA_3_MODEL_ID || model === NANO_BANANA_3_EXT_MODEL_ID;
 }
 
 /** H3 accepts named ratios between 1:3 and 3:1; anything else falls back to `auto`. */
@@ -230,19 +234,20 @@ export class APIMartGenerator extends ImageGenerator {
     const isGptExt = model === 'gpt-image-2.5-ext';
     const isGptImage1 = model === 'gpt-image-1-official' || model === 'gpt-image-1.5-official';
     const isGrokOfficial = model.startsWith('grok-imagine-image');
+    const isNanoBanana3Ext = model === NANO_BANANA_3_EXT_MODEL_ID;
     const payload: Record<string, unknown> = {
       prompt: req.prompt,
-      ...(!isMidjourney ? { model, n: 1 } : {}),
+      ...(!isMidjourney ? (isNanoBanana3Ext ? { model } : { model, n: 1 }) : {}),
     };
 
     const aspectRatio = req.aspectRatio;
     if (aspectRatio && aspectRatio !== 'auto') {
-      const ratioField = isGrokOfficial || model.startsWith('flux-3-image') || model === 'muse-image-ext'
+      const ratioField = isGrokOfficial || model.startsWith('flux-3-image') || model === 'muse-image-ext' || isNanoBanana3Ext
         ? 'aspect_ratio' : 'size';
       payload[ratioField] = aspectRatio;
     } else if (aspectRatio === 'auto' && !isMidjourney && model !== 'muse-image-ext' &&
       (!model.startsWith('seedream-') || imageUrls.length > 0 || /^(seedream-5-0-(pro|flash)|seedream-5\.5)$/.test(model))) {
-      payload[isGrokOfficial || model.startsWith('flux-3-image') ? 'aspect_ratio' : 'size'] = 'auto';
+      payload[isGrokOfficial || model.startsWith('flux-3-image') || isNanoBanana3Ext ? 'aspect_ratio' : 'size'] = 'auto';
     }
 
     if (isMidjourney) {
@@ -292,9 +297,10 @@ export class APIMartGenerator extends ImageGenerator {
       payload.resolution = MINIMAX_H3_RESOLUTIONS.includes(tier) ? tier : '2K';
     }
 
-    if (model === NANO_BANANA_3_MODEL_ID) {
+    if (isNanoBanana3(model)) {
       const background = nanoBanana3Background(req.background, req.format);
       if (background) payload.background = background.toLowerCase();
+      if (isNanoBanana3Ext && background === 'TRANSPARENT') payload.output_format = 'png';
     }
 
     if (model === 'kling-v4-long-image') {
@@ -323,7 +329,7 @@ export class APIMartGenerator extends ImageGenerator {
       if (isMinimaxH3Image(req.modelId) && refCount > 16) {
         return { ok: false, error: `MiniMax H3 Image accepts at most 16 reference images; got ${refCount}.` };
       }
-      if (req.modelId === NANO_BANANA_3_MODEL_ID && refCount > 14) {
+      if (isNanoBanana3(req.modelId) && refCount > 14) {
         return { ok: false, error: `Nano Banana 3 accepts at most 14 reference images; got ${refCount}.` };
       }
       if (req.modelId === 'kling-v4-image' && refCount > 10) {
