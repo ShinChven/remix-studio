@@ -38,6 +38,18 @@ export class OpenAIChatProvider implements ChatProvider {
   private isOfficialOpenAI: boolean;
 
   /**
+   * Format a tool's parameter schema for this provider/model. Subclasses
+   * targeting gateways that proxy to Gemini (OpenRouter, APIMart) or strict
+   * JSON Schema dialects (Kimi MFJS) override this to apply extra sanitization.
+   */
+  protected formatToolParameters(
+    tool: Parameters<typeof toolParametersJsonSchema>[0],
+    _modelId: string,
+  ): Record<string, unknown> {
+    return toolParametersJsonSchema(tool);
+  }
+
+  /**
    * Extra request-body fields for OpenAI-compatible endpoints that need one
    * (MiniMax uses it to keep the model's reasoning out of `content`).
    */
@@ -77,7 +89,9 @@ export class OpenAIChatProvider implements ChatProvider {
     }
     const kimiK31 = /^kimi-k3\.1-pro/i.test(req.modelId);
     const messages = mapMessages(req.messages, kimiK31);
-    const tools = req.tools.length > 0 ? req.tools.map(mapTool) : undefined;
+    const tools = req.tools.length > 0
+      ? req.tools.map((tool) => mapTool(tool, this.formatToolParameters(tool, req.modelId)))
+      : undefined;
 
     const params: OpenAI.Chat.ChatCompletionCreateParamsNonStreaming = {
       model: req.modelId,
@@ -149,7 +163,7 @@ export class OpenAIChatProvider implements ChatProvider {
         type: 'function',
         name: tool.name,
         description: tool.description,
-        parameters: toolParametersJsonSchema(tool),
+        parameters: this.formatToolParameters(tool, req.modelId),
         strict: false,
       })),
     ];
@@ -250,13 +264,16 @@ function mapResponsesInput(messages: ChatMessage[]): OpenAI.Responses.ResponseIn
   return input;
 }
 
-function mapTool(tool: Parameters<typeof toolParametersJsonSchema>[0]) {
+function mapTool(
+  tool: Parameters<typeof toolParametersJsonSchema>[0],
+  parameters: Record<string, unknown>,
+) {
   return {
     type: 'function' as const,
     function: {
       name: tool.name,
       description: tool.description,
-      parameters: toolParametersJsonSchema(tool) as any,
+      parameters: parameters as any,
     },
   };
 }

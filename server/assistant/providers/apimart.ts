@@ -1,12 +1,24 @@
 import { APIMART_TEXT_MODELS } from '../../../src/lib/apimart-models';
 import { apimartBaseUrl } from '../../utils/apimart';
+import { sanitizeSchemaForGemini } from './google';
 import { OpenAIChatProvider } from './openai';
+import { toolParametersJsonSchema } from './types';
 import type { ChatRequest, ChatResponse } from './types';
+
+const GEMINI_MODEL_PATTERN = /(?:^|\/)(?:gemini|gemma)/i;
 
 /** APIMart's unified Chat Completions endpoint also handles assistant tools. */
 export class APIMartChatProvider extends OpenAIChatProvider {
   constructor(apiKey: string, apiUrl?: string) {
     super(apiKey, apimartBaseUrl(apiUrl));
+  }
+
+  protected formatToolParameters(
+    tool: Parameters<typeof toolParametersJsonSchema>[0],
+    modelId: string,
+  ): Record<string, unknown> {
+    const schema = toolParametersJsonSchema(tool);
+    return GEMINI_MODEL_PATTERN.test(modelId) ? sanitizeSchemaForGemini(schema) : schema;
   }
 
   async chat(req: ChatRequest): Promise<ChatResponse> {
