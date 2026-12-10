@@ -381,6 +381,9 @@ model AlbumItem {
   duration      Int? // seconds
   resolution    String? // '720p' | '1080p' | '4k'
   civitaiParams Json? // CivitaiGenerationConfig (Civitai projects)
+  // Set once the full-size original is deleted: imageUrl then holds the
+  // optimized copy and optimizedUrl is empty.
+  rawPurgedAt   DateTime?
   createdAt     DateTime @default(now())
 
   project Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
@@ -419,6 +422,7 @@ model TrashItem {
   duration      Int?
   resolution    String?
   civitaiParams Json?
+  rawPurgedAt   DateTime?
   createdAt     DateTime @default(now())
   deletedAt     DateTime @default(now())
 

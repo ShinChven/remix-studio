@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { imageDisplayUrl, startAlbumExport, startAutoTag, type AlbumExportVersion } from '../../../api';
+import { imageDisplayUrl, startAlbumExport, startAutoTag, type AlbumExportVersion, type RawPurgeResult } from '../../../api';
 import type { ProjectMediaType } from '../../../lib/project-media';
 import { copyText, resourceRef, startResourceChat } from '../../../lib/resource-ref';
 import { Button, Checkbox, Dialog, Icon, IconButton, LoadingIndicator, MenuDivider, MenuGroup, MenuItem, SubMenu, Text } from '../../../m3';
@@ -22,6 +22,7 @@ import { TagDialog } from '../TagDialog';
 import { AlbumBatchTagDialog, AlbumDetailDialog, ExportPackageDialog, TextAlbumCompareDialog, TextAlbumDetailDialog, type AlbumBatchTagMode } from './AlbumDialogs';
 import { AlbumTransferDialog, albumFilename, type AlbumTransferAction } from './AlbumTransferDialog';
 import { RemixDialog, type RemixDefaults } from './RemixDialog';
+import { PurgeRawDialog } from './PurgeRawDialog';
 import { shortDate } from './JobRow';
 import { SelectionBar, type SelectionAction } from '../../ui/SelectionBar';
 import { ResultsBar } from './ResultsBar';
@@ -81,6 +82,8 @@ export interface AlbumTabProps {
   remix?: RemixDefaults;
   /** Shows the drafts a remix just staged. */
   onShowDrafts?: () => void;
+  /** Reloads the album after a change made here, such as a raw purge. */
+  onAlbumChanged?: () => Promise<void> | void;
   onBatchUpdateAlbumTags: (options: { itemIds?: string[]; allAlbumItems?: boolean; add?: string[]; remove?: string[]; replace?: string[]; aspectRatios?: string[]; filterTags?: string[]; tagMatch?: AlbumTagMatch; q?: string }) => Promise<{ updated: number }>;
 }
 
@@ -154,7 +157,9 @@ export function AlbumTab(props: AlbumTabProps) {
   const [autoTagOpen, setAutoTagOpen] = useState(false);
   const [autoTagRunKey, setAutoTagRunKey] = useState(0);
   const [remixItems, setRemixItems] = useState<AlbumItem[] | null>(null);
+  const [purgeOpen, setPurgeOpen] = useState(false);
   const canRemix = Boolean(props.remix) && mediaType === 'image';
+  const canPurgeRaw = mediaType === 'image';
   const audioRefs = useRef<Record<string, HTMLAudioElement | null>>({});
 
   const hasRatioFilter = selectedAspectRatios.length > 0;
@@ -183,6 +188,23 @@ export function AlbumTab(props: AlbumTabProps) {
     hasSelection
       ? { itemIds: selectedIds }
       : { allAlbumItems: true, aspectRatios: hasRatioFilter ? selectedAspectRatios : undefined, filterTags: hasTagFilter ? selectedTags : undefined, tagMatch, q: search };
+
+  const purgeScope = hasSelection
+    ? { itemIds: selectedIds }
+    : { all: true, aspectRatios: hasRatioFilter ? selectedAspectRatios : undefined, tags: hasTagFilter ? selectedTags : undefined, tagMatch, q: search };
+
+  const handlePurged = (result: RawPurgeResult) => {
+    // Transparency is only found once the originals are read, so the preview can't have said so.
+    const transparent = result.skipped.transparent ?? 0;
+    if (result.purged > 0) {
+      toast.success(t('projectViewer.purgeRaw.done', { count: result.purged, size: formatBytes(result.savedBytes) }));
+    } else if (transparent === 0) {
+      toast.info(t('projectViewer.purgeRaw.noneDone'));
+    }
+    if (transparent > 0) toast.info(t('projectViewer.purgeRaw.keptTransparent', { count: transparent }));
+    if (result.failed > 0) toast.error(t('projectViewer.purgeRaw.someFailed', { count: result.failed }));
+    void props.onAlbumChanged?.();
+  };
 
   const applyBatchTags = async (mode: AlbumBatchTagMode, tags: string[]) => {
     try {
@@ -320,11 +342,13 @@ export function AlbumTab(props: AlbumTabProps) {
     { key: 'tag', label: useAllScope ? t('projectViewer.album.tagAll') : t('projectViewer.album.tagResults'), icon: 'sell', onSelect: () => setBatchTagOpen(true) },
     { key: 'autotag', hidden: !canAutoTag, label: useAllScope ? t('projectViewer.album.autoTagAll') : t('projectViewer.album.autoTagResults'), icon: 'wand_stars', onSelect: () => setAutoTagOpen(true) },
     { key: 'copy', label: useAllScope ? t('projectViewer.transfer.copyAllTo') : t('projectViewer.transfer.copyPageTo'), icon: 'content_copy', onSelect: () => setTransferAction('copy') },
+    { key: 'purge-raw', hidden: !canPurgeRaw, divider: true, label: useAllScope ? t('projectViewer.purgeRaw.actionAll') : t('projectViewer.purgeRaw.actionResults'), icon: 'photo_size_select_large', onSelect: () => setPurgeOpen(true) },
   ];
   const selectionMore: ActionMenuItem[] = [
     { key: 'autotag', hidden: !canAutoTag, label: t('projectViewer.album.autoTagSelected'), icon: 'wand_stars', onSelect: () => setAutoTagOpen(true) },
     { key: 'copy', label: t('projectViewer.transfer.copyTo'), icon: 'content_copy', onSelect: () => setTransferAction('copy') },
     { key: 'compare', hidden: !(isText && selectedIds.length > 1), label: t('projectViewer.album.compareSelected'), icon: 'view_column', onSelect: () => setCompareOpen(true) },
+    { key: 'purge-raw', hidden: !canPurgeRaw, divider: true, label: t('projectViewer.purgeRaw.actionSelected'), icon: 'photo_size_select_large', onSelect: () => setPurgeOpen(true) },
   ];
 
   const itemMenu = (item: AlbumItem, opts: { media?: boolean; /** Offers the file itself (audio rows, which are not `media` cards). */ original?: boolean; className?: string } = {}) => {
@@ -335,7 +359,7 @@ export function AlbumTab(props: AlbumTabProps) {
       { key: 'reuse', hidden: !onReuseWorkflow, disabled: Boolean(reusingAlbumItemId), label: t('projectViewer.album.reuseWorkflow'), icon: 'history', onSelect: () => onReuseWorkflow?.(item) },
       { key: 'chat', label: t('resourceRef.startChat'), icon: 'chat', onSelect: () => startResourceChat(navigate, resourceRef.albumItem(projectId, item.id)) },
       { key: 'ref', label: t('resourceRef.copy'), icon: 'tag', onSelect: () => void copyReference(item) },
-      { key: 'original', hidden: !opts.media && !opts.original, divider: true, label: t('projectViewer.album.openOriginal'), icon: 'open_in_new', href: imageDisplayUrl(item.imageUrl), target: '_blank' },
+      { key: 'original', hidden: !opts.media && !opts.original, divider: true, label: item.rawPurgedAt ? t('projectViewer.purgeRaw.openKept') : t('projectViewer.album.openOriginal'), icon: 'open_in_new', href: imageDisplayUrl(item.imageUrl), target: '_blank' },
       { key: 'remix', hidden: !opts.media || !canRemix, label: t('v2.remix.action'), icon: 'auto_fix_high', onSelect: () => setRemixItems([item]) },
       { key: 'watermark', hidden: !opts.media || isVideo, label: t('projectViewer.album.quickWatermark'), icon: 'approval', href: `/project/${projectId}/album/${item.id}/watermark`, target: '_blank' },
       { key: 'delete', divider: true, danger: true, label: t('projectViewer.common.delete'), icon: 'delete', onSelect: () => deleteItems([item]) },
@@ -455,7 +479,8 @@ export function AlbumTab(props: AlbumTabProps) {
         ? {
             label: t('v2.project.fileSizes'),
             value: [
-              item.size ? `${t('projectViewer.album.raw')} ${sizeLabel(item.size)}` : null,
+              item.rawPurgedAt ? t('projectViewer.purgeRaw.badge') : null,
+              item.size ? `${t(item.rawPurgedAt ? 'projectViewer.album.optimized' : 'projectViewer.album.raw')} ${sizeLabel(item.size)}` : null,
               item.optimizedSize ? `${t('projectViewer.album.optimized')} ${sizeLabel(item.optimizedSize)}` : null,
               item.thumbnailSize ? `${t('projectViewer.album.thumbnail')} ${sizeLabel(item.thumbnailSize)}` : null,
             ]
@@ -682,6 +707,7 @@ export function AlbumTab(props: AlbumTabProps) {
         onClose={() => setExportOpen(false)}
         onSubmit={handleExport}
         onWatermark={!isText && !isVideo && !isAudio ? handleWatermarkExport : undefined}
+        includesPurged={albumItems.some((item) => item.rawPurgedAt && (!exportItemIds || exportItemIds.includes(item.id)))}
       />
       {transferAction && (
         <AlbumTransferDialog
@@ -716,6 +742,7 @@ export function AlbumTab(props: AlbumTabProps) {
           }
         />
       )}
+      {canPurgeRaw && <PurgeRawDialog open={purgeOpen} projectId={projectId} scope={purgeScope} onClose={() => setPurgeOpen(false)} onPurged={handlePurged} />}
       <AutoTagDialog open={autoTagOpen} itemCount={hasSelection ? selectedIds.length : total} onClose={() => setAutoTagOpen(false)} onStart={startAlbumAutoTag} />
     </section>
   );

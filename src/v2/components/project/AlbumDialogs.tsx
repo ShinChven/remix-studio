@@ -178,10 +178,12 @@ export interface ExportPackageDialogProps {
   onClose: () => void;
   onSubmit: (packageName: string, version: AlbumExportVersion) => Promise<void> | void;
   onWatermark?: (packageName: string, version: AlbumExportVersion) => void;
+  /** Some items in the export kept only their optimized copy. */
+  includesPurged?: boolean;
 }
 
 /** Names the ZIP and picks raw or optimized files before an album export, or hands off to watermarking. */
-export function ExportPackageDialog({ open, defaultValue, itemCount, onClose, onSubmit, onWatermark }: ExportPackageDialogProps) {
+export function ExportPackageDialog({ open, defaultValue, itemCount, onClose, onSubmit, onWatermark, includesPurged }: ExportPackageDialogProps) {
   const { t } = useTranslation();
   const [name, setName] = useState(defaultValue);
   const [version, setVersion] = useState<AlbumExportVersion>('raw');
@@ -266,6 +268,11 @@ export function ExportPackageDialog({ open, defaultValue, itemCount, onClose, on
             { value: 'optimized', label: t('projectViewer.exportDialog.optimized'), icon: 'auto_awesome' },
           ]}
         />
+        {includesPurged && version === 'raw' && (
+          <Text variant="body-small" className="text-on-surface-variant">
+            {t('projectViewer.purgeRaw.rawVersionHint')}
+          </Text>
+        )}
       </div>
     </Dialog>
   );

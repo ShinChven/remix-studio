@@ -843,6 +843,8 @@ export class ProjectRepository {
       size: item.size != null ? BigInt(item.size) : null,
       optimizedSize: (item as any).optimizedSize != null ? BigInt((item as any).optimizedSize) : null,
       thumbnailSize: (item as any).thumbnailSize != null ? BigInt((item as any).thumbnailSize) : null,
+      // Left out when unknown, so a save that never read the column keeps it.
+      rawPurgedAt: typeof item.rawPurgedAt === 'number' ? new Date(item.rawPurgedAt) : undefined,
       createdAt: item.createdAt ? new Date(item.createdAt) : new Date(),
     };
 
@@ -892,6 +894,157 @@ export class ProjectRepository {
     }
     const result = await this.prisma.albumItem.updateMany({ where, data });
     return result.count > 0;
+  }
+
+  /**
+   * Record that an image item's original is gone: `imageUrl` now holds what
+   * was its optimized copy. Only while the row still holds `ifImageUrl` and
+   * has not been purged already. Returns false when no row matched.
+   */
+  async markAlbumItemRawPurged(
+    userId: string,
+    projectId: string,
+    itemId: string,
+    file: { imageUrl: string; size: number; ifImageUrl: string },
+  ): Promise<boolean> {
+    const result = await this.prisma.albumItem.updateMany({
+      where: { id: itemId, projectId, userId, imageUrl: file.ifImageUrl, rawPurgedAt: null },
+      data: {
+        imageUrl: file.imageUrl,
+        size: BigInt(file.size),
+        format: 'jpeg',
+        optimizedUrl: null,
+        optimizedSize: null,
+        rawPurgedAt: new Date(),
+      },
+    });
+    return result.count > 0;
+  }
+
+  /** True while an export of this project is still being built: its archive lists the files it will read. */
+  async hasActiveProjectExport(userId: string, projectId: string): Promise<boolean> {
+    const count = await this.prisma.exportTask.count({
+      where: { userId, projectId, status: { in: ['pending', 'processing'] } },
+    });
+    return count > 0;
+  }
+
+  /** The latest finished project bundle of this project, and whether it reached a drive. */
+  async getLatestProjectBundle(userId: string, projectId: string): Promise<{ createdAt: number; savedToDrive: boolean } | null> {
+    const tasks = await this.prisma.exportTask.findMany({
+      where: { userId, projectId, status: 'completed' },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true, data: true, deliveryTasks: { select: { destination: true, status: true } } },
+      take: 50,
+    });
+    const bundle = tasks.find((task) => (task.data as any)?.sourceType === 'project-bundle');
+    if (!bundle) return null;
+    return {
+      createdAt: bundle.createdAt.getTime(),
+      savedToDrive: bundle.deliveryTasks.some((delivery) => delivery.destination === 'drive' && delivery.status === 'completed'),
+    };
+  }
+
+  /**
+   * The media references in the user's jobs that have not settled yet
+   * (drafts, queued and running ones), as raw JSON text per job.
+   */
+  async getUnsettledJobMediaText(userId: string): Promise<string[]> {
+    const jobs = await this.prisma.job.findMany({
+      where: { userId, status: { in: ['draft', 'pending', 'processing'] } },
+      select: { imageContexts: true, workflowSnapshot: true, comfyInputs: true },
+    });
+    return jobs.map((job) => JSON.stringify([job.imageContexts, job.workflowSnapshot, job.comfyInputs]));
+  }
+
+  /**
+   * Repoint stored references from one storage key to another across the
+   * user's settled jobs, project workflows and album items. `replace` returns
+   * the new value for a string, or undefined to keep it. `marker` narrows the
+   * rows read to those whose JSON mentions it.
+   */
+  async rewriteMediaReferences(userId: string, marker: string, replace: (value: string) => string | undefined): Promise<number> {
+    const pattern = `%${marker.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const deep = (value: unknown): { value: unknown; changed: boolean } => {
+      if (typeof value === 'string') {
+        const next = replace(value);
+        return next !== undefined && next !== value ? { value: next, changed: true } : { value, changed: false };
+      }
+      if (Array.isArray(value)) {
+        let changed = false;
+        const next = value.map((entry) => {
+          const result = deep(entry);
+          changed ||= result.changed;
+          return result.value;
+        });
+        return { value: changed ? next : value, changed };
+      }
+      if (value && typeof value === 'object') {
+        let changed = false;
+        const next: Record<string, unknown> = {};
+        for (const [key, entry] of Object.entries(value)) {
+          const result = deep(entry);
+          changed ||= result.changed;
+          next[key] = result.value;
+        }
+        return { value: changed ? next : value, changed };
+      }
+      return { value, changed: false };
+    };
+
+    let updated = 0;
+
+    const jobs = await this.prisma.$queryRaw<Array<{ id: string; imageContexts: unknown; workflowSnapshot: unknown; comfyInputs: unknown }>>`
+      SELECT "id", "imageContexts", "workflowSnapshot", "comfyInputs" FROM "Job"
+      WHERE "userId" = ${userId}
+        AND "status" NOT IN ('draft', 'pending', 'processing')
+        AND ("imageContexts"::text LIKE ${pattern} OR "workflowSnapshot"::text LIKE ${pattern} OR "comfyInputs"::text LIKE ${pattern})`;
+    for (const job of jobs) {
+      const data: Record<string, unknown> = {};
+      for (const column of ['imageContexts', 'workflowSnapshot', 'comfyInputs'] as const) {
+        const result = deep(job[column]);
+        if (result.changed) data[column] = result.value as Prisma.InputJsonValue;
+      }
+      if (Object.keys(data).length === 0) continue;
+      await this.prisma.job.updateMany({ where: { id: job.id, userId, status: { notIn: ['draft', 'pending', 'processing'] } }, data });
+      updated += 1;
+    }
+
+    const workflowItems = await this.prisma.workflowItem.findMany({
+      where: {
+        project: { userId },
+        OR: [
+          { value: { contains: marker } },
+          { optimizedUrl: { contains: marker } },
+          { thumbnailUrl: { contains: marker } },
+        ],
+      },
+      select: { id: true, value: true, optimizedUrl: true, thumbnailUrl: true },
+    });
+    for (const item of workflowItems) {
+      const data: Record<string, string> = {};
+      for (const column of ['value', 'optimizedUrl', 'thumbnailUrl'] as const) {
+        const current = item[column];
+        if (!current) continue;
+        const next = replace(current);
+        if (next !== undefined && next !== current) data[column] = next;
+      }
+      if (Object.keys(data).length === 0) continue;
+      await this.prisma.workflowItem.update({ where: { id: item.id }, data });
+      updated += 1;
+    }
+
+    const albumItems = await this.prisma.$queryRaw<Array<{ id: string; imageContexts: unknown }>>`
+      SELECT "id", "imageContexts" FROM "AlbumItem"
+      WHERE "userId" = ${userId} AND "imageContexts"::text LIKE ${pattern}`;
+    for (const item of albumItems) {
+      const result = deep(item.imageContexts);
+      if (!result.changed) continue;
+      await this.prisma.albumItem.updateMany({ where: { id: item.id, userId }, data: { imageContexts: result.value as Prisma.InputJsonValue } });
+      updated += 1;
+    }
+
+    return updated;
   }
 
   async getAlbumItem(userId: string, projectId: string, itemId: string): Promise<AlbumItem | null> {
@@ -1359,6 +1512,7 @@ export class ProjectRepository {
         duration: item.duration ?? null,
         resolution: item.resolution ?? null,
         civitaiParams: (item.civitaiParams as Prisma.InputJsonValue | null) ?? Prisma.DbNull,
+        rawPurgedAt: item.rawPurgedAt ?? null,
         createdAt: item.createdAt,
         deletedAt: new Date(),
       } as any,
@@ -1416,6 +1570,7 @@ export class ProjectRepository {
         duration: trashItem.duration ?? null,
         resolution: trashItem.resolution ?? null,
         civitaiParams: (trashItem.civitaiParams as Prisma.InputJsonValue | null) ?? Prisma.DbNull,
+        rawPurgedAt: trashItem.rawPurgedAt ?? null,
         createdAt: trashItem.createdAt,
       } as any,
     });
@@ -2019,6 +2174,7 @@ export class ProjectRepository {
       size: t.size != null ? Number(t.size) : undefined,
       optimizedSize: t.optimizedSize != null ? Number(t.optimizedSize) : undefined,
       thumbnailSize: t.thumbnailSize != null ? Number(t.thumbnailSize) : undefined,
+      rawPurgedAt: t.rawPurgedAt instanceof Date ? t.rawPurgedAt.getTime() : undefined,
       createdAt: t.createdAt.getTime(),
       projectId: t.projectId,
       projectName: t.projectName,
@@ -2401,6 +2557,7 @@ export class ProjectRepository {
       size: a.size != null ? Number(a.size) : undefined,
       optimizedSize: a.optimizedSize != null ? Number(a.optimizedSize) : undefined,
       thumbnailSize: a.thumbnailSize != null ? Number(a.thumbnailSize) : undefined,
+      rawPurgedAt: a.rawPurgedAt instanceof Date ? a.rawPurgedAt.getTime() : undefined,
       createdAt: a.createdAt instanceof Date ? a.createdAt.getTime() : a.createdAt,
     };
   }

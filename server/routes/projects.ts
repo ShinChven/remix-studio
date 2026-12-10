@@ -20,6 +20,7 @@ import {
   basenameFromKey,
   renameAlbumItems,
 } from '../services/album-rename';
+import { previewRawPurge, purgeRawImages, RawPurgeError, type RawPurgeScope } from '../services/album-raw-purge';
 import { mapWithConcurrency } from '../utils/concurrency';
 import { checkStorageLimit } from '../utils/storage-check';
 import { normalizeWorkflowForStorage, stripToKey } from '../utils/storage-keys';
@@ -1341,6 +1342,53 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
       }
       console.error('[PATCH /api/projects/:id/album/:itemId/filename]', e);
       return c.json({ error: 'Failed to rename album item' }, 500);
+    }
+  });
+
+  const parseRawPurgeScope = (body: any): RawPurgeScope => {
+    const strings = (value: unknown) => Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : undefined;
+    return {
+      itemIds: strings(body?.itemIds),
+      all: body?.all === true,
+      aspectRatios: strings(body?.aspectRatios),
+      tags: strings(body?.tags),
+      tagMatch: body?.tagMatch === 'any' ? 'any' : 'all',
+      q: typeof body?.q === 'string' ? body.q : undefined,
+    };
+  };
+
+  router.post('/api/projects/:id/album/purge-raw/preview', authMiddleware, async (c) => {
+    try {
+      const user = c.get('user') as JwtPayload;
+      const projectId = c.req.param('id');
+      const body = await c.req.json().catch(() => ({}));
+      const preview = await previewRawPurge({ repository, storage }, user.userId, projectId, parseRawPurgeScope(body));
+      return c.json(preview);
+    } catch (e) {
+      if (e instanceof RawPurgeError) return c.json({ error: e.message, code: e.code }, e.status);
+      console.error('[POST /api/projects/:id/album/purge-raw/preview]', e);
+      return c.json({ error: 'Failed to check the originals' }, 500);
+    }
+  });
+
+  router.post('/api/projects/:id/album/purge-raw', authMiddleware, async (c) => {
+    try {
+      const user = c.get('user') as JwtPayload;
+      const projectId = c.req.param('id');
+      const body = await c.req.json().catch(() => ({}));
+      const result = await purgeRawImages({ repository, storage }, user.userId, projectId, parseRawPurgeScope(body));
+      if (result.failed.length > 0) {
+        console.error('[POST /api/projects/:id/album/purge-raw]', result.failed.map((entry) => `${entry.id}: ${entry.error}`).join('; '));
+      }
+      if (result.purged > 0) {
+        projectEvents?.notifyProjectChanged({ userId: user.userId, projectId, reason: 'album.changed' });
+      }
+      const { updatedAlbumItems, ...summary } = result;
+      return c.json({ ...summary, failed: result.failed.length });
+    } catch (e) {
+      if (e instanceof RawPurgeError) return c.json({ error: e.message, code: e.code }, e.status);
+      console.error('[POST /api/projects/:id/album/purge-raw]', e);
+      return c.json({ error: 'Failed to remove the originals' }, 500);
     }
   });
 

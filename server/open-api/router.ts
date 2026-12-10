@@ -151,6 +151,7 @@ function albumItemSelect() {
     resolution: true,
     duration: true,
     tags: true,
+    rawPurgedAt: true,
     createdAt: true,
   } satisfies Prisma.AlbumItemSelect;
 }

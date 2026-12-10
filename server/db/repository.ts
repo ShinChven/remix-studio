@@ -91,6 +91,16 @@ export interface IRepository {
     options?: { ifImageUrl?: string },
   ): Promise<boolean>;
   deleteAlbumItem(userId: string, projectId: string, itemId: string): Promise<AlbumItem | null>;
+  markAlbumItemRawPurged(
+    userId: string,
+    projectId: string,
+    itemId: string,
+    file: { imageUrl: string; size: number; ifImageUrl: string },
+  ): Promise<boolean>;
+  hasActiveProjectExport(userId: string, projectId: string): Promise<boolean>;
+  getLatestProjectBundle(userId: string, projectId: string): Promise<{ createdAt: number; savedToDrive: boolean } | null>;
+  getUnsettledJobMediaText(userId: string): Promise<string[]>;
+  rewriteMediaReferences(userId: string, marker: string, replace: (value: string) => string | undefined): Promise<number>;
   moveAlbumItemsToProject(
     userId: string,
     sourceProjectId: string,

@@ -136,6 +136,7 @@ export const AlbumMediaItemSchema = z.object({
   aspectRatio: z.string().nullable().describe('For example "16:9"'),
   resolution: z.string().nullable().describe('For example "1080p"'),
   duration: z.number().nonnegative().nullable().describe('Seconds, for video and audio'),
+  rawPurged: z.boolean().describe('True once the full-size original was deleted: files.raw is then the optimized copy (at most 2048px), and files.opt is null'),
   files: MediaFilesSchema,
 }).register(openApiRegistry, { id: 'AlbumMediaItem' });
 

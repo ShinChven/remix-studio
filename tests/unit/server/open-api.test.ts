@@ -161,14 +161,18 @@ describe('serialization', () => {
   });
 
   test('an album item without a file is text', async () => {
-    const row = { id: 'i', projectId: 'p', prompt: '', textContent: 'words', imageUrl: '', thumbnailUrl: null, optimizedUrl: null, format: null, size: null, aspectRatio: null, resolution: null, duration: null, tags: null, createdAt: now };
+    const row = { id: 'i', projectId: 'p', prompt: '', textContent: 'words', imageUrl: '', thumbnailUrl: null, optimizedUrl: null, format: null, size: null, aspectRatio: null, resolution: null, duration: null, tags: null, rawPurgedAt: null, createdAt: now };
     const text = await serializeAlbumItem(signer(), 'text', row);
     expect(text).toMatchObject({ kind: 'text', text: 'words', prompt: null, tags: [], albumId: 'p' });
     expect(AlbumItemSchema.parse(text)).toEqual(text);
 
     const image = await serializeAlbumItem(signer(), 'comfyui', { ...row, imageUrl: 'k/a.png', format: 'png', aspectRatio: '1:1', size: 5n });
-    expect(image).toMatchObject({ kind: 'image', aspectRatio: '1:1', size: 5, duration: null });
+    expect(image).toMatchObject({ kind: 'image', aspectRatio: '1:1', size: 5, duration: null, rawPurged: false });
     expect(AlbumItemSchema.parse(image)).toEqual(image);
+
+    const purged = await serializeAlbumItem(signer(), 'image', { ...row, imageUrl: 'k/a.jpg', format: 'jpeg', size: 3n, rawPurgedAt: now });
+    expect(purged).toMatchObject({ kind: 'image', rawPurged: true, files: { raw: { mimeType: 'image/jpeg' }, opt: null } });
+    expect(AlbumItemSchema.parse(purged)).toEqual(purged);
   });
 
   test('a library row becomes the public shape', () => {
