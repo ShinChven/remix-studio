@@ -184,6 +184,7 @@
     "apimart-flux-kontext-max": "FLUX.1 Kontext [max] de Black Forest Labs via APIMart pour l'édition d'images contextuelle haute fidélité.",
     "apimart-qwen-image-3-0": "Qwen Image 3.0 — Génération et retouche en 1K ou 2K avec jusqu’à trois références et environ 4 500 tokens de prompt.",
     "apimart-imagen-4-0": "Imagen 4.0 — Génération depuis du texte uniquement avec cinq rapports, sans référence ni choix de résolution.",
+    "apimart-nano-banana-3": "Nano Banana 3 — Canal officiel. Génération et retouche de 1K à 8K avec jusqu'à 14 images de référence, 14 rapports plus auto, et fonds transparents.",
     "apimart-nano-banana-2-1": "nano banana 2.1 — Canal officiel. Génération et retouche en 1K, 2K ou 4K avec 14 rapports, dont des panoramas extrêmes.",
     "apimart-nano-banana-2-1-ext": "nano banana 2.1 Ext — Canal Ext. Génération et retouche en 1K, 2K ou 4K avec 14 rapports, dont des panoramas extrêmes.",
     "apimart-nano-banana-2-official": "nano banana 2 Official — Canal officiel. Génération et retouche en 0,5K, 1K, 2K ou 4K avec jusqu’à 14 images de référence.",

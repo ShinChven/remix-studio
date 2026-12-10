@@ -1,4 +1,6 @@
 import { base64ImageBytes, cachedUpload } from './upload-cache';
+import { nanoBanana3Background } from '../utils/gemini';
+import { NANO_BANANA_3_MODEL_ID } from '../../src/types';
 import {
   CheckStatusContext,
   CheckStatusResult,
@@ -290,6 +292,11 @@ export class APIMartGenerator extends ImageGenerator {
       payload.resolution = MINIMAX_H3_RESOLUTIONS.includes(tier) ? tier : '2K';
     }
 
+    if (model === NANO_BANANA_3_MODEL_ID) {
+      const background = nanoBanana3Background(req.background, req.format);
+      if (background) payload.background = background.toLowerCase();
+    }
+
     if (model === 'kling-v4-long-image') {
       delete payload.n;
       delete payload.size;
@@ -315,6 +322,9 @@ export class APIMartGenerator extends ImageGenerator {
       const refCount = (req.refImagesBase64?.length || 0) || (req.refImageUrls?.length || 0);
       if (isMinimaxH3Image(req.modelId) && refCount > 16) {
         return { ok: false, error: `MiniMax H3 Image accepts at most 16 reference images; got ${refCount}.` };
+      }
+      if (req.modelId === NANO_BANANA_3_MODEL_ID && refCount > 14) {
+        return { ok: false, error: `Nano Banana 3 accepts at most 14 reference images; got ${refCount}.` };
       }
       if (req.modelId === 'kling-v4-image' && refCount > 10) {
         return { ok: false, error: 'Kling Image 4.0 accepts at most ten reference images' };

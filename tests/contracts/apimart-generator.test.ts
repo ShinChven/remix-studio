@@ -37,6 +37,8 @@ const contracts: Array<{
   expected: Record<string, unknown>;
   omitted?: string[];
 }> = [
+  { model: 'gemini-nano-banana-3', quality: '8K', ratio: '21:9', expected: { resolution: '8K', size: '21:9' }, omitted: ['background'] },
+  { model: 'gemini-nano-banana-3', quality: '2K', ratio: 'auto', refs: ['https://example.com/ref.png'], expected: { resolution: '2K', size: 'auto' } },
   { model: 'gemini-nano-banana-2.1', quality: '4K', ratio: '1:8', expected: { resolution: '4K', size: '1:8' } },
   { model: 'gemini-nano-banana-2.1-ext', quality: '2K', expected: { resolution: '2K' } },
   { model: 'gemini-3.1-flash-image-preview-official', quality: '0.5K', expected: { resolution: '0.5K' } },
@@ -112,6 +114,26 @@ test('default uses Nano Banana 2.1 and accepts legacy asynchronous responses', a
       ok: true, status: 'processing', taskId: 'task_legacy',
     });
     assert.equal(JSON.parse(String(calls[0].init.body)).model, 'gemini-nano-banana-2.1');
+  });
+});
+
+test('Nano Banana 3 sends a background mode and rejects transparent JPEG output', async () => {
+  await withFetch(accepted, async (calls) => {
+    const generator = new APIMartGenerator('key');
+    await generator.generate({ prompt: 'A red apple', modelId: 'gemini-nano-banana-3', imageSize: '8K', background: 'transparent', format: 'png' });
+    assert.equal(JSON.parse(String(calls[0].init.body)).background, 'transparent');
+
+    const jpeg = await generator.generate({ prompt: 'A red apple', modelId: 'gemini-nano-banana-3', background: 'transparent', format: 'jpeg' });
+    assert.equal(jpeg.ok, false);
+    if (jpeg.ok === false) assert.match(jpeg.error, /PNG or WebP/);
+
+    const tooMany = await generator.generate({
+      prompt: 'Blend these', modelId: 'gemini-nano-banana-3',
+      refImageUrls: Array.from({ length: 15 }, (_, i) => `https://example.com/${i}.png`),
+    });
+    assert.equal(tooMany.ok, false);
+    if (tooMany.ok === false) assert.match(tooMany.error, /at most 14/);
+    assert.equal(calls.length, 1);
   });
 });
 

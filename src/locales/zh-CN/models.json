@@ -184,6 +184,7 @@
     "apimart-flux-kontext-max": "通过 APIMart 调用的 Black Forest Labs FLUX.1 Kontext [max]，提供最高精度的上下文感知图像编辑。",
     "apimart-qwen-image-3-0": "Qwen Image 3.0 — 支持 1K、2K 生成与编辑，最多三张参考图，提示词约 4,500 token。",
     "apimart-imagen-4-0": "Imagen 4.0 — 仅支持文生图，提供五种宽高比，不支持参考图或分辨率选择。",
+    "apimart-nano-banana-3": "Nano Banana 3 — 官方通道。支持 1K 至 8K 图像生成与编辑，最多 14 张参考图，提供 14 种宽高比及自动比例，并支持透明背景。",
     "apimart-nano-banana-2-1": "nano banana 2.1 — 官方通道。支持 1K、2K、4K 图像生成与编辑，提供 14 种宽高比，包括超长画幅。",
     "apimart-nano-banana-2-1-ext": "nano banana 2.1 Ext — Ext 通道。支持 1K、2K、4K 图像生成与编辑，提供 14 种宽高比，包括超长画幅。",
     "apimart-nano-banana-2-official": "nano banana 2 Official — 官方通道。支持 0.5K、1K、2K、4K 图像生成与编辑，最多使用 14 张参考图。",
