@@ -1,0 +1,5 @@
+-- AlterTable
+ALTER TABLE "AlbumItem" ADD COLUMN IF NOT EXISTS "rawPurgedAt" TIMESTAMP(3);
+
+-- AlterTable
+ALTER TABLE "TrashItem" ADD COLUMN IF NOT EXISTS "rawPurgedAt" TIMESTAMP(3);

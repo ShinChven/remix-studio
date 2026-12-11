@@ -188,6 +188,7 @@ export interface AlbumItemRow {
   resolution: string | null;
   duration: number | null;
   tags: unknown;
+  rawPurgedAt: Date | null;
   createdAt: Date;
 }
 
@@ -208,6 +209,7 @@ export async function serializeAlbumItem(signer: Signer, projectType: string, ro
     aspectRatio: row.aspectRatio ?? null,
     resolution: row.resolution ?? null,
     duration: row.duration ?? null,
+    rawPurged: row.rawPurgedAt != null,
     files: await mediaFiles(signer, kind, { raw: row.imageUrl, opt: row.optimizedUrl, thumb: row.thumbnailUrl }),
   };
 }

@@ -1967,7 +1967,7 @@ For a single file, get_file_urls is cheaper — it needs no archive. To move a p
       export_version: z
         .enum(['raw', 'optimized'])
         .default('raw')
-        .describe('Which asset variant to archive: "raw" originals (default) or "optimized" smaller variants where available'),
+        .describe('Which asset variant to archive: "raw" originals (default) or "optimized" smaller variants where available. Items whose original was purged (rawPurgedAt set) have only their optimized copy, which both variants give.'),
       package_name: z.string().min(1).max(200).optional().describe('Optional archive filename (default "<project name>_Album.zip")'),
       task_id: z.string().min(1).optional().describe('Resume waiting on an export already started by this tool. When set, no new export is started and the other inputs are ignored.'),
       wait_seconds: z

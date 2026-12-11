@@ -380,6 +380,11 @@ export function AlbumTransferDialog({ projectId, projectName, mediaType, project
               onChange={setVersion}
               options={(['optimized', 'raw'] as const).map((value) => ({ value, label: t(`projectViewer.copyToLibrary.${value}`), supportingText: t(`projectViewer.copyToLibrary.${value}Hint`), icon: value === 'raw' ? 'image' : 'auto_awesome' }))}
             />
+            {version === 'raw' && items.some((item) => item.rawPurgedAt) && (
+              <Text variant="body-small" className="text-on-surface-variant">
+                {t('projectViewer.purgeRaw.rawVersionHint')}
+              </Text>
+            )}
           </>
         )}
 

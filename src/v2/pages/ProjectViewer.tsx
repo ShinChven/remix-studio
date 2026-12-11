@@ -2262,6 +2262,13 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
     return result;
   };
 
+  const reloadAlbumAfterFileChange = async () => {
+    // The completed jobs point at the same files, so their list goes stale too.
+    completedLoadedKeyRef.current = null;
+    const token = ++albumFetchTokenRef.current;
+    await loadAlbumPage(token, false);
+  };
+
   const draftJobs = localJobs.filter(j => j.status === 'draft');
   const queueJobs = localJobs.filter(j => ['pending', 'processing', 'failed'].includes(j.status));
   const albumItems = localAlbum;
@@ -2654,6 +2661,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
               onTagMatchChange={handleAlbumTagMatchChange}
               onUpdateAlbumItemTags={updateAlbumItemTags}
               onBatchUpdateAlbumTags={batchUpdateAlbumItemTags}
+              onAlbumChanged={reloadAlbumAfterFileChange}
               remix={remixDefaults}
               onShowDrafts={() => void showNewDrafts()}
             />

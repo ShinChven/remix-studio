@@ -4057,6 +4057,11 @@ export interface AlbumItem {
   resolution?: string; // e.g. '720p', '1080p'
   /** Civitai projects: what the result was generated with, kept with it so it outlives its job. */
   civitaiParams?: CivitaiGenerationConfig;
+  /**
+   * When the full-size original was deleted. `imageUrl` then holds the
+   * optimized copy, and `optimizedUrl` is empty.
+   */
+  rawPurgedAt?: number;
 }
 
 export interface TrashItem extends AlbumItem {

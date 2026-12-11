@@ -120,6 +120,15 @@ export class PrismaRepository implements IRepository {
     return this.projects.updateAlbumItemFiles(userId, projectId, itemId, files, options);
   }
   deleteAlbumItem(userId: string, projectId: string, itemId: string) { return this.projects.deleteAlbumItem(userId, projectId, itemId); }
+  markAlbumItemRawPurged(userId: string, projectId: string, itemId: string, file: { imageUrl: string; size: number; ifImageUrl: string }) {
+    return this.projects.markAlbumItemRawPurged(userId, projectId, itemId, file);
+  }
+  hasActiveProjectExport(userId: string, projectId: string) { return this.projects.hasActiveProjectExport(userId, projectId); }
+  getLatestProjectBundle(userId: string, projectId: string) { return this.projects.getLatestProjectBundle(userId, projectId); }
+  getUnsettledJobMediaText(userId: string) { return this.projects.getUnsettledJobMediaText(userId); }
+  rewriteMediaReferences(userId: string, marker: string, replace: (value: string) => string | undefined) {
+    return this.projects.rewriteMediaReferences(userId, marker, replace);
+  }
   moveAlbumItemsToProject(
     userId: string,
     sourceProjectId: string,

@@ -1462,6 +1462,51 @@ export async function batchUpdateAlbumTags(
   );
 }
 
+export type RawPurgeSkipReason = 'not_image' | 'already_purged' | 'in_use' | 'name_taken' | 'transparent';
+
+/** Which album items a raw purge covers: these ids, or everything the filters match. */
+export interface RawPurgeScope {
+  itemIds?: string[];
+  all?: boolean;
+  aspectRatios?: string[];
+  tags?: string[];
+  tagMatch?: import('./types').AlbumTagMatch;
+  q?: string;
+}
+
+export interface RawPurgePreview {
+  eligible: number;
+  savedBytes: number;
+  skipped: Partial<Record<RawPurgeSkipReason, number>>;
+  exportInProgress: boolean;
+  latestBundle: { createdAt: number; savedToDrive: boolean } | null;
+}
+
+export interface RawPurgeResult {
+  purged: number;
+  savedBytes: number;
+  skipped: Partial<Record<RawPurgeSkipReason, number>>;
+  failed: number;
+}
+
+export async function previewRawPurge(projectId: string, scope: RawPurgeScope): Promise<RawPurgePreview> {
+  const res = await apiFetch(`/api/projects/${projectId}/album/purge-raw/preview`, {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify(scope),
+  });
+  return handleResponse<RawPurgePreview>(res, 'Failed to check the originals');
+}
+
+export async function purgeRawImages(projectId: string, scope: RawPurgeScope): Promise<RawPurgeResult> {
+  const res = await apiFetch(`/api/projects/${projectId}/album/purge-raw`, {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify(scope),
+  });
+  return handleResponse<RawPurgeResult>(res, 'Failed to remove the originals');
+}
+
 export async function renameAlbumItem(projectId: string, itemId: string, filename: string): Promise<AlbumItem> {
   const res = await apiFetch(`/api/projects/${projectId}/album/${itemId}/filename`, {
     method: 'PATCH',
