@@ -13,6 +13,7 @@ import {
   ultraHdrParamsFromRow,
 } from '../../../server/services/ultra-hdr/constants';
 import { UltraHdrPresetError, UltraHdrPresetService } from '../../../server/services/ultra-hdr/presets';
+import { parseUltraHdrSettings, UltraHdrSettingsError } from '../../../server/services/ultra-hdr/settings-input';
 import {
   generateGainMapFromBuffer,
   getUhdrAppBin,
@@ -243,4 +244,48 @@ describe('Ultra HDR native C++ engine & pure-JS compositor', () => {
     const packaged = await packageUltraHdrBuffer(buf, quarter.gainMapBuffer, quarter.metadata);
     expect(packaged.includes(Buffer.from('MPF\0'))).toBe(true);
   }, 30_000);
+});
+
+describe('saving Ultra HDR settings strictly', () => {
+  const current = { preset: 'custom', stops: 3.2, knee: 0.48, curve: 1.6, sat: 0.4, gainMapQuality: 95, gainMapScale: 2 } as const;
+  const lantern = { id: 'lantern', name: 'Lantern', stops: 2.8, knee: 0.5, curve: 1.3, sat: 0.3 };
+  const parse = (input: unknown, requireComplete = false) =>
+    parseUltraHdrSettings(input, { customPresets: [lantern], current, requireComplete });
+
+  it('refuses an empty or malformed request instead of resetting to defaults', () => {
+    for (const input of [undefined, null, {}, [], 'cinema_natural', 42, { enqueue: true }]) {
+      expect(() => parse(input)).toThrow(UltraHdrSettingsError);
+    }
+  });
+
+  it('refuses values that are not numbers and presets that do not exist', () => {
+    expect(() => parse({ stops: '2.5' })).toThrow(/stops must be a number/);
+    expect(() => parse({ knee: Number.NaN })).toThrow(/knee must be a number/);
+    expect(() => parse({ gainMapQuality: Infinity })).toThrow(/gainMapQuality must be a number/);
+    expect(() => parse({ preset: 'no_such_preset' })).toThrow(/Unknown preset/);
+    expect(() => parse({ preset: 7 })).toThrow(/preset must be a preset id/);
+  });
+
+  it('keeps every saved value a request leaves out', () => {
+    expect(parse({ knee: 0.6 })).toEqual({ ...current, knee: 0.6 });
+    expect(parse({ gainMapQuality: 100 })).toEqual({ ...current, gainMapQuality: 100 });
+  });
+
+  it('takes a preset as the whole look and keeps quality and size', () => {
+    expect(parse({ preset: 'mono' })).toEqual({ preset: 'mono', ...ULTRA_HDR_PRESETS.mono, gainMapQuality: 95, gainMapScale: 2 });
+    expect(parse({ preset: 'lantern', sat: 0.35 })).toMatchObject({ stops: 2.8, knee: 0.5, curve: 1.3, sat: 0.35 });
+    expect(parse({ preset: 'lantern' }).preset).toBe('lantern');
+  });
+
+  it('asks a request for many images to be complete', () => {
+    expect(() => parse({ knee: 0.6 }, true)).toThrow(/all four look values/);
+    expect(() => parse({ preset: 'mono' }, true)).toThrow(/gainMapQuality and gainMapScale/);
+    expect(parse({ preset: 'mono', gainMapQuality: 100, gainMapScale: 1 }, true)).toEqual({
+      preset: 'mono', ...ULTRA_HDR_PRESETS.mono, gainMapQuality: 100, gainMapScale: 1,
+    });
+  });
+
+  it('still clamps and snaps numbers that are out of range', () => {
+    expect(parse({ stops: 99, gainMapQuality: 97, gainMapScale: 3 })).toMatchObject({ stops: 4, gainMapQuality: 98, gainMapScale: 2 });
+  });
 });

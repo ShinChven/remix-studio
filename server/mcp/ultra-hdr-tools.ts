@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import type { AssistantToolDefinition, ToolDependencies } from './tool-definitions';
 import {
-  encodingOfRow,
   hashUltraHdrParams,
   nextUltraHdrStatus,
   normalizeUltraHdrParams,
@@ -16,6 +15,8 @@ import {
 import { prepareVisualInspectionImage } from '../services/ultra-hdr/engine';
 import { builtInUltraHdrPresets, UltraHdrPresetError, UltraHdrPresetService } from '../services/ultra-hdr/presets';
 import { startProjectAlbumExport } from '../services/project-export';
+import { savedUltraHdrParams } from '../services/ultra-hdr/saved-params';
+import { parseUltraHdrSettings, UltraHdrSettingsError } from '../services/ultra-hdr/settings-input';
 
 const PRESET_FIELD = z.string().min(1).describe(
   'Preset id. Built-in: "cinema_natural" (s2.5 k0.55 c1.2 rgb0.25, default), "cinema_dramatic" (s3 k0.55 c1.2 rgb0.25), "cinema_portrait" (s3 k0.62 c1.2 rgb0.25, protects skin), "high_impact" (s3.5 k0.55 c1.2 rgb0.25), "mono" (s3 k0.55 c1.2 sat=0); or the id of one of the user\'s own presets (list_hdr_presets). Look values passed alongside override the preset\'s.',
@@ -82,9 +83,15 @@ export function createUltraHdrTools(deps: ToolDependencies): AssistantToolDefini
       const customPresets = await presets.list(userId);
       const hdrEnabled = typeof input.hdrEnabled === 'boolean' ? input.hdrEnabled : project.hdrEnabled;
       const current = projectDefaultUltraHdrParams(project.hdrDefaultParams, customPresets);
-      const hdrDefaultParams = input.hdrDefaultParams !== undefined
-        ? normalizeUltraHdrParams(input.hdrDefaultParams, { customPresets, encoding: current })
-        : current;
+      let hdrDefaultParams = current;
+      if (input.hdrDefaultParams !== undefined) {
+        try {
+          hdrDefaultParams = parseUltraHdrSettings(input.hdrDefaultParams, { customPresets, current });
+        } catch (e) {
+          if (e instanceof UltraHdrSettingsError) return { text: JSON.stringify({ error: e.message }), isError: true };
+          throw e;
+        }
+      }
 
       await prisma.project.update({
         where: { id: project.id },
@@ -225,7 +232,7 @@ export function createUltraHdrTools(deps: ToolDependencies): AssistantToolDefini
     name: 'update_album_hdr_params',
     title: 'Update Album Ultra HDR Parameters',
     description:
-      'Set tailored Ultra HDR parameters per album image (supports batch array of per-image settings): a preset (built-in or one of the user\'s own), look values, and gain map quality and size. Quality and size left out keep the item\'s current values (or the project defaults for an image without HDR yet). Optionally set enqueue=true to queue gain-map generation immediately.',
+      'Set tailored Ultra HDR parameters per album image (supports batch array of per-image settings): a preset (built-in or one of the user\'s own), look values, and gain map quality and size. Any value left out keeps the image\'s saved setting (or the project default for an image without HDR yet); a preset sets all four look values. Entries with no values, values that are not numbers, or an unknown preset are refused and listed under errors, and nothing is saved for them. Optionally set enqueue=true to queue gain-map generation immediately.',
     inputSchema: {
       projectId: z.string().min(1).describe('Project ID'),
       items: z.array(
@@ -252,20 +259,31 @@ export function createUltraHdrTools(deps: ToolDependencies): AssistantToolDefini
         include: { hdr: true },
       });
       const validById = new Map(dbItems.map((it) => [it.id, it]));
-      const [customPresets, project] = await Promise.all([
+      const [customPresets, saved] = await Promise.all([
         presets.list(userId),
-        prisma.project.findFirst({ where: { id: input.projectId, userId }, select: { hdrDefaultParams: true } }),
+        savedUltraHdrParams(prisma, userId, input.projectId, dbItems.map((it) => it.id)),
       ]);
-      const projectEncoding = projectDefaultUltraHdrParams(project?.hdrDefaultParams, customPresets);
 
       const results: any[] = [];
+      const errors: Array<{ albumItemId: string; error: string }> = [];
       for (const spec of input.items) {
         const existing = validById.get(spec.albumItemId);
-        if (!existing) continue;
-        const params = normalizeUltraHdrParams(spec, {
-          customPresets,
-          encoding: existing.hdr ? encodingOfRow(existing.hdr) : projectEncoding,
-        });
+        if (!existing) {
+          errors.push({ albumItemId: spec.albumItemId, error: 'Not an image in this project album.' });
+          continue;
+        }
+        const { albumItemId: _id, ...values } = spec;
+        let params;
+        try {
+          // Values left out keep this image's saved settings.
+          params = parseUltraHdrSettings(values, { customPresets, current: saved.get(existing.id)! });
+        } catch (e) {
+          if (e instanceof UltraHdrSettingsError) {
+            errors.push({ albumItemId: spec.albumItemId, error: e.message });
+            continue;
+          }
+          throw e;
+        }
         const paramsHash = hashUltraHdrParams(params);
         const nextStatus = nextUltraHdrStatus(existing.hdr, paramsHash, input.enqueue);
         const columns = ultraHdrParamColumns(params, paramsHash);
@@ -286,7 +304,8 @@ export function createUltraHdrTools(deps: ToolDependencies): AssistantToolDefini
         reason: 'hdr-batch-updated',
       });
 
-      const payload = { projectId: input.projectId, updated: results.length, enqueued: input.enqueue, results };
+      const payload = { projectId: input.projectId, updated: results.length, enqueued: input.enqueue, results, ...(errors.length ? { errors } : {}) };
+      if (results.length === 0) return { text: JSON.stringify(payload), structuredContent: payload, isError: true };
       return { text: JSON.stringify(payload), structuredContent: payload };
     },
   });
@@ -330,7 +349,7 @@ export function createUltraHdrTools(deps: ToolDependencies): AssistantToolDefini
     name: 'export_album_hdr',
     title: 'Export Album as Ultra HDR ZIP',
     description:
-      'Start a background export task that packages the project album images (Raw + Gain Map -> standard Ultra HDR .jpg, with automatic SDR fallback for ungenerated items) into a ZIP archive in S3.',
+      'Start a background export task that packages the project album images as standard Ultra HDR .jpg files in a ZIP archive. Each image uses its saved Ultra HDR settings (set with update_album_hdr_params), or the project defaults when it has none: a stored gain map made with those settings is reused, and any image without one gets a gain map made during the export, so generating first is optional. Video and audio items are included unchanged.',
     inputSchema: {
       projectId: z.string().min(1).describe('Project ID'),
       itemIds: z.array(z.string().min(1)).optional().describe('Optional subset of albumItemIds; omit to export the entire album.'),

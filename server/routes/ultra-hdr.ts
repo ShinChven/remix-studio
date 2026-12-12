@@ -8,17 +8,17 @@ import type { ProjectEventPublisher } from '../live/project-live-hub';
 import type { AppVariables } from '../app';
 import {
   DEFAULT_ULTRA_HDR_PARAMS,
-  encodingOfRow,
   hashUltraHdrParams,
   nextUltraHdrStatus,
   normalizeUltraHdrParams,
   projectDefaultUltraHdrParams,
   ultraHdrParamColumns,
-  ultraHdrParamsFromRow,
   type UltraHdrGainMapMetadata,
   type UltraHdrParams,
 } from '../services/ultra-hdr/constants';
 import { builtInUltraHdrPresets, UltraHdrPresetError, type UltraHdrPresetService } from '../services/ultra-hdr/presets';
+import { savedUltraHdrParams } from '../services/ultra-hdr/saved-params';
+import { parseUltraHdrSettings, UltraHdrSettingsError } from '../services/ultra-hdr/settings-input';
 import {
   generateGainMapFromBuffer,
   packageUltraHdrBuffer,
@@ -282,12 +282,16 @@ export function createUltraHdrRouter(
       });
       if (!project) return c.json({ error: 'Project not found' }, 404);
 
-      const body = await c.req.json();
+      const body = await c.req.json().catch(() => null);
+      if (!body || typeof body !== 'object') return c.json({ error: 'Ultra HDR settings must be an object.' }, 400);
+      if (body.hdrEnabled !== undefined && typeof body.hdrEnabled !== 'boolean') {
+        return c.json({ error: 'hdrEnabled must be true or false.' }, 400);
+      }
       const customPresets = await presets.list(user.userId);
       const hdrEnabled = typeof body.hdrEnabled === 'boolean' ? body.hdrEnabled : project.hdrEnabled;
       const current = projectDefaultUltraHdrParams(project.hdrDefaultParams, customPresets);
       const hdrDefaultParams = body.hdrDefaultParams !== undefined
-        ? normalizeUltraHdrParams(body.hdrDefaultParams, { customPresets, encoding: current })
+        ? parseUltraHdrSettings(body.hdrDefaultParams, { customPresets, current })
         : current;
 
       await prisma.project.update({
@@ -306,6 +310,7 @@ export function createUltraHdrRouter(
 
       return c.json({ hdrEnabled, hdrDefaultParams });
     } catch (e) {
+      if (e instanceof UltraHdrSettingsError) return c.json({ error: e.message }, e.status);
       console.error('[PATCH /api/projects/:projectId/hdr/settings]', e);
       return c.json({ error: 'Failed to update Ultra HDR settings' }, 500);
     }
@@ -323,11 +328,29 @@ export function createUltraHdrRouter(
       });
       if (!albumItem) return c.json({ error: 'Album item not found' }, 404);
 
-      const body = await c.req.json();
-      const params = normalizeUltraHdrParams(body, {
-        customPresets: await presets.list(user.userId),
-        encoding: encodingOfRow(albumItem.hdr),
-      });
+      const body = await c.req.json().catch(() => null);
+      if (!body || typeof body !== 'object') return c.json({ error: 'Ultra HDR settings must be an object.' }, 400);
+
+      // A writer that says which settings it started from is refused when they changed since,
+      // so a page that is out of date can never overwrite newer settings.
+      if ('ifParamsHash' in body && (body.ifParamsHash ?? null) !== (albumItem.hdr?.paramsHash ?? null)) {
+        const saved = await savedUltraHdrParams(prisma, user.userId, projectId, [albumItemId]);
+        return c.json({
+          error: 'These Ultra HDR settings were changed elsewhere since they were loaded.',
+          code: 'conflict',
+          current: {
+            ...saved.get(albumItemId),
+            paramsHash: albumItem.hdr?.paramsHash ?? null,
+            updatedAt: albumItem.hdr?.updatedAt.getTime() ?? null,
+          },
+        }, 409);
+      }
+
+      const [customPresets, saved] = await Promise.all([
+        presets.list(user.userId),
+        savedUltraHdrParams(prisma, user.userId, projectId, [albumItemId]),
+      ]);
+      const params = parseUltraHdrSettings(body, { customPresets, current: saved.get(albumItemId)! });
       const paramsHash = hashUltraHdrParams(params);
       const shouldEnqueue = Boolean(body.enqueue);
 
@@ -360,8 +383,10 @@ export function createUltraHdrRouter(
         gainMapScale: updated.gainMapScale,
         paramsHash: updated.paramsHash,
         status: updated.status,
+        updatedAt: updated.updatedAt.getTime(),
       });
     } catch (e) {
+      if (e instanceof UltraHdrSettingsError) return c.json({ error: e.message }, e.status);
       console.error('[PATCH /api/projects/:projectId/hdr/items/:albumItemId]', e);
       return c.json({ error: 'Failed to update Ultra HDR parameters' }, 500);
     }
@@ -378,9 +403,16 @@ export function createUltraHdrRouter(
       });
       if (!project) return c.json({ error: 'Project not found' }, 404);
 
-      const body = await c.req.json();
+      const body = await c.req.json().catch(() => null);
+      if (!body || typeof body !== 'object') return c.json({ error: 'Ultra HDR settings must be an object.' }, 400);
       const albumItemIds: string[] | undefined = Array.isArray(body.albumItemIds) ? body.albumItemIds : undefined;
-      const params = normalizeUltraHdrParams(body.params ?? body, { customPresets: await presets.list(user.userId) });
+      // One set of settings for many images: it must be complete, so no image is left with a value
+      // it never asked for.
+      const params = parseUltraHdrSettings(body.params ?? body, {
+        customPresets: await presets.list(user.userId),
+        current: DEFAULT_ULTRA_HDR_PARAMS,
+        requireComplete: true,
+      });
       if (albumItemIds && albumItemIds.length === 0) {
         return c.json({ updated: 0, params, enqueued: false });
       }
@@ -421,6 +453,7 @@ export function createUltraHdrRouter(
 
       return c.json({ updated: updatedCount, params, enqueued: shouldEnqueue });
     } catch (e) {
+      if (e instanceof UltraHdrSettingsError) return c.json({ error: e.message }, e.status);
       console.error('[POST /api/projects/:projectId/hdr/batch-params]', e);
       return c.json({ error: 'Failed to batch update Ultra HDR parameters' }, 500);
     }
@@ -534,7 +567,9 @@ export function createUltraHdrRouter(
     }
   });
 
-  // Single-image Raw Ultra HDR download (15ms package from raw + gainMapKey; computes on-the-fly if needed)
+  // Single Ultra HDR JPEG, packaged with the image's saved settings (or the project's defaults).
+  // The stored gain map is used when it was made with them; otherwise one is made on the spot and
+  // not kept.
   router.get('/api/projects/:projectId/hdr/items/:albumItemId/download', authMiddleware, async (c) => {
     const user = c.get('user');
     const projectId = c.req.param('projectId');
@@ -546,20 +581,21 @@ export function createUltraHdrRouter(
       });
       if (!albumItem || !albumItem.imageUrl) return c.json({ error: 'Album item not found' }, 404);
 
+      const params = (await savedUltraHdrParams(prisma, user.userId, projectId, [albumItem.id])).get(albumItem.id)!;
+
       const rawBuf = await storage.read(albumItem.imageUrl);
       let gainMapBuf: Buffer;
       let metadata: UltraHdrGainMapMetadata;
-
+      const hdr = albumItem.hdr;
       if (
-        albumItem.hdr?.status === 'ready' &&
-        albumItem.hdr.gainMapKey &&
-        albumItem.hdr.gainMapMetadata &&
-        albumItem.hdr.generatedHash === albumItem.hdr.paramsHash
+        hdr?.status === 'ready' &&
+        hdr.gainMapKey &&
+        hdr.gainMapMetadata &&
+        hdr.generatedHash === hashUltraHdrParams(params)
       ) {
-        gainMapBuf = await storage.read(albumItem.hdr.gainMapKey);
-        metadata = albumItem.hdr.gainMapMetadata as unknown as UltraHdrGainMapMetadata;
+        gainMapBuf = await storage.read(hdr.gainMapKey);
+        metadata = hdr.gainMapMetadata as unknown as UltraHdrGainMapMetadata;
       } else {
-        const params: UltraHdrParams = albumItem.hdr ? ultraHdrParamsFromRow(albumItem.hdr) : DEFAULT_ULTRA_HDR_PARAMS;
         const gm = await generateGainMapFromBuffer(rawBuf, params);
         gainMapBuf = gm.gainMapBuffer;
         metadata = gm.metadata;

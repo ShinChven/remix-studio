@@ -781,11 +781,6 @@
       "satHint": "防止明亮、饱和的颜色发白。设为 0 时只提升亮度。"
     },
     "valueMono": "关",
-    "unsaved": "有未保存的修改",
-    "unsavedHint": "预览显示的是你的修改。生成后才会写入图片。",
-    "revert": "还原",
-    "saveAndEnqueue": "保存并生成",
-    "saveOnly": "仅保存，不生成",
     "applyToAll": "应用到全部",
     "applyToSelected_other": "应用到选中的 {{count}} 张",
     "moreActions": "更多操作",
@@ -805,7 +800,7 @@
     "statusPending": "排队中",
     "statusPendingHint": "正在队列中等待。",
     "statusStale": "需要更新",
-    "statusStaleHint": "参数在上次生成后改过了，重新生成即可更新。",
+    "statusStaleHint": "设置在上次生成增益图后已更改。下载和导出会使用新设置；生成后才会保存增益图。",
     "statusFailed": "失败",
     "statusFailedHint": "生成失败：{{error}}",
     "statusUnset": "仅 SDR",
@@ -815,8 +810,7 @@
     "loadFailed": "无法加载 Ultra HDR 工作台",
     "retry": "重试",
     "saveFailed": "无法保存 Ultra HDR 参数",
-    "paramsSaved": "参数已保存",
-    "enqueuedSingle": "已保存并加入生成队列",
+    "enqueuedSingle": "已加入生成队列",
     "batchApplied_other": "已应用到 {{count}} 张图片",
     "enqueuedCount_other": "已将 {{count}} 张图片加入生成队列",
     "nothingToGenerate": "所有图片都已是最新",
@@ -831,7 +825,7 @@
     "workflowEnableLabel": "自动生成 Ultra HDR",
     "workflowEnableHint": "每张图片生成后，自动把全分辨率 Ultra HDR 增益图加入队列。",
     "exportOptionLabel": "导出 Ultra HDR 版本",
-    "exportOptionHint": "{{total}} 张中有 {{ready}} 张以 Ultra HDR 导出，其余导出 SDR 原图。",
+    "exportOptionHint": "{{total}} 张中有 {{ready}} 张已有最新增益图；其余会在导出时按已保存的设置生成。",
     "queueTitle": "Ultra HDR 队列",
     "retryFailedBtn": "重试失败项",
     "retriedCount_other": "已重新排队 {{count}} 个失败的 Ultra HDR 任务",
@@ -887,6 +881,8 @@
     "gainMapScaleFraction": "1/{{n}}",
     "gainMapScaleHint": "原尺寸与每个像素对齐。1/2 和 1/4 能省下多得多的空间，但锐利的亮边缘外可能出现光晕。",
     "gainMapStored": "已保存的增益图：{{size}}",
-    "gainMapDefaultsHint": "用于新生成的图片。原尺寸 + Q100 画质最好；调低设置可以让文件更小。"
+    "gainMapDefaultsHint": "用于新生成的图片。原尺寸 + Q100 画质最好；调低设置可以让文件更小。",
+    "generateCurrent": "生成",
+    "settingsConflict": "这张图片的设置已在别处更改，你刚才的改动没有保存。现在显示的是最新设置。"
   }
 }

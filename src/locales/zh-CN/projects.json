@@ -1,7 +1,8 @@
 {
   "projectRoute": {
     "notFound": "未找到项目。",
-    "renameFailed": "重命名项目文件夹失败。正在撤销 ID 更改。"
+    "renameFailed": "重命名项目文件夹失败。正在撤销 ID 更改。",
+    "workflowConflict": "工作流已在别处更改，你刚才的改动没有保存。现在显示的是最新的工作流，请重新改一次。"
   },
   "projects": {
     "title": "项目",

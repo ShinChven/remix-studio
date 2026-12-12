@@ -17,7 +17,6 @@ import {
   fetchProjectCompletedJobs,
   fetchProjectJobConfiguration,
   fetchProjectJobs,
-  fetchProjectWorkflow,
   fetchProviders,
   generateProjectDrafts,
   imageDisplayUrl as apiImageDisplayUrl,
@@ -32,6 +31,9 @@ import {
   updateAlbumItemTags as apiUpdateAlbumItemTags,
   batchUpdateAlbumTags as apiBatchUpdateAlbumTags,
   updateProject as apiUpdateProject,
+  fetchProjectWorkflowState,
+  rememberWorkflowVersion,
+  WorkflowConflictError,
   type DraftProblem,
   type LibraryTagFilter,
 } from '../../api';
@@ -147,8 +149,10 @@ export function ProjectViewerPage() {
         resolution: updatedProject.resolution,
         sound: updatedProject.sound,
         prefix: updatedProject.prefix,
-        hdrEnabled: updatedProject.hdrEnabled,
-        hdrDefaultParams: updatedProject.hdrDefaultParams,
+        // Ultra HDR settings only travel when this page changed them, so a save from a page that
+        // is out of date never overwrites settings changed elsewhere (the studio, the assistant).
+        ...(updatedProject.hdrEnabled !== project.hdrEnabled ? { hdrEnabled: updatedProject.hdrEnabled } : {}),
+        ...(updatedProject.hdrDefaultParams !== project.hdrDefaultParams ? { hdrDefaultParams: updatedProject.hdrDefaultParams } : {}),
         // The ComfyUI workflow can run to hundreds of kilobytes, so it and the address only travel when they changed.
         ...(updatedProject.comfyUrl !== project.comfyUrl ? { comfyUrl: updatedProject.comfyUrl ?? '' } : {}),
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -160,6 +164,10 @@ export function ProjectViewerPage() {
         ? { ...updatedProject, workflow: includeWorkflow ? updatedProject.workflow : prev.workflow }
         : updatedProject);
     } catch (e) {
+      if (e instanceof WorkflowConflictError) {
+        toast.error(t('projectRoute.workflowConflict'));
+        throw e;
+      }
       console.error('Failed to update project:', e);
     }
     if (idChanged && updatedProject.id !== project.id) navigate(`/project/${updatedProject.id}`, { replace: true });
@@ -180,7 +188,8 @@ export function ProjectViewerPage() {
 
 interface Props {
   project: Project;
-  onUpdate: (project: Project, options?: { includeWorkflow?: boolean }) => void;
+  /** Saves the project; rejects with WorkflowConflictError when the workflow changed elsewhere. */
+  onUpdate: (project: Project, options?: { includeWorkflow?: boolean }) => void | Promise<void>;
   onDelete: () => void;
 }
 
@@ -472,9 +481,10 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
     setCompletedPages(1);
     setCompletedPage(1);
     Promise.all([
-      fetchProjectWorkflow(project.id).then((w) => {
+      fetchProjectWorkflowState(project.id).then(({ items: w, workflowHash }) => {
         if (workflowFetchTokenRef.current !== workflowFetchToken) return;
         workflowLoadedRef.current = true;
+        rememberWorkflowVersion(project.id, workflowHash);
         setLocalProject(prev => ({ ...prev, workflow: w }));
       }).catch(console.error),
       fetchProjectJobs(project.id, { excludeStatus: ['completed'] }).then((jobs) => {
@@ -781,7 +791,10 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
   const onUpdate = useCallback((updated: Project) => {
     // Never overwrite the server's workflow with the initial empty placeholder
     // while fetchProjectWorkflow is still in flight (or if it failed).
-    onUpdateProp(updated, { includeWorkflow: workflowLoadedRef.current });
+    void Promise.resolve(onUpdateProp(updated, { includeWorkflow: workflowLoadedRef.current })).catch((error) => {
+      // The workflow changed elsewhere and this save was refused: show the latest one.
+      if (error instanceof WorkflowConflictError) refreshProjectDefinitionRef.current();
+    });
   }, [onUpdateProp]);
 
   const scrollWorkflowToBottom = useCallback(() => {
@@ -1032,12 +1045,14 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
     const projectId = localProject.id;
     const fetchToken = ++projectDefinitionFetchTokenRef.current;
     try {
-      const [freshProject, workflow] = await Promise.all([
+      const [freshProject, { items: workflow, workflowHash }] = await Promise.all([
         fetchProject(projectId),
-        fetchProjectWorkflow(projectId),
+        fetchProjectWorkflowState(projectId),
       ]);
       if (projectDefinitionFetchTokenRef.current !== fetchToken || projectRef.current.id !== projectId) return;
       workflowLoadedRef.current = true;
+      rememberWorkflowVersion(projectId, workflowHash);
+      projectRef.current = { ...freshProject, workflow };
       setLocalProject({ ...freshProject, workflow });
     } catch (error) {
       console.error('Failed to refresh project settings:', error);

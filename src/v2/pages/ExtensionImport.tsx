@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { createLibrary, createLibraryItem, createProject, fetchLibraries, fetchProjects, fetchProjectWorkflow, saveImage, updateProject } from '../../api';
+import { createLibrary, createLibraryItem, createProject, fetchLibraries, fetchProjects, fetchProjectWorkflowState, saveImage, updateProject } from '../../api';
 import { consumePwaShareHandoff } from '../../lib/pwa-share';
 import { Button, Dialog, Icon, Select, Text, TextField } from '../../m3';
 import type { Library, Project } from '../../types';
@@ -180,8 +180,13 @@ export function ExtensionImport() {
         toast.success(t('v2.importer.savedLibrary'));
         navigate(`/library/${selectedId}`);
       } else {
-        const workflow = await fetchProjectWorkflow(selectedId);
-        await updateProject(selectedId, { workflow: [...workflow, { id: crypto.randomUUID(), type: importData.type, value, thumbnailUrl, optimizedUrl, size, order: workflow.length }] });
+        const { items: workflow, workflowHash } = await fetchProjectWorkflowState(selectedId);
+        // Added to the workflow just read: refused rather than saved if it changed in between.
+        await updateProject(
+          selectedId,
+          { workflow: [...workflow, { id: crypto.randomUUID(), type: importData.type, value, thumbnailUrl, optimizedUrl, size, order: workflow.length }] },
+          { ifWorkflowHash: workflowHash },
+        );
         toast.success(t('v2.importer.savedProject'));
         navigate(`/project/${selectedId}`);
       }

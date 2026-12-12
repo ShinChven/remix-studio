@@ -33,6 +33,7 @@ export interface HdrInspectorProps {
   error?: string;
   rawPurged: boolean;
   params: UltraHdrParams;
+  /** A change made here is still on its way to the database. */
   dirty: boolean;
   saving: boolean;
   batchBusy: boolean;
@@ -49,8 +50,8 @@ export interface HdrInspectorProps {
   onSavePreset: () => void;
   onUpdatePreset: (id: string) => void;
   onManagePresets: () => void;
-  onRevert: () => void;
-  onSave: (generate: boolean) => void;
+  /** Makes the gain map from the image's saved settings. */
+  onGenerate: () => void;
   onApplyBatch: () => void;
   onDownload: () => void;
   onClear: () => void;
@@ -69,21 +70,16 @@ export function HdrInspector(props: HdrInspectorProps) {
   return (
     <div className="v2-hdr-inspector">
       <div className="v2-hdr-inspector__scroll">
-        <section className="v2-hdr-status" data-tone={dirty ? 'warning' : meta.tone}>
-          <Icon name={dirty ? 'edit' : meta.icon} size={20} className="v2-hdr-status__icon" />
+        <section className="v2-hdr-status" data-tone={meta.tone}>
+          <Icon name={meta.icon} size={20} className="v2-hdr-status__icon" />
           <div className="v2-hdr-status__text">
             <Text variant="title-small" emphasized>
-              {dirty ? t('ultraHdr.unsaved') : t(meta.labelKey)}
+              {t(meta.labelKey)}
             </Text>
             <Text variant="body-small" className="text-on-surface-variant">
-              {dirty ? t('ultraHdr.unsavedHint') : t(meta.hintKey, { error: props.error || '—' })}
+              {t(meta.hintKey, { error: props.error || '—' })}
             </Text>
           </div>
-          {dirty && (
-            <Button variant="text" size="xs" onClick={props.onRevert}>
-              {t('ultraHdr.revert')}
-            </Button>
-          )}
         </section>
 
         {props.rawPurged && (
@@ -208,9 +204,9 @@ export function HdrInspector(props: HdrInspectorProps) {
           fullWidth
           loading={props.saving}
           disabled={!canGenerate || (inFlight && !dirty)}
-          onClick={() => props.onSave(true)}
+          onClick={props.onGenerate}
         >
-          {inFlight && !dirty ? t(meta.labelKey) : t('ultraHdr.saveAndEnqueue')}
+          {inFlight && !dirty ? t(meta.labelKey) : t('ultraHdr.generateCurrent')}
         </Button>
         <div className="v2-hdr-inspector__row">
           <Button variant="tonal" icon="library_add_check" loading={props.batchBusy} onClick={props.onApplyBatch} className="v2-hdr-inspector__grow">
@@ -221,7 +217,6 @@ export function HdrInspector(props: HdrInspectorProps) {
             variant="tonal"
             placement="top-end"
             items={[
-              { key: 'save', icon: 'save', label: t('ultraHdr.saveOnly'), disabled: !dirty || props.saving, onSelect: () => props.onSave(false) },
               { key: 'download', icon: 'download', label: t('ultraHdr.downloadSingle'), disabled: props.downloading, onSelect: props.onDownload },
               {
                 key: 'clear',

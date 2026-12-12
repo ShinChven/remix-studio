@@ -10,8 +10,9 @@ import { getUserStorageUsage } from '../utils/storage-check';
 import { applyPostWatermark, type PostWatermarkConfig } from '../utils/watermark';
 import { PROJECT_BUNDLE_MANIFEST_ENTRY } from '../services/project-bundle';
 import type { PrismaClient } from '@prisma/client';
-import { packageUltraHdrBuffer } from '../services/ultra-hdr/engine';
-import type { UltraHdrGainMapMetadata } from '../services/ultra-hdr/constants';
+import { generateGainMapFromBuffer, packageUltraHdrBuffer } from '../services/ultra-hdr/engine';
+import { hashUltraHdrParams, type UltraHdrGainMapMetadata, type UltraHdrParams } from '../services/ultra-hdr/constants';
+import { savedUltraHdrParams } from '../services/ultra-hdr/saved-params';
 
 // TTL helpers (Unix seconds)
 const TTL_24H = () => Math.floor(Date.now() / 1000) + 86400;
@@ -125,6 +126,13 @@ function resolveExportSource(item: AlbumItem, version: ExportAssetVersion) {
     key: item.imageUrl,
     size: item.size,
   };
+}
+
+/** Only still images get a gain map; video and audio in an album export pass through as they are. */
+function isStillImage(item: AlbumItem, key: string): boolean {
+  const format = typeof item.format === 'string' ? item.format.toLowerCase() : '';
+  if (format) return ['jpeg', 'jpg', 'png', 'webp'].includes(format);
+  return /\.(jpe?g|png|webp)$/i.test(key.split('?')[0]);
 }
 
 function forceJpegExtension(name: string): string {
@@ -551,9 +559,12 @@ export class ExportManager {
       const seenNames = new Set<string>();
       let done = 0;
 
-      // Preload ready Ultra HDR gain map records when HDR export is enabled
+      // Ultra HDR export packages every image with its saved settings (or the project's defaults):
+      // a stored gain map is used when it was made with them, otherwise one is made here.
+      let ultraHdrParams: Map<string, UltraHdrParams> | null = null;
       const hdrByItemId = new Map<string, { gainMapKey: string; optGainMapKey: string | null; gainMapMetadata: UltraHdrGainMapMetadata }>();
       if (includeUltraHdr && this.prisma && items.length > 0) {
+        ultraHdrParams = await savedUltraHdrParams(this.prisma, userId, task.projectId, items.map((it) => it.id));
         const hdrRows = await this.prisma.albumItemHdr.findMany({
           where: {
             userId,
@@ -561,9 +572,11 @@ export class ExportManager {
             status: 'ready',
             gainMapKey: { not: null },
           },
-          select: { albumItemId: true, gainMapKey: true, optGainMapKey: true, gainMapMetadata: true },
+          select: { albumItemId: true, gainMapKey: true, optGainMapKey: true, gainMapMetadata: true, generatedHash: true },
         });
         for (const r of hdrRows) {
+          const wanted = ultraHdrParams?.get(r.albumItemId);
+          if (wanted && r.generatedHash !== hashUltraHdrParams(wanted)) continue;
           if (r.gainMapKey && r.gainMapMetadata) {
             hdrByItemId.set(r.albumItemId, {
               gainMapKey: r.gainMapKey,
@@ -580,6 +593,9 @@ export class ExportManager {
         if (!key) { done++; continue; }
 
         const hdrRecord = includeUltraHdr && !watermarkEnabled ? hdrByItemId.get(item.id) : undefined;
+        const makeGainMap = includeUltraHdr && !hdrRecord && !watermarkEnabled && isStillImage(item, key)
+          ? ultraHdrParams?.get(item.id)
+          : undefined;
 
         console.log(`[ExportManager] ${taskId}: stream ${i + 1}/${items.length} — ${key}${hdrRecord ? ' (Ultra HDR)' : ''}`);
 
@@ -587,7 +603,7 @@ export class ExportManager {
         // derive one from the key and de-duplicate it here.
         let name = item.exportName || key.split('/').pop() || `file_${i + 1}.png`;
         if (!item.exportName) {
-          if (watermarkEnabled || hdrRecord) name = forceJpegExtension(name);
+          if (watermarkEnabled || hdrRecord || makeGainMap) name = forceJpegExtension(name);
           if (seenNames.has(name)) name = `${i + 1}_${name}`;
         }
         seenNames.add(name);
@@ -605,6 +621,22 @@ export class ExportManager {
             new Promise<never>((_, rej) => setTimeout(() => rej(new Error(`Idle timeout reading ${key}`)), IDLE_TIMEOUT_MS)),
           ]);
           const uhdrBuffer = await packageUltraHdrBuffer(sourceBuffer, gainMapBuffer, hdrRecord.gainMapMetadata);
+          const entryPromise = once(archive, 'entry');
+          archive.append(uhdrBuffer, { name });
+          await Promise.race([entryPromise, cancelled]);
+          done++;
+          await progress({ status: 'processing', current: done });
+          continue;
+        }
+
+        if (makeGainMap) {
+          const sourceBuffer = await Promise.race([
+            this.imageStorage.read(key),
+            cancelled,
+            new Promise<never>((_, rej) => setTimeout(() => rej(new Error(`Idle timeout reading ${key}`)), IDLE_TIMEOUT_MS)),
+          ]);
+          const gm = await Promise.race([generateGainMapFromBuffer(sourceBuffer, makeGainMap), cancelled]);
+          const uhdrBuffer = await packageUltraHdrBuffer(sourceBuffer, gm.gainMapBuffer, gm.metadata);
           const entryPromise = once(archive, 'entry');
           archive.append(uhdrBuffer, { name });
           await Promise.race([entryPromise, cancelled]);
