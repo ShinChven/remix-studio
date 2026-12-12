@@ -483,7 +483,8 @@
     "section": {
       "store": "Boutique",
       "product": "Détails du produit",
-      "covers": "Images de couverture"
+      "covers": "Images de couverture",
+      "existingProduct": "Produit existant"
     },
     "field": {
       "store": "Boutique",
@@ -511,6 +512,30 @@
       "dragToReorder": "Glisser pour réordonner",
       "moveEarlier": "Déplacer plus tôt",
       "moveLater": "Déplacer plus tard"
+    },
+    "confirmAttach": "Ajouter au produit",
+    "attachQueued": "Envoi mis en file — suivez l’icône Gumroad pour la progression",
+    "attachFailed": "Impossible de mettre l’envoi en file",
+    "attachSuccess": "Export ajouté au produit Gumroad",
+    "mode": {
+      "label": "Destination de l’export",
+      "new": "Nouveau produit",
+      "newHint": "Créer un produit pour cet export",
+      "existing": "Produit existant",
+      "existingHint": "Ajouter cet export à un produit déjà en vente"
+    },
+    "existing": {
+      "hint": "L’export rejoint les fichiers du produit et se place à la fin de son contenu. Son titre, son prix, ses couvertures et son état de publication ne changent pas.",
+      "pickStoreFirst": "Choisissez une boutique pour voir ses produits.",
+      "loading": "Chargement des produits…",
+      "loadError": "Impossible de charger les produits de la boutique",
+      "retry": "Réessayer",
+      "empty": "Cette boutique n’a pas encore de produits.",
+      "search": "Rechercher des produits",
+      "noMatch": "Aucun produit ne correspond à la recherche.",
+      "published": "Publié",
+      "unpublished": "Non publié",
+      "loadingMore": "Chargement d’autres produits… {{loaded}} jusqu’ici"
     }
   }
 }

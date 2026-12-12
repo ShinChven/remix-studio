@@ -134,7 +134,8 @@
     "section": {
       "store": "Store",
       "product": "Product details",
-      "covers": "Cover images"
+      "covers": "Cover images",
+      "existingProduct": "Existing product"
     },
     "field": {
       "store": "Store",
@@ -162,6 +163,30 @@
       "dragToReorder": "Drag to reorder",
       "moveEarlier": "Move earlier",
       "moveLater": "Move later"
+    },
+    "confirmAttach": "Add to product",
+    "attachQueued": "Upload queued — watch the Gumroad icon for progress",
+    "attachFailed": "Failed to queue the upload",
+    "attachSuccess": "Export added to the Gumroad product",
+    "mode": {
+      "label": "Where the export goes",
+      "new": "New product",
+      "newHint": "Create a product for this export",
+      "existing": "Existing product",
+      "existingHint": "Add this export to a product you already sell"
+    },
+    "existing": {
+      "hint": "The export is added to the product’s files and placed at the end of its content. Its title, price, covers and published state stay as they are.",
+      "pickStoreFirst": "Pick a store to see its products.",
+      "loading": "Loading products…",
+      "loadError": "Could not load products from the store",
+      "retry": "Retry",
+      "empty": "This store has no products yet.",
+      "search": "Search products",
+      "noMatch": "No products match your search.",
+      "published": "Published",
+      "unpublished": "Unpublished",
+      "loadingMore": "Loading more products… {{loaded}} so far"
     }
   },
   "trash": {

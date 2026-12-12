@@ -482,7 +482,8 @@
     "section": {
       "store": "店鋪",
       "product": "產品資訊",
-      "covers": "封面圖片"
+      "covers": "封面圖片",
+      "existingProduct": "現有產品"
     },
     "field": {
       "store": "店鋪",
@@ -510,6 +511,30 @@
       "dragToReorder": "拖曳以調整順序",
       "moveEarlier": "前移",
       "moveLater": "後移"
+    },
+    "confirmAttach": "加入產品",
+    "attachQueued": "上傳工作已加入佇列 — 留意 Gumroad 圖示查看進度",
+    "attachFailed": "上傳工作加入佇列失敗",
+    "attachSuccess": "匯出包已加入 Gumroad 產品",
+    "mode": {
+      "label": "匯出包的去向",
+      "new": "新產品",
+      "newHint": "為這個匯出包建立一個產品",
+      "existing": "現有產品",
+      "existingHint": "把匯出包加入已在販售的產品"
+    },
+    "existing": {
+      "hint": "匯出包會加入產品的檔案，並放在內容頁的末尾。產品的標題、價格、封面和上架狀態維持不變。",
+      "pickStoreFirst": "先選擇商店，再查看它的產品。",
+      "loading": "正在載入產品…",
+      "loadError": "無法從商店載入產品",
+      "retry": "重試",
+      "empty": "這個商店還沒有產品。",
+      "search": "搜尋產品",
+      "noMatch": "沒有符合搜尋的產品。",
+      "published": "已上架",
+      "unpublished": "未上架",
+      "loadingMore": "正在載入更多產品…已載入 {{loaded}} 個"
     }
   }
 }

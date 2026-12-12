@@ -4442,6 +4442,8 @@ export interface DeliveryStatus {
   /** Provider id of that drive, e.g. 'google-drive'. */
   driveProvider?: string;
   driveName?: string;
+  /** A Gumroad release that adds the export to a product that already existed. */
+  attachToExisting?: boolean;
   phase?: string;
   status: 'pending' | 'processing' | 'completed' | 'failed';
   bytesTransferred: number;

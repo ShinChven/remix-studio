@@ -126,7 +126,8 @@ export function Exports() {
           if (status.status === 'completed' && !toasted.current.has(dId)) {
             toasted.current.add(dId);
             const gumroad = status.destination === 'gumroad';
-            toast.success(gumroad ? t('sell.publishSuccess') : t('releases.drive.uploadSuccess'), {
+            const successText = gumroad ? (status.attachToExisting ? t('sell.attachSuccess') : t('sell.publishSuccess')) : t('releases.drive.uploadSuccess');
+            toast.success(successText, {
               action: status.externalUrl ? { label: gumroad ? t('sell.openProduct') : t('releases.drive.openFile'), onClick: () => window.open(status.externalUrl!, '_blank', 'noopener,noreferrer') } : undefined,
             });
             invalidateHistory(status.exportTaskId);

@@ -624,6 +624,7 @@ model Product {
   tags             Json? // Array of tag strings
   coverItems       Json? // Array of { albumItemId, useRaw, watermarkSettings? }
   publish          Boolean  @default(true) // Enable on Gumroad after upload; false leaves it unpublished there
+  attachToExisting Boolean  @default(false) // Add the export to the Gumroad product in gumroadProductId instead of creating one
   gumroadProductId String?
   gumroadFileUrl   String?  @db.Text
   gumroadShortUrl  String?

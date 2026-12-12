@@ -1941,6 +1941,8 @@ export interface DeliveryStatus {
   driveConnectionId?: string;
   driveProvider?: string;
   driveName?: string;
+  /** A Gumroad release that adds the export to a product that already existed. */
+  attachToExisting?: boolean;
   phase?: string;
   status: 'pending' | 'processing' | 'completed' | 'failed';
   bytesTransferred: number;
@@ -3586,6 +3588,43 @@ export async function createProduct(input: CreateProductInput): Promise<{ produc
     body: JSON.stringify(input),
   });
   return handleResponse<{ product: ProductSummary; deliveryTaskId?: string }>(res, 'Failed to create product');
+}
+
+/** A product already on a connected Gumroad store. */
+export interface StoreProductListing {
+  id: string;
+  name: string;
+  priceCents: number;
+  currency: string;
+  formattedPrice: string | null;
+  published: boolean;
+  shortUrl: string | null;
+  thumbnailUrl: string | null;
+}
+
+/** One page of a store's products; pass `nextPageKey` back for the next page. */
+export async function fetchStoreProducts(
+  storeId: string,
+  pageKey?: string | null,
+): Promise<{ products: StoreProductListing[]; nextPageKey: string | null }> {
+  const url = new URL(`/api/stores/${encodeURIComponent(storeId)}/products`, window.location.origin);
+  if (pageKey) url.searchParams.set('pageKey', pageKey);
+  const res = await apiFetch(url.toString(), { headers: getHeaders() });
+  return handleResponse<{ products: StoreProductListing[]; nextPageKey: string | null }>(res, 'Failed to load store products');
+}
+
+/** Queue an upload that adds the export to a product that already exists on the store. */
+export async function addExportToProduct(input: {
+  storeId: string;
+  exportTaskId: string;
+  gumroadProductId: string;
+}): Promise<{ product: ProductSummary; deliveryTaskId?: string }> {
+  const res = await apiFetch('/api/products', {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify(input),
+  });
+  return handleResponse<{ product: ProductSummary; deliveryTaskId?: string }>(res, 'Failed to add export to product');
 }
 
 export async function publishProduct(productId: string): Promise<{ deliveryTaskId: string }> {

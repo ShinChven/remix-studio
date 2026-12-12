@@ -134,7 +134,8 @@
     "section": {
       "store": "店铺",
       "product": "产品信息",
-      "covers": "封面图片"
+      "covers": "封面图片",
+      "existingProduct": "已有产品"
     },
     "field": {
       "store": "店铺",
@@ -162,6 +163,30 @@
       "dragToReorder": "拖动以调整顺序",
       "moveEarlier": "前移",
       "moveLater": "后移"
+    },
+    "confirmAttach": "添加到产品",
+    "attachQueued": "上传任务已加入队列 — 关注 Gumroad 图标查看进度",
+    "attachFailed": "上传任务加入队列失败",
+    "attachSuccess": "导出包已添加到 Gumroad 产品",
+    "mode": {
+      "label": "导出包的去向",
+      "new": "新产品",
+      "newHint": "为这个导出包创建一个产品",
+      "existing": "已有产品",
+      "existingHint": "把导出包添加到已在售的产品"
+    },
+    "existing": {
+      "hint": "导出包会加入产品的文件，并放在内容页的末尾。产品的标题、价格、封面和上架状态保持不变。",
+      "pickStoreFirst": "先选择店铺，再查看它的产品。",
+      "loading": "正在加载产品…",
+      "loadError": "无法从店铺加载产品",
+      "retry": "重试",
+      "empty": "这个店铺还没有产品。",
+      "search": "搜索产品",
+      "noMatch": "没有符合搜索的产品。",
+      "published": "已上架",
+      "unpublished": "未上架",
+      "loadingMore": "正在加载更多产品…已加载 {{loaded}} 个"
     }
   },
   "trash": {

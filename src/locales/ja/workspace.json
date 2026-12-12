@@ -482,7 +482,8 @@
     "section": {
       "store": "ストア",
       "product": "商品情報",
-      "covers": "カバー画像"
+      "covers": "カバー画像",
+      "existingProduct": "既存の商品"
     },
     "field": {
       "store": "ストア",
@@ -510,6 +511,30 @@
       "dragToReorder": "ドラッグして並べ替え",
       "moveEarlier": "前に移動",
       "moveLater": "後ろに移動"
+    },
+    "confirmAttach": "商品に追加",
+    "attachQueued": "アップロードを予約しました — Gumroad アイコンで進捗を確認",
+    "attachFailed": "アップロードの予約に失敗しました",
+    "attachSuccess": "エクスポートを Gumroad の商品に追加しました",
+    "mode": {
+      "label": "エクスポートの追加先",
+      "new": "新しい商品",
+      "newHint": "このエクスポートで商品を作成",
+      "existing": "既存の商品",
+      "existingHint": "販売中の商品にこのエクスポートを追加"
+    },
+    "existing": {
+      "hint": "エクスポートは商品のファイルに加わり、コンテンツの末尾に配置されます。タイトル、価格、カバー、公開状態は変わりません。",
+      "pickStoreFirst": "ストアを選ぶと商品が表示されます。",
+      "loading": "商品を読み込み中…",
+      "loadError": "ストアから商品を読み込めませんでした",
+      "retry": "再試行",
+      "empty": "このストアにはまだ商品がありません。",
+      "search": "商品を検索",
+      "noMatch": "一致する商品はありません。",
+      "published": "公開中",
+      "unpublished": "非公開",
+      "loadingMore": "さらに商品を読み込み中…{{loaded}} 件読み込み済み"
     }
   }
 }
