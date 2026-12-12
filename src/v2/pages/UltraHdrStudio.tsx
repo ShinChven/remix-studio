@@ -24,12 +24,18 @@ import {
   type UltraHdrStudioItem,
   type UltraHdrStudioResponse,
 } from '../../api';
-import type { UltraHdrParams } from '../../types';
+import type { UltraHdrCustomPreset, UltraHdrEncoding, UltraHdrParams } from '../../types';
 import { composeUltraHdrFromBase64, composeUltraHdrUrl } from '../../lib/ultra-hdr-compositor';
 import {
   DEFAULT_ULTRA_HDR_PARAMS,
+  isBuiltInUltraHdrPreset,
   matchUltraHdrPreset,
+  normalizeUltraHdrParams,
+  sameUltraHdrLook,
   sameUltraHdrValues,
+  ULTRA_HDR_PRESETS,
+  ultraHdrEncodingOf,
+  ultraHdrLookOf,
   ultraHdrPresetParams,
   type UltraHdrBuiltInPresetId,
   type UltraHdrParamKey,
@@ -38,6 +44,8 @@ import { FIT_VIEW, HdrStage, MAX_ZOOM, zoomAround, type CompareMode, type StageV
 import { HdrInspector } from '../components/ultra-hdr/HdrInspector';
 import { HdrFilmstrip, matchesFilter, type FilterMode } from '../components/ultra-hdr/HdrFilmstrip';
 import { hdrStatusOf } from '../components/ultra-hdr/status';
+import { useHdrPresets } from '../components/ultra-hdr/useHdrPresets';
+import { ManageHdrPresetsDialog, SaveHdrPresetDialog } from '../components/ultra-hdr/HdrPresetDialogs';
 
 const QUAD_PRESETS: UltraHdrBuiltInPresetId[] = ['cinema_natural', 'cinema_dramatic', 'high_impact'];
 const MODE_KEY = 'v2.ultraHdr.mode';
@@ -63,10 +71,9 @@ function store(key: string, value: string) {
   }
 }
 
-function paramsOf(item: UltraHdrStudioItem | null, fallback: UltraHdrParams): UltraHdrParams {
-  if (!item?.hdr) return fallback;
-  const values = { stops: item.hdr.stops, knee: item.hdr.knee, curve: item.hdr.curve, sat: item.hdr.sat };
-  return { preset: matchUltraHdrPreset(values), ...values };
+function paramsOf(item: UltraHdrStudioItem | null, fallback: UltraHdrParams, customPresets: readonly UltraHdrCustomPreset[]): UltraHdrParams {
+  const source = item?.hdr ?? fallback;
+  return normalizeUltraHdrParams({ ...source, preset: source.preset ?? undefined }, { customPresets });
 }
 
 /** Width over height of an "16:9"-style ratio, 16/9 when unknown. */
@@ -180,6 +187,10 @@ export function UltraHdrStudio() {
   const [downloading, setDownloading] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
+  const [presetDialog, setPresetDialog] = useState<'save' | 'manage' | null>(null);
+  const presets = useHdrPresets();
+  // The preset the current look was last picked from, so edits to it can be saved back into it.
+  const [editedFrom, setEditedFrom] = useState<string | undefined>(undefined);
 
   const setMode = (next: CompareMode) => {
     setModeState(next);
@@ -251,7 +262,7 @@ export function UltraHdrStudio() {
   const activeItem = useMemo(() => data?.items.find((it) => it.albumItemId === activeId) ?? null, [data, activeId]);
   const filteredItems = useMemo(() => (data ? data.items.filter((it) => matchesFilter(it, filter)) : []), [data, filter]);
   const defaults = data?.project.hdrDefaultParams ?? DEFAULT_ULTRA_HDR_PARAMS;
-  const savedParams = useMemo(() => paramsOf(activeItem, defaults), [activeItem, defaults]);
+  const savedParams = useMemo(() => paramsOf(activeItem, defaults, presets.custom), [activeItem, defaults, presets.custom]);
 
   // Keep ?item= in step with the current image, without adding history entries.
   useEffect(() => {
@@ -272,14 +283,24 @@ export function UltraHdrStudio() {
     lastItemId.current = activeItem.albumItemId;
     if (switched) {
       setParams(savedParams);
+      setEditedFrom(savedParams.preset !== 'custom' ? savedParams.preset : undefined);
       setDirty(false);
       setView(FIT_VIEW);
       setHoldSdr(false);
     } else if (!dirty) {
       setParams(savedParams);
+      setEditedFrom(savedParams.preset !== 'custom' ? savedParams.preset : undefined);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeItem?.albumItemId, savedParams.stops, savedParams.knee, savedParams.curve, savedParams.sat]);
+  }, [activeItem?.albumItemId, savedParams.preset, savedParams.stops, savedParams.knee, savedParams.curve, savedParams.sat, savedParams.gainMapQuality, savedParams.gainMapScale]);
+
+  // A preset edited or removed elsewhere (the assistant, another tab) renames or unnames the current look.
+  useEffect(() => {
+    setParams((p) => {
+      const preset = matchUltraHdrPreset(p, presets.custom, editedFrom);
+      return preset === p.preset ? p : { ...p, preset };
+    });
+  }, [presets.custom, editedFrom]);
 
   // Drop the live preview of the previous image once it is no longer on screen.
   useEffect(() => () => {
@@ -342,7 +363,7 @@ export function UltraHdrStudio() {
       window.clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectId, activeItem?.albumItemId, baseUrl, savedReady, hdr?.generatedHash, hdr?.optGainMapUrl, params.stops, params.knee, params.curve, params.sat]);
+  }, [projectId, activeItem?.albumItemId, baseUrl, savedReady, hdr?.generatedHash, hdr?.optGainMapUrl, params.stops, params.knee, params.curve, params.sat, params.gainMapQuality, params.gainMapScale]);
 
   // Preset previews for the quad view.
   useEffect(() => {
@@ -352,7 +373,8 @@ export function UltraHdrStudio() {
     const controller = new AbortController();
     const created: string[] = [];
     setQuad({ itemId, urls: {}, busy: true });
-    previewUltraHdrQuad(projectId, itemId, QUAD_PRESETS.map(ultraHdrPresetParams), controller.signal)
+    const encoding = ultraHdrEncodingOf(params);
+    previewUltraHdrQuad(projectId, itemId, QUAD_PRESETS.map((id) => ({ ...ultraHdrPresetParams(id), ...encoding })), controller.signal)
       .then(async (res) => {
         const urls: Record<string, string> = {};
         for (let i = 0; i < QUAD_PRESETS.length; i++) {
@@ -374,7 +396,8 @@ export function UltraHdrStudio() {
       // The tiles are hidden by now (another image or another view), so the URLs can go.
       requestAnimationFrame(() => created.forEach((u) => URL.revokeObjectURL(u)));
     };
-  }, [mode, projectId, activeItem?.albumItemId, baseUrl]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, projectId, activeItem?.albumItemId, baseUrl, params.gainMapQuality, params.gainMapScale]);
 
   const step = useCallback((delta: number) => {
     if (filteredItems.length === 0) return;
@@ -391,7 +414,7 @@ export function UltraHdrStudio() {
       return key === ' ' && Boolean(target.closest('button, a, [role="checkbox"], [role="radio"]'));
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (clearOpen || e.metaKey || e.ctrlKey || e.altKey || ownsKey(e.target, e.key)) return;
+      if (clearOpen || presetDialog || e.metaKey || e.ctrlKey || e.altKey || ownsKey(e.target, e.key)) return;
       if (e.key === ' ') {
         e.preventDefault();
         setHoldSdr(true);
@@ -428,23 +451,49 @@ export function UltraHdrStudio() {
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, [step, clearOpen]);
+  }, [step, clearOpen, presetDialog]);
 
-  const selectPreset = (id: UltraHdrBuiltInPresetId) => {
-    const next = ultraHdrPresetParams(id);
+  const applyParams = (next: UltraHdrParams) => {
     setParams(next);
     setDirty(!sameUltraHdrValues(next, savedParams));
   };
 
+  // A preset sets the look; gain map quality and size stay as they are.
+  const selectPreset = (id: string) => {
+    const look = isBuiltInUltraHdrPreset(id) ? ULTRA_HDR_PRESETS[id] : presets.custom.find((p) => p.id === id);
+    if (!look) return;
+    setEditedFrom(id);
+    applyParams({ preset: id, ...ultraHdrLookOf(look), ...ultraHdrEncodingOf(params) });
+  };
+
   const updateParam = (key: UltraHdrParamKey, value: number) => {
-    const values = { stops: params.stops, knee: params.knee, curve: params.curve, sat: params.sat, [key]: value };
-    setParams({ preset: matchUltraHdrPreset(values), ...values });
-    setDirty(!sameUltraHdrValues(values, savedParams));
+    const look = { ...ultraHdrLookOf(params), [key]: value };
+    applyParams({ ...params, ...look, preset: matchUltraHdrPreset(look, presets.custom, editedFrom) });
+  };
+
+  const updateEncoding = (key: keyof UltraHdrEncoding, value: number) => {
+    applyParams({ ...params, [key]: value });
   };
 
   const revert = () => {
     setParams(savedParams);
+    setEditedFrom(savedParams.preset !== 'custom' ? savedParams.preset : undefined);
     setDirty(false);
+  };
+
+  const editedCustom = editedFrom ? presets.custom.find((p) => p.id === editedFrom) : undefined;
+  const editedPreset = editedCustom && !sameUltraHdrLook(editedCustom, params) ? { id: editedCustom.id, name: editedCustom.name } : undefined;
+
+  const handleUpdatePreset = async (id: string) => {
+    const preset = presets.custom.find((p) => p.id === id);
+    if (!preset) return;
+    try {
+      await presets.update(id, ultraHdrLookOf(params));
+      setParams((p) => ({ ...p, preset: id }));
+      toast.success(t('ultraHdr.presetUpdated', { name: preset.name }));
+    } catch (err: any) {
+      toast.error(err?.message || t('ultraHdr.presetSaveFailed'));
+    }
   };
 
   const targetIds = selectedIds.size > 0 ? Array.from(selectedIds) : undefined;
@@ -707,7 +756,7 @@ export function UltraHdrStudio() {
                 selected: params.preset === id,
               }))}
               quadBusy={quad.busy}
-              onQuadPick={(id) => selectPreset(id as UltraHdrBuiltInPresetId)}
+              onQuadPick={selectPreset}
             />
 
             {!stacked && (
@@ -740,8 +789,15 @@ export function UltraHdrStudio() {
             batchBusy={batchBusy}
             downloading={downloading}
             selectedCount={selCount}
+            presets={presets.options}
+            editedPreset={editedPreset}
+            gainMapSize={hdr?.status === 'ready' ? hdr.gainMapSize : undefined}
             onPreset={selectPreset}
             onParam={updateParam}
+            onEncoding={updateEncoding}
+            onSavePreset={() => setPresetDialog('save')}
+            onUpdatePreset={(id) => void handleUpdatePreset(id)}
+            onManagePresets={() => setPresetDialog('manage')}
             onRevert={revert}
             onSave={(generate) => void handleSave(generate)}
             onApplyBatch={() => void handleApplyBatch()}
@@ -750,6 +806,23 @@ export function UltraHdrStudio() {
           />
         </div>
       </div>
+
+      <SaveHdrPresetDialog
+        open={presetDialog === 'save'}
+        look={ultraHdrLookOf(params)}
+        presets={presets}
+        onSaved={(preset) => {
+          setEditedFrom(preset.id);
+          setParams((p) => ({ ...p, preset: preset.id }));
+        }}
+        onClose={() => setPresetDialog(null)}
+      />
+      <ManageHdrPresetsDialog
+        open={presetDialog === 'manage'}
+        look={ultraHdrLookOf(params)}
+        presets={presets}
+        onClose={() => setPresetDialog(null)}
+      />
 
       <ConfirmDialog
         open={clearOpen}

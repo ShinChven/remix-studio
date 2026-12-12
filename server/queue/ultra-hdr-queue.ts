@@ -2,10 +2,10 @@ import type { PrismaClient } from '@prisma/client';
 import type { S3Storage } from '../storage/s3-storage';
 import type { ProjectEventPublisher } from '../live/project-live-hub';
 import {
-  DEFAULT_ULTRA_HDR_PARAMS,
   hashUltraHdrParams,
-  normalizeUltraHdrParams,
-  type UltraHdrParams,
+  projectDefaultUltraHdrParams,
+  ultraHdrParamColumns,
+  ultraHdrParamsFromRow,
 } from '../services/ultra-hdr/constants';
 import { generateGainMapFromBuffer } from '../services/ultra-hdr/engine';
 
@@ -20,6 +20,8 @@ export interface UltraHdrQueueMonitorItem {
   knee: number;
   curve: number;
   sat: number;
+  gainMapQuality: number;
+  gainMapScale: number;
   thumbnailUrl?: string;
   error?: string;
   updatedAt: number;
@@ -105,36 +107,13 @@ export class UltraHdrQueue {
       });
       if (!project?.hdrEnabled) return;
 
-      const params = normalizeUltraHdrParams(
-        (project.hdrDefaultParams as Partial<UltraHdrParams> | null) ?? DEFAULT_ULTRA_HDR_PARAMS,
-      );
-      const paramsHash = hashUltraHdrParams(params);
+      const params = projectDefaultUltraHdrParams(project.hdrDefaultParams);
+      const columns = ultraHdrParamColumns(params, hashUltraHdrParams(params));
 
       await this.prisma.albumItemHdr.upsert({
         where: { albumItemId },
-        create: {
-          albumItemId,
-          projectId,
-          userId,
-          preset: params.preset ?? 'cinema_natural',
-          stops: params.stops,
-          knee: params.knee,
-          curve: params.curve,
-          sat: params.sat,
-          paramsHash,
-          status: 'pending',
-          error: null,
-        },
-        update: {
-          preset: params.preset ?? 'cinema_natural',
-          stops: params.stops,
-          knee: params.knee,
-          curve: params.curve,
-          sat: params.sat,
-          paramsHash,
-          status: 'pending',
-          error: null,
-        },
+        create: { albumItemId, projectId, userId, ...columns, status: 'pending', error: null },
+        update: { ...columns, status: 'pending', error: null },
       });
       this.kick();
     } catch (err) {
@@ -157,10 +136,8 @@ export class UltraHdrQueue {
     });
     if (!project) return { enqueued: 0 };
 
-    const defaultParams = normalizeUltraHdrParams(
-      (project.hdrDefaultParams as Partial<UltraHdrParams> | null) ?? DEFAULT_ULTRA_HDR_PARAMS,
-    );
-    const defaultHash = hashUltraHdrParams(defaultParams);
+    const defaultParams = projectDefaultUltraHdrParams(project.hdrDefaultParams);
+    const defaultColumns = ultraHdrParamColumns(defaultParams, hashUltraHdrParams(defaultParams));
 
     const albumItems = await this.prisma.albumItem.findMany({
       where: {
@@ -179,18 +156,7 @@ export class UltraHdrQueue {
 
       if (!item.hdr) {
         await this.prisma.albumItemHdr.create({
-          data: {
-            albumItemId: item.id,
-            projectId,
-            userId,
-            preset: defaultParams.preset ?? 'cinema_natural',
-            stops: defaultParams.stops,
-            knee: defaultParams.knee,
-            curve: defaultParams.curve,
-            sat: defaultParams.sat,
-            paramsHash: defaultHash,
-            status: 'pending',
-          },
+          data: { albumItemId: item.id, projectId, userId, ...defaultColumns, status: 'pending' },
         });
         enqueued++;
       } else if (
@@ -273,6 +239,8 @@ export class UltraHdrQueue {
           knee: row.knee,
           curve: row.curve,
           sat: row.sat,
+          gainMapQuality: row.gainMapQuality,
+          gainMapScale: row.gainMapScale,
           thumbnailUrl,
           error: row.error ?? undefined,
           updatedAt: row.updatedAt.getTime(),
@@ -351,13 +319,7 @@ export class UltraHdrQueue {
     const { userId, projectId, albumItemId, albumItem } = record;
     const targetHash = record.paramsHash;
     this.projectEvents?.notifyProjectChanged({ userId, projectId, itemId: albumItemId, reason: 'hdr-started' });
-    const params: UltraHdrParams = normalizeUltraHdrParams({
-      preset: (record.preset as UltraHdrParams['preset']) ?? undefined,
-      stops: record.stops,
-      knee: record.knee,
-      curve: record.curve,
-      sat: record.sat,
-    });
+    const params = ultraHdrParamsFromRow(record);
 
     try {
       const rawKey = albumItem?.imageUrl;

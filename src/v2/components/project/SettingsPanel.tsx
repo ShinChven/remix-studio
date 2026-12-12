@@ -8,10 +8,14 @@ import { DockChip, RunDock, type DraftsProgress } from './RunDock';
 import { VoicePicker } from './VoicePicker';
 import {
   DEFAULT_ULTRA_HDR_PARAMS,
-  ULTRA_HDR_PRESET_IDS,
-  ultraHdrPresetParams,
-  type UltraHdrBuiltInPresetId,
+  ULTRA_HDR_GAIN_MAP_QUALITIES,
+  ULTRA_HDR_GAIN_MAP_SCALES,
+  isBuiltInUltraHdrPreset,
+  matchUltraHdrPreset,
+  normalizeUltraHdrParams,
+  ULTRA_HDR_PRESETS,
 } from '../../../lib/ultra-hdr-params';
+import { useHdrPresets } from '../ultra-hdr/useHdrPresets';
 
 export interface SettingsPanelProps {
   localProject: Project;
@@ -57,6 +61,10 @@ export function SettingsPanel(props: SettingsPanelProps) {
   const voices = model?.options.voices || [...GEMINI_TTS_VOICES];
   const primary = tts ? tts.speakers[0] : { name: 'Narrator', voice: 'Kore' as Voice };
   const secondary = tts?.speakers[1] ? tts.speakers[1] : { name: 'Speaker 2', voice: 'Puck' as Voice };
+
+  const hdrPresets = useHdrPresets(Boolean(localProject.hdrEnabled) && !isText && !isVideo && !isAudio);
+  const hdrDefaults = normalizeUltraHdrParams(localProject.hdrDefaultParams ?? DEFAULT_ULTRA_HDR_PARAMS, { customPresets: hdrPresets.custom });
+  const hdrDefaultPreset = matchUltraHdrPreset(hdrDefaults, hdrPresets.custom, localProject.hdrDefaultParams?.preset);
 
   const set = (patch: Partial<Project>) => {
     const updated = { ...localProject, ...patch };
@@ -284,18 +292,41 @@ export function SettingsPanel(props: SettingsPanelProps) {
             {localProject.hdrEnabled && (
               <div className="mt-2">
                 <ChoiceChips
-                  value={localProject.hdrDefaultParams?.preset || 'cinema_natural'}
+                  aria-label={t('ultraHdr.presetsLabel')}
+                  value={hdrDefaultPreset}
                   onChange={(preset) => {
-                    set({ hdrDefaultParams: ultraHdrPresetParams(preset as UltraHdrBuiltInPresetId) });
+                    const look = isBuiltInUltraHdrPreset(preset) ? ULTRA_HDR_PRESETS[preset] : hdrPresets.custom.find((p) => p.id === preset);
+                    if (look) set({ hdrDefaultParams: { ...hdrDefaults, ...look, preset } });
                   }}
-                  options={ULTRA_HDR_PRESET_IDS.map((value) => ({
-                    value,
-                    label: t(`ultraHdr.presets.${value}`),
-                  }))}
+                  options={[
+                    ...hdrPresets.options.map((p) => ({ value: p.id, label: p.label })),
+                    ...(hdrDefaultPreset === 'custom' ? [{ value: 'custom', label: t('ultraHdr.presets.custom'), disabled: true }] : []),
+                  ]}
                 />
               </div>
             )}
           </SettingField>
+          {localProject.hdrEnabled && (
+            <SettingField label={t('ultraHdr.gainMapLabel')} hint={t('ultraHdr.gainMapDefaultsHint')}>
+              <div className="flex flex-col gap-2">
+                <ChoiceChips
+                  aria-label={t('ultraHdr.gainMapQuality')}
+                  value={hdrDefaults.gainMapQuality}
+                  onChange={(gainMapQuality) => set({ hdrDefaultParams: { ...hdrDefaults, gainMapQuality } })}
+                  options={ULTRA_HDR_GAIN_MAP_QUALITIES.map((q) => ({ value: q as number, label: `Q${q}` }))}
+                />
+                <ChoiceChips
+                  aria-label={t('ultraHdr.gainMapScale')}
+                  value={hdrDefaults.gainMapScale}
+                  onChange={(gainMapScale) => set({ hdrDefaultParams: { ...hdrDefaults, gainMapScale } })}
+                  options={ULTRA_HDR_GAIN_MAP_SCALES.map((sc) => ({
+                    value: sc as number,
+                    label: sc === 1 ? t('ultraHdr.gainMapScaleFull') : t('ultraHdr.gainMapScaleFraction', { n: sc }),
+                  }))}
+                />
+              </div>
+            </SettingField>
+          )}
         </>
       )}
 

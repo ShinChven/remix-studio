@@ -1,37 +1,61 @@
 import { z } from 'zod';
 import type { AssistantToolDefinition, ToolDependencies } from './tool-definitions';
 import {
-  DEFAULT_ULTRA_HDR_PARAMS,
+  encodingOfRow,
   hashUltraHdrParams,
   nextUltraHdrStatus,
   normalizeUltraHdrParams,
+  projectDefaultUltraHdrParams,
+  ULTRA_HDR_CUSTOM_PRESET_LIMIT,
+  ULTRA_HDR_PRESET_NAME_MAX,
   ultraHdrParamColumns,
-  type UltraHdrParams,
+  ultraHdrParamsFromRow,
+  type UltraHdrCustomPreset,
+  type UltraHdrParamRow,
 } from '../services/ultra-hdr/constants';
 import { prepareVisualInspectionImage } from '../services/ultra-hdr/engine';
+import { builtInUltraHdrPresets, UltraHdrPresetError, UltraHdrPresetService } from '../services/ultra-hdr/presets';
 import { startProjectAlbumExport } from '../services/project-export';
 
-const ULTRA_HDR_PRESET_VALUES = [
-  'cinema_natural',
-  'cinema_dramatic',
-  'cinema_portrait',
-  'high_impact',
-  'mono',
-  'custom',
-] as const;
+const PRESET_FIELD = z.string().min(1).describe(
+  'Preset id. Built-in: "cinema_natural" (s2.5 k0.55 c1.2 rgb0.25, default), "cinema_dramatic" (s3 k0.55 c1.2 rgb0.25), "cinema_portrait" (s3 k0.62 c1.2 rgb0.25, protects skin), "high_impact" (s3.5 k0.55 c1.2 rgb0.25), "mono" (s3 k0.55 c1.2 sat=0); or the id of one of the user\'s own presets (list_hdr_presets). Look values passed alongside override the preset\'s.',
+);
+const STOPS_FIELD = z.number().min(1.5).max(4.0).describe('Peak highlight boost in stops above SDR white (2^stops). 2.5 = 5.7x (~1150 nits), 3.0 = 8x (~1624 nits).');
+const KNEE_FIELD = z.number().min(0.35).max(0.75).describe('sRGB highlight threshold (0.35-0.75). Photography guide: portraits/skin 0.60-0.65, landscapes/general 0.55, night/neon 0.45-0.50.');
+const CURVE_FIELD = z.number().min(0.8).max(2.0).describe('Ramp exponent (default 1.2; higher = steeper, more restrained highlight lift).');
+const SAT_FIELD = z.number().min(0.0).max(0.6).describe('3-channel RGB highlight chroma protection strength (0 = grayscale gain map, 0.25 = natural cinematic color, 0.45 = vivid).');
+const QUALITY_FIELD = z.number().int().min(1).max(100).describe(
+  'Gain map JPEG quality: 100 (default, best), 98, 95 or 90; other values snap to the nearest. 98 is visually the same as 100 and noticeably smaller; 90 may band smooth gradients. Not part of a preset. Omit to keep the current value.',
+);
+const SCALE_FIELD = z.number().int().min(1).max(8).describe(
+  'Gain map size divisor per side: 1 (default, full size, pixel-aligned), 2 or 4; other values snap to the nearest. 4 stores 1/16 of the pixels and saves the most space, but highlights can glow past sharp bright edges (speculars, neon, text). Not part of a preset. Omit to keep the current value.',
+);
 
 const ULTRA_HDR_PARAMS_SCHEMA = z.object({
-  preset: z.enum(ULTRA_HDR_PRESET_VALUES).optional().describe(
-    'Optional preset: "cinema_natural" (s2.5 k0.55 c1.2 rgb0.25, default), "cinema_dramatic" (s3 k0.55 c1.2 rgb0.25), "cinema_portrait" (s3 k0.62 c1.2 rgb0.25, protects skin), "high_impact" (s3.5 k0.55 c1.2 rgb0.25), "mono" (s3 k0.55 c1.2 sat=0), or "custom".',
-  ),
-  stops: z.number().min(1.5).max(4.0).optional().describe('Peak highlight boost in stops above SDR white (2^stops). 2.5 = 5.7x (~1150 nits), 3.0 = 8x (~1624 nits).'),
-  knee: z.number().min(0.35).max(0.75).optional().describe('sRGB highlight threshold (0.35-0.75). Photography guide: portraits/skin 0.60-0.65, landscapes/general 0.55, night/neon 0.45-0.50.'),
-  curve: z.number().min(0.8).max(2.0).optional().describe('Ramp exponent (default 1.2; higher = steeper, more restrained highlight lift).'),
-  sat: z.number().min(0.0).max(0.6).optional().describe('3-channel RGB highlight chroma protection strength (0 = grayscale gain map, 0.25 = natural cinematic color, 0.45 = vivid).'),
+  preset: PRESET_FIELD.optional(),
+  stops: STOPS_FIELD.optional(),
+  knee: KNEE_FIELD.optional(),
+  curve: CURVE_FIELD.optional(),
+  sat: SAT_FIELD.optional(),
+  gainMapQuality: QUALITY_FIELD.optional(),
+  gainMapScale: SCALE_FIELD.optional(),
 });
+
+/** An item's params as the tools report them, named by preset when the look matches one. */
+function reportedParams(row: UltraHdrParamRow, customPresets: readonly UltraHdrCustomPreset[]) {
+  const params = ultraHdrParamsFromRow(row, customPresets);
+  const custom = customPresets.find((p) => p.id === params.preset);
+  return custom ? { ...params, presetName: custom.name } : params;
+}
+
+function presetToolError(e: unknown) {
+  if (e instanceof UltraHdrPresetError) return { text: JSON.stringify({ error: e.message }), isError: true };
+  throw e;
+}
 
 export function createUltraHdrTools(deps: ToolDependencies): AssistantToolDefinition[] {
   const { prisma, storage, ultraHdrQueue, projectEvents } = deps;
+  const presets = new UltraHdrPresetService(prisma, deps.liveEvents);
   const tools: AssistantToolDefinition[] = [];
 
   // 1. Update project-level workflow Ultra HDR auto-generation settings
@@ -39,7 +63,7 @@ export function createUltraHdrTools(deps: ToolDependencies): AssistantToolDefini
     name: 'update_project_hdr_settings',
     title: 'Update Project Ultra HDR Settings',
     description:
-      'Enable or disable automatic Ultra HDR gain-map generation for newly generated images in a project workflow, and set the project default HDR preset/parameters.',
+      'Enable or disable automatic Ultra HDR gain-map generation for newly generated images in a project workflow, and set the project default HDR preset/parameters (including gain map quality and size, which new images are generated with).',
     inputSchema: {
       projectId: z.string().min(1).describe('Project ID'),
       hdrEnabled: z.boolean().optional().describe('When true, newly generated images in this project are automatically queued for Ultra HDR gain-map generation.'),
@@ -55,10 +79,12 @@ export function createUltraHdrTools(deps: ToolDependencies): AssistantToolDefini
       });
       if (!project) return { text: JSON.stringify({ error: 'Project not found' }), isError: true };
 
+      const customPresets = await presets.list(userId);
       const hdrEnabled = typeof input.hdrEnabled === 'boolean' ? input.hdrEnabled : project.hdrEnabled;
+      const current = projectDefaultUltraHdrParams(project.hdrDefaultParams, customPresets);
       const hdrDefaultParams = input.hdrDefaultParams !== undefined
-        ? normalizeUltraHdrParams(input.hdrDefaultParams)
-        : normalizeUltraHdrParams((project.hdrDefaultParams as Partial<UltraHdrParams> | null) ?? DEFAULT_ULTRA_HDR_PARAMS);
+        ? normalizeUltraHdrParams(input.hdrDefaultParams, { customPresets, encoding: current })
+        : current;
 
       await prisma.project.update({
         where: { id: project.id },
@@ -100,6 +126,7 @@ export function createUltraHdrTools(deps: ToolDependencies): AssistantToolDefini
         orderBy: { createdAt: 'desc' },
         include: { hdr: true },
       });
+      const customPresets = await presets.list(userId);
 
       const mapped = albumItems
         .map((item) => ({
@@ -107,15 +134,8 @@ export function createUltraHdrTools(deps: ToolDependencies): AssistantToolDefini
           prompt: item.prompt ? item.prompt.slice(0, 160) : undefined,
           aspectRatio: item.aspectRatio ?? undefined,
           status: item.hdr?.status ?? 'unset',
-          params: item.hdr
-            ? {
-                preset: item.hdr.preset ?? 'custom',
-                stops: item.hdr.stops,
-                knee: item.hdr.knee,
-                curve: item.hdr.curve,
-                sat: item.hdr.sat,
-              }
-            : null,
+          params: item.hdr ? reportedParams(item.hdr, customPresets) : null,
+          gainMapBytes: item.hdr?.gainMapSize != null ? Number(item.hdr.gainMapSize) : undefined,
           error: item.hdr?.error ?? undefined,
         }))
         .filter((item) => input.status === 'all' || item.status === input.status);
@@ -124,9 +144,7 @@ export function createUltraHdrTools(deps: ToolDependencies): AssistantToolDefini
         projectId: project.id,
         projectName: project.name,
         hdrEnabled: project.hdrEnabled,
-        hdrDefaultParams: normalizeUltraHdrParams(
-          (project.hdrDefaultParams as Partial<UltraHdrParams> | null) ?? DEFAULT_ULTRA_HDR_PARAMS,
-        ),
+        hdrDefaultParams: projectDefaultUltraHdrParams(project.hdrDefaultParams, customPresets),
         total: mapped.length,
         items: mapped,
       };
@@ -165,6 +183,7 @@ export function createUltraHdrTools(deps: ToolDependencies): AssistantToolDefini
       const byId = new Map(items.map((it) => [it.id, it]));
       const ordered = input.albumItemIds.map((id: string) => byId.get(id)).filter(Boolean);
 
+      const customPresets = await presets.list(userId);
       const inspected: any[] = [];
       const images: Array<{ mimeType: string; base64: string; dataUri: string }> = [];
 
@@ -180,16 +199,7 @@ export function createUltraHdrTools(deps: ToolDependencies): AssistantToolDefini
           albumItemId: item.id,
           prompt: item.prompt ? item.prompt.slice(0, 160) : undefined,
           luminanceStats: vis.stats,
-          currentHdr: item.hdr
-            ? {
-                status: item.hdr.status,
-                preset: item.hdr.preset ?? 'custom',
-                stops: item.hdr.stops,
-                knee: item.hdr.knee,
-                curve: item.hdr.curve,
-                sat: item.hdr.sat,
-              }
-            : null,
+          currentHdr: item.hdr ? { status: item.hdr.status, ...reportedParams(item.hdr, customPresets) } : null,
         });
       }
 
@@ -215,17 +225,19 @@ export function createUltraHdrTools(deps: ToolDependencies): AssistantToolDefini
     name: 'update_album_hdr_params',
     title: 'Update Album Ultra HDR Parameters',
     description:
-      'Set tailored Ultra HDR parameters per album image (supports batch array of per-image settings). Optionally set enqueue=true to queue full-resolution Q100 gain-map generation immediately.',
+      'Set tailored Ultra HDR parameters per album image (supports batch array of per-image settings): a preset (built-in or one of the user\'s own), look values, and gain map quality and size. Quality and size left out keep the item\'s current values (or the project defaults for an image without HDR yet). Optionally set enqueue=true to queue gain-map generation immediately.',
     inputSchema: {
       projectId: z.string().min(1).describe('Project ID'),
       items: z.array(
         z.object({
           albumItemId: z.string().min(1),
-          preset: z.enum(ULTRA_HDR_PRESET_VALUES).optional(),
-          stops: z.number().min(1.5).max(4.0).optional(),
-          knee: z.number().min(0.35).max(0.75).optional(),
-          curve: z.number().min(0.8).max(2.0).optional(),
-          sat: z.number().min(0.0).max(0.6).optional(),
+          preset: PRESET_FIELD.optional(),
+          stops: STOPS_FIELD.optional(),
+          knee: KNEE_FIELD.optional(),
+          curve: CURVE_FIELD.optional(),
+          sat: SAT_FIELD.optional(),
+          gainMapQuality: QUALITY_FIELD.optional(),
+          gainMapScale: SCALE_FIELD.optional(),
         }),
       ).min(1).max(200),
       enqueue: z.boolean().optional().default(false).describe('If true, immediately enqueue updated items into the global Ultra HDR worker queue.'),
@@ -240,12 +252,20 @@ export function createUltraHdrTools(deps: ToolDependencies): AssistantToolDefini
         include: { hdr: true },
       });
       const validById = new Map(dbItems.map((it) => [it.id, it]));
+      const [customPresets, project] = await Promise.all([
+        presets.list(userId),
+        prisma.project.findFirst({ where: { id: input.projectId, userId }, select: { hdrDefaultParams: true } }),
+      ]);
+      const projectEncoding = projectDefaultUltraHdrParams(project?.hdrDefaultParams, customPresets);
 
       const results: any[] = [];
       for (const spec of input.items) {
         const existing = validById.get(spec.albumItemId);
         if (!existing) continue;
-        const params = normalizeUltraHdrParams(spec);
+        const params = normalizeUltraHdrParams(spec, {
+          customPresets,
+          encoding: existing.hdr ? encodingOfRow(existing.hdr) : projectEncoding,
+        });
         const paramsHash = hashUltraHdrParams(params);
         const nextStatus = nextUltraHdrStatus(existing.hdr, paramsHash, input.enqueue);
         const columns = ultraHdrParamColumns(params, paramsHash);
@@ -271,12 +291,12 @@ export function createUltraHdrTools(deps: ToolDependencies): AssistantToolDefini
     },
   });
 
-  // 5. Enqueue full-res Q100 Gain Map generation into global FIFO queue
+  // 5. Enqueue gain map generation into the global FIFO queue
   tools.push({
     name: 'generate_album_hdr_gainmaps',
     title: 'Generate Album Ultra HDR Gain Maps',
     description:
-      'Enqueue specified album items (or all pending/stale/failed/unset images in the album) into the global FIFO Ultra HDR worker queue to generate full-res Raw + 2K Opt Q100 Gain Maps in S3.',
+      'Enqueue specified album items (or all pending/stale/failed/unset images in the album) into the global FIFO Ultra HDR worker queue to generate Raw + 2K Opt gain maps in S3, at each item\'s gain map quality and size.',
     inputSchema: {
       projectId: z.string().min(1).describe('Project ID'),
       albumItemIds: z.array(z.string().min(1)).optional().describe('Optional subset of albumItemIds; omit to enqueue all pending/stale/failed/unset images.'),
@@ -338,6 +358,108 @@ export function createUltraHdrTools(deps: ToolDependencies): AssistantToolDefini
         },
       );
       return { text: JSON.stringify(started), structuredContent: started };
+    },
+  });
+
+  // 7. Presets: the built-in looks and the user's own, which the user and the assistant can edit
+  tools.push({
+    name: 'list_hdr_presets',
+    title: 'List Ultra HDR Presets',
+    description:
+      'List the built-in Ultra HDR presets (fixed) and the user\'s own presets (editable) with their look values. A preset is a named look (stops, knee, curve, sat); gain map quality and size are set per image or project, not in presets.',
+    inputSchema: {},
+    annotations: { readOnlyHint: true, destructiveHint: false },
+    category: 'read',
+    handler: async (userId) => {
+      const payload = {
+        builtIn: builtInUltraHdrPresets(),
+        custom: await presets.list(userId),
+        customLimit: ULTRA_HDR_CUSTOM_PRESET_LIMIT,
+      };
+      return { text: JSON.stringify(payload), structuredContent: payload };
+    },
+  });
+
+  tools.push({
+    name: 'create_hdr_preset',
+    title: 'Create Ultra HDR Preset',
+    description:
+      'Save a new Ultra HDR preset of the user\'s own: a name and a look. Look values left out start from base_preset (a built-in or custom preset id), or from cinema_natural. The new preset appears next to the built-in ones in the studio and project settings, and its id can be passed as `preset` to update_album_hdr_params and update_project_hdr_settings.',
+    inputSchema: {
+      name: z.string().min(1).max(ULTRA_HDR_PRESET_NAME_MAX).describe('Display name, e.g. "Neon night".'),
+      base_preset: z.string().min(1).optional().describe('Preset id to start from for look values left out.'),
+      stops: STOPS_FIELD.optional(),
+      knee: KNEE_FIELD.optional(),
+      curve: CURVE_FIELD.optional(),
+      sat: SAT_FIELD.optional(),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    category: 'mutate',
+    requiresConfirmation: false,
+    handler: async (userId, input) => {
+      try {
+        const customPresets = await presets.list(userId);
+        const look = normalizeUltraHdrParams({ ...input, preset: input.base_preset }, { customPresets });
+        const preset = await presets.create(userId, {
+          name: input.name,
+          stops: look.stops,
+          knee: look.knee,
+          curve: look.curve,
+          sat: look.sat,
+        });
+        return { text: JSON.stringify({ preset }), structuredContent: { preset } };
+      } catch (e) {
+        return presetToolError(e);
+      }
+    },
+  });
+
+  tools.push({
+    name: 'update_hdr_preset',
+    title: 'Update Ultra HDR Preset',
+    description:
+      'Rename one of the user\'s own Ultra HDR presets and/or change its look; values left out stay as they are. Built-in presets cannot be changed (create a custom one from them instead). Images already set from this preset keep their values: apply it again with update_album_hdr_params to move them to the new look.',
+    inputSchema: {
+      preset_id: z.string().min(1).describe('Id of a custom preset (from list_hdr_presets).'),
+      name: z.string().min(1).max(ULTRA_HDR_PRESET_NAME_MAX).optional(),
+      stops: STOPS_FIELD.optional(),
+      knee: KNEE_FIELD.optional(),
+      curve: CURVE_FIELD.optional(),
+      sat: SAT_FIELD.optional(),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    category: 'mutate',
+    requiresConfirmation: false,
+    handler: async (userId, input) => {
+      try {
+        const { preset_id, ...changes } = input;
+        const preset = await presets.update(userId, preset_id, changes);
+        return { text: JSON.stringify({ preset }), structuredContent: { preset } };
+      } catch (e) {
+        return presetToolError(e);
+      }
+    },
+  });
+
+  tools.push({
+    name: 'delete_hdr_preset',
+    title: 'Delete Ultra HDR Preset',
+    description:
+      'Delete one of the user\'s own Ultra HDR presets. Images and project defaults set from it keep their values. Built-in presets cannot be deleted.',
+    inputSchema: {
+      preset_id: z.string().min(1).describe('Id of a custom preset (from list_hdr_presets).'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+    category: 'mutate',
+    requiresConfirmation: true,
+    handler: async (userId, input) => {
+      try {
+        const deleted = await presets.delete(userId, input.preset_id);
+        const payload = { deleted: { id: deleted.id, name: deleted.name } };
+        return { text: JSON.stringify(payload), structuredContent: payload };
+      } catch (e) {
+        return presetToolError(e);
+      }
     },
   });
 

@@ -2632,6 +2632,8 @@ export class ProjectRepository {
             knee: a.hdr.knee,
             curve: a.hdr.curve,
             sat: a.hdr.sat,
+            gainMapQuality: a.hdr.gainMapQuality,
+            gainMapScale: a.hdr.gainMapScale,
             paramsHash: a.hdr.paramsHash,
             status: a.hdr.status,
             gainMapUrl: a.hdr.gainMapKey ?? undefined,
@@ -2693,6 +2695,9 @@ interface TrashedHdr {
   knee: number;
   curve: number;
   sat: number;
+  /** Absent on entries trashed before gain map quality and size existed. */
+  gainMapQuality?: number;
+  gainMapScale?: number;
   paramsHash: string;
   status: string;
   gainMapKey: string | null;
@@ -2715,6 +2720,8 @@ function trashedHdrSnapshot(row: HdrRow): TrashedHdr {
     knee: row.knee,
     curve: row.curve,
     sat: row.sat,
+    gainMapQuality: row.gainMapQuality,
+    gainMapScale: row.gainMapScale,
     paramsHash: row.paramsHash,
     status: row.status,
     gainMapKey: row.gainMapKey,
@@ -2761,6 +2768,8 @@ function restoredHdrRow(
     knee: hdr.knee,
     curve: hdr.curve,
     sat: hdr.sat,
+    gainMapQuality: hdr.gainMapQuality ?? 100,
+    gainMapScale: hdr.gainMapScale ?? 1,
     paramsHash: hdr.paramsHash,
     status: restoredHdrStatus(hdr),
     gainMapKey: lostFiles ? null : hdr.gainMapKey,

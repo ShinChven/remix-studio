@@ -8,13 +8,17 @@ import type { ProjectEventPublisher } from '../live/project-live-hub';
 import type { AppVariables } from '../app';
 import {
   DEFAULT_ULTRA_HDR_PARAMS,
+  encodingOfRow,
   hashUltraHdrParams,
   nextUltraHdrStatus,
   normalizeUltraHdrParams,
+  projectDefaultUltraHdrParams,
   ultraHdrParamColumns,
+  ultraHdrParamsFromRow,
   type UltraHdrGainMapMetadata,
   type UltraHdrParams,
 } from '../services/ultra-hdr/constants';
+import { builtInUltraHdrPresets, UltraHdrPresetError, type UltraHdrPresetService } from '../services/ultra-hdr/presets';
 import {
   generateGainMapFromBuffer,
   packageUltraHdrBuffer,
@@ -53,6 +57,8 @@ async function toStudioItem(storage: S3Storage, item: StudioAlbumItem) {
           knee: item.hdr.knee,
           curve: item.hdr.curve,
           sat: item.hdr.sat,
+          gainMapQuality: item.hdr.gainMapQuality,
+          gainMapScale: item.hdr.gainMapScale,
           paramsHash: item.hdr.paramsHash,
           status: item.hdr.status,
           optGainMapUrl,
@@ -84,9 +90,63 @@ export function createUltraHdrRouter(
   storage: S3Storage,
   ultraHdrQueue: UltraHdrQueue,
   exportManager: ExportManager,
+  presets: UltraHdrPresetService,
   projectEvents?: ProjectEventPublisher,
 ) {
   const router = new Hono<{ Variables: AppVariables }>();
+
+  const presetErrorResponse = (c: { json: (body: unknown, status: 400 | 404 | 409) => Response }, e: unknown) =>
+    e instanceof UltraHdrPresetError ? c.json({ error: e.message }, e.status) : null;
+
+  // Built-in presets and the user's own.
+  router.get('/api/ultra-hdr/presets', authMiddleware, async (c) => {
+    const user = c.get('user');
+    try {
+      return c.json({ builtIn: builtInUltraHdrPresets(), custom: await presets.list(user.userId) });
+    } catch (e) {
+      console.error('[GET /api/ultra-hdr/presets]', e);
+      return c.json({ error: 'Failed to load Ultra HDR presets' }, 500);
+    }
+  });
+
+  router.post('/api/ultra-hdr/presets', authMiddleware, async (c) => {
+    const user = c.get('user');
+    try {
+      const body = await c.req.json().catch(() => ({}));
+      return c.json(await presets.create(user.userId, body), 201);
+    } catch (e) {
+      const handled = presetErrorResponse(c, e);
+      if (handled) return handled;
+      console.error('[POST /api/ultra-hdr/presets]', e);
+      return c.json({ error: 'Failed to save Ultra HDR preset' }, 500);
+    }
+  });
+
+  router.patch('/api/ultra-hdr/presets/:presetId', authMiddleware, async (c) => {
+    const user = c.get('user');
+    try {
+      const body = await c.req.json().catch(() => ({}));
+      return c.json(await presets.update(user.userId, c.req.param('presetId'), body));
+    } catch (e) {
+      const handled = presetErrorResponse(c, e);
+      if (handled) return handled;
+      console.error('[PATCH /api/ultra-hdr/presets/:presetId]', e);
+      return c.json({ error: 'Failed to update Ultra HDR preset' }, 500);
+    }
+  });
+
+  router.delete('/api/ultra-hdr/presets/:presetId', authMiddleware, async (c) => {
+    const user = c.get('user');
+    try {
+      const deleted = await presets.delete(user.userId, c.req.param('presetId'));
+      return c.json({ deleted: deleted.id });
+    } catch (e) {
+      const handled = presetErrorResponse(c, e);
+      if (handled) return handled;
+      console.error('[DELETE /api/ultra-hdr/presets/:presetId]', e);
+      return c.json({ error: 'Failed to delete Ultra HDR preset' }, 500);
+    }
+  });
 
   // Global user-scoped HDR queue status (for QueueMonitor)
   router.get('/api/ultra-hdr/queue-status', authMiddleware, async (c) => {
@@ -136,9 +196,7 @@ export function createUltraHdrRouter(
         include: { hdr: true },
       });
 
-      const defaultParams = normalizeUltraHdrParams(
-        (project.hdrDefaultParams as Partial<UltraHdrParams> | null) ?? DEFAULT_ULTRA_HDR_PARAMS,
-      );
+      const defaultParams = projectDefaultUltraHdrParams(project.hdrDefaultParams, await presets.list(user.userId));
 
       const items = await Promise.all(albumItems.map((item) => toStudioItem(storage, item)));
 
@@ -225,10 +283,12 @@ export function createUltraHdrRouter(
       if (!project) return c.json({ error: 'Project not found' }, 404);
 
       const body = await c.req.json();
+      const customPresets = await presets.list(user.userId);
       const hdrEnabled = typeof body.hdrEnabled === 'boolean' ? body.hdrEnabled : project.hdrEnabled;
+      const current = projectDefaultUltraHdrParams(project.hdrDefaultParams, customPresets);
       const hdrDefaultParams = body.hdrDefaultParams !== undefined
-        ? normalizeUltraHdrParams(body.hdrDefaultParams)
-        : normalizeUltraHdrParams((project.hdrDefaultParams as Partial<UltraHdrParams> | null) ?? DEFAULT_ULTRA_HDR_PARAMS);
+        ? normalizeUltraHdrParams(body.hdrDefaultParams, { customPresets, encoding: current })
+        : current;
 
       await prisma.project.update({
         where: { id: projectId },
@@ -264,7 +324,10 @@ export function createUltraHdrRouter(
       if (!albumItem) return c.json({ error: 'Album item not found' }, 404);
 
       const body = await c.req.json();
-      const params = normalizeUltraHdrParams(body);
+      const params = normalizeUltraHdrParams(body, {
+        customPresets: await presets.list(user.userId),
+        encoding: encodingOfRow(albumItem.hdr),
+      });
       const paramsHash = hashUltraHdrParams(params);
       const shouldEnqueue = Boolean(body.enqueue);
 
@@ -293,6 +356,8 @@ export function createUltraHdrRouter(
         knee: updated.knee,
         curve: updated.curve,
         sat: updated.sat,
+        gainMapQuality: updated.gainMapQuality,
+        gainMapScale: updated.gainMapScale,
         paramsHash: updated.paramsHash,
         status: updated.status,
       });
@@ -315,10 +380,10 @@ export function createUltraHdrRouter(
 
       const body = await c.req.json();
       const albumItemIds: string[] | undefined = Array.isArray(body.albumItemIds) ? body.albumItemIds : undefined;
+      const params = normalizeUltraHdrParams(body.params ?? body, { customPresets: await presets.list(user.userId) });
       if (albumItemIds && albumItemIds.length === 0) {
-        return c.json({ updated: 0, params: normalizeUltraHdrParams(body.params ?? body), enqueued: false });
+        return c.json({ updated: 0, params, enqueued: false });
       }
-      const params = normalizeUltraHdrParams(body.params ?? body);
       const paramsHash = hashUltraHdrParams(params);
       const shouldEnqueue = Boolean(body.enqueue);
 
@@ -417,12 +482,13 @@ export function createUltraHdrRouter(
 
       const body = await c.req.json().catch(() => ({}));
       const sourceBuf = await storage.read(sourceKey);
+      const customPresets = await presets.list(user.userId);
 
       if (Array.isArray(body.variants) && body.variants.length > 0) {
         const capped = body.variants.slice(0, 4);
         const results = [];
         for (const v of capped) {
-          const params = normalizeUltraHdrParams(v);
+          const params = normalizeUltraHdrParams(v, { customPresets });
           const gm = await generateGainMapFromBuffer(sourceBuf, params);
           results.push({
             params,
@@ -433,7 +499,7 @@ export function createUltraHdrRouter(
         return c.json({ variants: results });
       }
 
-      const params = normalizeUltraHdrParams(body);
+      const params = normalizeUltraHdrParams(body, { customPresets });
       const gm = await generateGainMapFromBuffer(sourceBuf, params);
       return c.json({
         params,
@@ -493,15 +559,7 @@ export function createUltraHdrRouter(
         gainMapBuf = await storage.read(albumItem.hdr.gainMapKey);
         metadata = albumItem.hdr.gainMapMetadata as unknown as UltraHdrGainMapMetadata;
       } else {
-        const params = albumItem.hdr
-          ? normalizeUltraHdrParams({
-              preset: (albumItem.hdr.preset as UltraHdrParams['preset']) ?? undefined,
-              stops: albumItem.hdr.stops,
-              knee: albumItem.hdr.knee,
-              curve: albumItem.hdr.curve,
-              sat: albumItem.hdr.sat,
-            })
-          : DEFAULT_ULTRA_HDR_PARAMS;
+        const params: UltraHdrParams = albumItem.hdr ? ultraHdrParamsFromRow(albumItem.hdr) : DEFAULT_ULTRA_HDR_PARAMS;
         const gm = await generateGainMapFromBuffer(rawBuf, params);
         gainMapBuf = gm.gainMapBuffer;
         metadata = gm.metadata;

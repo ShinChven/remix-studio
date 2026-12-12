@@ -63,6 +63,7 @@ import { createAutoTagRouter } from './routes/auto-tag';
 import { AutoTagQueue } from './services/auto-tag/queue';
 import { UltraHdrQueue } from './queue/ultra-hdr-queue';
 import { createUltraHdrRouter } from './routes/ultra-hdr';
+import { UltraHdrPresetService } from './services/ultra-hdr/presets';
 import { MediaCatalog } from './media-share/catalog';
 import { MediaDeviceAuth } from './media-share/device-auth';
 import { createMediaRouter } from './media-share/media-router';
@@ -276,7 +277,7 @@ export async function createApp(config: AppConfig) {
   app.route('/', createPushRouter(pushService));
   const autoTagQueue = new AutoTagQueue({ prisma, repository, storage, projectEvents, liveEvents });
   app.route('/', createAutoTagRouter(prisma, repository, autoTagQueue));
-  app.route('/', createUltraHdrRouter(prisma, storage, ultraHdrQueue, exportManager, projectEvents));
+  app.route('/', createUltraHdrRouter(prisma, storage, ultraHdrQueue, exportManager, new UltraHdrPresetService(prisma, liveEvents), projectEvents));
 
   // === Media sharing: TV mode, WebDAV and DLNA ===
   const mediaCatalog = new MediaCatalog(prisma);

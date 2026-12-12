@@ -1160,6 +1160,11 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
       if (body?.sound === 'on' || body?.sound === 'off') updates.sound = body.sound;
       if (typeof body?.lastQueueCount === 'number') updates.lastQueueCount = body.lastQueueCount;
       if (typeof body?.showDisabledItems === 'boolean') updates.showDisabledItems = body.showDisabledItems;
+      if (typeof body?.hdrEnabled === 'boolean') updates.hdrEnabled = body.hdrEnabled;
+      if (body?.hdrDefaultParams === null || (body?.hdrDefaultParams && typeof body.hdrDefaultParams === 'object' && !Array.isArray(body.hdrDefaultParams))) {
+        // null clears the defaults back to the built-in ones.
+        (updates as Record<string, unknown>).hdrDefaultParams = body.hdrDefaultParams;
+      }
       const comfyFields = readComfyFields(body);
       if (comfyFields.ok === false) return c.json({ error: comfyFields.error }, 400);
       if (comfyFields.comfyUrl !== undefined) (updates as any).comfyUrl = comfyFields.comfyUrl;

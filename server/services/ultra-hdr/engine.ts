@@ -71,8 +71,9 @@ export interface GeneratedGainMap {
 }
 
 /**
- * Generates a full-resolution Q100 4:4:4 (or grayscale when sat=0) Gain Map JPEG
- * using the streaming native C++ `uhdr_itm` binary (~10 MB RSS at 4K, ~57 MB at 8K).
+ * Generates a 4:4:4 (or grayscale when sat=0) Gain Map JPEG using the streaming native C++
+ * `uhdr_itm` binary (~10 MB RSS at 4K, ~57 MB at 8K), at the params' JPEG quality and at
+ * 1/gainMapScale of the image's size (full size and Q100 by default).
  */
 export async function generateGainMapFromBuffer(
   imageBuffer: Buffer,
@@ -96,7 +97,8 @@ export async function generateGainMapFromBuffer(
         '--knee', String(params.knee),
         '--curve', String(params.curve),
         '--sat', String(params.sat),
-        '--gm-quality', '100',
+        '--gm-quality', String(params.gainMapQuality),
+        '--gm-scale', String(params.gainMapScale),
       ],
       { timeout: 120_000 },
     );

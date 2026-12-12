@@ -147,6 +147,8 @@ export function ProjectViewerPage() {
         resolution: updatedProject.resolution,
         sound: updatedProject.sound,
         prefix: updatedProject.prefix,
+        hdrEnabled: updatedProject.hdrEnabled,
+        hdrDefaultParams: updatedProject.hdrDefaultParams,
         // The ComfyUI workflow can run to hundreds of kilobytes, so it and the address only travel when they changed.
         ...(updatedProject.comfyUrl !== project.comfyUrl ? { comfyUrl: updatedProject.comfyUrl ?? '' } : {}),
         // eslint-disable-next-line @typescript-eslint/no-explicit-any

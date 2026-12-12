@@ -1,15 +1,17 @@
 import { useTranslation } from 'react-i18next';
 import { Button, Icon, Slider, Text } from '../../../m3';
-import type { UltraHdrParams } from '../../../types';
+import type { UltraHdrEncoding, UltraHdrParams } from '../../../types';
 import {
+  ULTRA_HDR_GAIN_MAP_QUALITIES,
+  ULTRA_HDR_GAIN_MAP_SCALES,
   ULTRA_HDR_PARAM_RANGES,
-  ULTRA_HDR_PRESET_IDS,
-  type UltraHdrBuiltInPresetId,
   type UltraHdrParamKey,
 } from '../../../lib/ultra-hdr-params';
+import { formatBytes } from '../../lib/format';
 import { ActionMenu } from '../../ui/ActionMenu';
 import { ChoiceChips } from '../../ui/ChoiceChips';
 import { HDR_STATUS, type HdrItemStatus } from './status';
+import type { HdrPresetOption } from './useHdrPresets';
 
 const PARAM_ORDER: UltraHdrParamKey[] = ['stops', 'knee', 'curve', 'sat'];
 
@@ -36,8 +38,17 @@ export interface HdrInspectorProps {
   batchBusy: boolean;
   downloading: boolean;
   selectedCount: number;
-  onPreset: (id: UltraHdrBuiltInPresetId) => void;
+  presets: HdrPresetOption[];
+  /** One of the user's presets the current look was edited from, which can take the edits. */
+  editedPreset?: { id: string; name: string };
+  /** Size of the stored full-resolution gain map, when there is one. */
+  gainMapSize?: number;
+  onPreset: (id: string) => void;
   onParam: (key: UltraHdrParamKey, value: number) => void;
+  onEncoding: (key: keyof UltraHdrEncoding, value: number) => void;
+  onSavePreset: () => void;
+  onUpdatePreset: (id: string) => void;
+  onManagePresets: () => void;
   onRevert: () => void;
   onSave: (generate: boolean) => void;
   onApplyBatch: () => void;
@@ -83,15 +94,33 @@ export function HdrInspector(props: HdrInspectorProps) {
         )}
 
         <section className="v2-hdr-section">
-          <Text as="h2" variant="label-large" className="v2-hdr-section__title">
-            {t('ultraHdr.presetsLabel')}
-          </Text>
+          <div className="v2-hdr-section__head">
+            <Text as="h2" variant="label-large" className="v2-hdr-section__title">
+              {t('ultraHdr.presetsLabel')}
+            </Text>
+            <ActionMenu
+              label={t('ultraHdr.presetMenu')}
+              icon="bookmarks"
+              size="xs"
+              items={[
+                { key: 'save', icon: 'bookmark_add', label: t('ultraHdr.presetSaveAs'), onSelect: props.onSavePreset },
+                {
+                  key: 'update',
+                  icon: 'bookmark_manager',
+                  label: t('ultraHdr.presetUpdate', { name: props.editedPreset?.name ?? '' }),
+                  hidden: !props.editedPreset,
+                  onSelect: () => props.editedPreset && props.onUpdatePreset(props.editedPreset.id),
+                },
+                { key: 'manage', icon: 'bookmarks', label: t('ultraHdr.presetManage'), divider: true, onSelect: props.onManagePresets },
+              ]}
+            />
+          </div>
           <ChoiceChips
             aria-label={t('ultraHdr.presetsLabel')}
             value={params.preset ?? 'custom'}
-            onChange={(id) => id !== 'custom' && props.onPreset(id as UltraHdrBuiltInPresetId)}
+            onChange={(id) => id !== 'custom' && props.onPreset(id)}
             options={[
-              ...ULTRA_HDR_PRESET_IDS.map((id) => ({ value: id as string, label: t(`ultraHdr.presets.${id}`) })),
+              ...props.presets.map((p) => ({ value: p.id, label: p.label })),
               ...(params.preset === 'custom' ? [{ value: 'custom', label: t('ultraHdr.presets.custom') }] : []),
             ]}
           />
@@ -127,6 +156,48 @@ export function HdrInspector(props: HdrInspectorProps) {
               </div>
             );
           })}
+        </section>
+
+        <section className="v2-hdr-section">
+          <Text as="h2" variant="label-large" className="v2-hdr-section__title">
+            {t('ultraHdr.gainMapLabel')}
+          </Text>
+          <div className="v2-hdr-param">
+            <Text id="v2-hdr-gm-quality" variant="label-large">
+              {t('ultraHdr.gainMapQuality')}
+            </Text>
+            <ChoiceChips
+              aria-label={t('ultraHdr.gainMapQuality')}
+              value={params.gainMapQuality}
+              onChange={(v) => props.onEncoding('gainMapQuality', v)}
+              options={ULTRA_HDR_GAIN_MAP_QUALITIES.map((q) => ({ value: q as number, label: `Q${q}` }))}
+            />
+            <Text variant="body-small" className="v2-hdr-param__hint">
+              {t('ultraHdr.gainMapQualityHint')}
+            </Text>
+          </div>
+          <div className="v2-hdr-param">
+            <Text id="v2-hdr-gm-scale" variant="label-large">
+              {t('ultraHdr.gainMapScale')}
+            </Text>
+            <ChoiceChips
+              aria-label={t('ultraHdr.gainMapScale')}
+              value={params.gainMapScale}
+              onChange={(v) => props.onEncoding('gainMapScale', v)}
+              options={ULTRA_HDR_GAIN_MAP_SCALES.map((sc) => ({
+                value: sc as number,
+                label: sc === 1 ? t('ultraHdr.gainMapScaleFull') : t('ultraHdr.gainMapScaleFraction', { n: sc }),
+              }))}
+            />
+            <Text variant="body-small" className="v2-hdr-param__hint">
+              {t('ultraHdr.gainMapScaleHint')}
+            </Text>
+          </div>
+          {props.gainMapSize != null && (
+            <Text variant="body-small" className="v2-hdr-param__hint">
+              {t('ultraHdr.gainMapStored', { size: formatBytes(props.gainMapSize) })}
+            </Text>
+          )}
         </section>
       </div>
 

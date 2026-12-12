@@ -386,6 +386,7 @@ export function QueueMonitor() {
                   title={
                     <Link to={`/project/${item.projectId}/ultra-hdr?item=${item.albumItemId}`} className="v2-link">
                       {item.projectName || item.projectId} · s{item.stops} k{item.knee} {item.sat > 0 ? `rgb${item.sat}` : '1ch'}
+                      {item.gainMapQuality !== 100 ? ` q${item.gainMapQuality}` : ''}{item.gainMapScale !== 1 ? ` 1/${item.gainMapScale}` : ''}
                     </Link>
                   }
                   meta={

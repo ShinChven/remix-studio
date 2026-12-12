@@ -11,7 +11,10 @@
 //
 // Usage:
 //   uhdr_itm <in.jpg> <out_gm.jpg> [--stops 2.5] [--knee 0.55] [--curve 1.2] [--sat 0.25]
-//            [--gm-quality 100] [--cfg <meta.cfg>]
+//            [--gm-quality 100] [--gm-scale 1] [--cfg <meta.cfg>]
+//
+// --gm-scale N stores the gain map at 1/N of the image's width and height (box-averaged);
+// decoders upsample it. 1 keeps it pixel-aligned with the image.
 
 #include <algorithm>
 #include <cmath>
@@ -110,7 +113,7 @@ static inline float smoothstep(float e0, float e1, float x) {
 
 int main(int argc, char** argv) {
     if (argc < 3) {
-        std::cerr << "Usage: uhdr_itm <in.jpg> <out_gm.jpg> [--stops 2.5] [--knee 0.55] [--curve 1.2] [--sat 0.25] [--gm-quality 100] [--cfg meta.cfg]\n";
+        std::cerr << "Usage: uhdr_itm <in.jpg> <out_gm.jpg> [--stops 2.5] [--knee 0.55] [--curve 1.2] [--sat 0.25] [--gm-quality 100] [--gm-scale 1] [--cfg meta.cfg]\n";
         return 1;
     }
     std::string in_path = argv[1];
@@ -121,6 +124,7 @@ int main(int argc, char** argv) {
     float curve = 1.2f;
     float sat = 0.25f;
     int gm_quality = 100;
+    int gm_scale = 1;
 
     for (int i = 3; i < argc; ++i) {
         std::string arg = argv[i];
@@ -129,8 +133,12 @@ int main(int argc, char** argv) {
         else if (arg == "--curve" && i + 1 < argc) curve = std::stof(argv[++i]);
         else if (arg == "--sat" && i + 1 < argc) sat = std::stof(argv[++i]);
         else if (arg == "--gm-quality" && i + 1 < argc) gm_quality = std::stoi(argv[++i]);
+        else if (arg == "--gm-scale" && i + 1 < argc) gm_scale = std::stoi(argv[++i]);
         else if (arg == "--cfg" && i + 1 < argc) cfg_path = argv[++i];
     }
+
+    gm_quality = std::max(1, std::min(100, gm_quality));
+    gm_scale = std::max(1, std::min(8, gm_scale));
 
     FILE* fin = std::fopen(in_path.c_str(), "rb");
     if (!fin) { std::cerr << "Failed to open input: " << in_path << "\n"; return 1; }
@@ -149,6 +157,9 @@ int main(int argc, char** argv) {
     const float eps_guided = 0.01f;
     const bool is_rgb = (sat > 1e-6f);
     const float max_stops = is_rgb ? (stops + 0.5f) : stops;
+    const int channels = is_rgb ? 3 : 1;
+    const int GW = (W + gm_scale - 1) / gm_scale;
+    const int GH = (H + gm_scale - 1) / gm_scale;
 
     float lin_lut[256];
     float t_lut[256];
@@ -165,9 +176,9 @@ int main(int argc, char** argv) {
     cout_info.err = jpeg_std_error(&jerr_out);
     jpeg_create_compress(&cout_info);
     jpeg_stdio_dest(&cout_info, fout);
-    cout_info.image_width = W;
-    cout_info.image_height = H;
-    cout_info.input_components = is_rgb ? 3 : 1;
+    cout_info.image_width = GW;
+    cout_info.image_height = GH;
+    cout_info.input_components = channels;
     cout_info.in_color_space = is_rgb ? JCS_RGB : JCS_GRAYSCALE;
     jpeg_set_defaults(&cout_info);
     jpeg_set_quality(&cout_info, gm_quality, TRUE);
@@ -194,7 +205,37 @@ int main(int argc, char** argv) {
     std::vector<float> tmp_I(W), tmp_I2(W), h_I(W), h_I2(W);
     std::vector<float> mean_I(W), mean_I2(W), row_a(W), row_b(W), h_a(W), h_b(W);
     std::vector<float> mean_a(W), mean_b(W);
-    std::vector<uint8_t> out_row(static_cast<size_t>(W) * (is_rgb ? 3 : 1));
+    std::vector<uint8_t> out_row(static_cast<size_t>(W) * channels);
+    // Downscaled output: each gain map pixel is the mean of a gm_scale x gm_scale block
+    // (encoded values are log2 gains, so this averages in the log domain).
+    std::vector<uint32_t> block_sum(static_cast<size_t>(GW) * channels, 0);
+    std::vector<uint8_t> scaled_row(static_cast<size_t>(GW) * channels);
+
+    auto write_row = [&](int y) {
+        if (gm_scale == 1) {
+            JSAMPROW row_ptr = out_row.data();
+            jpeg_write_scanlines(&cout_info, &row_ptr, 1);
+            return;
+        }
+        for (int x = 0; x < W; ++x) {
+            const size_t gx = static_cast<size_t>(x / gm_scale) * channels;
+            for (int c = 0; c < channels; ++c) block_sum[gx + c] += out_row[static_cast<size_t>(x) * channels + c];
+        }
+        const int row_in_block = y % gm_scale;
+        if (row_in_block != gm_scale - 1 && y != H - 1) return;
+        const int rows = row_in_block + 1;
+        for (int gx = 0; gx < GW; ++gx) {
+            const int cols = std::min(gm_scale, W - gx * gm_scale);
+            const uint32_t n = static_cast<uint32_t>(rows * cols);
+            for (int c = 0; c < channels; ++c) {
+                const size_t i = static_cast<size_t>(gx) * channels + c;
+                scaled_row[i] = static_cast<uint8_t>((block_sum[i] + n / 2) / n);
+                block_sum[i] = 0;
+            }
+        }
+        JSAMPROW row_ptr = scaled_row.data();
+        jpeg_write_scanlines(&cout_info, &row_ptr, 1);
+    };
 
     const float inv_255 = 1.0f / 255.0f;
     const float inv_max_stops_255 = 255.0f / max_stops;
@@ -248,8 +289,7 @@ int main(int argc, char** argv) {
                     }
                 }
             }
-            JSAMPROW row_ptr = out_row.data();
-            jpeg_write_scanlines(&cout_info, &row_ptr, 1);
+            write_row(y);
         }
     };
 
