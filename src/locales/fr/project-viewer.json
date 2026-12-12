@@ -817,11 +817,6 @@
       "satHint": "Évite que les couleurs vives et saturées ne se délavent. 0 n’augmente que la luminosité."
     },
     "valueMono": "Non",
-    "unsaved": "Modifications non enregistrées",
-    "unsavedHint": "L’aperçu montre vos réglages. Générez pour les inscrire dans l’image.",
-    "revert": "Annuler",
-    "saveAndEnqueue": "Enregistrer et générer",
-    "saveOnly": "Enregistrer sans générer",
     "applyToAll": "Appliquer à tout",
     "applyToSelected_one": "Appliquer à {{count}} sélectionnée",
     "applyToSelected_other": "Appliquer aux {{count}} sélectionnées",
@@ -845,7 +840,7 @@
     "statusPending": "En file",
     "statusPendingHint": "En attente dans la file.",
     "statusStale": "À mettre à jour",
-    "statusStaleHint": "Les réglages ont changé depuis la dernière gain map. Générez pour la mettre à jour.",
+    "statusStaleHint": "Les réglages ont changé depuis la dernière carte de gain. Les téléchargements et exports utilisent les nouveaux réglages ; générez pour l’enregistrer.",
     "statusFailed": "Échec",
     "statusFailedHint": "La génération a échoué : {{error}}",
     "statusUnset": "SDR uniquement",
@@ -856,8 +851,7 @@
     "loadFailed": "Impossible de charger le studio Ultra HDR",
     "retry": "Réessayer",
     "saveFailed": "Impossible d’enregistrer les réglages Ultra HDR",
-    "paramsSaved": "Réglages enregistrés",
-    "enqueuedSingle": "Enregistré et mis en file",
+    "enqueuedSingle": "Ajoutée à la file de génération",
     "batchApplied_one": "Appliqué à {{count}} image",
     "batchApplied_other": "Appliqué à {{count}} images",
     "enqueuedCount_one": "{{count}} image mise en file",
@@ -875,7 +869,7 @@
     "workflowEnableLabel": "Générer l’Ultra HDR automatiquement",
     "workflowEnableHint": "Met en file une gain map Ultra HDR en pleine résolution après chaque image générée.",
     "exportOptionLabel": "Exporter la version Ultra HDR",
-    "exportOptionHint": "{{ready}} image(s) sur {{total}} sont exportées en Ultra HDR ; les autres en original SDR.",
+    "exportOptionHint": "{{ready}} images sur {{total}} ont une carte de gain à jour ; les autres en reçoivent une, créée à partir de leurs réglages enregistrés, pendant l’export.",
     "queueTitle": "File Ultra HDR",
     "retryFailedBtn": "Relancer les échecs",
     "retriedCount_one": "{{count}} tâche Ultra HDR relancée",
@@ -932,6 +926,8 @@
     "gainMapScaleFraction": "1/{{n}}",
     "gainMapScaleHint": "La pleine résolution s'aligne sur chaque pixel. 1/2 et 1/4 économisent bien plus d'espace, mais les hautes lumières peuvent déborder des bords lumineux nets.",
     "gainMapStored": "Carte de gain enregistrée : {{size}}",
-    "gainMapDefaultsHint": "Utilisé pour les nouvelles images. Q100 en pleine résolution donne la meilleure qualité ; des réglages plus bas produisent des fichiers plus légers."
+    "gainMapDefaultsHint": "Utilisé pour les nouvelles images. Q100 en pleine résolution donne la meilleure qualité ; des réglages plus bas produisent des fichiers plus légers.",
+    "generateCurrent": "Générer",
+    "settingsConflict": "Les réglages de cette image ont été modifiés ailleurs : votre dernière modification n’a pas été enregistrée. Les réglages les plus récents sont affichés."
   }
 }

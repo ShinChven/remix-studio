@@ -781,11 +781,6 @@
       "satHint": "明るく鮮やかな色が白飛びしないようにします。0 は明るさのみを持ち上げます。"
     },
     "valueMono": "オフ",
-    "unsaved": "未保存の変更",
-    "unsavedHint": "プレビューは編集内容を反映しています。生成すると画像に保存されます。",
-    "revert": "元に戻す",
-    "saveAndEnqueue": "保存して生成",
-    "saveOnly": "生成せずに保存",
     "applyToAll": "すべてに適用",
     "applyToSelected_other": "選択した {{count}} 枚に適用",
     "moreActions": "その他の操作",
@@ -805,7 +800,7 @@
     "statusPending": "待機中",
     "statusPendingHint": "キューで順番を待っています。",
     "statusStale": "要更新",
-    "statusStaleHint": "前回のゲインマップから設定が変わりました。生成して更新してください。",
+    "statusStaleHint": "前回のゲインマップから設定が変わっています。ダウンロードとエクスポートには新しい設定が使われます。保存するには生成してください。",
     "statusFailed": "失敗",
     "statusFailedHint": "生成に失敗しました: {{error}}",
     "statusUnset": "SDR のみ",
@@ -815,8 +810,7 @@
     "loadFailed": "Ultra HDR スタジオを読み込めませんでした",
     "retry": "再試行",
     "saveFailed": "Ultra HDR の設定を保存できませんでした",
-    "paramsSaved": "設定を保存しました",
-    "enqueuedSingle": "保存して生成キューに追加しました",
+    "enqueuedSingle": "生成キューに追加しました",
     "batchApplied_other": "{{count}} 枚に適用しました",
     "enqueuedCount_other": "{{count}} 枚を生成キューに追加しました",
     "nothingToGenerate": "すべての画像が最新です",
@@ -831,7 +825,7 @@
     "workflowEnableLabel": "Ultra HDR を自動生成",
     "workflowEnableHint": "画像を生成するたびに、フル解像度の Ultra HDR ゲインマップをキューに追加します。",
     "exportOptionLabel": "Ultra HDR 版を書き出す",
-    "exportOptionHint": "{{total}} 枚中 {{ready}} 枚を Ultra HDR で書き出し、残りは SDR 原画で書き出します。",
+    "exportOptionHint": "{{total}} 枚中 {{ready}} 枚は最新のゲインマップがあります。残りはエクスポート中に保存済みの設定から作成されます。",
     "queueTitle": "Ultra HDR キュー",
     "retryFailedBtn": "失敗分を再試行",
     "retriedCount_other": "失敗した Ultra HDR タスク {{count}} 件を再登録しました",
@@ -887,6 +881,8 @@
     "gainMapScaleFraction": "1/{{n}}",
     "gainMapScaleHint": "フル解像度はすべてのピクセルと揃います。1/2 や 1/4 は容量を大きく減らせますが、くっきりした明るい輪郭の外側にハイライトがにじむことがあります。",
     "gainMapStored": "保存済みのゲインマップ：{{size}}",
-    "gainMapDefaultsHint": "新しい画像に使われます。フル解像度の Q100 が最高画質で、設定を下げるとファイルが小さくなります。"
+    "gainMapDefaultsHint": "新しい画像に使われます。フル解像度の Q100 が最高画質で、設定を下げるとファイルが小さくなります。",
+    "generateCurrent": "生成",
+    "settingsConflict": "この画像の設定が別の場所で変更されたため、直前の変更は保存されませんでした。最新の設定を表示しています。"
   }
 }

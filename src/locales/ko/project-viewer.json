@@ -781,11 +781,6 @@
       "satHint": "밝고 채도 높은 색이 바래지 않게 합니다. 0이면 밝기만 높입니다."
     },
     "valueMono": "끔",
-    "unsaved": "저장하지 않은 변경 사항",
-    "unsavedHint": "미리보기에 편집 내용이 반영되어 있습니다. 생성하면 이미지에 저장됩니다.",
-    "revert": "되돌리기",
-    "saveAndEnqueue": "저장 후 생성",
-    "saveOnly": "생성하지 않고 저장",
     "applyToAll": "모두에 적용",
     "applyToSelected_other": "선택한 {{count}}개에 적용",
     "moreActions": "추가 작업",
@@ -805,7 +800,7 @@
     "statusPending": "대기 중",
     "statusPendingHint": "대기열에서 순서를 기다리고 있습니다.",
     "statusStale": "업데이트 필요",
-    "statusStaleHint": "마지막 게인 맵 이후 설정이 바뀌었습니다. 생성해서 업데이트하세요.",
+    "statusStaleHint": "마지막 게인 맵 이후 설정이 바뀌었습니다. 다운로드와 내보내기에는 새 설정이 쓰입니다. 저장하려면 생성하세요.",
     "statusFailed": "실패",
     "statusFailedHint": "생성 실패: {{error}}",
     "statusUnset": "SDR만 있음",
@@ -815,8 +810,7 @@
     "loadFailed": "Ultra HDR 스튜디오를 불러올 수 없습니다",
     "retry": "다시 시도",
     "saveFailed": "Ultra HDR 설정을 저장할 수 없습니다",
-    "paramsSaved": "설정을 저장했습니다",
-    "enqueuedSingle": "저장하고 생성 대기열에 추가했습니다",
+    "enqueuedSingle": "생성 대기열에 추가했습니다",
     "batchApplied_other": "이미지 {{count}}개에 적용했습니다",
     "enqueuedCount_other": "이미지 {{count}}개를 생성 대기열에 추가했습니다",
     "nothingToGenerate": "모든 이미지가 최신 상태입니다",
@@ -831,7 +825,7 @@
     "workflowEnableLabel": "Ultra HDR 자동 생성",
     "workflowEnableHint": "이미지가 생성될 때마다 전체 해상도 Ultra HDR 게인 맵을 대기열에 추가합니다.",
     "exportOptionLabel": "Ultra HDR 버전 내보내기",
-    "exportOptionHint": "{{total}}개 중 {{ready}}개는 Ultra HDR로, 나머지는 SDR 원본으로 내보냅니다.",
+    "exportOptionHint": "{{total}}개 중 {{ready}}개는 최신 게인 맵이 있습니다. 나머지는 내보내는 동안 저장된 설정으로 만들어집니다.",
     "queueTitle": "Ultra HDR 대기열",
     "retryFailedBtn": "실패 항목 재시도",
     "retriedCount_other": "실패한 Ultra HDR 작업 {{count}}개를 다시 대기열에 넣었습니다",
@@ -887,6 +881,8 @@
     "gainMapScaleFraction": "1/{{n}}",
     "gainMapScaleHint": "원본 해상도는 모든 픽셀과 맞춰집니다. 1/2와 1/4는 용량을 훨씬 많이 줄이지만, 선명하고 밝은 가장자리 밖으로 하이라이트가 번질 수 있습니다.",
     "gainMapStored": "저장된 게인 맵: {{size}}",
-    "gainMapDefaultsHint": "새 이미지에 사용됩니다. 원본 해상도의 Q100이 가장 좋은 품질이며, 설정을 낮추면 파일이 작아집니다."
+    "gainMapDefaultsHint": "새 이미지에 사용됩니다. 원본 해상도의 Q100이 가장 좋은 품질이며, 설정을 낮추면 파일이 작아집니다.",
+    "generateCurrent": "생성",
+    "settingsConflict": "이 이미지의 설정이 다른 곳에서 바뀌어 마지막 변경은 저장되지 않았습니다. 최신 설정을 표시합니다."
   }
 }

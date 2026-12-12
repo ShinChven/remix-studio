@@ -2,6 +2,9 @@ import { Hono } from 'hono';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import type { PrismaClient } from '@prisma/client';
+import { projectDefaultUltraHdrParams } from '../services/ultra-hdr/constants';
+import { UltraHdrPresetService } from '../services/ultra-hdr/presets';
+import { parseUltraHdrSettings, UltraHdrSettingsError } from '../services/ultra-hdr/settings-input';
 import { authMiddleware, adminOnly, JwtPayload } from '../auth/auth';
 import { IRepository } from '../db/repository';
 import { ProjectMergeBlockedError, ProjectMergeConflictError } from '../db/project-repository';
@@ -1161,9 +1164,19 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
       if (typeof body?.lastQueueCount === 'number') updates.lastQueueCount = body.lastQueueCount;
       if (typeof body?.showDisabledItems === 'boolean') updates.showDisabledItems = body.showDisabledItems;
       if (typeof body?.hdrEnabled === 'boolean') updates.hdrEnabled = body.hdrEnabled;
-      if (body?.hdrDefaultParams === null || (body?.hdrDefaultParams && typeof body.hdrDefaultParams === 'object' && !Array.isArray(body.hdrDefaultParams))) {
+      if (body?.hdrDefaultParams === null) {
         // null clears the defaults back to the built-in ones.
-        (updates as Record<string, unknown>).hdrDefaultParams = body.hdrDefaultParams;
+        (updates as Record<string, unknown>).hdrDefaultParams = null;
+      } else if (body?.hdrDefaultParams !== undefined) {
+        // Read strictly: malformed defaults are refused rather than saved or reset.
+        const customPresets = await new UltraHdrPresetService(prisma).list(user.userId);
+        const current = projectDefaultUltraHdrParams(currentProject?.hdrDefaultParams, customPresets);
+        try {
+          (updates as Record<string, unknown>).hdrDefaultParams = parseUltraHdrSettings(body.hdrDefaultParams, { customPresets, current });
+        } catch (e) {
+          if (e instanceof UltraHdrSettingsError) return c.json({ error: e.message }, e.status);
+          throw e;
+        }
       }
       const comfyFields = readComfyFields(body);
       if (comfyFields.ok === false) return c.json({ error: comfyFields.error }, 400);

@@ -817,11 +817,6 @@
       "satHint": "Keeps bright, saturated colors from washing out. 0 boosts brightness only."
     },
     "valueMono": "Off",
-    "unsaved": "Unsaved changes",
-    "unsavedHint": "The preview shows your edits. Generate to save them into the image.",
-    "revert": "Revert",
-    "saveAndEnqueue": "Save & generate",
-    "saveOnly": "Save without generating",
     "applyToAll": "Apply to all",
     "applyToSelected_one": "Apply to {{count}} selected",
     "applyToSelected_other": "Apply to {{count}} selected",
@@ -845,7 +840,7 @@
     "statusPending": "Queued",
     "statusPendingHint": "Waiting for its turn in the queue.",
     "statusStale": "Needs update",
-    "statusStaleHint": "Settings changed since the last gain map. Generate to update it.",
+    "statusStaleHint": "Settings changed since the last gain map. Downloads and exports use the new settings; generate to store it.",
     "statusFailed": "Failed",
     "statusFailedHint": "Generation failed: {{error}}",
     "statusUnset": "SDR only",
@@ -856,8 +851,7 @@
     "loadFailed": "Couldn't load the Ultra HDR studio",
     "retry": "Retry",
     "saveFailed": "Couldn't save the Ultra HDR settings",
-    "paramsSaved": "Settings saved",
-    "enqueuedSingle": "Saved and queued for generation",
+    "enqueuedSingle": "Queued for generation",
     "batchApplied_one": "Applied to {{count}} image",
     "batchApplied_other": "Applied to {{count}} images",
     "enqueuedCount_one": "Queued {{count}} image for generation",
@@ -875,7 +869,7 @@
     "workflowEnableLabel": "Auto-generate Ultra HDR",
     "workflowEnableHint": "Queue a full-resolution Ultra HDR gain map after each image is generated.",
     "exportOptionLabel": "Export Ultra HDR version",
-    "exportOptionHint": "{{ready}} of {{total}} images are packaged as Ultra HDR; the rest export as the SDR original.",
+    "exportOptionHint": "{{ready}} of {{total}} images have a current gain map; the rest get one made from their saved settings during the export.",
     "queueTitle": "Ultra HDR queue",
     "retryFailedBtn": "Retry failed",
     "retriedCount_one": "Re-queued {{count}} failed Ultra HDR task",
@@ -932,6 +926,8 @@
     "gainMapScaleFraction": "1/{{n}}",
     "gainMapScaleHint": "Full resolution lines up with every pixel. 1/2 and 1/4 save far more space, but highlights can glow past sharp bright edges.",
     "gainMapStored": "Saved gain map: {{size}}",
-    "gainMapDefaultsHint": "Used for new images. Q100 at full resolution is the best quality; lower settings make smaller files."
+    "gainMapDefaultsHint": "Used for new images. Q100 at full resolution is the best quality; lower settings make smaller files.",
+    "generateCurrent": "Generate",
+    "settingsConflict": "This image's settings were changed elsewhere, so your last change wasn't saved. The latest settings are shown."
   }
 }

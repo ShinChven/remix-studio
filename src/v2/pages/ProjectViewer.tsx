@@ -147,8 +147,10 @@ export function ProjectViewerPage() {
         resolution: updatedProject.resolution,
         sound: updatedProject.sound,
         prefix: updatedProject.prefix,
-        hdrEnabled: updatedProject.hdrEnabled,
-        hdrDefaultParams: updatedProject.hdrDefaultParams,
+        // Ultra HDR settings only travel when this page changed them, so a save from a page that
+        // is out of date never overwrites settings changed elsewhere (the studio, the assistant).
+        ...(updatedProject.hdrEnabled !== project.hdrEnabled ? { hdrEnabled: updatedProject.hdrEnabled } : {}),
+        ...(updatedProject.hdrDefaultParams !== project.hdrDefaultParams ? { hdrDefaultParams: updatedProject.hdrDefaultParams } : {}),
         // The ComfyUI workflow can run to hundreds of kilobytes, so it and the address only travel when they changed.
         ...(updatedProject.comfyUrl !== project.comfyUrl ? { comfyUrl: updatedProject.comfyUrl ?? '' } : {}),
         // eslint-disable-next-line @typescript-eslint/no-explicit-any

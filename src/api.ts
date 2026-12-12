@@ -3824,10 +3824,17 @@ export async function updateProjectUltraHdrSettings(
   return handleResponse(res, 'Failed to update Ultra HDR settings');
 }
 
+/** The image's settings changed elsewhere since the page loaded them; nothing was saved. */
+export class UltraHdrSettingsConflictError extends Error {}
+
 export async function updateUltraHdrItemParams(
   projectId: string,
   albumItemId: string,
-  payload: Partial<import('./types').UltraHdrParams> & { enqueue?: boolean },
+  payload: Partial<import('./types').UltraHdrParams> & {
+    enqueue?: boolean;
+    /** The settings this change starts from; the save is refused when the image's differ now. */
+    ifParamsHash?: string | null;
+  },
 ): Promise<import('./types').AlbumItemHdrInfo> {
   const res = await apiFetch(
     `/api/projects/${encodeURIComponent(projectId)}/hdr/items/${encodeURIComponent(albumItemId)}`,
@@ -3837,6 +3844,10 @@ export async function updateUltraHdrItemParams(
       body: JSON.stringify(payload),
     },
   );
+  if (res.status === 409) {
+    const data = await res.json().catch(() => ({}));
+    throw new UltraHdrSettingsConflictError(data.error || 'These Ultra HDR settings were changed elsewhere.');
+  }
   return handleResponse(res, 'Failed to save Ultra HDR parameters');
 }
 

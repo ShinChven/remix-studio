@@ -21,6 +21,7 @@ import {
   previewUltraHdrItem,
   previewUltraHdrQuad,
   updateUltraHdrItemParams,
+  UltraHdrSettingsConflictError,
   type UltraHdrStudioItem,
   type UltraHdrStudioResponse,
 } from '../../api';
@@ -32,7 +33,6 @@ import {
   matchUltraHdrPreset,
   normalizeUltraHdrParams,
   sameUltraHdrLook,
-  sameUltraHdrValues,
   ULTRA_HDR_PRESETS,
   ultraHdrEncodingOf,
   ultraHdrLookOf,
@@ -83,6 +83,9 @@ function aspectOf(value?: string): number {
   const h = m ? Number(m[2]) : 0;
   return w > 0 && h > 0 ? w / h : 16 / 9;
 }
+
+/** A change made while this page's own previous save to the image is still on its way. */
+const AFTER_OWN_SAVE = Symbol('after own save');
 
 /** Each fetch signs URLs anew; keep the ones on screen so images are not downloaded again. */
 function stabilizeItem(old: UltraHdrStudioItem | undefined, item: UltraHdrStudioItem): UltraHdrStudioItem {
@@ -176,6 +179,8 @@ export function UltraHdrStudio() {
   const [view, setView] = useState<StageView>(FIT_VIEW);
 
   const [params, setParams] = useState<UltraHdrParams>(DEFAULT_ULTRA_HDR_PARAMS);
+  // Settings changed here that have not reached the database yet. Every change is saved on its own
+  // shortly after it is made; the database is the only record of an image's settings.
   const [dirty, setDirty] = useState(false);
   const [preview, setPreview] = useState<{ itemId: string; url: string | null; busy: boolean; failed: boolean }>({ itemId: '', url: null, busy: false, failed: false });
   const ownedPreviewUrl = useRef<string | null>(null);
@@ -260,6 +265,81 @@ export function UltraHdrStudio() {
   usePolling(syncData, inFlight ? (liveConnected ? 15_000 : 2500) : false);
 
   const activeItem = useMemo(() => data?.items.find((it) => it.albumItemId === activeId) ?? null, [data, activeId]);
+
+  // Saves run one after another, so the database ends with the last change made. Each change
+  // remembers the settings it was made on top of (`base`), taken when it is made: the server
+  // refuses it if the image's settings changed since, so newer settings saved elsewhere (the
+  // assistant, another tab) are never overwritten by a change made on older ones.
+  const pendingSave = useRef<{ itemId: string; params: UltraHdrParams; base: string | null | typeof AFTER_OWN_SAVE } | null>(null);
+  // The image a save is on its way for, if any.
+  const savingItem = useRef<string | null>(null);
+  // What each image's saved settings were after this page's last save to it.
+  const lastSaved = useRef(new Map<string, { paramsHash: string; updatedAt: number }>());
+  /** The settings a save to `itemId` starts from: the newer of the page's data and its own last save. */
+  const baseHashOf = (itemId: string): string | null => {
+    const loaded = dataRef.current?.items.find((it) => it.albumItemId === itemId)?.hdr;
+    const own = lastSaved.current.get(itemId);
+    if (own && (!loaded || own.updatedAt >= (loaded.updatedAt ?? 0))) return own.paramsHash;
+    return loaded?.paramsHash ?? null;
+  };
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saveChain = useRef<Promise<void>>(Promise.resolve());
+  const flushRef = useRef<() => Promise<void>>(async () => {});
+  flushRef.current = () => {
+    if (saveTimer.current) {
+      clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
+    const job = pendingSave.current;
+    pendingSave.current = null;
+    if (job && projectId) {
+      saveChain.current = saveChain.current.then(async () => {
+        try {
+          savingItem.current = job.itemId;
+          const saved = await updateUltraHdrItemParams(projectId, job.itemId, {
+            ...job.params,
+            enqueue: false,
+            ifParamsHash: job.base === AFTER_OWN_SAVE ? baseHashOf(job.itemId) : job.base,
+          });
+          if (saved.updatedAt != null) {
+            lastSaved.current.set(job.itemId, { paramsHash: saved.paramsHash, updatedAt: saved.updatedAt });
+          }
+        } catch (err: any) {
+          if (err instanceof UltraHdrSettingsConflictError) {
+            // Someone else saved newer settings: keep theirs and show them, drop this change.
+            pendingSave.current = null;
+            lastSaved.current.delete(job.itemId);
+            toast.error(t('ultraHdr.settingsConflict'));
+          } else {
+            toast.error(err?.message || t('ultraHdr.saveFailed'));
+          }
+        } finally {
+          savingItem.current = null;
+        }
+        if (!pendingSave.current) {
+          // Reload first, then let the controls show what the database holds.
+          await loadData(true);
+          if (!pendingSave.current) setDirty(false);
+        }
+      });
+    }
+    return saveChain.current;
+  };
+  /** Writes any change still waiting to the database, then resolves. */
+  const flushSave = useCallback(() => flushRef.current(), []);
+  const scheduleSave = (itemId: string, next: UltraHdrParams) => {
+    const previous = pendingSave.current;
+    const base = previous && previous.itemId === itemId
+      ? previous.base
+      // Made on top of this page's own save still on its way: start from that save's result.
+      : savingItem.current === itemId ? AFTER_OWN_SAVE : baseHashOf(itemId);
+    pendingSave.current = { itemId, params: next, base };
+    setDirty(true);
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => void flushRef.current(), 400);
+  };
+  // Leaving the studio keeps the last change.
+  useEffect(() => () => void flushRef.current(), []);
   const filteredItems = useMemo(() => (data ? data.items.filter((it) => matchesFilter(it, filter)) : []), [data, filter]);
   const defaults = data?.project.hdrDefaultParams ?? DEFAULT_ULTRA_HDR_PARAMS;
   const savedParams = useMemo(() => paramsOf(activeItem, defaults, presets.custom), [activeItem, defaults, presets.custom]);
@@ -277,11 +357,16 @@ export function UltraHdrStudio() {
   // A new image starts from its saved settings at fit size; saved settings that change elsewhere
   // (the assistant, another tab) replace the sliders unless there are unsaved edits.
   const lastItemId = useRef<string | null>(null);
+  // The image whose saved settings the controls were last loaded from. Nothing is saved for an
+  // image until its own settings are on screen, so a change can never land on the wrong image.
+  const syncedFor = useRef<string | null>(null);
   useEffect(() => {
     if (!activeItem) return;
     const switched = lastItemId.current !== activeItem.albumItemId;
     lastItemId.current = activeItem.albumItemId;
     if (switched) {
+      void flushSave();
+      syncedFor.current = activeItem.albumItemId;
       setParams(savedParams);
       setEditedFrom(savedParams.preset !== 'custom' ? savedParams.preset : undefined);
       setDirty(false);
@@ -292,7 +377,7 @@ export function UltraHdrStudio() {
       setEditedFrom(savedParams.preset !== 'custom' ? savedParams.preset : undefined);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeItem?.albumItemId, savedParams.preset, savedParams.stops, savedParams.knee, savedParams.curve, savedParams.sat, savedParams.gainMapQuality, savedParams.gainMapScale]);
+  }, [activeItem?.albumItemId, dirty, savedParams.preset, savedParams.stops, savedParams.knee, savedParams.curve, savedParams.sat, savedParams.gainMapQuality, savedParams.gainMapScale]);
 
   // A preset edited or removed elsewhere (the assistant, another tab) renames or unnames the current look.
   useEffect(() => {
@@ -454,8 +539,9 @@ export function UltraHdrStudio() {
   }, [step, clearOpen, presetDialog]);
 
   const applyParams = (next: UltraHdrParams) => {
+    if (!activeItem || syncedFor.current !== activeItem.albumItemId) return;
     setParams(next);
-    setDirty(!sameUltraHdrValues(next, savedParams));
+    scheduleSave(activeItem.albumItemId, next);
   };
 
   // A preset sets the look; gain map quality and size stay as they are.
@@ -475,12 +561,6 @@ export function UltraHdrStudio() {
     applyParams({ ...params, [key]: value });
   };
 
-  const revert = () => {
-    setParams(savedParams);
-    setEditedFrom(savedParams.preset !== 'custom' ? savedParams.preset : undefined);
-    setDirty(false);
-  };
-
   const editedCustom = editedFrom ? presets.custom.find((p) => p.id === editedFrom) : undefined;
   const editedPreset = editedCustom && !sameUltraHdrLook(editedCustom, params) ? { id: editedCustom.id, name: editedCustom.name } : undefined;
 
@@ -498,13 +578,13 @@ export function UltraHdrStudio() {
 
   const targetIds = selectedIds.size > 0 ? Array.from(selectedIds) : undefined;
 
-  const handleSave = async (generate: boolean) => {
+  const handleGenerateCurrent = async () => {
     if (!projectId || !activeItem) return;
     setSaving(true);
     try {
-      await updateUltraHdrItemParams(projectId, activeItem.albumItemId, { ...params, enqueue: generate });
-      setDirty(false);
-      toast.success(generate ? t('ultraHdr.enqueuedSingle') : t('ultraHdr.paramsSaved'));
+      await flushSave();
+      await generateUltraHdrGainMaps(projectId, { albumItemIds: [activeItem.albumItemId] });
+      toast.success(t('ultraHdr.enqueuedSingle'));
       await loadData(true);
     } catch (err: any) {
       toast.error(err?.message || t('ultraHdr.saveFailed'));
@@ -517,6 +597,7 @@ export function UltraHdrStudio() {
     if (!projectId) return;
     setBatchBusy(true);
     try {
+      await flushSave();
       const res = await batchUpdateUltraHdrParams(projectId, { albumItemIds: targetIds, params, enqueue: true });
       setDirty(false);
       toast.success(t('ultraHdr.batchApplied', { count: res.updated }));
@@ -532,6 +613,7 @@ export function UltraHdrStudio() {
     if (!projectId) return;
     setGenerating(true);
     try {
+      await flushSave();
       const res = await generateUltraHdrGainMaps(projectId, { albumItemIds: targetIds });
       if (res.enqueued > 0) toast.success(t('ultraHdr.enqueuedCount', { count: res.enqueued }));
       else toast.info(t('ultraHdr.nothingToGenerate'));
@@ -547,6 +629,7 @@ export function UltraHdrStudio() {
     if (!projectId || !activeItem) return;
     setDownloading(true);
     try {
+      await flushSave();
       await downloadUltraHdrSingle(projectId, activeItem.albumItemId);
     } catch (err: any) {
       toast.error(err?.message || t('ultraHdr.downloadFailed'));
@@ -559,6 +642,7 @@ export function UltraHdrStudio() {
     if (!projectId) return;
     setExporting(true);
     try {
+      await flushSave();
       await exportUltraHdrZip(projectId, { albumItemIds: targetIds });
       toast.success(t('ultraHdr.exportStarted'), { action: { label: t('ultraHdr.viewExports'), onClick: () => navigate('/exports') } });
     } catch (err: any) {
@@ -572,6 +656,7 @@ export function UltraHdrStudio() {
   const handleClear = async () => {
     if (!projectId || clearIds.length === 0) return;
     try {
+      await flushSave();
       const res = await clearUltraHdrItems(projectId, clearIds);
       toast.success(t('ultraHdr.clearedCount', { count: res.deleted }));
       setSelectedIds(new Set());
@@ -798,8 +883,7 @@ export function UltraHdrStudio() {
             onSavePreset={() => setPresetDialog('save')}
             onUpdatePreset={(id) => void handleUpdatePreset(id)}
             onManagePresets={() => setPresetDialog('manage')}
-            onRevert={revert}
-            onSave={(generate) => void handleSave(generate)}
+            onGenerate={() => void handleGenerateCurrent()}
             onApplyBatch={() => void handleApplyBatch()}
             onDownload={() => void handleDownload()}
             onClear={() => setClearOpen(true)}
