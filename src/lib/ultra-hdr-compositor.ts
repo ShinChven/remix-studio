@@ -208,7 +208,11 @@ const MAX_BLOB_CACHE = 48;
 function fetchBytesCached(url: string): Promise<Uint8Array> {
   const existing = baseBytesCache.get(url);
   if (existing) return existing;
-  const p = fetch(url)
+  // The same URL is usually already in the HTTP cache from an <img>, which is a
+  // no-cors load: storage such as R2 sends no CORS headers without an Origin, and
+  // the browser serves that entry to this fetch and then blocks it. Going to the
+  // network sends the Origin and gets a readable response.
+  const p = fetch(url, { cache: 'reload' })
     .then((r) => {
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return r.arrayBuffer();
