@@ -33,6 +33,7 @@ export interface IRepository {
   getUserProjects(userId: string, page?: number, limit?: number, q?: string, status?: ProjectStatus | 'all', nameOnly?: boolean, summary?: boolean): Promise<{ items: Project[], total: number, page: number, pages: number }>;
   getProject(userId: string, projectId: string): Promise<Project | null>;
   getProjectWorkflow(userId: string, projectId: string): Promise<import('../../src/types').WorkflowItem[]>;
+  getProjectWorkflowState(userId: string, projectId: string): Promise<{ items: import('../../src/types').WorkflowItem[]; workflowHash: string }>;
   getProjectJobs(userId: string, projectId: string, options?: { excludeStatus?: string[]; includeWorkflowSnapshot?: boolean }): Promise<Job[]>;
   getProjectJobsByIds(userId: string, projectId: string, jobIds: string[], options?: { includeWorkflowSnapshot?: boolean }): Promise<Job[]>;
   findProjectJobsForStart(
@@ -73,7 +74,7 @@ export interface IRepository {
     tagCounts: { tag: string; count: number }[];
   }>;
   createProject(userId: string, project: Project): Promise<void>;
-  updateProject(userId: string, projectId: string, updates: Partial<Project>): Promise<void>;
+  updateProject(userId: string, projectId: string, updates: Partial<Project>, options?: import('./workflow-guard').SaveWorkflowOptions): Promise<{ workflowHash?: string }>;
   deleteProject(userId: string, projectId: string): Promise<void>;
   deleteProjectJob(userId: string, projectId: string, jobId: string): Promise<void>;
   deleteProjectJobs(userId: string, projectId: string, jobIds: string[]): Promise<number>;

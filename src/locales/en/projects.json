@@ -1,7 +1,8 @@
 {
   "projectRoute": {
     "notFound": "Project not found.",
-    "renameFailed": "Failed to rename project folder. Reverting ID change."
+    "renameFailed": "Failed to rename project folder. Reverting ID change.",
+    "workflowConflict": "The workflow was changed elsewhere, so your last change wasn't saved. The latest workflow is shown; make the change again."
   },
   "projects": {
     "title": "Projects",

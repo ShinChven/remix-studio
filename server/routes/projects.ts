@@ -5,6 +5,7 @@ import type { PrismaClient } from '@prisma/client';
 import { projectDefaultUltraHdrParams } from '../services/ultra-hdr/constants';
 import { UltraHdrPresetService } from '../services/ultra-hdr/presets';
 import { parseUltraHdrSettings, UltraHdrSettingsError } from '../services/ultra-hdr/settings-input';
+import { readWorkflowInput, WorkflowConflictError, WorkflowInputError, WorkflowWipeError } from '../db/workflow-guard';
 import { authMiddleware, adminOnly, JwtPayload } from '../auth/auth';
 import { IRepository } from '../db/repository';
 import { ProjectMergeBlockedError, ProjectMergeConflictError } from '../db/project-repository';
@@ -650,7 +651,9 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
       const user = c.get('user') as JwtPayload;
       const projectId = c.req.param('id');
       if (!projectId) return c.json({ error: 'Project id is required' }, 400);
-      const items = await repository.getProjectWorkflow(user.userId, projectId);
+      const { items, workflowHash } = await repository.getProjectWorkflowState(user.userId, projectId);
+      // The version a save passes back as ifWorkflowHash, to show which workflow it changed.
+      c.header('X-Workflow-Hash', workflowHash);
       return c.json(await signWorkflowItems(items, storage));
     } catch (e) {
       console.error('[GET /api/projects/:id/workflow]', e);
@@ -1140,10 +1143,20 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
         (updates as any).description = description || null;
       }
       if (body?.status === 'active' || body?.status === 'archived') updates.status = body.status;
-      if (Array.isArray(body?.workflow)) {
+      if (body?.workflow !== undefined) {
+        let workflow;
+        try {
+          workflow = readWorkflowInput(body.workflow);
+        } catch (e) {
+          if (e instanceof WorkflowInputError) return c.json({ error: e.message, code: 'invalid_workflow' }, 400);
+          throw e;
+        }
         // Strip presigned URLs back to bare S3 keys before storing
         const bucket = storage.getBucketName();
-        updates.workflow = normalizeWorkflowForStorage(body.workflow, bucket);
+        updates.workflow = normalizeWorkflowForStorage(workflow, bucket);
+      }
+      if (body?.ifWorkflowHash !== undefined && typeof body.ifWorkflowHash !== 'string') {
+        return c.json({ error: 'ifWorkflowHash must be a string.' }, 400);
       }
       if (Array.isArray(body?.jobs)) {
         updates.jobs = normalizeJobsForStorage(body.jobs, storage.getBucketName());
@@ -1223,7 +1236,10 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
         }
       }
 
-      await repository.updateProject(user.userId, projectId, updates);
+      const saved = await repository.updateProject(user.userId, projectId, updates, {
+        ifWorkflowHash: body?.ifWorkflowHash,
+        allowEmpty: body?.clearWorkflow === true,
+      });
       let reason: ProjectLiveEventReason = 'project.updated';
       if (updates.jobs) reason = 'jobs.changed';
       else if (updates.workflow) reason = 'workflow.updated';
@@ -1232,8 +1248,12 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
         projectId,
         reason,
       });
-      return c.json({ success: true });
+      return c.json({ success: true, ...(saved.workflowHash ? { workflowHash: saved.workflowHash } : {}) });
     } catch (e: any) {
+      if (e instanceof WorkflowConflictError) {
+        return c.json({ error: e.message, code: 'workflow_conflict', workflowHash: e.currentHash }, 409);
+      }
+      if (e instanceof WorkflowWipeError) return c.json({ error: e.message, code: 'workflow_wipe' }, 409);
       if (e?.message === 'Project not found' || e?.message === 'Job not found') {
         return c.json({ error: 'Not found' }, 404);
       }

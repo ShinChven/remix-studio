@@ -660,9 +660,33 @@ export async function fetchProject(id: string): Promise<Project> {
 }
 
 export async function fetchProjectWorkflow(id: string): Promise<import('./types').WorkflowItem[]> {
-  const res = await apiFetch(`/api/projects/${id}/workflow`, { headers: getHeaders(false) });
-  return handleResponse<import('./types').WorkflowItem[]>(res, 'Failed to get project workflow');
+  return (await fetchProjectWorkflowState(id)).items;
 }
+
+/** The workflow with its version: pass the version back with a save to show which workflow it changed. */
+export async function fetchProjectWorkflowState(id: string): Promise<{ items: import('./types').WorkflowItem[]; workflowHash: string | null }> {
+  const res = await apiFetch(`/api/projects/${id}/workflow`, { headers: getHeaders(false) });
+  const items = await handleResponse<import('./types').WorkflowItem[]>(res, 'Failed to get project workflow');
+  return { items, workflowHash: res.headers.get('X-Workflow-Hash') };
+}
+
+/**
+ * The version of the workflow each open project shows. A workflow save carries it, and the
+ * server refuses the save when the stored workflow has changed since, so a page that is out of
+ * date can never replace steps added or edited elsewhere.
+ */
+const shownWorkflowVersions = new Map<string, string>();
+/** Saves per project run one after another, so each carries the version the last one left. */
+const projectSaveChains = new Map<string, Promise<unknown>>();
+
+/** Records the version of the workflow a page now shows. */
+export function rememberWorkflowVersion(projectId: string, workflowHash: string | null): void {
+  if (workflowHash) shownWorkflowVersions.set(projectId, workflowHash);
+  else shownWorkflowVersions.delete(projectId);
+}
+
+/** The workflow changed elsewhere since it was loaded, so this save was refused; nothing was saved. */
+export class WorkflowConflictError extends Error {}
 
 export async function fetchProjectJobs(
   id: string,
@@ -867,16 +891,25 @@ export async function createProject(project: Project): Promise<void> {
   }
 }
 
-export async function updateProject(id: string, updates: Partial<Project>): Promise<void> {
-  const res = await apiFetch(`/api/projects/${id}`, {
-    method: 'PUT',
-    headers: getHeaders(),
-    body: JSON.stringify(updates),
-  });
-  if (!res.ok) {
-    const errorData = await res.json().catch(() => ({}));
-    throw new Error(errorData.error || 'Failed to update project');
-  }
+export async function updateProject(id: string, updates: Partial<Project>, options: { ifWorkflowHash?: string | null } = {}): Promise<void> {
+  const run = async () => {
+    const sendsWorkflow = updates.workflow !== undefined;
+    const ifWorkflowHash = options.ifWorkflowHash !== undefined ? options.ifWorkflowHash : shownWorkflowVersions.get(id);
+    const res = await apiFetch(`/api/projects/${id}`, {
+      method: 'PUT',
+      headers: getHeaders(),
+      body: JSON.stringify(sendsWorkflow && ifWorkflowHash ? { ...updates, ifWorkflowHash } : updates),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 409 && (data.code === 'workflow_conflict' || data.code === 'workflow_wipe')) {
+      throw new WorkflowConflictError(data.error || 'The workflow was changed elsewhere.');
+    }
+    if (!res.ok) throw new Error(data.error || 'Failed to update project');
+    if (sendsWorkflow && typeof data.workflowHash === 'string') shownWorkflowVersions.set(id, data.workflowHash);
+  };
+  const next = (projectSaveChains.get(id) ?? Promise.resolve()).catch(() => undefined).then(run);
+  projectSaveChains.set(id, next);
+  return next;
 }
 
 export interface ComfyConnectionResult {

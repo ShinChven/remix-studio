@@ -359,7 +359,8 @@ export function createLibraryRouter(
           (item) => !(item.type === 'library' && item.value === libraryId)
         );
         if (filtered.length !== workflow.length) {
-          await repository.updateProject(user.userId, project.id, { workflow: filtered });
+          // Removing a deleted library's steps may empty a workflow on purpose.
+          await repository.updateProject(user.userId, project.id, { workflow: filtered }, { allowEmpty: true });
           projectEvents?.notifyProjectChanged({ userId: user.userId, projectId: project.id, reason: 'workflow.updated' });
         }
       }

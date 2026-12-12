@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { WorkflowConflictError, WorkflowWipeError } from '../db/workflow-guard';
 import crypto from 'crypto';
 import { PrismaClient } from '@prisma/client';
 import type { IRepository } from '../db/repository';
@@ -3136,8 +3137,8 @@ Use this when you already have the item id, such as from a pasted \`library:<lib
         };
       }
 
-      const [workflow, jobs, albumPage] = await Promise.all([
-        repository.getProjectWorkflow(userId, projectId),
+      const [{ items: workflow, workflowHash }, jobs, albumPage] = await Promise.all([
+        repository.getProjectWorkflowState(userId, projectId),
         repository.getProjectJobs(userId, projectId),
         repository.getProjectAlbum(userId, projectId, { limit: 1 }),
       ]);
@@ -3165,8 +3166,9 @@ Use this when you already have the item id, such as from a pasted \`library:<lib
         ...(project.type === 'civitai' ? { civitaiSettings: civitaiConfigToSettings(project.civitaiConfig) } : {}),
         workflowItemCount: workflowItems.length,
         workflowItems,
+        workflowHash,
         workflowUpdateWarning:
-          'update_project replaces the whole workflow when workflowItems is provided. Build the replacement list from THESE freshly fetched workflowItems (not an earlier copy), include every existing item you want to keep, in order, and omit only items the user explicitly asked to remove.',
+          'update_project replaces the whole workflow when workflowItems is provided. Build the replacement list from THESE freshly fetched workflowItems (not an earlier copy), include every existing item you want to keep, in order, and omit only items the user explicitly asked to remove. Pass this workflowHash with it: the update is refused if the workflow changed since.',
         counts: {
           jobs: jobs.length,
           album: albumPage.total,
@@ -3499,7 +3501,9 @@ Recommended workflow:
 Important workflow behavior:
 - If workflowItems is omitted, the existing workflow is unchanged.
 - If workflowItems is provided, it completely replaces the existing workflow.
-- ALWAYS call get_project to fetch the latest workflow immediately before this update, even if you already read the project earlier in the conversation — the project may have changed since, and a stale copy will silently drop or revert workflow items. Start from the freshly returned workflowItems and carry forward every existing item the user did not explicitly ask to remove.`,
+- ALWAYS call get_project to fetch the latest workflow immediately before this update, even if you already read the project earlier in the conversation — the project may have changed since, and a stale copy will silently drop or revert workflow items. Start from the freshly returned workflowItems and carry forward every existing item the user did not explicitly ask to remove.
+- Pass get_project's workflowHash along with workflowItems. If the workflow changed since, the update is refused and nothing is saved: call get_project again and redo the change on the new list.
+- An empty workflowItems list never empties a workflow that has items unless clearWorkflow is true or workflowHash matches.`,
     inputSchema: {
       projectId: z.string().describe('The ID of the project to update'),
       name: z.string().min(1).max(256).optional().describe('New project display name'),
@@ -3532,6 +3536,8 @@ Important workflow behavior:
         thumbnailUrl: z.string().optional().describe('Existing media thumbnail key/URL. Preserve this when carrying forward an item from get_project.'),
         optimizedUrl: z.string().optional().describe('Existing optimized media key/URL. Preserve this when carrying forward an item from get_project.'),
       })).optional().describe('Replacement ordered workflow list. If provided, include every existing workflow item to keep; omitted existing items are removed. Always call get_project first to fetch the latest workflow, even if you read the project earlier — never build this list from a stale copy.'),
+      workflowHash: z.string().optional().describe('The workflowHash get_project returned with the workflow this list was built from. The update is refused when the workflow changed since.'),
+      clearWorkflow: z.boolean().optional().describe('Set true only to empty the workflow on purpose (workflowItems: []).'),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     category: 'mutate',
@@ -3539,7 +3545,10 @@ Important workflow behavior:
       const {
         projectId, name, description, status, type, providerId, modelConfigId, aspectRatio, quality, format,
         shuffle, prefix, systemPrompt, temperature, maxTokens, duration, resolution, sound, workflowItems, civitaiSettings,
+        workflowHash, clearWorkflow,
       } = input as {
+        workflowHash?: string;
+        clearWorkflow?: boolean;
         projectId: string;
         name?: string;
         description?: string;
@@ -3813,7 +3822,18 @@ Important workflow behavior:
         });
       }
 
-      await repository.updateProject(userId, projectId, updates);
+      let saved: { workflowHash?: string };
+      try {
+        saved = await repository.updateProject(userId, projectId, updates, { ifWorkflowHash: workflowHash, allowEmpty: clearWorkflow === true });
+      } catch (e) {
+        if (e instanceof WorkflowConflictError || e instanceof WorkflowWipeError) {
+          return {
+            text: JSON.stringify({ error: e.message, code: e instanceof WorkflowConflictError ? 'workflow_conflict' : 'workflow_wipe' }),
+            isError: true,
+          };
+        }
+        throw e;
+      }
       projectEvents?.notifyProjectChanged({
         userId,
         projectId,
@@ -3828,6 +3848,7 @@ Important workflow behavior:
           name: updatedName,
           description: description !== undefined ? (description.trim() || null) : (existingProject.description ?? null),
           updatedFields: Object.keys(updates),
+          ...(saved.workflowHash ? { workflowHash: saved.workflowHash } : {}),
           message: 'Project updated successfully.',
         }),
       };

@@ -1,7 +1,8 @@
 {
   "projectRoute": {
     "notFound": "Projet non trouvé.",
-    "renameFailed": "Échec du renommage du dossier du projet. Annulation du changement d'ID."
+    "renameFailed": "Échec du renommage du dossier du projet. Annulation du changement d'ID.",
+    "workflowConflict": "Le workflow a été modifié ailleurs : votre dernière modification n’a pas été enregistrée. Le workflow le plus récent est affiché ; refaites la modification."
   },
   "projects": {
     "title": "Projets",

@@ -4,6 +4,7 @@ import { Project, ProjectStatus, Job, WorkflowItem, AlbumItem, TrashItem, ComfyB
 import { civitaiModelItemValue, sanitizeCivitaiBinding, sanitizeCivitaiConfig } from '../../src/lib/civitai';
 import { stripToKey } from '../utils/storage-keys';
 import { normalizeUltraHdrParams } from '../../src/lib/ultra-hdr-params';
+import { checkWorkflowSave, workflowHash, type SaveWorkflowOptions } from './workflow-guard';
 import type { AlbumItemSort } from '../../src/types';
 
 /** Jobs per insert statement: well under Postgres's bound-parameter limit at ~23 columns each. */
@@ -350,11 +351,16 @@ export class ProjectRepository {
   }
 
   async getProjectWorkflow(userId: string, projectId: string): Promise<WorkflowItem[]> {
-    const items = await this.prisma.workflowItem.findMany({
+    return (await this.getProjectWorkflowState(userId, projectId)).items;
+  }
+
+  /** The workflow with its version, which a save passes back to show what it started from. */
+  async getProjectWorkflowState(userId: string, projectId: string): Promise<{ items: WorkflowItem[]; workflowHash: string }> {
+    const rows = await this.prisma.workflowItem.findMany({
       where: { projectId, project: { userId } },
       orderBy: [{ order: 'asc' }, { id: 'asc' }],
     });
-    return items.map((w) => this.mapWorkflow(w));
+    return { items: rows.map((w) => this.mapWorkflow(w)), workflowHash: workflowHash(rows) };
   }
 
   async getProjectJobs(userId: string, projectId: string, options: { excludeStatus?: string[]; includeWorkflowSnapshot?: boolean } = {}): Promise<Job[]> {
@@ -721,7 +727,11 @@ export class ProjectRepository {
     if (project.workflow?.length) await this.saveWorkflow(userId, project.id, project.workflow);
   }
 
-  async updateProject(userId: string, projectId: string, updates: Partial<Project>): Promise<void> {
+  /**
+   * Writes the fields given. A workflow save is checked against the stored workflow first (see
+   * `checkWorkflowSave`); it returns the workflow's new version.
+   */
+  async updateProject(userId: string, projectId: string, updates: Partial<Project>, options: SaveWorkflowOptions = {}): Promise<{ workflowHash?: string }> {
     await this.assertOwnedProject(userId, projectId);
 
     const data: any = {};
@@ -758,7 +768,10 @@ export class ProjectRepository {
     }
 
     if (updates.jobs !== undefined) await this.saveJobs(userId, projectId, updates.jobs);
-    if (updates.workflow !== undefined) await this.saveWorkflow(userId, projectId, updates.workflow);
+    if (updates.workflow !== undefined) {
+      return { workflowHash: await this.saveWorkflow(userId, projectId, updates.workflow, options) };
+    }
+    return {};
   }
 
   async deleteProject(userId: string, projectId: string): Promise<void> {
@@ -2475,7 +2488,7 @@ export class ProjectRepository {
     }
   }
 
-  private async saveWorkflow(userId: string, projectId: string, workflow: WorkflowItem[]): Promise<void> {
+  private async saveWorkflow(userId: string, projectId: string, workflow: WorkflowItem[], options: SaveWorkflowOptions = {}): Promise<string> {
     await this.assertOwnedProject(userId, projectId);
 
     const seenIds = new Set<string>();
@@ -2493,9 +2506,13 @@ export class ProjectRepository {
     // Lock the project row for this transaction to strictly serialize concurrent
     // workflow updates. This prevents Postgres Read Committed race conditions where
     // concurrent DELETE and INSERT statements step on each other causing unique constraint violations.
-    await this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT id FROM "Project" WHERE id = ${projectId} FOR NO KEY UPDATE`;
-      
+
+      // Checked under the lock, so no other save lands between the check and the write.
+      const currentRows = await tx.workflowItem.findMany({ where: { projectId, project: { userId } } });
+      checkWorkflowSave(currentRows, normalizedWorkflow, options);
+
       await tx.workflowItem.deleteMany({
         where: {
           projectId,
@@ -2503,7 +2520,7 @@ export class ProjectRepository {
         },
       });
 
-      if (!normalizedWorkflow.length) return;
+      if (!normalizedWorkflow.length) return workflowHash([]);
 
       // Item ids are unique across projects. A workflow brought in from
       // another project — a reused job snapshot after its results were moved
@@ -2536,6 +2553,7 @@ export class ProjectRepository {
           };
         }),
       });
+      return workflowHash(await tx.workflowItem.findMany({ where: { projectId } }));
     });
   }
 

@@ -1,7 +1,8 @@
 {
   "projectRoute": {
     "notFound": "未找到專案。",
-    "renameFailed": "重命名專案資料夾失敗。正在撤銷 ID 更改。"
+    "renameFailed": "重命名專案資料夾失敗。正在撤銷 ID 更改。",
+    "workflowConflict": "工作流程已在別處變更，你剛才的變更沒有儲存。現在顯示的是最新的工作流程，請重新變更一次。"
   },
   "projects": {
     "title": "專案",

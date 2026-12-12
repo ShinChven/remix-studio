@@ -1,3 +1,4 @@
+import type { SaveWorkflowOptions } from './workflow-guard';
 import { PrismaClient } from '@prisma/client';
 import { AppData, Library, LibraryItem, LibraryType, Project, ProjectStatus, AlbumItem, TrashItem, Job } from '../../src/types';
 import type { AlbumItemSort } from '../../src/types';
@@ -52,6 +53,7 @@ export class PrismaRepository implements IRepository {
   }
   getProject(userId: string, projectId: string) { return this.projects.getProject(userId, projectId); }
   getProjectWorkflow(userId: string, projectId: string) { return this.projects.getProjectWorkflow(userId, projectId); }
+  getProjectWorkflowState(userId: string, projectId: string) { return this.projects.getProjectWorkflowState(userId, projectId); }
   getProjectJobs(userId: string, projectId: string, options?: { excludeStatus?: string[]; includeWorkflowSnapshot?: boolean }) {
     return this.projects.getProjectJobs(userId, projectId, options);
   }
@@ -98,7 +100,7 @@ export class PrismaRepository implements IRepository {
     return this.projects.getProjectAlbum(userId, projectId, options);
   }
   createProject(userId: string, project: Project) { return this.projects.createProject(userId, project); }
-  updateProject(userId: string, projectId: string, updates: Partial<Project>) { return this.projects.updateProject(userId, projectId, updates); }
+  updateProject(userId: string, projectId: string, updates: Partial<Project>, options?: SaveWorkflowOptions) { return this.projects.updateProject(userId, projectId, updates, options); }
   deleteProject(userId: string, projectId: string) { return this.projects.deleteProject(userId, projectId); }
   deleteProjectJob(userId: string, projectId: string, jobId: string) { return this.projects.deleteProjectJob(userId, projectId, jobId); }
   deleteProjectJobs(userId: string, projectId: string, jobIds: string[]) { return this.projects.deleteProjectJobs(userId, projectId, jobIds); }
