@@ -298,7 +298,15 @@ export async function signAlbumItems(album: AlbumItem[], storage: S3Storage): Pr
       const thumbnailUrl = item.thumbnailUrl ? await presignIfKey(item.thumbnailUrl, storage) : item.thumbnailUrl;
       const optimizedUrl = item.optimizedUrl ? await presignIfKey(item.optimizedUrl, storage) : item.optimizedUrl;
       const imageContexts = item.imageContexts ? await Promise.all(item.imageContexts.map(ctx => presignIfKey(ctx, storage))) : item.imageContexts;
-      return { ...item, imageUrl, thumbnailUrl, optimizedUrl, imageContexts, size, optimizedSize, thumbnailSize };
+      let hdr = item.hdr;
+      if (hdr) {
+        const [gainMapUrl, optGainMapUrl] = await Promise.all([
+          hdr.gainMapUrl ? presignIfKey(hdr.gainMapUrl, storage) : Promise.resolve(undefined),
+          hdr.optGainMapUrl ? presignIfKey(hdr.optGainMapUrl, storage) : Promise.resolve(undefined),
+        ]);
+        hdr = { ...hdr, gainMapUrl, optGainMapUrl };
+      }
+      return { ...item, imageUrl, thumbnailUrl, optimizedUrl, imageContexts, size, optimizedSize, thumbnailSize, ...(hdr ? { hdr } : {}) };
     })
   );
 }
@@ -1257,7 +1265,18 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
     await queueManager.cancelRemoteTasks(userId, projectId).catch((e) => {
       console.warn(`[ProjectDelete] Failed to cancel remote tasks for project ${projectId}:`, e);
     });
+    const hdrKeys = await repository.getHdrGainMapKeys(userId, { projectId }).catch((e) => {
+      console.warn(`[ProjectDelete] Failed to list Ultra HDR gain maps for project ${projectId}:`, e);
+      return [] as string[];
+    });
     await repository.deleteProject(userId, projectId);
+
+    // 4. Ultra HDR gain maps live outside the project folder.
+    for (const key of hdrKeys) {
+      await storage.delete(key).catch((s3Err) => {
+        console.warn(`[ProjectDelete] Failed to delete Ultra HDR gain map ${key}:`, s3Err);
+      });
+    }
     projectEvents?.notifyProjectChanged({
       userId,
       projectId,
@@ -1285,8 +1304,12 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
       const itemId = c.req.param('itemId');
       if (!projectId) return c.json({ error: 'Project id is required' }, 400);
       if (!itemId) return c.json({ error: 'Item id is required' }, 400);
+      const hdrKeys = await repository.getHdrGainMapKeys(user.userId, { projectId, albumItemIds: [itemId] });
       const deleted = await repository.deleteAlbumItem(user.userId, projectId, itemId);
       if (!deleted) return c.json({ error: 'Not found' }, 404);
+      await Promise.all(hdrKeys.map((key) => storage.delete(key).catch((s3Err) => {
+        console.warn(`[DELETE album item] Failed to delete Ultra HDR gain map ${key}:`, s3Err);
+      })));
       projectEvents?.notifyProjectChanged({
         userId: user.userId,
         projectId,
@@ -2613,6 +2636,7 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
         : undefined;
       const packageName = typeof body.packageName === 'string' ? body.packageName : undefined;
       const exportVersion: 'raw' | 'optimized' = body.exportVersion === 'optimized' ? 'optimized' : 'raw';
+      const includeUltraHdr = Boolean(body.includeUltraHdr);
       const watermarkSettings = body.watermarkSettings
         ? normalizePostWatermarkPayload(postWatermarkSettingSchema.parse(body.watermarkSettings))
         : undefined;
@@ -2622,6 +2646,7 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
         itemIds,
         packageName,
         exportVersion,
+        includeUltraHdr,
         watermarkSettings,
       });
       return c.json({ taskId });

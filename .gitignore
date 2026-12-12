@@ -16,3 +16,4 @@ docker-test
 tests/e2e/.auth/
 test-results/
 playwright-report/
+native/uhdr-itm/bin/

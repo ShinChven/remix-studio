@@ -194,6 +194,7 @@ interface PromptLimitDialogState {
 
 interface LightboxData {
   images: string[];
+  hdrItems?: Array<import('../../types').AlbumItemHdrInfo | null>;
   index: number;
   albumItemIds?: string[];
   onDelete?: (index: number) => void;
@@ -213,6 +214,13 @@ const RIGHT_PANEL_REFRESH_EVENT_REASONS = new Set([
   'queue.started',
   'queue.cleared',
   'album.changed',
+  'hdr-ready',
+  'hdr-failed',
+  'hdr-enqueued',
+  'hdr-cleared',
+  'hdr-settings-updated',
+  'hdr-params-updated',
+  'hdr-batch-updated',
   'album.deleted',
   'album.renamed',
   'album.restored',
@@ -2858,6 +2866,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
       {lightboxData && (
         <Lightbox
           images={lightboxData.images}
+          hdrItems={lightboxData.hdrItems}
           startIndex={lightboxData.index}
           onClose={() => setLightboxData(null)}
           onDelete={

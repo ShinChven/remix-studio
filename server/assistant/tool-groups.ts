@@ -44,6 +44,12 @@ export const GROUP_BY_TOOL: Record<string, AssistantToolGroup> = {
   rename_album_items: 'projects',
   export_project: 'projects',
   export_project_album: 'projects',
+  update_project_hdr_settings: 'projects',
+  get_album_hdr_items: 'projects',
+  inspect_album_images_for_hdr: 'projects',
+  update_album_hdr_params: 'projects',
+  generate_album_hdr_gainmaps: 'projects',
+  export_album_hdr: 'projects',
 
   draft_jobs: 'generation',
   start_jobs: 'generation',

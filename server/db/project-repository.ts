@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { Project, ProjectStatus, Job, WorkflowItem, AlbumItem, TrashItem, ComfyBinding, ComfyJobInput, CivitaiGenerationConfig, SourceLibraryItem } from '../../src/types';
 import { civitaiModelItemValue, sanitizeCivitaiBinding, sanitizeCivitaiConfig } from '../../src/lib/civitai';
 import { stripToKey } from '../utils/storage-keys';
+import { normalizeUltraHdrParams } from '../../src/lib/ultra-hdr-params';
 import type { AlbumItemSort } from '../../src/types';
 
 /** Jobs per insert statement: well under Postgres's bound-parameter limit at ~23 columns each. */
@@ -340,6 +341,8 @@ export class ProjectRepository {
       comfyWorkflow: (p as any).comfyWorkflow ?? undefined,
       comfyPassword: (p as any).comfyPassword ?? undefined,
       civitaiConfig: (p as any).civitaiConfig ?? undefined,
+      hdrEnabled: Boolean((p as any).hdrEnabled),
+      hdrDefaultParams: (p as any).hdrDefaultParams ?? undefined,
       jobs: [],
       workflow: [],
       album: [],
@@ -608,7 +611,7 @@ export class ProjectRepository {
 
     const [total, items] = await Promise.all([
       this.prisma.albumItem.count({ where }),
-      this.prisma.albumItem.findMany({ where, skip, take: limit, orderBy }),
+      this.prisma.albumItem.findMany({ where, skip, take: limit, orderBy, include: { hdr: true } }),
     ]);
 
     return {
@@ -674,6 +677,7 @@ export class ProjectRepository {
     const items = await this.prisma.albumItem.findMany({
       where: { projectId, userId },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      include: { hdr: true },
     });
     return items.map((a) => this.mapAlbumItem(a));
   }
@@ -708,6 +712,8 @@ export class ProjectRepository {
         comfyWorkflow: project.comfyWorkflow ?? undefined,
         comfyPassword: project.comfyPassword ?? null,
         civitaiConfig: project.civitaiConfig ?? undefined,
+        hdrEnabled: Boolean(project.hdrEnabled),
+        hdrDefaultParams: project.hdrDefaultParams ?? undefined,
       } as any,
     });
 
@@ -739,6 +745,10 @@ export class ProjectRepository {
     if (updates.lastQueueCount !== undefined) data.lastQueueCount = updates.lastQueueCount ?? null;
     if (updates.showDisabledItems !== undefined) data.showDisabledItems = updates.showDisabledItems ?? null;
     if (updates.comfyUrl !== undefined) data.comfyUrl = updates.comfyUrl ?? null;
+    if (updates.hdrEnabled !== undefined) data.hdrEnabled = Boolean(updates.hdrEnabled);
+    if (updates.hdrDefaultParams !== undefined) {
+      data.hdrDefaultParams = updates.hdrDefaultParams ? normalizeUltraHdrParams(updates.hdrDefaultParams) : Prisma.DbNull;
+    }
     if (updates.comfyWorkflow !== undefined) data.comfyWorkflow = updates.comfyWorkflow ?? Prisma.DbNull;
     if (updates.comfyPassword !== undefined) data.comfyPassword = updates.comfyPassword ?? null;
     if (updates.civitaiConfig !== undefined) data.civitaiConfig = updates.civitaiConfig ?? Prisma.DbNull;
@@ -899,26 +909,42 @@ export class ProjectRepository {
   /**
    * Record that an image item's original is gone: `imageUrl` now holds what
    * was its optimized copy. Only while the row still holds `ifImageUrl` and
-   * has not been purged already. Returns false when no row matched.
+   * has not been purged already. Returns null when no row matched, otherwise
+   * the files nothing points at any more (the full-size Ultra HDR gain map).
    */
   async markAlbumItemRawPurged(
     userId: string,
     projectId: string,
     itemId: string,
     file: { imageUrl: string; size: number; ifImageUrl: string },
-  ): Promise<boolean> {
-    const result = await this.prisma.albumItem.updateMany({
-      where: { id: itemId, projectId, userId, imageUrl: file.ifImageUrl, rawPurgedAt: null },
-      data: {
-        imageUrl: file.imageUrl,
-        size: BigInt(file.size),
-        format: 'jpeg',
-        optimizedUrl: null,
-        optimizedSize: null,
-        rawPurgedAt: new Date(),
-      },
+  ): Promise<string[] | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const result = await tx.albumItem.updateMany({
+        where: { id: itemId, projectId, userId, imageUrl: file.ifImageUrl, rawPurgedAt: null },
+        data: {
+          imageUrl: file.imageUrl,
+          size: BigInt(file.size),
+          format: 'jpeg',
+          optimizedUrl: null,
+          optimizedSize: null,
+          rawPurgedAt: new Date(),
+        },
+      });
+      if (result.count === 0) return null;
+
+      // The kept file was the optimized copy, so its gain map is the one made
+      // from that copy: it becomes the item's only gain map.
+      const hdr = await tx.albumItemHdr.findUnique({
+        where: { albumItemId: itemId },
+        select: { gainMapKey: true, optGainMapKey: true, optGainMapSize: true },
+      });
+      if (!hdr?.optGainMapKey || hdr.optGainMapKey === hdr.gainMapKey) return [];
+      await tx.albumItemHdr.update({
+        where: { albumItemId: itemId },
+        data: { gainMapKey: hdr.optGainMapKey, gainMapSize: hdr.optGainMapSize },
+      });
+      return hdr.gainMapKey ? [hdr.gainMapKey] : [];
     });
-    return result.count > 0;
   }
 
   /** True while an export of this project is still being built: its archive lists the files it will read. */
@@ -1215,6 +1241,13 @@ export class ProjectRepository {
         });
         movedItems += 1;
       }
+      if (items.length > 0) {
+        // An item's Ultra HDR row is scoped by project too: move it along.
+        await tx.albumItemHdr.updateMany({
+          where: { albumItemId: { in: items.map((item) => item.id) }, userId },
+          data: { projectId: destinationProjectId },
+        });
+      }
 
       return { movedItems, movedJobs };
     });
@@ -1272,6 +1305,10 @@ export class ProjectRepository {
         data: { projectId: destinationProjectId },
       });
       if (movedItems.count !== items.length) throw new ProjectMergeConflictError();
+      await tx.albumItemHdr.updateMany({
+        where: { projectId: sourceProjectId, userId },
+        data: { projectId: destinationProjectId },
+      });
       const movedBatches = await tx.jobBatch.updateMany({
         where: { projectId: sourceProjectId, userId },
         data: { projectId: destinationProjectId },
@@ -1470,6 +1507,22 @@ export class ProjectRepository {
     return { copiedItems: copiedItems.count, copiedJobs: copiedJobs.count };
   }
 
+  /**
+   * The Ultra HDR gain map files of a project's items, or of some items. They
+   * live outside the project folder, so whoever deletes the rows deletes these.
+   */
+  async getHdrGainMapKeys(userId: string, scope: { projectId: string; albumItemIds?: string[] }): Promise<string[]> {
+    const rows = await this.prisma.albumItemHdr.findMany({
+      where: {
+        userId,
+        projectId: scope.projectId,
+        ...(scope.albumItemIds ? { albumItemId: { in: scope.albumItemIds } } : {}),
+      },
+      select: { gainMapKey: true, optGainMapKey: true },
+    });
+    return [...new Set(rows.flatMap((row) => hdrGainMapKeys(row)))];
+  }
+
   async deleteAlbumItem(userId: string, projectId: string, itemId: string): Promise<AlbumItem | null> {
     const item = await this.prisma.albumItem.findFirst({ where: { id: itemId, projectId, userId } });
     if (!item) return null;
@@ -1481,7 +1534,7 @@ export class ProjectRepository {
     const project = await this.prisma.project.findFirst({ where: { id: projectId, userId } });
     if (!project) throw new Error('Project not found');
 
-    const item = await this.prisma.albumItem.findFirst({ where: { id: itemId, projectId, userId } });
+    const item = await this.prisma.albumItem.findFirst({ where: { id: itemId, projectId, userId }, include: { hdr: true } });
     if (!item) throw new Error('Album item not found');
 
     await this.prisma.trashItem.create({
@@ -1513,6 +1566,7 @@ export class ProjectRepository {
         resolution: item.resolution ?? null,
         civitaiParams: (item.civitaiParams as Prisma.InputJsonValue | null) ?? Prisma.DbNull,
         rawPurgedAt: item.rawPurgedAt ?? null,
+        hdr: item.hdr ? (trashedHdrSnapshot(item.hdr) as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
         createdAt: item.createdAt,
         deletedAt: new Date(),
       } as any,
@@ -1539,7 +1593,7 @@ export class ProjectRepository {
     });
   }
 
-  async restoreTrashItem(userId: string, itemId: string): Promise<void> {
+  async restoreTrashItem(userId: string, itemId: string): Promise<{ hdrQueued: boolean }> {
     const trashItem = await this.prisma.trashItem.findFirst({ where: { id: itemId, userId } });
     if (!trashItem) throw new Error('Trash item not found');
 
@@ -1575,7 +1629,15 @@ export class ProjectRepository {
       } as any,
     });
 
+    const hdr = readTrashedHdr(trashItem.hdr);
+    if (hdr) {
+      await this.prisma.albumItemHdr.create({
+        data: restoredHdrRow(hdr, { albumItemId: trashItem.id, projectId: trashItem.projectId, userId }),
+      });
+    }
+
     await this.prisma.trashItem.delete({ where: { id: itemId } });
+    return { hdrQueued: hdr ? restoredHdrStatus(hdr) === 'pending' : false };
   }
 
   async deleteTrashPermanently(userId: string, itemId: string): Promise<string[]> {
@@ -1586,6 +1648,7 @@ export class ProjectRepository {
     if (item.imageUrl) keys.push(item.imageUrl);
     if (item.thumbnailUrl) keys.push(item.thumbnailUrl);
     if (item.optimizedUrl) keys.push(item.optimizedUrl);
+    keys.push(...hdrGainMapKeys(readTrashedHdr(item.hdr)));
 
     await this.prisma.trashItem.delete({ where: { id: itemId } });
     return keys;
@@ -1598,6 +1661,7 @@ export class ProjectRepository {
       if (item.imageUrl) keys.push(item.imageUrl);
       if (item.thumbnailUrl) keys.push(item.thumbnailUrl);
       if (item.optimizedUrl) keys.push(item.optimizedUrl);
+      keys.push(...hdrGainMapKeys(readTrashedHdr(item.hdr)));
     }
     await this.prisma.trashItem.deleteMany({ where: { userId } });
     return keys;
@@ -2559,6 +2623,28 @@ export class ProjectRepository {
       thumbnailSize: a.thumbnailSize != null ? Number(a.thumbnailSize) : undefined,
       rawPurgedAt: a.rawPurgedAt instanceof Date ? a.rawPurgedAt.getTime() : undefined,
       createdAt: a.createdAt instanceof Date ? a.createdAt.getTime() : a.createdAt,
+      hdr: a.hdr
+        ? {
+            id: a.hdr.id,
+            albumItemId: a.hdr.albumItemId,
+            preset: a.hdr.preset ?? undefined,
+            stops: a.hdr.stops,
+            knee: a.hdr.knee,
+            curve: a.hdr.curve,
+            sat: a.hdr.sat,
+            paramsHash: a.hdr.paramsHash,
+            status: a.hdr.status,
+            gainMapUrl: a.hdr.gainMapKey ?? undefined,
+            optGainMapUrl: a.hdr.optGainMapKey ?? a.hdr.gainMapKey ?? undefined,
+            gainMapSize: a.hdr.gainMapSize != null ? Number(a.hdr.gainMapSize) : undefined,
+            optGainMapSize: a.hdr.optGainMapSize != null ? Number(a.hdr.optGainMapSize) : undefined,
+            gainMapMetadata: a.hdr.gainMapMetadata ?? undefined,
+            generatedHash: a.hdr.generatedHash ?? undefined,
+            error: a.hdr.error ?? undefined,
+            generatedAt: a.hdr.generatedAt instanceof Date ? a.hdr.generatedAt.getTime() : undefined,
+            updatedAt: a.hdr.updatedAt instanceof Date ? a.hdr.updatedAt.getTime() : undefined,
+          }
+        : undefined,
     };
   }
 
@@ -2597,4 +2683,93 @@ export class ProjectRepository {
       ...((t.payload as any) ?? {}),
     };
   }
+}
+
+/** An album item's Ultra HDR row as kept on its trash entry. */
+interface TrashedHdr {
+  id: string;
+  preset: string | null;
+  stops: number;
+  knee: number;
+  curve: number;
+  sat: number;
+  paramsHash: string;
+  status: string;
+  gainMapKey: string | null;
+  gainMapSize: string | null;
+  optGainMapKey: string | null;
+  optGainMapSize: string | null;
+  gainMapMetadata: unknown;
+  generatedHash: string | null;
+  error: string | null;
+  generatedAt: string | null;
+}
+
+type HdrRow = Prisma.AlbumItemHdrGetPayload<Record<string, never>>;
+
+function trashedHdrSnapshot(row: HdrRow): TrashedHdr {
+  return {
+    id: row.id,
+    preset: row.preset,
+    stops: row.stops,
+    knee: row.knee,
+    curve: row.curve,
+    sat: row.sat,
+    paramsHash: row.paramsHash,
+    status: row.status,
+    gainMapKey: row.gainMapKey,
+    gainMapSize: row.gainMapSize != null ? row.gainMapSize.toString() : null,
+    optGainMapKey: row.optGainMapKey,
+    optGainMapSize: row.optGainMapSize != null ? row.optGainMapSize.toString() : null,
+    gainMapMetadata: row.gainMapMetadata ?? null,
+    generatedHash: row.generatedHash,
+    error: row.error,
+    generatedAt: row.generatedAt ? row.generatedAt.toISOString() : null,
+  };
+}
+
+function readTrashedHdr(value: Prisma.JsonValue | null | undefined): TrashedHdr | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const hdr = value as unknown as TrashedHdr;
+  return typeof hdr.paramsHash === 'string' ? hdr : null;
+}
+
+function hdrGainMapKeys(hdr: { gainMapKey: string | null; optGainMapKey: string | null } | null): string[] {
+  if (!hdr) return [];
+  return [...new Set([hdr.gainMapKey, hdr.optGainMapKey].filter((key): key is string => !!key))];
+}
+
+/**
+ * A row trashed while queued goes back in the queue. One trashed mid-run lost
+ * its files (the run finds its row gone and removes what it wrote), so it
+ * comes back without a gain map and is generated again.
+ */
+function restoredHdrStatus(hdr: TrashedHdr): string {
+  return hdr.status === 'pending' || hdr.status === 'processing' ? 'pending' : hdr.status;
+}
+
+function restoredHdrRow(
+  hdr: TrashedHdr,
+  owner: { albumItemId: string; projectId: string; userId: string },
+): Prisma.AlbumItemHdrUncheckedCreateInput {
+  const lostFiles = hdr.status === 'processing';
+  return {
+    id: hdr.id,
+    ...owner,
+    preset: hdr.preset,
+    stops: hdr.stops,
+    knee: hdr.knee,
+    curve: hdr.curve,
+    sat: hdr.sat,
+    paramsHash: hdr.paramsHash,
+    status: restoredHdrStatus(hdr),
+    gainMapKey: lostFiles ? null : hdr.gainMapKey,
+    gainMapSize: lostFiles || hdr.gainMapSize == null ? null : BigInt(hdr.gainMapSize),
+    optGainMapKey: lostFiles ? null : hdr.optGainMapKey,
+    optGainMapSize: lostFiles || hdr.optGainMapSize == null ? null : BigInt(hdr.optGainMapSize),
+    gainMapMetadata: lostFiles || hdr.gainMapMetadata == null ? Prisma.DbNull : (hdr.gainMapMetadata as Prisma.InputJsonValue),
+    generatedHash: lostFiles ? null : hdr.generatedHash,
+    generatedAt: lostFiles || !hdr.generatedAt ? null : new Date(hdr.generatedAt),
+    error: hdr.error,
+  };
 }

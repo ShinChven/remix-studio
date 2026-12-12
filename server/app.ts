@@ -61,6 +61,8 @@ import { PushService } from './services/push/push-service';
 import { createPushRouter } from './routes/push';
 import { createAutoTagRouter } from './routes/auto-tag';
 import { AutoTagQueue } from './services/auto-tag/queue';
+import { UltraHdrQueue } from './queue/ultra-hdr-queue';
+import { createUltraHdrRouter } from './routes/ultra-hdr';
 import { MediaCatalog } from './media-share/catalog';
 import { MediaDeviceAuth } from './media-share/device-auth';
 import { createMediaRouter } from './media-share/media-router';
@@ -177,7 +179,8 @@ export async function createApp(config: AppConfig) {
   const exportStorage = new S3Storage(config.exportStorage);
   await exportStorage.ensureBucket(config.autoCreateBuckets);
 
-  const imageProcessor = new ImageProcessor(projectRepository, storage, userRepository, exportStorage, projectEvents);
+  const ultraHdrQueue = new UltraHdrQueue(prisma, storage, projectEvents, config.env);
+  const imageProcessor = new ImageProcessor(projectRepository, storage, userRepository, exportStorage, projectEvents, ultraHdrQueue);
   const textProcessor = new TextProcessor(projectRepository, projectEvents);
   const videoProcessor = new VideoProcessor(projectRepository, storage, userRepository, exportStorage, projectEvents);
   const audioProcessor = new AudioProcessor(projectRepository, storage, userRepository, exportStorage, projectEvents);
@@ -196,7 +199,7 @@ export async function createApp(config: AppConfig) {
     // stale client overwrite) so they don't hold a slot until the next restart.
     await queueManager.healStuckProcessingJobs();
   });
-  const exportManager = new ExportManager(repository, storage, exportStorage, userRepository);
+  const exportManager = new ExportManager(repository, storage, exportStorage, userRepository, prisma);
   const deliveryManager = new DeliveryManager(repository, exportStorage, prisma, storage);
   const projectImportManager = new ProjectImportManager(repository, storage, exportStorage, userRepository, projectEvents);
   const postManager = new PostManager(prisma, storage, liveEvents);
@@ -262,7 +265,7 @@ export async function createApp(config: AppConfig) {
   app.route('/', createComfyUIRouter());
   app.route('/', createCivitaiRouter(providerRepository));
   app.route('/', createGenerateRouter(providerRepository));
-  app.route('/', createTrashRouter(repository, storage, projectEvents, liveEvents));
+  app.route('/', createTrashRouter(repository, storage, projectEvents, liveEvents, ultraHdrQueue));
   app.route('/', createStorageRouter(repository, userRepository, storage, exportStorage));
   app.route('/', createCampaignsRouter(prisma, storage, liveEvents));
   app.route('/', createPostsRouter(prisma, postManager, providerRepository, storage, exportStorage, repository, userRepository, liveEvents));
@@ -273,6 +276,7 @@ export async function createApp(config: AppConfig) {
   app.route('/', createPushRouter(pushService));
   const autoTagQueue = new AutoTagQueue({ prisma, repository, storage, projectEvents, liveEvents });
   app.route('/', createAutoTagRouter(prisma, repository, autoTagQueue));
+  app.route('/', createUltraHdrRouter(prisma, storage, ultraHdrQueue, exportManager, projectEvents));
 
   // === Media sharing: TV mode, WebDAV and DLNA ===
   const mediaCatalog = new MediaCatalog(prisma);
@@ -292,6 +296,7 @@ export async function createApp(config: AppConfig) {
     exportStorage,
     exportManager,
     queueManager,
+    ultraHdrQueue,
     projectEvents,
     liveEvents,
   };
@@ -437,6 +442,9 @@ export async function createApp(config: AppConfig) {
     queueManager.recoverTasks().catch((error) => {
       console.error('[QueueManager] Task recovery failed:', error);
     });
+    ultraHdrQueue.recoverInterrupted().catch((error) => {
+      console.error('[UltraHdrQueue] Recovery failed:', error);
+    });
   }
 
   /** Connects the live-update WebSockets to the HTTP server. */
@@ -455,6 +463,7 @@ export async function createApp(config: AppConfig) {
     projectImportManager.stopWorkerLoop();
     postManager.stop();
     mediaProcessingPoller.stop();
+    ultraHdrQueue.stop();
     await dlnaService.stop().catch(() => {});
     await prisma.$disconnect();
     await pool.end().catch(() => {});

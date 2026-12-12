@@ -292,10 +292,13 @@ export async function purgeRawImages(deps: Deps, userId: string, projectId: stri
       size: newSize,
       ifImageUrl: item.imageUrl,
     });
-    if (!saved) {
+    if (saved === null) {
       if (targetKey !== rawKey) await storage.delete(targetKey).catch(() => undefined);
       throw new Error('The item changed or was removed during the purge');
     }
+    // The full-size Ultra HDR gain map went with the original. It is named
+    // only by the item's HDR row, so it can go now.
+    for (const key of saved) await storage.delete(key).catch(() => undefined);
 
     const job = item.jobId ? jobById.get(item.jobId) : undefined;
     if (job && job.status !== 'processing' && stripToKey(job.imageUrl, bucket) === rawKey) {

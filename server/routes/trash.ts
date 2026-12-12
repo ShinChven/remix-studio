@@ -7,7 +7,13 @@ import type { LiveEventPublisher } from '../live/user-live-hub';
 
 type Variables = { user: JwtPayload };
 
-export function createTrashRouter(repository: IRepository, storage: S3Storage, projectEvents?: ProjectEventPublisher, liveEvents?: LiveEventPublisher) {
+export function createTrashRouter(
+  repository: IRepository,
+  storage: S3Storage,
+  projectEvents?: ProjectEventPublisher,
+  liveEvents?: LiveEventPublisher,
+  ultraHdrQueue?: { kick(): void },
+) {
   const router = new Hono<{ Variables: Variables }>();
 
   const deleteKeys = async (keys: string[]) => {
@@ -122,7 +128,8 @@ export function createTrashRouter(repository: IRepository, storage: S3Storage, p
       const user = c.get('user') as JwtPayload;
       const itemId = c.req.param('id');
       const item = (await repository.getTrashItems(user.userId)).find((trashItem) => trashItem.id === itemId);
-      await repository.restoreTrashItem(user.userId, itemId);
+      const restored = await repository.restoreTrashItem(user.userId, itemId);
+      if (restored.hdrQueued) ultraHdrQueue?.kick();
       if (item?.projectId) {
         projectEvents?.notifyProjectChanged({
           userId: user.userId,
@@ -146,11 +153,14 @@ export function createTrashRouter(repository: IRepository, storage: S3Storage, p
 
       const trashItems = await repository.getTrashItems(user.userId);
       const projectIds = new Set<string>();
+      let hdrQueued = false;
       for (const id of ids) {
         const item = trashItems.find((trashItem) => trashItem.id === id);
         if (item?.projectId) projectIds.add(item.projectId);
-        await repository.restoreTrashItem(user.userId, id);
+        const restored = await repository.restoreTrashItem(user.userId, id);
+        if (restored.hdrQueued) hdrQueued = true;
       }
+      if (hdrQueued) ultraHdrQueue?.kick();
       for (const projectId of projectIds) {
         projectEvents?.notifyProjectChanged({
           userId: user.userId,

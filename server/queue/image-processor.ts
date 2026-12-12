@@ -6,6 +6,7 @@ import { generateThumbnail, generateOptimized } from '../utils/image-utils';
 import { getUserStorageUsage } from '../utils/storage-check';
 import { formatError } from '../utils/error-handler';
 import type { ProjectEventPublisher } from '../live/project-live-hub';
+import type { UltraHdrQueue } from './ultra-hdr-queue';
 import sharp from 'sharp';
 
 export interface ProcessCompletedImageParams {
@@ -40,7 +41,8 @@ export class ImageProcessor {
     private storage: S3Storage,
     private userRepository: UserRepository,
     private exportStorage: S3Storage,
-    private projectEvents?: ProjectEventPublisher
+    private projectEvents?: ProjectEventPublisher,
+    private ultraHdrQueue?: UltraHdrQueue
   ) {}
 
   async processCompletedImage(params: ProcessCompletedImageParams) {
@@ -105,6 +107,11 @@ export class ImageProcessor {
       }));
       for (const albumItem of albumItems) {
         await this.projectRepo.addAlbumItem(userId, projectId, albumItem);
+      }
+      if (this.ultraHdrQueue) {
+        for (const albumItem of albumItems) {
+          void this.ultraHdrQueue.maybeEnqueueAutoForAlbumItem(userId, projectId, albumItem.id);
+        }
       }
       const albumItem = albumItems[0];
 

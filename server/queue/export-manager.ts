@@ -9,6 +9,9 @@ import { UserRepository } from '../auth/user-repository';
 import { getUserStorageUsage } from '../utils/storage-check';
 import { applyPostWatermark, type PostWatermarkConfig } from '../utils/watermark';
 import { PROJECT_BUNDLE_MANIFEST_ENTRY } from '../services/project-bundle';
+import type { PrismaClient } from '@prisma/client';
+import { packageUltraHdrBuffer } from '../services/ultra-hdr/engine';
+import type { UltraHdrGainMapMetadata } from '../services/ultra-hdr/constants';
 
 // TTL helpers (Unix seconds)
 const TTL_24H = () => Math.floor(Date.now() / 1000) + 86400;
@@ -102,6 +105,7 @@ export interface ExportTask {
   /** Presigned download URL — only populated when returned to the client */
   downloadUrl?: string;
   exportVersion?: ExportAssetVersion;
+  includeUltraHdr?: boolean;
   watermarkSettings?: PostWatermarkConfig | null;
   watermarked?: boolean;
   error?: string;
@@ -173,7 +177,8 @@ export class ExportManager {
     private repository: IRepository,
     private imageStorage: S3Storage,
     private exportStorage: S3Storage,
-    private userRepository: UserRepository
+    private userRepository: UserRepository,
+    private prisma?: PrismaClient
   ) {}
 
   // ─── Public API ───────────────────────────────────────────────────────────
@@ -447,8 +452,9 @@ export class ExportManager {
     const bundleManifest = task.bundleManifest ?? null;
     const watermarkSettings: PostWatermarkConfig | null = bundleManifest ? null : (task.watermarkSettings ?? null);
     const watermarkEnabled = Boolean(watermarkSettings?.enabled && watermarkSettings.text.trim());
+    const includeUltraHdr = Boolean(!bundleManifest && task.includeUltraHdr);
 
-    console.log(`[ExportManager] Starting task ${taskId} (${items.length} items, version=${exportVersion}, watermark=${watermarkEnabled}, user=${userId})`);
+    console.log(`[ExportManager] Starting task ${taskId} (${items.length} items, version=${exportVersion}, hdr=${includeUltraHdr}, watermark=${watermarkEnabled}, user=${userId})`);
 
     // The key never changes after the build, so a rename only changes the
     // download name; keep it ASCII so every storage backend accepts it.
@@ -545,21 +551,67 @@ export class ExportManager {
       const seenNames = new Set<string>();
       let done = 0;
 
+      // Preload ready Ultra HDR gain map records when HDR export is enabled
+      const hdrByItemId = new Map<string, { gainMapKey: string; optGainMapKey: string | null; gainMapMetadata: UltraHdrGainMapMetadata }>();
+      if (includeUltraHdr && this.prisma && items.length > 0) {
+        const hdrRows = await this.prisma.albumItemHdr.findMany({
+          where: {
+            userId,
+            albumItemId: { in: items.map((it) => it.id) },
+            status: 'ready',
+            gainMapKey: { not: null },
+          },
+          select: { albumItemId: true, gainMapKey: true, optGainMapKey: true, gainMapMetadata: true },
+        });
+        for (const r of hdrRows) {
+          if (r.gainMapKey && r.gainMapMetadata) {
+            hdrByItemId.set(r.albumItemId, {
+              gainMapKey: r.gainMapKey,
+              optGainMapKey: r.optGainMapKey,
+              gainMapMetadata: r.gainMapMetadata as unknown as UltraHdrGainMapMetadata,
+            });
+          }
+        }
+      }
+
       for (let i = 0; i < items.length; i++) {
         const item = items[i];
         const { key } = resolveExportSource(item, exportVersion);
         if (!key) { done++; continue; }
 
-        console.log(`[ExportManager] ${taskId}: stream ${i + 1}/${items.length} — ${key}`);
+        const hdrRecord = includeUltraHdr && !watermarkEnabled ? hdrByItemId.get(item.id) : undefined;
+
+        console.log(`[ExportManager] ${taskId}: stream ${i + 1}/${items.length} — ${key}${hdrRecord ? ' (Ultra HDR)' : ''}`);
 
         // Bundles carry a path assigned by the manifest builder; album exports
         // derive one from the key and de-duplicate it here.
         let name = item.exportName || key.split('/').pop() || `file_${i + 1}.png`;
         if (!item.exportName) {
-          if (watermarkEnabled) name = forceJpegExtension(name);
+          if (watermarkEnabled || hdrRecord) name = forceJpegExtension(name);
           if (seenNames.has(name)) name = `${i + 1}_${name}`;
         }
         seenNames.add(name);
+
+        if (hdrRecord) {
+          const [sourceBuffer, gainMapBuffer] = await Promise.race([
+            Promise.all([
+              this.imageStorage.read(key),
+              // Each source has the gain map made from it, at its own size.
+              this.imageStorage.read(
+                key === item.optimizedUrl && hdrRecord.optGainMapKey ? hdrRecord.optGainMapKey : hdrRecord.gainMapKey,
+              ),
+            ]),
+            cancelled,
+            new Promise<never>((_, rej) => setTimeout(() => rej(new Error(`Idle timeout reading ${key}`)), IDLE_TIMEOUT_MS)),
+          ]);
+          const uhdrBuffer = await packageUltraHdrBuffer(sourceBuffer, gainMapBuffer, hdrRecord.gainMapMetadata);
+          const entryPromise = once(archive, 'entry');
+          archive.append(uhdrBuffer, { name });
+          await Promise.race([entryPromise, cancelled]);
+          done++;
+          await progress({ status: 'processing', current: done });
+          continue;
+        }
 
         if (watermarkEnabled) {
           const sourceBuffer = await Promise.race([

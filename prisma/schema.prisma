@@ -247,6 +247,9 @@ model Project {
   comfyPassword     String?
   // Civitai projects: checkpoint, resources and parameters (CivitaiGenerationConfig)
   civitaiConfig     Json?
+  // Ultra HDR workflow auto-generation settings (image projects)
+  hdrEnabled        Boolean  @default(false)
+  hdrDefaultParams  Json?
   createdAt         DateTime @default(now())
 
   user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -254,6 +257,7 @@ model Project {
   jobBatches    JobBatch[]
   workflowItems WorkflowItem[]
   albumItems    AlbumItem[]
+  albumItemHdrs AlbumItemHdr[]
   exportTasks   ExportTask[]
 
   @@index([userId])
@@ -386,13 +390,45 @@ model AlbumItem {
   rawPurgedAt   DateTime?
   createdAt     DateTime @default(now())
 
-  project Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  batch   JobBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  project Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  batch   JobBatch?     @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  hdr     AlbumItemHdr?
 
   @@index([projectId, createdAt])
   @@index([userId])
   @@index([batchId])
   @@index([sourceItems(ops: JsonbPathOps)], type: Gin)
+}
+
+model AlbumItemHdr {
+  id              String    @id @default(uuid())
+  albumItemId     String    @unique
+  projectId       String
+  userId          String
+  preset          String?
+  stops           Float     @default(2.5)
+  knee            Float     @default(0.55)
+  curve           Float     @default(1.2)
+  sat             Float     @default(0.25)
+  paramsHash      String
+  status          String    @default("pending") // 'pending' | 'processing' | 'ready' | 'stale' | 'failed'
+  gainMapKey      String?
+  gainMapSize     BigInt?
+  optGainMapKey   String?
+  optGainMapSize  BigInt?
+  gainMapMetadata Json?
+  generatedHash   String?
+  error           String?   @db.Text
+  generatedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  albumItem AlbumItem @relation(fields: [albumItemId], references: [id], onDelete: Cascade)
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, status])
+  @@index([userId, status])
+  @@index([status, updatedAt])
 }
 
 model TrashItem {
@@ -423,6 +459,7 @@ model TrashItem {
   resolution    String?
   civitaiParams Json?
   rawPurgedAt   DateTime?
+  hdr           Json? // The item's Ultra HDR row when it was trashed, put back on restore
   createdAt     DateTime @default(now())
   deletedAt     DateTime @default(now())
 

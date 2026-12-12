@@ -548,11 +548,17 @@ function mapMessages(messages: ChatMessage[]): {
   // functionResponse can carry it back (required from Gemini 3.5 onwards).
   const providerCallIdByToolCallId = new Map<string, string>();
   let pendingToolResponses: any[] = [];
+  let pendingToolImages: any[] = [];
 
   const flushPendingToolResponses = () => {
-    if (pendingToolResponses.length === 0) return;
-    contents.push({ role: 'user', parts: pendingToolResponses });
-    pendingToolResponses = [];
+    if (pendingToolResponses.length > 0) {
+      contents.push({ role: 'user', parts: pendingToolResponses });
+      pendingToolResponses = [];
+    }
+    if (pendingToolImages.length > 0) {
+      contents.push({ role: 'user', parts: pendingToolImages });
+      pendingToolImages = [];
+    }
   };
 
   for (const m of messages) {
@@ -617,6 +623,21 @@ function mapMessages(messages: ChatMessage[]): {
           response: parsed,
         },
       });
+      if (m.images && m.images.length > 0) {
+        // Held until the function responses are flushed: every response to
+        // one model turn has to stay in a single content.
+        const imgParts: any[] = [];
+        for (const dataUri of m.images) {
+          const match = dataUri.match(/^data:([^;]+);base64,(.+)$/);
+          if (match) {
+            imgParts.push({ inlineData: { mimeType: match[1], data: match[2] } });
+          }
+        }
+        if (imgParts.length > 0) {
+          imgParts.push({ text: `[Images loaded by tool ${m.name} for visual inspection]` });
+          pendingToolImages.push(...imgParts);
+        }
+      }
     }
   }
 

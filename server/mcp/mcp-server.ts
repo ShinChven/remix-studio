@@ -47,8 +47,21 @@ function registerToolOnServer(server: McpServer, tool: AssistantToolDefinition, 
       const resultMeta = appMeta && !result.isError
         ? await buildMcpAppResultMeta(tool.name, structuredContent, toolDeps.storage)
         : undefined;
+      const content: Array<
+        | { type: 'text'; text: string }
+        | { type: 'image'; data: string; mimeType: string }
+      > = [{ type: 'text' as const, text: result.text }];
+      if (result.images && result.images.length > 0) {
+        for (const img of result.images) {
+          content.push({
+            type: 'image' as const,
+            data: img.base64,
+            mimeType: img.mimeType,
+          });
+        }
+      }
       return {
-        content: [{ type: 'text' as const, text: result.text }],
+        content,
         ...(structuredContent ? { structuredContent } : {}),
         ...(resultMeta ? { _meta: resultMeta } : {}),
         ...(result.isError ? { isError: true } : {}),

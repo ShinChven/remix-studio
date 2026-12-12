@@ -32,14 +32,34 @@ ENV VITE_GIT_COMMIT=$GIT_COMMIT
 # Check translations before building the frontend and backend.
 RUN npm run i18n:check && npm run test:i18n && npm run build
 
+# Native Ultra HDR tools stage (runs on target platform so binaries match runner arch).
+FROM node:26-bookworm-slim AS native-builder
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      build-essential cmake ninja-build git ca-certificates libjpeg62-turbo-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /native
+COPY native/uhdr-itm/uhdr_itm.cpp ./uhdr_itm.cpp
+RUN g++ -O3 -std=c++17 uhdr_itm.cpp -ljpeg -o /usr/local/bin/uhdr_itm
+
+RUN git clone --depth 1 --branch v1.4.0 https://github.com/google/libultrahdr.git /native/libultrahdr \
+    && cmake -G Ninja -S /native/libultrahdr -B /native/libultrahdr/build \
+         -DCMAKE_BUILD_TYPE=Release -DUHDR_BUILD_EXAMPLES=ON -DUHDR_BUILD_TESTS=OFF \
+    && cmake --build /native/libultrahdr/build --target ultrahdr_app \
+    && cp /native/libultrahdr/build/ultrahdr_app /usr/local/bin/ultrahdr_app
+
 # Production stage
 FROM node:26-bookworm-slim AS runner
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      openssl ca-certificates postgresql-client \
+      openssl ca-certificates postgresql-client libjpeg62-turbo \
       fonts-dejavu-core fonts-noto-core fonts-noto-cjk fontconfig \
     && fc-cache -f \
     && rm -rf /var/lib/apt/lists/*
+
+COPY --from=native-builder /usr/local/bin/uhdr_itm /usr/local/bin/uhdr_itm
+COPY --from=native-builder /usr/local/bin/ultrahdr_app /usr/local/bin/ultrahdr_app
 
 WORKDIR /app
 

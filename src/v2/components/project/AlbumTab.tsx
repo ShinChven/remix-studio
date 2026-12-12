@@ -29,6 +29,7 @@ import { ResultsBar } from './ResultsBar';
 
 export interface AlbumLightboxData {
   images: string[];
+  hdrItems?: Array<import('../../../types').AlbumItemHdrInfo | null>;
   index: number;
   albumItemIds?: string[];
   onDelete?: (index: number) => void;
@@ -290,9 +291,9 @@ export function AlbumTab(props: AlbumTabProps) {
     setExportOpen(true);
   };
 
-  const handleExport = async (packageName: string, version: AlbumExportVersion) => {
+  const handleExport = async (packageName: string, version: AlbumExportVersion, includeUltraHdr?: boolean) => {
     try {
-      await startAlbumExport(projectId, exportItemIds, packageName, version);
+      await startAlbumExport(projectId, exportItemIds, packageName, version, includeUltraHdr ? { includeUltraHdr: true } : {});
       onExportStarted();
       navigate('/exports');
       toast.success(t('projectViewer.album.exportQueued'));
@@ -330,6 +331,7 @@ export function AlbumTab(props: AlbumTabProps) {
     const idx = valid.findIndex((a) => a.id === item.id);
     setLightboxData({
       images: valid.map((a) => imageDisplayUrl(a.optimizedUrl || a.imageUrl)),
+      hdrItems: valid.map((a) => a.hdr ?? null),
       index: idx >= 0 ? idx : 0,
       albumItemIds: valid.map((a) => a.id),
       onDelete: (i) => valid[i] && deleteItems([valid[i]]),
@@ -361,6 +363,7 @@ export function AlbumTab(props: AlbumTabProps) {
       { key: 'ref', label: t('resourceRef.copy'), icon: 'tag', onSelect: () => void copyReference(item) },
       { key: 'original', hidden: !opts.media && !opts.original, divider: true, label: item.rawPurgedAt ? t('projectViewer.purgeRaw.openKept') : t('projectViewer.album.openOriginal'), icon: 'open_in_new', href: imageDisplayUrl(item.imageUrl), target: '_blank' },
       { key: 'remix', hidden: !opts.media || !canRemix, label: t('v2.remix.action'), icon: 'auto_fix_high', onSelect: () => setRemixItems([item]) },
+      { key: 'ultra-hdr', hidden: !opts.media || isVideo, label: t('ultraHdr.openStudio'), icon: 'hdr_on', onSelect: () => navigate(`/project/${projectId}/ultra-hdr?item=${encodeURIComponent(item.id)}`) },
       { key: 'watermark', hidden: !opts.media || isVideo, label: t('projectViewer.album.quickWatermark'), icon: 'approval', href: `/project/${projectId}/album/${item.id}/watermark`, target: '_blank' },
       { key: 'delete', divider: true, danger: true, label: t('projectViewer.common.delete'), icon: 'delete', onSelect: () => deleteItems([item]) },
     ];
@@ -423,6 +426,9 @@ export function AlbumTab(props: AlbumTabProps) {
           </MenuItem>
         </MenuGroup>
       </HoverMenuButton>
+      {!isText && !isVideo && !isAudio && total > 0 && (
+        <IconButton icon="hdr_on" size="sm" label={t('ultraHdr.openStudio')} tooltip onClick={() => navigate(`/project/${projectId}/ultra-hdr`)} />
+      )}
     </>
   );
 
@@ -642,7 +648,14 @@ export function AlbumTab(props: AlbumTabProps) {
                     {itemMenu(item, { media: true, className: 'v2-shot__tool' })}
                   </div>
                   <span className="v2-shot__index">
-                    {item.aspectRatio && <span>{item.aspectRatio}</span>}
+                    <span className="v2-shot__badges">
+                      {item.hdr && (
+                        <span className="v2-shot__hdr" role="img" aria-label="Ultra HDR">
+                          <Icon name="hdr_on" size={16} />
+                        </span>
+                      )}
+                      {item.aspectRatio && <span>{item.aspectRatio}</span>}
+                    </span>
                     <span>#{indexLabel(index)}</span>
                   </span>
                 </div>
@@ -708,6 +721,7 @@ export function AlbumTab(props: AlbumTabProps) {
         onSubmit={handleExport}
         onWatermark={!isText && !isVideo && !isAudio ? handleWatermarkExport : undefined}
         includesPurged={albumItems.some((item) => item.rawPurgedAt && (!exportItemIds || exportItemIds.includes(item.id)))}
+        hdrReadyCount={!isText && !isVideo && !isAudio ? albumItems.filter((item) => item.hdr?.status === 'ready' && (!exportItemIds || exportItemIds.includes(item.id))).length : undefined}
       />
       {transferAction && (
         <AlbumTransferDialog

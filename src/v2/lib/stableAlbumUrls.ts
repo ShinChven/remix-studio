@@ -23,7 +23,7 @@ function expiresAt(url: URL): number | null {
 }
 
 /** The current URL when it names the same object and is still good, otherwise the fresh one. */
-function keep(current: string | undefined, fresh: string | undefined): string | undefined {
+export function keepStableUrl(current: string | undefined, fresh: string | undefined): string | undefined {
   if (!current || !fresh || current === fresh) return fresh;
   const a = parse(current);
   const b = parse(fresh);
@@ -45,7 +45,7 @@ export function withStableAlbumUrls(current: AlbumItem[], fresh: AlbumItem[]): A
     const prev = byId.get(item.id);
     if (!prev) return item;
     const next = { ...item };
-    for (const field of URL_FIELDS) next[field] = keep(prev[field], item[field]) as string;
+    for (const field of URL_FIELDS) next[field] = keepStableUrl(prev[field], item[field]) as string;
     return JSON.stringify(next) === JSON.stringify(prev) ? prev : next;
   });
 }

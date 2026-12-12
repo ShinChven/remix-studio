@@ -1580,7 +1580,7 @@ export async function startAlbumExport(
   itemIds?: string[],
   packageName?: string,
   exportVersion: AlbumExportVersion = 'raw',
-  options: { watermarkSettings?: PostWatermarkSettings } = {},
+  options: { watermarkSettings?: PostWatermarkSettings; includeUltraHdr?: boolean } = {},
 ): Promise<{ taskId: string }> {
   const res = await apiFetch(`/api/projects/${projectId}/export`, {
     method: 'POST',
@@ -3678,4 +3678,252 @@ export async function approveMediaPairing(code: string, name: string, projectIds
 export async function denyMediaPairing(code: string): Promise<void> {
   const res = await apiFetch(`/api/media-pairings/${encodeURIComponent(code)}/deny`, { method: 'POST', headers: getHeaders() });
   await handleResponse(res, 'Failed to decline');
+}
+
+// ─── Ultra HDR Studio API ───
+
+export interface UltraHdrStudioItem {
+  albumItemId: string;
+  prompt?: string;
+  aspectRatio?: string;
+  format?: string;
+  rawPurgedAt?: number;
+  createdAt: number;
+  thumbnailUrl?: string;
+  optimizedUrl?: string;
+  imageUrl?: string;
+  hdr: import('./types').AlbumItemHdrInfo | null;
+}
+
+export interface UltraHdrStudioResponse {
+  project: {
+    id: string;
+    name: string;
+    type: string;
+    hdrEnabled: boolean;
+    hdrDefaultParams: import('./types').UltraHdrParams;
+  };
+  summary: {
+    total: number;
+    ready: number;
+    pending: number;
+    processing: number;
+    stale: number;
+    failed: number;
+    unset: number;
+  };
+  concurrency: number;
+  items: UltraHdrStudioItem[];
+}
+
+export interface UltraHdrQueueMonitorItem {
+  id: string;
+  albumItemId: string;
+  projectId: string;
+  projectName: string;
+  status: string;
+  preset: string | null;
+  stops: number;
+  knee: number;
+  curve: number;
+  sat: number;
+  thumbnailUrl?: string;
+  error?: string;
+  updatedAt: number;
+}
+
+export interface UltraHdrQueueStatusResponse {
+  pending: number;
+  processing: number;
+  failed: number;
+  concurrency: number;
+  items: UltraHdrQueueMonitorItem[];
+}
+
+export async function getProjectUltraHdr(projectId: string): Promise<UltraHdrStudioResponse> {
+  const res = await apiFetch(`/api/projects/${encodeURIComponent(projectId)}/hdr`, {
+    headers: getHeaders(false),
+  });
+  return handleResponse<UltraHdrStudioResponse>(res, 'Failed to load Ultra HDR studio');
+}
+
+export interface UltraHdrStudioStatus {
+  /** Album images in the project, HDR or not. */
+  total: number;
+  items: Array<{ albumItemId: string; status: string; updatedAt: number }>;
+}
+
+/** Each image's HDR status, with nothing signed: cheap enough to poll. */
+export async function getProjectUltraHdrStatus(projectId: string): Promise<UltraHdrStudioStatus> {
+  const res = await apiFetch(`/api/projects/${encodeURIComponent(projectId)}/hdr/status`, {
+    headers: getHeaders(false),
+  });
+  return handleResponse<UltraHdrStudioStatus>(res, 'Failed to load Ultra HDR status');
+}
+
+/** Full studio entries for the given images. */
+export async function getProjectUltraHdrItems(projectId: string, albumItemIds: string[]): Promise<UltraHdrStudioItem[]> {
+  const query = new URLSearchParams({ ids: albumItemIds.join(',') });
+  const res = await apiFetch(`/api/projects/${encodeURIComponent(projectId)}/hdr/items?${query}`, {
+    headers: getHeaders(false),
+  });
+  const body = await handleResponse<{ items: UltraHdrStudioItem[] }>(res, 'Failed to load Ultra HDR items');
+  return body.items;
+}
+
+export async function updateProjectUltraHdrSettings(
+  projectId: string,
+  payload: { hdrEnabled?: boolean; hdrDefaultParams?: Partial<import('./types').UltraHdrParams> },
+): Promise<{ hdrEnabled: boolean; hdrDefaultParams: import('./types').UltraHdrParams }> {
+  const res = await apiFetch(`/api/projects/${encodeURIComponent(projectId)}/hdr/settings`, {
+    method: 'PATCH',
+    headers: getHeaders(),
+    body: JSON.stringify(payload),
+  });
+  return handleResponse(res, 'Failed to update Ultra HDR settings');
+}
+
+export async function updateUltraHdrItemParams(
+  projectId: string,
+  albumItemId: string,
+  payload: Partial<import('./types').UltraHdrParams> & { enqueue?: boolean },
+): Promise<import('./types').AlbumItemHdrInfo> {
+  const res = await apiFetch(
+    `/api/projects/${encodeURIComponent(projectId)}/hdr/items/${encodeURIComponent(albumItemId)}`,
+    {
+      method: 'PATCH',
+      headers: getHeaders(),
+      body: JSON.stringify(payload),
+    },
+  );
+  return handleResponse(res, 'Failed to save Ultra HDR parameters');
+}
+
+export async function batchUpdateUltraHdrParams(
+  projectId: string,
+  payload: {
+    albumItemIds?: string[];
+    params: Partial<import('./types').UltraHdrParams>;
+    enqueue?: boolean;
+  },
+): Promise<{ updated: number; enqueued: boolean }> {
+  const res = await apiFetch(`/api/projects/${encodeURIComponent(projectId)}/hdr/batch-params`, {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify(payload),
+  });
+  return handleResponse(res, 'Failed to batch update Ultra HDR parameters');
+}
+
+export async function clearUltraHdrItems(
+  projectId: string,
+  albumItemIds: string[],
+): Promise<{ deleted: number }> {
+  const res = await apiFetch(`/api/projects/${encodeURIComponent(projectId)}/hdr/items`, {
+    method: 'DELETE',
+    headers: getHeaders(),
+    body: JSON.stringify({ albumItemIds }),
+  });
+  return handleResponse(res, 'Failed to clear Ultra HDR data');
+}
+
+export async function previewUltraHdrItem(
+  projectId: string,
+  albumItemId: string,
+  params: Partial<import('./types').UltraHdrParams>,
+  signal?: AbortSignal,
+): Promise<{
+  params: import('./types').UltraHdrParams;
+  metadata: import('./types').UltraHdrGainMapMetadata;
+  gainMapBase64: string;
+}> {
+  const res = await apiFetch(
+    `/api/projects/${encodeURIComponent(projectId)}/hdr/items/${encodeURIComponent(albumItemId)}/preview`,
+    {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify(params),
+      signal,
+    },
+  );
+  return handleResponse(res, 'Failed to generate Ultra HDR preview');
+}
+
+export async function previewUltraHdrQuad(
+  projectId: string,
+  albumItemId: string,
+  variants: Partial<import('./types').UltraHdrParams>[],
+  signal?: AbortSignal,
+): Promise<{
+  variants: Array<{
+    params: import('./types').UltraHdrParams;
+    metadata: import('./types').UltraHdrGainMapMetadata;
+    gainMapBase64: string;
+  }>;
+}> {
+  const res = await apiFetch(
+    `/api/projects/${encodeURIComponent(projectId)}/hdr/items/${encodeURIComponent(albumItemId)}/preview`,
+    {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify({ variants }),
+      signal,
+    },
+  );
+  return handleResponse(res, 'Failed to generate quad Ultra HDR preview');
+}
+
+export async function generateUltraHdrGainMaps(
+  projectId: string,
+  payload: { albumItemIds?: string[]; force?: boolean } = {},
+): Promise<{ enqueued: number }> {
+  const res = await apiFetch(`/api/projects/${encodeURIComponent(projectId)}/hdr/generate`, {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify(payload),
+  });
+  return handleResponse(res, 'Failed to enqueue Ultra HDR generation');
+}
+
+export async function exportUltraHdrZip(
+  projectId: string,
+  payload: { albumItemIds?: string[]; packageName?: string } = {},
+): Promise<{ taskId: string }> {
+  const res = await apiFetch(`/api/projects/${encodeURIComponent(projectId)}/hdr/export`, {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify(payload),
+  });
+  return handleResponse(res, 'Failed to start Ultra HDR export');
+}
+
+export async function downloadUltraHdrSingle(projectId: string, albumItemId: string): Promise<void> {
+  const res = await apiFetch(
+    `/api/projects/${encodeURIComponent(projectId)}/hdr/items/${encodeURIComponent(albumItemId)}/download`,
+    { headers: getHeaders(false) },
+  );
+  if (!res.ok) await handleResponse(res, 'Failed to download Ultra HDR image');
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${albumItemId.slice(0, 12)}_uhdr.jpg`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+export async function getUltraHdrQueueStatus(): Promise<UltraHdrQueueStatusResponse> {
+  const res = await apiFetch('/api/ultra-hdr/queue-status', { headers: getHeaders(false) });
+  return handleResponse<UltraHdrQueueStatusResponse>(res, 'Failed to load Ultra HDR queue status');
+}
+
+export async function retryFailedUltraHdr(projectId?: string): Promise<{ retried: number }> {
+  const res = await apiFetch('/api/ultra-hdr/queue/retry-failed', {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify({ projectId }),
+  });
+  return handleResponse(res, 'Failed to retry Ultra HDR tasks');
 }

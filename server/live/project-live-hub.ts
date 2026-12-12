@@ -29,7 +29,15 @@ export type ProjectLiveEventReason =
   | 'album.renamed'
   | 'album.restored'
   | 'album.moved'
-  | 'album.tagged';
+  | 'album.tagged'
+  | 'hdr-started'
+  | 'hdr-ready'
+  | 'hdr-failed'
+  | 'hdr-enqueued'
+  | 'hdr-cleared'
+  | 'hdr-settings-updated'
+  | 'hdr-params-updated'
+  | 'hdr-batch-updated';
 
 export interface ProjectLiveEvent {
   type: 'project.changed';
