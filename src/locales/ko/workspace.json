@@ -482,7 +482,8 @@
     "section": {
       "store": "스토어",
       "product": "상품 정보",
-      "covers": "커버 이미지"
+      "covers": "커버 이미지",
+      "existingProduct": "기존 상품"
     },
     "field": {
       "store": "스토어",
@@ -510,6 +511,30 @@
       "dragToReorder": "드래그하여 순서 변경",
       "moveEarlier": "앞으로 이동",
       "moveLater": "뒤로 이동"
+    },
+    "confirmAttach": "상품에 추가",
+    "attachQueued": "업로드가 대기열에 추가되었습니다 — Gumroad 아이콘에서 진행 상황을 확인하세요",
+    "attachFailed": "업로드를 대기열에 추가하지 못했습니다",
+    "attachSuccess": "내보내기를 Gumroad 상품에 추가했습니다",
+    "mode": {
+      "label": "내보내기를 보낼 곳",
+      "new": "새 상품",
+      "newHint": "이 내보내기로 상품을 만듭니다",
+      "existing": "기존 상품",
+      "existingHint": "이미 판매 중인 상품에 이 내보내기를 추가합니다"
+    },
+    "existing": {
+      "hint": "내보내기는 상품 파일에 추가되고 콘텐츠 끝에 배치됩니다. 제목, 가격, 커버, 공개 상태는 그대로 유지됩니다.",
+      "pickStoreFirst": "스토어를 선택하면 상품이 표시됩니다.",
+      "loading": "상품을 불러오는 중…",
+      "loadError": "스토어에서 상품을 불러오지 못했습니다",
+      "retry": "다시 시도",
+      "empty": "이 스토어에는 아직 상품이 없습니다.",
+      "search": "상품 검색",
+      "noMatch": "검색과 일치하는 상품이 없습니다.",
+      "published": "공개됨",
+      "unpublished": "비공개",
+      "loadingMore": "상품을 더 불러오는 중… 지금까지 {{loaded}}개"
     }
   }
 }

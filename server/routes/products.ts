@@ -2,6 +2,8 @@ import { Hono } from 'hono';
 import { PrismaClient } from '@prisma/client';
 import { authMiddleware, JwtPayload } from '../auth/auth';
 import { DeliveryManager } from '../queue/delivery-manager';
+import { GumroadStore } from '../services/store/gumroad-store';
+import { decrypt } from '../utils/crypto';
 import {
   normalizePostWatermarkPayload,
   postWatermarkSettingSchema,
@@ -11,6 +13,8 @@ import {
 interface CreateProductBody {
   storeId: string;
   exportTaskId: string;
+  /** Set to add the export to this existing Gumroad product instead of creating one. */
+  gumroadProductId?: string | null;
   title: string;
   priceCents: number;
   currency?: string;
@@ -26,10 +30,14 @@ function sanitizeBody(body: any): CreateProductBody {
   if (!body || typeof body !== 'object') throw new Error('Invalid body');
   const storeId = String(body.storeId || '');
   const exportTaskId = String(body.exportTaskId || '');
-  const title = String(body.title || '').trim();
-  const priceCents = Number(body.priceCents);
+  const gumroadProductId = body.gumroadProductId ? String(body.gumroadProductId).trim() : '';
   if (!storeId) throw new Error('storeId is required');
   if (!exportTaskId) throw new Error('exportTaskId is required');
+  // An existing product keeps its own title, price and covers.
+  if (gumroadProductId) return { storeId, exportTaskId, gumroadProductId, title: '', priceCents: 0 };
+
+  const title = String(body.title || '').trim();
+  const priceCents = Number(body.priceCents);
   if (!title) throw new Error('title is required');
   if (!Number.isFinite(priceCents) || priceCents < 0) throw new Error('priceCents must be a non-negative number');
 
@@ -65,6 +73,24 @@ function sanitizeBody(body: any): CreateProductBody {
 
 export function createProductsRouter(prisma: PrismaClient, deliveryManager: DeliveryManager) {
   const router = new Hono<{ Variables: { user: JwtPayload } }>();
+
+  // One page of the products already on a connected Gumroad store, for adding an export to one
+  router.get('/api/stores/:storeId/products', authMiddleware, async (c) => {
+    const user = c.get('user');
+    const store = await prisma.store.findFirst({
+      where: { id: c.req.param('storeId'), userId: user.userId },
+    });
+    if (!store) return c.json({ error: 'Store not found' }, 404);
+    if (store.platform !== 'gumroad') return c.json({ error: 'Unsupported store platform' }, 400);
+    try {
+      const pageKey = c.req.query('pageKey')?.trim() || undefined;
+      const page = await new GumroadStore().listProductsPage(decrypt(store.accessToken), pageKey);
+      return c.json(page);
+    } catch (e: any) {
+      console.error('[Products] Gumroad product list failed:', e);
+      return c.json({ error: 'Could not load products from Gumroad' }, 502);
+    }
+  });
 
   // List the authenticated user's products
   router.get('/api/products', authMiddleware, async (c) => {
@@ -123,6 +149,39 @@ export function createProductsRouter(prisma: PrismaClient, deliveryManager: Deli
     if (!exportTask) return c.json({ error: 'Export task not found' }, 404);
     if (exportTask.status !== 'completed') {
       return c.json({ error: 'Export task is not completed' }, 400);
+    }
+
+    if (parsed.gumroadProductId) {
+      if (store.platform !== 'gumroad') return c.json({ error: 'Only Gumroad products can take an export' }, 400);
+      let existing: any;
+      try {
+        existing = await new GumroadStore().getProduct(decrypt(store.accessToken), parsed.gumroadProductId);
+      } catch (e: any) {
+        console.error('[Products] Gumroad product lookup failed:', e);
+        return c.json({ error: 'Could not find that product on Gumroad' }, 404);
+      }
+      if (!existing?.id) return c.json({ error: 'Could not find that product on Gumroad' }, 404);
+
+      const product = await prisma.product.create({
+        data: {
+          userId: user.userId,
+          storeId: store.id,
+          exportTaskId: exportTask.id,
+          title: String(existing.name || parsed.gumroadProductId),
+          priceCents: Number.isFinite(Number(existing.price)) ? Number(existing.price) : 0,
+          currency: String(existing.currency || 'usd'),
+          attachToExisting: true,
+          publish: false,
+          gumroadProductId: String(existing.id),
+          gumroadShortUrl: existing.short_url ?? null,
+          status: 'draft',
+        },
+      });
+      const deliveryTaskId = await deliveryManager.startDelivery(user.userId, exportTask.id, {
+        destination: 'gumroad',
+        productId: product.id,
+      });
+      return c.json({ product, deliveryTaskId }, 202);
     }
 
     const product = await prisma.product.create({

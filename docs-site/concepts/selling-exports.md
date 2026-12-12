@@ -25,6 +25,13 @@ To open the sell flow:
 
 Deleting the export before publishing finishes can make the delivery task fail because the ZIP is its source file.
 
+## New or Existing Product
+
+The sell screen offers two destinations once a store is chosen:
+
+- **New product** — creates a Gumroad product from the fields below.
+- **Existing product** — adds the export to a product already in the store's Gumroad catalogue. The picker lists every product in that store (searchable once there are more than six) with its price and whether it is published. Only the file changes: the product's title, price, description, covers and published state stay as they are on Gumroad, so the product fields, covers and watermark controls are hidden in this mode.
+
 ## Product Fields
 
 | Field | Behavior |
@@ -69,6 +76,16 @@ The delivery worker:
 8. Stores the remote product ID, file URL, short URL, and final status (`published` when enabled, or `draft` when uploaded unpublished).
 
 Product status moves through `draft`, `publishing`, `published`, or `failed`. Delivery phase/progress is also displayed on the Exports page.
+
+### Adding to an Existing Product
+
+Steps 1–4 are the same. Instead of creating a product, the worker then:
+
+1. Reads the Gumroad product's current files and content pages.
+2. Updates the product with every existing file kept (Gumroad treats the file list as a full replacement, so each one is sent by id) plus the new archive, and embeds the new archive at the end of the last content page. A product with no content pages gets one.
+3. Re-reads the file count to confirm the archive attached, then records the product's short URL and its published state (`published` or `draft`).
+
+Each attempt adds the archive again, so retrying a release that already succeeded leaves two copies on the product. When a product gives each of its versions its own content pages, Gumroad does not accept product-level pages: the archive is attached to the product's files but not embedded, so place it in each version's content on Gumroad.
 
 ## Failures and Release History
 

@@ -27,6 +27,87 @@ export interface GumroadCreatedProduct {
   short_url?: string | null;
 }
 
+/** One product from the seller's Gumroad catalogue, as the picker shows it. */
+export interface GumroadProductListing {
+  id: string;
+  name: string;
+  priceCents: number;
+  currency: string;
+  formattedPrice: string | null;
+  published: boolean;
+  shortUrl: string | null;
+  thumbnailUrl: string | null;
+}
+
+/** The files and pages a product update has to carry so nothing already there is lost. */
+export interface GumroadProductContent {
+  files?: { id: string }[];
+  rich_content?: {
+    id?: string;
+    title?: string | null;
+    description?: { type?: string; content?: any[] } | any[] | null;
+    layout?: string;
+  }[];
+  has_same_rich_content_for_all_variants?: boolean;
+  variants?: { options?: unknown[] }[];
+}
+
+export interface GumroadAttachPayload {
+  files: { id: string; url?: string }[];
+  rich_content?: { id?: string; title: string | null; description: { type: 'doc'; content: any[] }; layout?: string }[];
+}
+
+function fileEmbedNode(fileId: string, uid: string) {
+  return { type: 'fileEmbed', attrs: { id: fileId, uid, collapsed: false } };
+}
+
+type GumroadPage = NonNullable<GumroadProductContent['rich_content']>[number];
+
+function pageContent(description: GumroadPage['description']): any[] {
+  if (Array.isArray(description)) return description;
+  return description && Array.isArray(description.content) ? description.content : [];
+}
+
+/**
+ * Builds the `PUT /v2/products/:id` body that adds one uploaded file to a product.
+ *
+ * Gumroad treats `files` as the product's whole file list, so every file already
+ * there is listed by id (an id-only entry keeps it unchanged). The new file is
+ * embedded at the end of the last content page, which is where buyers find it;
+ * a product with no pages gets one. When each version of the product has its own
+ * pages, Gumroad refuses product-level pages, so the file is only attached.
+ */
+export function buildAttachFilePayload(
+  product: GumroadProductContent,
+  fileUrl: string,
+  ids: { fileId: string; embedUid: string },
+): GumroadAttachPayload {
+  const existingFiles = (product.files ?? []).filter((f) => f?.id).map((f) => ({ id: String(f.id) }));
+  const payload: GumroadAttachPayload = {
+    files: [...existingFiles, { id: ids.fileId, url: fileUrl }],
+  };
+
+  const hasVariants = (product.variants ?? []).some((v) => (v?.options ?? []).length > 0);
+  if (product.has_same_rich_content_for_all_variants === false && hasVariants) {
+    return payload;
+  }
+
+  const embed = fileEmbedNode(ids.fileId, ids.embedUid);
+  const pages = (product.rich_content ?? []).map((page) => ({
+    ...(page.id ? { id: page.id } : {}),
+    title: page.title ?? null,
+    description: { type: 'doc' as const, content: [...pageContent(page.description)] },
+    ...(page.layout ? { layout: page.layout } : {}),
+  }));
+  if (pages.length === 0) {
+    pages.push({ title: 'Page 1', description: { type: 'doc', content: [embed, { type: 'paragraph' }] } });
+  } else {
+    pages[pages.length - 1].description.content.push(embed);
+  }
+  payload.rich_content = pages;
+  return payload;
+}
+
 export interface PresignedPart {
   partNumber: number;
   presignedUrl: string;
@@ -299,6 +380,85 @@ export class GumroadStore implements IStore {
     }
     const data = await res.json();
     return data?.product;
+  }
+
+  /**
+   * One page of the seller's catalogue, newest first. Gumroad returns ten
+   * products a page; pass the returned `nextPageKey` to get the next one.
+   */
+  async listProductsPage(
+    accessToken: string,
+    pageKey?: string,
+  ): Promise<{ products: GumroadProductListing[]; nextPageKey: string | null }> {
+    const params = new URLSearchParams({ access_token: accessToken });
+    if (pageKey) params.set('page_key', pageKey);
+    const res = await fetch(`${GUMROAD_API_BASE}/products?${params.toString()}`, { method: 'GET' });
+    if (!res.ok) {
+      throw new Error(`Gumroad list products failed: ${res.status} ${await res.text()}`);
+    }
+    const data = await res.json();
+    if (!data?.success) {
+      throw new Error(`Gumroad list products returned success=false: ${JSON.stringify(data)}`);
+    }
+    const products: GumroadProductListing[] = [];
+    for (const p of Array.isArray(data.products) ? data.products : []) {
+      if (!p?.id || p.deleted) continue;
+      products.push({
+        id: String(p.id),
+        name: String(p.name ?? ''),
+        priceCents: Number(p.price ?? 0),
+        currency: String(p.currency ?? 'usd'),
+        formattedPrice: p.formatted_price ?? null,
+        published: !!p.published,
+        shortUrl: p.short_url ?? null,
+        thumbnailUrl: p.thumbnail_url ?? null,
+      });
+    }
+    const nextPageKey = typeof data.next_page_key === 'string' && data.next_page_key ? data.next_page_key : null;
+    return { products, nextPageKey };
+  }
+
+  /**
+   * Adds an uploaded file to an existing product, keeping its other files and
+   * pages. Returns the product as Gumroad reports it after the update.
+   */
+  async attachFileToProduct(accessToken: string, productId: string, fileUrl: string): Promise<any> {
+    const current = await this.getProduct(accessToken, productId);
+    if (!current?.id) {
+      throw new Error(`Gumroad product ${productId} was not found on this store.`);
+    }
+    const payload = buildAttachFilePayload(current, fileUrl, {
+      fileId: `cli-upload-${randomUUID()}`,
+      embedUid: randomUUID(),
+    });
+
+    const res = await fetch(`${GUMROAD_API_BASE}/products/${encodeURIComponent(productId)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ access_token: accessToken, ...payload }),
+    });
+    if (!res.ok) {
+      throw new Error(`Gumroad update product failed: ${res.status} ${await res.text()}`);
+    }
+    const data = await res.json();
+    if (!data?.success) {
+      throw new Error(`Gumroad update product failed: ${data?.message || JSON.stringify(data)}`);
+    }
+
+    // Confirm the product now holds one more file than before.
+    const expected = payload.files.length;
+    let updated = data.product;
+    if (!Array.isArray(updated?.files)) {
+      updated = await this.getProduct(accessToken, productId);
+    }
+    const fileCount = Array.isArray(updated?.files) ? updated.files.length : 0;
+    if (fileCount < expected) {
+      throw new Error(
+        `Gumroad accepted the update to ${productId} but the zip file did not attach ` +
+        `(${fileCount} of ${expected} files present).`,
+      );
+    }
+    return updated;
   }
 
   async addCover(accessToken: string, productId: string, coverUrl: string): Promise<void> {

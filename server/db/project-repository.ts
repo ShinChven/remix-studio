@@ -1994,7 +1994,10 @@ export class ProjectRepository {
   async getDeliveryTask(userId: string, taskId: string): Promise<any | undefined> {
     const t = await this.prisma.deliveryTask.findFirst({
       where: { id: taskId, userId },
-      include: { driveConnection: { select: { provider: true, displayName: true } } },
+      include: {
+        driveConnection: { select: { provider: true, displayName: true } },
+        product: { select: { attachToExisting: true } },
+      },
     });
     if (!t) return undefined;
     return this.mapDeliveryTask(t);
@@ -2006,7 +2009,10 @@ export class ProjectRepository {
         userId,
         status: { in: ['pending', 'processing'] },
       },
-      include: { driveConnection: { select: { provider: true, displayName: true } } },
+      include: {
+        driveConnection: { select: { provider: true, displayName: true } },
+        product: { select: { attachToExisting: true } },
+      },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
     return tasks.map((t) => this.mapDeliveryTask(t));
@@ -2067,6 +2073,7 @@ export class ProjectRepository {
       driveConnectionId: t.driveConnectionId ?? undefined,
       driveProvider: t.driveConnection?.provider ?? undefined,
       driveName: t.driveConnection?.displayName ?? undefined,
+      attachToExisting: t.product?.attachToExisting || undefined,
       phase: t.phase ?? undefined,
       status: t.status,
       bytesTransferred: t.bytesTransferred != null ? Number(t.bytesTransferred) : 0,

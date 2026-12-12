@@ -477,6 +477,11 @@ export class DeliveryManager {
     const fileUrl = await gumroad.completeUpload(accessToken, presign.uploadId, presign.key, ackedParts);
     console.log(`[Gumroad] completeUpload fileUrl=${fileUrl}`);
 
+    if (product.attachToExisting) {
+      await this.attachToGumroadProduct(task, product, accessToken, gumroad, fileUrl, totalBytes);
+      return;
+    }
+
     // ── 3. Create the product (draft) with the file_url attached ──────────
     await this.repository.saveDeliveryTask(userId, taskId, {
       ...task,
@@ -604,6 +609,69 @@ export class DeliveryManager {
     }).catch((e) => console.warn('[DeliveryManager] Failed to record upload history:', e));
 
     console.log(`[DeliveryManager] ${taskId} ${product.publish ? 'published' : 'uploaded unpublished'} Gumroad product ${created.id}`);
+  }
+
+  /**
+   * Final step of a release into a product that already exists on Gumroad: the
+   * uploaded file joins the product's files, and its title, price, covers and
+   * published state stay as the seller left them.
+   */
+  private async attachToGumroadProduct(
+    task: any,
+    product: { id: string; title: string; gumroadProductId: string | null },
+    accessToken: string,
+    gumroad: GumroadStore,
+    fileUrl: string,
+    totalBytes: number,
+  ): Promise<void> {
+    const { id: taskId, userId } = task;
+    const gumroadProductId = product.gumroadProductId;
+    if (!gumroadProductId) {
+      throw new Error('This release has no Gumroad product selected.');
+    }
+
+    await this.repository.saveDeliveryTask(userId, taskId, {
+      ...task,
+      status: 'processing',
+      phase: 'attaching',
+      totalBytes,
+      bytesTransferred: totalBytes,
+    });
+    const updated = await gumroad.attachFileToProduct(accessToken, gumroadProductId, fileUrl);
+    const externalUrl: string | null = updated?.short_url ?? null;
+    console.log(`[Gumroad] attached file to existing product ${gumroadProductId} files=${(updated?.files ?? []).length}`);
+
+    await this.prisma!.product.update({
+      where: { id: product.id },
+      data: {
+        title: typeof updated?.name === 'string' && updated.name ? updated.name : product.title,
+        status: updated?.published === false ? 'draft' : 'published',
+        gumroadFileUrl: fileUrl,
+        gumroadShortUrl: externalUrl,
+        errorMsg: null,
+      },
+    });
+
+    await this.repository.saveDeliveryTask(userId, taskId, {
+      ...task,
+      status: 'completed',
+      phase: null,
+      totalBytes,
+      bytesTransferred: totalBytes,
+      externalId: gumroadProductId,
+      externalUrl: externalUrl ?? undefined,
+      expiresAt: TTL_48H(),
+    });
+
+    await this.recordStoreUploadHistory({
+      userId,
+      productId: product.id,
+      status: 'success',
+      externalId: gumroadProductId,
+      targetUrl: externalUrl,
+    }).catch((e) => console.warn('[DeliveryManager] Failed to record upload history:', e));
+
+    console.log(`[DeliveryManager] ${taskId} added export to existing Gumroad product ${gumroadProductId}`);
   }
 
   private async reap(): Promise<void> {
