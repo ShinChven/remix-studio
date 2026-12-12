@@ -1,11 +1,17 @@
 import { useTranslation } from 'react-i18next';
 import { Icon, Ripple, Select, Switch, Text, TextField } from '../../../m3';
-import { DEFAULT_AUDIO_PROJECT_CONFIG, GEMINI_CATALOG_DEFAULT_VOICE, GEMINI_TTS_VOICES, parseAudioProjectConfig, resolveAudioGenerationKind, serializeAudioProjectConfig, type AudioProjectConfig, type AudioTtsProjectConfig, type Project, type Provider } from '../../../types';
+import { DEFAULT_AUDIO_PROJECT_CONFIG, GEMINI_CATALOG_DEFAULT_VOICE, GEMINI_TTS_VOICES, parseAudioProjectConfig, resolveAudioGenerationKind, serializeAudioProjectConfig, type AudioProjectConfig, type AudioTtsProjectConfig, type Project, type Provider, type UltraHdrParams } from '../../../types';
 import { useModelDescriptions } from '../../lib/modelDescriptions';
 import { ChoiceChips, RatioGlyph, SettingField } from '../../ui/ChoiceChips';
 import { ProviderLogo } from '../ProviderLogo';
 import { DockChip, RunDock, type DraftsProgress } from './RunDock';
 import { VoicePicker } from './VoicePicker';
+import {
+  DEFAULT_ULTRA_HDR_PARAMS,
+  ULTRA_HDR_PRESET_IDS,
+  ultraHdrPresetParams,
+  type UltraHdrBuiltInPresetId,
+} from '../../../lib/ultra-hdr-params';
 
 export interface SettingsPanelProps {
   localProject: Project;
@@ -264,6 +270,32 @@ export function SettingsPanel(props: SettingsPanelProps) {
               <ChoiceChips value={localProject.guidance ?? (model.options.guidanceOptions[0] || 3.5)} onChange={(guidance) => set({ guidance })} options={model.options.guidanceOptions.map((value) => ({ value }))} />
             </SettingField>
           )}
+          <SettingField label="Ultra HDR">
+            <Switch
+              label={t('ultraHdr.workflowEnableLabel')}
+              supportingText={t('ultraHdr.workflowEnableHint')}
+              checked={!!localProject.hdrEnabled}
+              onChange={() => {
+                const nextEnabled = !localProject.hdrEnabled;
+                const nextDefault: UltraHdrParams = localProject.hdrDefaultParams ?? DEFAULT_ULTRA_HDR_PARAMS;
+                set({ hdrEnabled: nextEnabled, hdrDefaultParams: nextDefault });
+              }}
+            />
+            {localProject.hdrEnabled && (
+              <div className="mt-2">
+                <ChoiceChips
+                  value={localProject.hdrDefaultParams?.preset || 'cinema_natural'}
+                  onChange={(preset) => {
+                    set({ hdrDefaultParams: ultraHdrPresetParams(preset as UltraHdrBuiltInPresetId) });
+                  }}
+                  options={ULTRA_HDR_PRESET_IDS.map((value) => ({
+                    value,
+                    label: t(`ultraHdr.presets.${value}`),
+                  }))}
+                />
+              </div>
+            )}
+          </SettingField>
         </>
       )}
 
@@ -281,6 +313,9 @@ export function SettingsPanel(props: SettingsPanelProps) {
         <>
           {provider && <DockChip>{provider.name}</DockChip>}
           {chips}
+          {localProject.hdrEnabled && !isText && !isVideo && !isAudio && (
+            <DockChip tone="tertiary">Ultra HDR</DockChip>
+          )}
           {localProject.shuffle && (
             <DockChip tone="tertiary">
               <Icon name="shuffle" size={12} /> {t('projectViewer.settings.shuffle')}

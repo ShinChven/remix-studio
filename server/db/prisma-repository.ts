@@ -120,6 +120,7 @@ export class PrismaRepository implements IRepository {
     return this.projects.updateAlbumItemFiles(userId, projectId, itemId, files, options);
   }
   deleteAlbumItem(userId: string, projectId: string, itemId: string) { return this.projects.deleteAlbumItem(userId, projectId, itemId); }
+  getHdrGainMapKeys(userId: string, scope: { projectId: string; albumItemIds?: string[] }) { return this.projects.getHdrGainMapKeys(userId, scope); }
   markAlbumItemRawPurged(userId: string, projectId: string, itemId: string, file: { imageUrl: string; size: number; ifImageUrl: string }) {
     return this.projects.markAlbumItemRawPurged(userId, projectId, itemId, file);
   }

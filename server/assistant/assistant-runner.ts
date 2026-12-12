@@ -319,6 +319,8 @@ export class AssistantRunner {
   private autoModeConversations = new Set<string>();
   private storage: S3Storage;
   private multiAgentToolProvider: MultiAgentCoordinatorToolProvider | null = null;
+  /** Transient tool-returned images (keyed by toolCallId) kept in memory for active visual reasoning turns only. */
+  private transientToolImages = new Map<string, string[]>();
 
   constructor(
     private repo: AssistantRepository,
@@ -1550,6 +1552,15 @@ export class AssistantRunner {
         `Tool '${call.name}' timed out`,
       );
       pendingHandler = null;
+      if (result.images && result.images.length > 0) {
+        this.transientToolImages.set(call.id, result.images.map((img) => img.dataUri));
+        // Cap transient cache so memory stays bounded.
+        while (this.transientToolImages.size > 24) {
+          const oldestKey = this.transientToolImages.keys().next().value;
+          if (!oldestKey) break;
+          this.transientToolImages.delete(oldestKey);
+        }
+      }
       await this.repo.appendMessage({
         conversationId,
         agentId: options?.agentId ?? null,
@@ -1755,12 +1766,14 @@ export class AssistantRunner {
         };
         body.push(entry);
       } else if (m.role === 'tool') {
+        const toolImages = m.toolCallId ? this.transientToolImages.get(m.toolCallId) : undefined;
         body.push({
           role: 'tool',
           toolCallId: m.toolCallId ?? '',
           name: m.toolName ?? '',
           content: m.content,
           toolResultJson: m.toolResultJson,
+          ...(toolImages && toolImages.length > 0 ? { images: toolImages } : {}),
         });
       }
     }

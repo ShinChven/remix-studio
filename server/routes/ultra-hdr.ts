@@ -1,0 +1,590 @@
+import { Hono } from 'hono';
+import type { Prisma, PrismaClient } from '@prisma/client';
+import { authMiddleware } from '../auth/auth';
+import type { S3Storage } from '../storage/s3-storage';
+import type { ExportManager } from '../queue/export-manager';
+import type { UltraHdrQueue } from '../queue/ultra-hdr-queue';
+import type { ProjectEventPublisher } from '../live/project-live-hub';
+import type { AppVariables } from '../app';
+import {
+  DEFAULT_ULTRA_HDR_PARAMS,
+  hashUltraHdrParams,
+  nextUltraHdrStatus,
+  normalizeUltraHdrParams,
+  ultraHdrParamColumns,
+  type UltraHdrGainMapMetadata,
+  type UltraHdrParams,
+} from '../services/ultra-hdr/constants';
+import {
+  generateGainMapFromBuffer,
+  packageUltraHdrBuffer,
+} from '../services/ultra-hdr/engine';
+
+const STUDIO_ITEM_WHERE = { imageUrl: { not: null }, duration: null } as const;
+
+type StudioAlbumItem = Prisma.AlbumItemGetPayload<{ include: { hdr: true } }>;
+
+/** One album image as the studio shows it, with its files signed. */
+async function toStudioItem(storage: S3Storage, item: StudioAlbumItem) {
+  const [thumbnailUrl, optimizedUrl, imageUrl, optGainMapUrl, gainMapUrl] = await Promise.all([
+    presignKey(storage, item.thumbnailUrl || item.optimizedUrl || item.imageUrl),
+    presignKey(storage, item.optimizedUrl || item.imageUrl),
+    presignKey(storage, item.imageUrl),
+    presignKey(storage, item.hdr?.optGainMapKey || item.hdr?.gainMapKey),
+    presignKey(storage, item.hdr?.gainMapKey),
+  ]);
+
+  return {
+    albumItemId: item.id,
+    prompt: item.prompt ?? undefined,
+    aspectRatio: item.aspectRatio ?? undefined,
+    format: item.format ?? undefined,
+    rawPurgedAt: item.rawPurgedAt ? item.rawPurgedAt.getTime() : undefined,
+    createdAt: item.createdAt.getTime(),
+    thumbnailUrl,
+    optimizedUrl,
+    imageUrl,
+    hdr: item.hdr
+      ? {
+          id: item.hdr.id,
+          albumItemId: item.hdr.albumItemId,
+          preset: (item.hdr.preset as UltraHdrParams['preset']) ?? 'custom',
+          stops: item.hdr.stops,
+          knee: item.hdr.knee,
+          curve: item.hdr.curve,
+          sat: item.hdr.sat,
+          paramsHash: item.hdr.paramsHash,
+          status: item.hdr.status,
+          optGainMapUrl,
+          gainMapUrl,
+          gainMapSize: item.hdr.gainMapSize != null ? Number(item.hdr.gainMapSize) : undefined,
+          optGainMapSize: item.hdr.optGainMapSize != null ? Number(item.hdr.optGainMapSize) : undefined,
+          gainMapMetadata: (item.hdr.gainMapMetadata as unknown as UltraHdrGainMapMetadata | null) ?? undefined,
+          generatedHash: item.hdr.generatedHash ?? undefined,
+          error: item.hdr.error ?? undefined,
+          generatedAt: item.hdr.generatedAt ? item.hdr.generatedAt.getTime() : undefined,
+          updatedAt: item.hdr.updatedAt.getTime(),
+        }
+      : null,
+  };
+}
+
+async function presignKey(storage: S3Storage, key?: string | null): Promise<string | undefined> {
+  if (!key) return undefined;
+  if (key.startsWith('http://') || key.startsWith('https://')) return key;
+  try {
+    return await storage.getPresignedUrl(key);
+  } catch {
+    return undefined;
+  }
+}
+
+export function createUltraHdrRouter(
+  prisma: PrismaClient,
+  storage: S3Storage,
+  ultraHdrQueue: UltraHdrQueue,
+  exportManager: ExportManager,
+  projectEvents?: ProjectEventPublisher,
+) {
+  const router = new Hono<{ Variables: AppVariables }>();
+
+  // Global user-scoped HDR queue status (for QueueMonitor)
+  router.get('/api/ultra-hdr/queue-status', authMiddleware, async (c) => {
+    const user = c.get('user');
+    try {
+      const status = await ultraHdrQueue.getUserQueueStatus(user.userId);
+      return c.json(status);
+    } catch (e) {
+      console.error('[GET /api/ultra-hdr/queue-status]', e);
+      return c.json({ error: 'Failed to load Ultra HDR queue status' }, 500);
+    }
+  });
+
+  router.post('/api/ultra-hdr/queue/retry-failed', authMiddleware, async (c) => {
+    const user = c.get('user');
+    try {
+      const body = await c.req.json().catch(() => ({}));
+      const projectId = typeof body?.projectId === 'string' ? body.projectId : undefined;
+      const count = await ultraHdrQueue.retryFailedForUser(user.userId, projectId);
+      return c.json({ retried: count });
+    } catch (e) {
+      console.error('[POST /api/ultra-hdr/queue/retry-failed]', e);
+      return c.json({ error: 'Failed to retry Ultra HDR tasks' }, 500);
+    }
+  });
+
+  // Get full Ultra HDR studio payload for a project album
+  router.get('/api/projects/:projectId/hdr', authMiddleware, async (c) => {
+    const user = c.get('user');
+    const projectId = c.req.param('projectId');
+    try {
+      const project = await prisma.project.findFirst({
+        where: { id: projectId, userId: user.userId },
+        select: {
+          id: true,
+          name: true,
+          type: true,
+          hdrEnabled: true,
+          hdrDefaultParams: true,
+        },
+      });
+      if (!project) return c.json({ error: 'Project not found' }, 404);
+
+      const albumItems = await prisma.albumItem.findMany({
+        where: { projectId, userId: user.userId, ...STUDIO_ITEM_WHERE },
+        orderBy: { createdAt: 'desc' },
+        include: { hdr: true },
+      });
+
+      const defaultParams = normalizeUltraHdrParams(
+        (project.hdrDefaultParams as Partial<UltraHdrParams> | null) ?? DEFAULT_ULTRA_HDR_PARAMS,
+      );
+
+      const items = await Promise.all(albumItems.map((item) => toStudioItem(storage, item)));
+
+      const summary = {
+        total: items.length,
+        ready: items.filter((i) => i.hdr?.status === 'ready').length,
+        pending: items.filter((i) => i.hdr?.status === 'pending').length,
+        processing: items.filter((i) => i.hdr?.status === 'processing').length,
+        stale: items.filter((i) => i.hdr?.status === 'stale').length,
+        failed: items.filter((i) => i.hdr?.status === 'failed').length,
+        unset: items.filter((i) => !i.hdr).length,
+      };
+
+      return c.json({
+        project: {
+          id: project.id,
+          name: project.name,
+          type: project.type,
+          hdrEnabled: project.hdrEnabled,
+          hdrDefaultParams: defaultParams,
+        },
+        summary,
+        concurrency: ultraHdrQueue.getConcurrency(),
+        items,
+      });
+    } catch (e) {
+      console.error('[GET /api/projects/:projectId/hdr]', e);
+      return c.json({ error: 'Failed to load Ultra HDR studio' }, 500);
+    }
+  });
+
+  // What changed since the studio last loaded, without signing any file:
+  // polled while generation runs, so it stays two small indexed reads.
+  router.get('/api/projects/:projectId/hdr/status', authMiddleware, async (c) => {
+    const user = c.get('user');
+    const projectId = c.req.param('projectId');
+    try {
+      const project = await prisma.project.findFirst({ where: { id: projectId, userId: user.userId }, select: { id: true } });
+      if (!project) return c.json({ error: 'Project not found' }, 404);
+      const [total, rows] = await Promise.all([
+        prisma.albumItem.count({ where: { projectId, userId: user.userId, ...STUDIO_ITEM_WHERE } }),
+        prisma.albumItemHdr.findMany({
+          where: { projectId, userId: user.userId },
+          select: { albumItemId: true, status: true, updatedAt: true },
+        }),
+      ]);
+      return c.json({
+        total,
+        items: rows.map((row) => ({ albumItemId: row.albumItemId, status: row.status, updatedAt: row.updatedAt.getTime() })),
+      });
+    } catch (e) {
+      console.error('[GET /api/projects/:projectId/hdr/status]', e);
+      return c.json({ error: 'Failed to load Ultra HDR status' }, 500);
+    }
+  });
+
+  // Full studio entries for some items: the ones the status poll saw change.
+  router.get('/api/projects/:projectId/hdr/items', authMiddleware, async (c) => {
+    const user = c.get('user');
+    const projectId = c.req.param('projectId');
+    const ids = (c.req.query('ids') ?? '').split(',').map((id) => id.trim()).filter(Boolean).slice(0, 200);
+    if (ids.length === 0) return c.json({ items: [] });
+    try {
+      const albumItems = await prisma.albumItem.findMany({
+        where: { id: { in: ids }, projectId, userId: user.userId, ...STUDIO_ITEM_WHERE },
+        include: { hdr: true },
+      });
+      return c.json({ items: await Promise.all(albumItems.map((item) => toStudioItem(storage, item))) });
+    } catch (e) {
+      console.error('[GET /api/projects/:projectId/hdr/items]', e);
+      return c.json({ error: 'Failed to load Ultra HDR items' }, 500);
+    }
+  });
+
+  // Update project-level workflow Ultra HDR auto-generation settings
+  router.patch('/api/projects/:projectId/hdr/settings', authMiddleware, async (c) => {
+    const user = c.get('user');
+    const projectId = c.req.param('projectId');
+    try {
+      const project = await prisma.project.findFirst({
+        where: { id: projectId, userId: user.userId },
+        select: { id: true, hdrEnabled: true, hdrDefaultParams: true },
+      });
+      if (!project) return c.json({ error: 'Project not found' }, 404);
+
+      const body = await c.req.json();
+      const hdrEnabled = typeof body.hdrEnabled === 'boolean' ? body.hdrEnabled : project.hdrEnabled;
+      const hdrDefaultParams = body.hdrDefaultParams !== undefined
+        ? normalizeUltraHdrParams(body.hdrDefaultParams)
+        : normalizeUltraHdrParams((project.hdrDefaultParams as Partial<UltraHdrParams> | null) ?? DEFAULT_ULTRA_HDR_PARAMS);
+
+      await prisma.project.update({
+        where: { id: projectId },
+        data: {
+          hdrEnabled,
+          hdrDefaultParams: hdrDefaultParams as any,
+        },
+      });
+
+      projectEvents?.notifyProjectChanged({
+        userId: user.userId,
+        projectId,
+        reason: 'hdr-settings-updated',
+      });
+
+      return c.json({ hdrEnabled, hdrDefaultParams });
+    } catch (e) {
+      console.error('[PATCH /api/projects/:projectId/hdr/settings]', e);
+      return c.json({ error: 'Failed to update Ultra HDR settings' }, 500);
+    }
+  });
+
+  // Update single album item HDR parameters (and optionally enqueue generation)
+  router.patch('/api/projects/:projectId/hdr/items/:albumItemId', authMiddleware, async (c) => {
+    const user = c.get('user');
+    const projectId = c.req.param('projectId');
+    const albumItemId = c.req.param('albumItemId');
+    try {
+      const albumItem = await prisma.albumItem.findFirst({
+        where: { id: albumItemId, projectId, userId: user.userId },
+        include: { hdr: true },
+      });
+      if (!albumItem) return c.json({ error: 'Album item not found' }, 404);
+
+      const body = await c.req.json();
+      const params = normalizeUltraHdrParams(body);
+      const paramsHash = hashUltraHdrParams(params);
+      const shouldEnqueue = Boolean(body.enqueue);
+
+      const nextStatus = nextUltraHdrStatus(albumItem.hdr, paramsHash, shouldEnqueue);
+      const columns = ultraHdrParamColumns(params, paramsHash);
+      const updated = await prisma.albumItemHdr.upsert({
+        where: { albumItemId },
+        create: { albumItemId, projectId, userId: user.userId, ...columns, status: nextStatus, error: null },
+        update: { ...columns, status: nextStatus, error: null },
+      });
+
+      if (shouldEnqueue) {
+        ultraHdrQueue.kick();
+      }
+      projectEvents?.notifyProjectChanged({
+        userId: user.userId,
+        projectId,
+        reason: 'hdr-params-updated',
+      });
+
+      return c.json({
+        id: updated.id,
+        albumItemId: updated.albumItemId,
+        preset: updated.preset,
+        stops: updated.stops,
+        knee: updated.knee,
+        curve: updated.curve,
+        sat: updated.sat,
+        paramsHash: updated.paramsHash,
+        status: updated.status,
+      });
+    } catch (e) {
+      console.error('[PATCH /api/projects/:projectId/hdr/items/:albumItemId]', e);
+      return c.json({ error: 'Failed to update Ultra HDR parameters' }, 500);
+    }
+  });
+
+  // Batch update parameters for multiple (or all) items in the project album
+  router.post('/api/projects/:projectId/hdr/batch-params', authMiddleware, async (c) => {
+    const user = c.get('user');
+    const projectId = c.req.param('projectId');
+    try {
+      const project = await prisma.project.findFirst({
+        where: { id: projectId, userId: user.userId },
+        select: { id: true },
+      });
+      if (!project) return c.json({ error: 'Project not found' }, 404);
+
+      const body = await c.req.json();
+      const albumItemIds: string[] | undefined = Array.isArray(body.albumItemIds) ? body.albumItemIds : undefined;
+      if (albumItemIds && albumItemIds.length === 0) {
+        return c.json({ updated: 0, params: normalizeUltraHdrParams(body.params ?? body), enqueued: false });
+      }
+      const params = normalizeUltraHdrParams(body.params ?? body);
+      const paramsHash = hashUltraHdrParams(params);
+      const shouldEnqueue = Boolean(body.enqueue);
+
+      const items = await prisma.albumItem.findMany({
+        where: {
+          projectId,
+          userId: user.userId,
+          imageUrl: { not: null },
+          duration: null,
+          ...(albumItemIds ? { id: { in: albumItemIds } } : {}),
+        },
+        include: { hdr: true },
+      });
+
+      let updatedCount = 0;
+      const columns = ultraHdrParamColumns(params, paramsHash);
+      for (const item of items) {
+        const nextStatus = nextUltraHdrStatus(item.hdr, paramsHash, shouldEnqueue);
+        await prisma.albumItemHdr.upsert({
+          where: { albumItemId: item.id },
+          create: { albumItemId: item.id, projectId, userId: user.userId, ...columns, status: nextStatus, error: null },
+          update: { ...columns, status: nextStatus, error: null },
+        });
+        updatedCount++;
+      }
+
+      if (shouldEnqueue && updatedCount > 0) {
+        ultraHdrQueue.kick();
+      }
+      projectEvents?.notifyProjectChanged({
+        userId: user.userId,
+        projectId,
+        reason: 'hdr-batch-updated',
+      });
+
+      return c.json({ updated: updatedCount, params, enqueued: shouldEnqueue });
+    } catch (e) {
+      console.error('[POST /api/projects/:projectId/hdr/batch-params]', e);
+      return c.json({ error: 'Failed to batch update Ultra HDR parameters' }, 500);
+    }
+  });
+
+  // Delete / reset HDR gain maps for selected items (never touches original SDR images)
+  router.delete('/api/projects/:projectId/hdr/items', authMiddleware, async (c) => {
+    const user = c.get('user');
+    const projectId = c.req.param('projectId');
+    try {
+      const body = await c.req.json().catch(() => ({}));
+      const albumItemIds: string[] = Array.isArray(body.albumItemIds) ? body.albumItemIds : [];
+      if (albumItemIds.length === 0) {
+        return c.json({ error: 'albumItemIds is required' }, 400);
+      }
+
+      const rows = await prisma.albumItemHdr.findMany({
+        where: { projectId, userId: user.userId, albumItemId: { in: albumItemIds } },
+      });
+
+      const keysToDelete = new Set<string>();
+      for (const r of rows) {
+        if (r.gainMapKey) keysToDelete.add(r.gainMapKey);
+        if (r.optGainMapKey) keysToDelete.add(r.optGainMapKey);
+      }
+      await Promise.all(Array.from(keysToDelete).map((k) => storage.delete(k).catch(() => {})));
+
+      const deleted = await prisma.albumItemHdr.deleteMany({
+        where: { projectId, userId: user.userId, albumItemId: { in: albumItemIds } },
+      });
+
+      projectEvents?.notifyProjectChanged({
+        userId: user.userId,
+        projectId,
+        reason: 'hdr-cleared',
+      });
+
+      return c.json({ deleted: deleted.count });
+    } catch (e) {
+      console.error('[DELETE /api/projects/:projectId/hdr/items]', e);
+      return c.json({ error: 'Failed to clear Ultra HDR data' }, 500);
+    }
+  });
+
+  // Fast 2K preview gain map(s) from opt image (~90ms per variant, no S3 persistence)
+  router.post('/api/projects/:projectId/hdr/items/:albumItemId/preview', authMiddleware, async (c) => {
+    const user = c.get('user');
+    const projectId = c.req.param('projectId');
+    const albumItemId = c.req.param('albumItemId');
+    try {
+      const albumItem = await prisma.albumItem.findFirst({
+        where: { id: albumItemId, projectId, userId: user.userId },
+        select: { optimizedUrl: true, imageUrl: true },
+      });
+      if (!albumItem) return c.json({ error: 'Album item not found' }, 404);
+
+      const sourceKey = albumItem.optimizedUrl || albumItem.imageUrl;
+      if (!sourceKey) return c.json({ error: 'No source image available' }, 400);
+
+      const body = await c.req.json().catch(() => ({}));
+      const sourceBuf = await storage.read(sourceKey);
+
+      if (Array.isArray(body.variants) && body.variants.length > 0) {
+        const capped = body.variants.slice(0, 4);
+        const results = [];
+        for (const v of capped) {
+          const params = normalizeUltraHdrParams(v);
+          const gm = await generateGainMapFromBuffer(sourceBuf, params);
+          results.push({
+            params,
+            metadata: gm.metadata,
+            gainMapBase64: gm.gainMapBuffer.toString('base64'),
+          });
+        }
+        return c.json({ variants: results });
+      }
+
+      const params = normalizeUltraHdrParams(body);
+      const gm = await generateGainMapFromBuffer(sourceBuf, params);
+      return c.json({
+        params,
+        metadata: gm.metadata,
+        gainMapBase64: gm.gainMapBuffer.toString('base64'),
+      });
+    } catch (e) {
+      console.error('[POST /api/projects/:projectId/hdr/items/:albumItemId/preview]', e);
+      return c.json({ error: 'Failed to generate Ultra HDR preview' }, 500);
+    }
+  });
+
+  // Enqueue full-res Raw + Opt gain map generation into global FIFO queue
+  router.post('/api/projects/:projectId/hdr/generate', authMiddleware, async (c) => {
+    const user = c.get('user');
+    const projectId = c.req.param('projectId');
+    try {
+      const project = await prisma.project.findFirst({
+        where: { id: projectId, userId: user.userId },
+        select: { id: true },
+      });
+      if (!project) return c.json({ error: 'Project not found' }, 404);
+
+      const body = await c.req.json().catch(() => ({}));
+      const albumItemIds: string[] | undefined = Array.isArray(body.albumItemIds) ? body.albumItemIds : undefined;
+      const force = Boolean(body.force);
+      const result = await ultraHdrQueue.enqueueProjectItems(user.userId, projectId, albumItemIds, force);
+      return c.json(result);
+    } catch (e) {
+      console.error('[POST /api/projects/:projectId/hdr/generate]', e);
+      return c.json({ error: 'Failed to enqueue Ultra HDR generation' }, 500);
+    }
+  });
+
+  // Single-image Raw Ultra HDR download (15ms package from raw + gainMapKey; computes on-the-fly if needed)
+  router.get('/api/projects/:projectId/hdr/items/:albumItemId/download', authMiddleware, async (c) => {
+    const user = c.get('user');
+    const projectId = c.req.param('projectId');
+    const albumItemId = c.req.param('albumItemId');
+    try {
+      const albumItem = await prisma.albumItem.findFirst({
+        where: { id: albumItemId, projectId, userId: user.userId },
+        include: { hdr: true },
+      });
+      if (!albumItem || !albumItem.imageUrl) return c.json({ error: 'Album item not found' }, 404);
+
+      const rawBuf = await storage.read(albumItem.imageUrl);
+      let gainMapBuf: Buffer;
+      let metadata: UltraHdrGainMapMetadata;
+
+      if (
+        albumItem.hdr?.status === 'ready' &&
+        albumItem.hdr.gainMapKey &&
+        albumItem.hdr.gainMapMetadata &&
+        albumItem.hdr.generatedHash === albumItem.hdr.paramsHash
+      ) {
+        gainMapBuf = await storage.read(albumItem.hdr.gainMapKey);
+        metadata = albumItem.hdr.gainMapMetadata as unknown as UltraHdrGainMapMetadata;
+      } else {
+        const params = albumItem.hdr
+          ? normalizeUltraHdrParams({
+              preset: (albumItem.hdr.preset as UltraHdrParams['preset']) ?? undefined,
+              stops: albumItem.hdr.stops,
+              knee: albumItem.hdr.knee,
+              curve: albumItem.hdr.curve,
+              sat: albumItem.hdr.sat,
+            })
+          : DEFAULT_ULTRA_HDR_PARAMS;
+        const gm = await generateGainMapFromBuffer(rawBuf, params);
+        gainMapBuf = gm.gainMapBuffer;
+        metadata = gm.metadata;
+      }
+
+      const uhdrBuf = await packageUltraHdrBuffer(rawBuf, gainMapBuf, metadata);
+      const safeName = `${albumItemId.slice(0, 12)}_uhdr.jpg`;
+      return new Response(new Uint8Array(uhdrBuf), {
+        status: 200,
+        headers: {
+          'Content-Type': 'image/jpeg',
+          'Content-Disposition': `attachment; filename="${safeName}"`,
+          'Content-Length': String(uhdrBuf.length),
+        },
+      });
+    } catch (e) {
+      console.error('[GET /api/projects/:projectId/hdr/items/:albumItemId/download]', e);
+      return c.json({ error: 'Failed to export Ultra HDR image' }, 500);
+    }
+  });
+
+  // Export selected or all project album items as Ultra HDR ZIP via ExportManager
+  router.post('/api/projects/:projectId/hdr/export', authMiddleware, async (c) => {
+    const user = c.get('user');
+    const projectId = c.req.param('projectId');
+    try {
+      const project = await prisma.project.findFirst({
+        where: { id: projectId, userId: user.userId },
+        select: { id: true, name: true },
+      });
+      if (!project) return c.json({ error: 'Project not found' }, 404);
+
+      const body = await c.req.json().catch(() => ({}));
+      const albumItemIds: string[] | undefined = Array.isArray(body.albumItemIds) ? body.albumItemIds : undefined;
+      const packageName = typeof body.packageName === 'string' && body.packageName.trim()
+        ? body.packageName.trim()
+        : `${project.name} - Ultra HDR`;
+
+      const dbItems = await prisma.albumItem.findMany({
+        where: {
+          projectId,
+          userId: user.userId,
+          imageUrl: { not: null },
+          duration: null,
+          ...(albumItemIds ? { id: { in: albumItemIds } } : {}),
+        },
+        orderBy: { createdAt: 'asc' },
+      });
+      if (dbItems.length === 0) {
+        return c.json({ error: 'No images available to export' }, 400);
+      }
+
+      const exportItems = dbItems.map((it) => ({
+        id: it.id,
+        jobId: it.jobId ?? undefined,
+        prompt: it.prompt ?? undefined,
+        imageUrl: it.imageUrl ?? undefined,
+        thumbnailUrl: it.thumbnailUrl ?? undefined,
+        optimizedUrl: it.optimizedUrl ?? undefined,
+        format: (it.format as any) ?? undefined,
+        size: it.size != null ? Number(it.size) : undefined,
+        optimizedSize: it.optimizedSize != null ? Number(it.optimizedSize) : undefined,
+        thumbnailSize: it.thumbnailSize != null ? Number(it.thumbnailSize) : undefined,
+        createdAt: it.createdAt.getTime(),
+      }));
+
+      const taskId = await exportManager.startExport(
+        user.userId,
+        project.id,
+        project.name,
+        exportItems,
+        packageName,
+        {
+          exportVersion: 'raw',
+          includeUltraHdr: true,
+        },
+      );
+      return c.json({ taskId });
+    } catch (e) {
+      console.error('[POST /api/projects/:projectId/hdr/export]', e);
+      return c.json({ error: 'Failed to start Ultra HDR export' }, 500);
+    }
+  });
+
+  return router;
+}

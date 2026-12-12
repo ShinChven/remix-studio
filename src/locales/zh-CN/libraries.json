@@ -77,7 +77,6 @@
     "emptyDescription": "在下方添加内容以初始化库",
     "references": {
       "title": "库正在使用中",
-      "message_one": "\"{{name}}\" 被 {{count}} 个项目引用。删除前需要移除这些引用。",
       "message_other": "\"{{name}}\" 被 {{count}} 个项目引用。删除前需要移除这些引用。",
       "resolve": "解决引用"
     },

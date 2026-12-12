@@ -7,7 +7,6 @@
       "all": "所有项目",
       "allHint": "包括以后新建的项目。已归档项目只出现在电视模式的「已归档」标签中。",
       "selected": "指定项目",
-      "selectedCount_one": "{{count}} 个项目",
       "selectedCount_other": "{{count}} 个项目",
       "search": "搜索项目",
       "loading": "正在加载项目…",

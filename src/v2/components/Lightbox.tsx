@@ -4,9 +4,13 @@ import { useTranslation } from 'react-i18next';
 import { useWakeLock } from '../../hooks/useWakeLock';
 import { Button, CircularProgress, IconButton, ThemeScope } from '../../m3';
 import { NumberField } from '../ui/NumberField';
+import type { AlbumItemHdrInfo } from '../../types';
+import { composeUltraHdrUrl } from '../../lib/ultra-hdr-compositor';
 
 export interface LightboxProps {
   images: string[];
+  /** Parallel Ultra HDR metadata per image. Ready items render in Ultra HDR by default with SDR fallback. */
+  hdrItems?: Array<AlbumItemHdrInfo | null>;
   startIndex: number;
   onClose: () => void;
   onDelete?: (index: number) => void;
@@ -71,9 +75,11 @@ function store(key: string, value: string) {
  * Full-window image viewer: arrows and keys to browse, a slideshow with a countdown and
  * transitions, fullscreen with auto-hiding controls, and optional delete and reuse actions.
  */
-export function Lightbox({ images, startIndex, onClose, onDelete, onReuse, onIndexChange, reuseAction, deleteAction }: LightboxProps) {
+export function Lightbox({ images, hdrItems, startIndex, onClose, onDelete, onReuse, onIndexChange, reuseAction, deleteAction }: LightboxProps) {
   const { t } = useTranslation();
   const [index, setIndex] = useState(() => clampIndex(startIndex, images.length));
+  const [forceSdr, setForceSdr] = useState(false);
+  const [hdrComposedSrc, setHdrComposedSrc] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   const [interval, setIntervalSec] = useState(readInterval);
   const [progress, setProgress] = useState(0);
@@ -330,8 +336,39 @@ export function Lightbox({ images, startIndex, onClose, onDelete, onReuse, onInd
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [images.length, onClose, onDelete, onReuse, index]);
 
+  const bounded = clampIndex(index, images?.length ?? 0);
+  const currentHdr = hdrItems?.[bounded] ?? null;
+  const hasReadyHdr = Boolean(
+    images &&
+    images.length > 0 &&
+    currentHdr &&
+    currentHdr.status === 'ready' &&
+    currentHdr.optGainMapUrl &&
+    currentHdr.gainMapMetadata &&
+    shownSrc,
+  );
+
+  useEffect(() => {
+    if (!hasReadyHdr || forceSdr || !shownSrc || !currentHdr?.optGainMapUrl || !currentHdr.gainMapMetadata) {
+      setHdrComposedSrc(null);
+      return;
+    }
+    let cancelled = false;
+    const cacheKey = `${currentHdr.albumItemId}:${currentHdr.generatedHash || currentHdr.paramsHash}`;
+    composeUltraHdrUrl(shownSrc, currentHdr.optGainMapUrl, currentHdr.gainMapMetadata, cacheKey)
+      .then((blobUrl) => {
+        if (!cancelled) setHdrComposedSrc(blobUrl);
+      })
+      .catch(() => {
+        if (!cancelled) setHdrComposedSrc(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hasReadyHdr, forceSdr, shownSrc, currentHdr?.albumItemId, currentHdr?.optGainMapUrl, currentHdr?.gainMapMetadata, currentHdr?.generatedHash, currentHdr?.paramsHash]);
+
   if (!images || images.length === 0) return null;
-  const bounded = clampIndex(index, images.length);
+  const displaySrc = !forceSdr && hdrComposedSrc ? hdrComposedSrc : shownSrc;
   const stop = (e: MouseEvent) => e.stopPropagation();
   const prev = (e: MouseEvent) => {
     e.stopPropagation();
@@ -402,6 +439,17 @@ export function Lightbox({ images, startIndex, onClose, onDelete, onReuse, onInd
               )}
             </div>
           )}
+          {hasReadyHdr && (
+            <IconButton
+              icon="hdr_off"
+              selectedIcon="hdr_on"
+              selected={!forceSdr}
+              label={forceSdr ? t('ultraHdr.lightboxShowHdr') : t('ultraHdr.lightboxShowSdr')}
+              tooltip
+              variant="tonal"
+              onClick={() => setForceSdr((v) => !v)}
+            />
+          )}
           {onReuse && <IconButton icon={reuseAction?.icon ?? 'refresh'} label={`${reuseAction?.label ?? t('projectViewer.album.reuseWorkflow')} (R)`} tooltip variant="tonal" onClick={() => requestReuse(bounded)} />}
           {onDelete && <IconButton icon={deleteAction?.icon ?? 'delete'} label={`${deleteAction?.label ?? t('projectViewer.imageLightbox.deleteImage')} (D)`} tooltip variant="tonal" className="v2-button-danger" onClick={() => requestDelete(bounded)} />}
           <IconButton
@@ -429,9 +477,11 @@ export function Lightbox({ images, startIndex, onClose, onDelete, onReuse, onInd
         {prevSrc && <img src={prevSrc} alt="" aria-hidden className="v2-lightbox__image v2-lightbox__image--prev" />}
         <img
           key={playing && transition !== 'none' ? `${shownSrc}-${transition}` : 'static'}
-          src={shownSrc}
+          src={displaySrc}
           alt={t('projectViewer.imageLightbox.previewAlt', { index: bounded + 1 })}
           className="v2-lightbox__image"
+          style={!forceSdr && hdrComposedSrc ? ({ dynamicRangeLimit: 'no-limit' } as React.CSSProperties) : undefined}
+          onError={hdrComposedSrc && displaySrc === hdrComposedSrc ? () => setHdrComposedSrc(null) : undefined}
           data-transition={playing && transition !== 'none' ? transition : undefined}
           onClick={stop}
         />

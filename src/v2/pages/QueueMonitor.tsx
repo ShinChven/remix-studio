@@ -3,7 +3,7 @@ import type { TFunction } from 'i18next';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
-import { clearFailedQueueJobs, fetchQueueStatus } from '../../api';
+import { clearFailedQueueJobs, fetchQueueStatus, getUltraHdrQueueStatus, retryFailedUltraHdr } from '../../api';
 import { Button, Icon, IconButton, LinearProgress, Text } from '../../m3';
 import type { QueueMonitorJob, QueueMonitorProject, QueueMonitorProvider, QueueMonitorStatus, QueueMonitorView } from '../../types';
 import { ProviderLogo } from '../components/ProviderLogo';
@@ -261,6 +261,9 @@ export function QueueMonitor() {
   const view = resolveView(searchParams.get('view'));
   // The queues move on their own, so the page keeps itself current.
   const queue = useAsyncData(() => fetchQueueStatus(view), [view], { pollMs: 5000 });
+  const hdrQueue = useAsyncData(() => getUltraHdrQueueStatus(), [], { pollMs: 5000 });
+  const hdrStatus = hdrQueue.data ?? null;
+  const [retryingHdr, setRetryingHdr] = useState(false);
   const status = queue.data ?? null;
   const isLoading = queue.loading;
   const error = queue.error ? t('queueMonitor.loadError') : null;
@@ -325,6 +328,90 @@ export function QueueMonitor() {
           <StatTile icon="error" label={t('queueMonitor.metrics.failed')} value={totals.failedJobs} tone={totals.failedJobs > 0 ? 'error' : 'neutral'} />
           <StatTile icon="memory" label={t('queueMonitor.metrics.slots')} value={<span className="tabular-nums">{totals.activeSlots} / {totals.concurrency}</span>} />
         </div>
+      )}
+      {hdrStatus && (hdrStatus.pending > 0 || hdrStatus.processing > 0 || hdrStatus.failed > 0) && (
+        <ListPane
+          className="v2-queue-pane mb-4"
+          label={t('ultraHdr.queueTitle')}
+          lead={<ListTitle icon="hdr_on" title={t('ultraHdr.queueTitle')} count={hdrStatus.pending + hdrStatus.processing + hdrStatus.failed} />}
+          loading={false}
+          count={hdrStatus.items.length}
+          empty={null}
+          tools={
+            <span className="flex flex-wrap items-center gap-1.5">
+              {hdrStatus.processing > 0 && <StatusPill tone="primary">{t('ultraHdr.statusProcessing')} {hdrStatus.processing}</StatusPill>}
+              {hdrStatus.pending > 0 && <StatusPill tone="warning">{t('ultraHdr.statusPending')} {hdrStatus.pending}</StatusPill>}
+              {hdrStatus.failed > 0 && <StatusPill tone="error">{t('ultraHdr.statusFailed')} {hdrStatus.failed}</StatusPill>}
+              <StatusPill tone="neutral">{t('queueMonitor.metrics.slots')} {hdrStatus.concurrency}</StatusPill>
+              {hdrStatus.failed > 0 && (
+                <Button
+                  variant="tonal"
+                  size="sm"
+                  icon="refresh"
+                  loading={retryingHdr}
+                  onClick={async () => {
+                    setRetryingHdr(true);
+                    try {
+                      const res = await retryFailedUltraHdr();
+                      toast.success(t('ultraHdr.retriedCount', { count: res.retried }));
+                      await hdrQueue.reload(true);
+                    } catch {
+                      toast.error(t('ultraHdr.retryFailed'));
+                    } finally {
+                      setRetryingHdr(false);
+                    }
+                  }}
+                >
+                  {t('ultraHdr.retryFailedBtn')}
+                </Button>
+              )}
+            </span>
+          }
+        >
+          <RowList>
+            {hdrStatus.items.map((item) => {
+              const tone: Tone = item.status === 'processing' ? 'primary' : item.status === 'failed' ? 'error' : 'warning';
+              return (
+                <Row
+                  key={item.id}
+                  lead={
+                    item.thumbnailUrl ? (
+                      <img src={item.thumbnailUrl} alt="" className="w-10 h-10 rounded object-cover" />
+                    ) : (
+                      <span className="v2-feed-thumb" data-tone={tone}>
+                        <Icon name="hdr_on" />
+                      </span>
+                    )
+                  }
+                  title={
+                    <Link to={`/project/${item.projectId}/ultra-hdr?item=${item.albumItemId}`} className="v2-link">
+                      {item.projectName || item.projectId} · s{item.stops} k{item.knee} {item.sat > 0 ? `rgb${item.sat}` : '1ch'}
+                    </Link>
+                  }
+                  meta={
+                    <>
+                      <span className="v2-queue-row__state" data-tone={tone}>
+                        {item.status === 'processing'
+                          ? t('ultraHdr.statusProcessing')
+                          : item.status === 'failed'
+                            ? t('ultraHdr.statusFailed')
+                            : t('ultraHdr.statusPending')}
+                      </span>
+                      <span>·</span>
+                      <span className="tabular-nums">{formatTime(item.updatedAt, t)}</span>
+                      {item.error && (
+                        <>
+                          <span>·</span>
+                          <span className="text-error truncate max-w-md">{item.error}</span>
+                        </>
+                      )}
+                    </>
+                  }
+                />
+              );
+            })}
+          </RowList>
+        </ListPane>
       )}
       {error && <ErrorState message={error} onRetry={() => void queue.reload()} retryLabel={t('v2.common.retry')} />}
       {isLoading ? (

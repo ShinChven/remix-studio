@@ -331,12 +331,28 @@ function splitSystemAndMessages(messages: ChatMessage[]): { system: string | und
       // Anthropic expects tool results as user messages with tool_result blocks.
       // m.content already contains the serialized JSON string from wrapToolResult;
       // use it directly rather than re-stringifying toolResultJson.
+      const toolContent: any[] = [{ type: 'text', text: m.content }];
+      if (m.images && m.images.length > 0) {
+        for (const dataUri of m.images) {
+          const match = dataUri.match(/^data:([^;]+);base64,(.+)$/);
+          if (match) {
+            toolContent.push({
+              type: 'image',
+              source: {
+                type: 'base64',
+                media_type: match[1],
+                data: match[2],
+              },
+            });
+          }
+        }
+      }
       out.push({
         role: 'user',
         content: [{
           type: 'tool_result',
           tool_use_id: m.toolCallId,
-          content: [{ type: 'text', text: m.content }],
+          content: toolContent,
         }],
       });
     }

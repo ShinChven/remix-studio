@@ -53,11 +53,12 @@ export async function startProjectAlbumExport(
     itemIds?: string[];
     packageName?: string;
     exportVersion?: ExportAssetVersion;
+    includeUltraHdr?: boolean;
     watermarkSettings?: PostWatermarkConfig;
   }
 ): Promise<StartedProjectExport> {
   const { repository, userRepository, storage, exportStorage, exportManager } = deps;
-  const { projectId, itemIds, packageName, watermarkSettings } = params;
+  const { projectId, itemIds, packageName, includeUltraHdr, watermarkSettings } = params;
   const exportVersion: ExportAssetVersion = params.exportVersion === 'optimized' ? 'optimized' : 'raw';
 
   const project = await repository.getProject(userId, projectId);
@@ -101,6 +102,7 @@ export async function startProjectAlbumExport(
 
   const taskId = await exportManager.startExport(userId, projectId, project.name, itemsToExport, packageName, {
     exportVersion,
+    ...(includeUltraHdr ? { includeUltraHdr: true } : {}),
     ...(watermarkSettings ? { watermarkSettings } : {}),
   });
 

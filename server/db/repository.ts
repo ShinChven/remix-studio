@@ -91,12 +91,13 @@ export interface IRepository {
     options?: { ifImageUrl?: string },
   ): Promise<boolean>;
   deleteAlbumItem(userId: string, projectId: string, itemId: string): Promise<AlbumItem | null>;
+  getHdrGainMapKeys(userId: string, scope: { projectId: string; albumItemIds?: string[] }): Promise<string[]>;
   markAlbumItemRawPurged(
     userId: string,
     projectId: string,
     itemId: string,
     file: { imageUrl: string; size: number; ifImageUrl: string },
-  ): Promise<boolean>;
+  ): Promise<string[] | null>; // null: no row matched; else files nothing names any more
   hasActiveProjectExport(userId: string, projectId: string): Promise<boolean>;
   getLatestProjectBundle(userId: string, projectId: string): Promise<{ createdAt: number; savedToDrive: boolean } | null>;
   getUnsettledJobMediaText(userId: string): Promise<string[]>;
@@ -175,7 +176,7 @@ export interface IRepository {
   // === Trash CRUD ===
   getTrashItems(userId: string): Promise<TrashItem[]>;
   moveToTrash(userId: string, projectId: string, itemId: string): Promise<void>;
-  restoreTrashItem(userId: string, itemId: string): Promise<void>;
+  restoreTrashItem(userId: string, itemId: string): Promise<{ hdrQueued: boolean }>;
   deleteTrashPermanently(userId: string, itemId: string): Promise<string[]>; // Returns S3 keys (original, thumb, opt)
   emptyTrash(userId: string): Promise<string[]>; // Returns S3 keys
 

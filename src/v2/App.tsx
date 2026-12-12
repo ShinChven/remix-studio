@@ -31,6 +31,7 @@ const Libraries = page(() => import('./pages/Libraries'), 'Libraries');
 const LibraryForm = page(() => import('./pages/LibraryForm'), 'LibraryForm');
 const LibraryEditor = page(() => import('./pages/LibraryEditor'), 'LibraryEditorPage');
 const ProjectViewer = page(() => import('./pages/ProjectViewer'), 'ProjectViewerPage');
+const UltraHdrStudio = page(() => import('./pages/UltraHdrStudio'), 'UltraHdrStudio');
 const Campaigns = page(() => import('./pages/Campaigns'), 'Campaigns');
 const CampaignForm = page(() => import('./pages/CampaignForm'), 'CampaignForm');
 const CampaignChannels = page(() => import('./pages/CampaignChannels'), 'CampaignChannels');
@@ -152,6 +153,7 @@ function AppRoutes() {
           <Route path="library/new" element={<LibraryForm />} />
           <Route path="library/:id" element={<LibraryEditor />} />
           <Route path="project/:id" element={<ProjectViewer />} />
+          <Route path="project/:id/ultra-hdr" element={<UltraHdrStudio />} />
           <Route path="campaigns" element={<Campaigns />} />
           <Route path="campaigns/channels" element={<CampaignChannels />} />
           <Route path="campaigns/history" element={<CampaignHistory />} />

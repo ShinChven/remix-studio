@@ -7,6 +7,8 @@ import type { ProviderRepository } from '../db/provider-repository';
 import type { S3Storage } from '../storage/s3-storage';
 import type { QueueManager } from '../queue/queue-manager';
 import type { ExportManager, ExportTask } from '../queue/export-manager';
+import type { UltraHdrQueue } from '../queue/ultra-hdr-queue';
+import { createUltraHdrTools } from './ultra-hdr-tools';
 import type { ProjectEventPublisher } from '../live/project-live-hub';
 import type { LiveEventPublisher, LiveResourceChange } from '../live/user-live-hub';
 import { checkStorageLimit } from '../utils/storage-check';
@@ -179,6 +181,8 @@ export interface ToolResult {
   text: string;
   /** Optional structured payload for clients that can render it. */
   structuredContent?: unknown;
+  /** Optional multimodal images returned for visual reasoning (in-memory only, never persisted to DB). */
+  images?: Array<{ mimeType: string; base64: string; dataUri: string }>;
   /** When true, signals the caller the tool failed. */
   isError?: boolean;
 }
@@ -229,6 +233,8 @@ export interface ToolDependencies {
   queueManager: QueueManager;
   /** Queue that builds export archives in the background. */
   exportManager: ExportManager;
+  /** Global FIFO Ultra HDR gain-map queue. */
+  ultraHdrQueue?: UltraHdrQueue;
   /** Optional live-update hub so open project views refresh after job changes. */
   projectEvents?: ProjectEventPublisher;
   /** Optional per-user change feed so open library, campaign and post pages refresh. */
@@ -4987,6 +4993,8 @@ Each entry carries the post's "url", its status and schedule, a short "textPrevi
       return { text: JSON.stringify(payload), structuredContent: payload };
     }
   });
+
+  tools.push(...createUltraHdrTools(deps));
 
   return tools;
 }

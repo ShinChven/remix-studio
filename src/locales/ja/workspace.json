@@ -436,7 +436,6 @@
     "attachImage": "画像を添付",
     "dropImagesHere": "ここに画像をドロップ",
     "maxImagesReached": "1メッセージにつき最大5枚まで",
-    "imageAttached_one": "{{count}}枚の画像添付済み",
     "imageAttached_other": "{{count}}枚の画像添付済み",
     "pasteImage": "画像を貼り付けました",
     "imageTooLarge": "画像が大きすぎて処理できません",

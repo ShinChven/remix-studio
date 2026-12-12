@@ -7,7 +7,6 @@
       "all": "모든 프로젝트",
       "allHint": "나중에 만드는 프로젝트도 포함됩니다. 보관된 프로젝트는 TV 모드의 '보관됨' 탭에만 표시됩니다.",
       "selected": "선택한 프로젝트",
-      "selectedCount_one": "프로젝트 {{count}}개",
       "selectedCount_other": "프로젝트 {{count}}개",
       "search": "프로젝트 검색",
       "loading": "프로젝트를 불러오는 중…",

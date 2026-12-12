@@ -4062,6 +4062,52 @@ export interface AlbumItem {
    * optimized copy, and `optimizedUrl` is empty.
    */
   rawPurgedAt?: number;
+  /** Optional Ultra HDR gain map state for this album image. */
+  hdr?: AlbumItemHdrInfo;
+}
+
+export type UltraHdrPresetId =
+  | 'cinema_natural'
+  | 'cinema_dramatic'
+  | 'cinema_portrait'
+  | 'high_impact'
+  | 'mono'
+  | 'custom';
+
+export interface UltraHdrParams {
+  preset?: UltraHdrPresetId;
+  stops: number;
+  knee: number;
+  curve: number;
+  sat: number;
+}
+
+export interface UltraHdrGainMapMetadata {
+  maxContentBoost: number;
+  minContentBoost: number;
+  hdrCapacityMax: number;
+  channels: 1 | 3;
+}
+
+export interface AlbumItemHdrInfo {
+  id: string;
+  albumItemId: string;
+  preset?: UltraHdrPresetId;
+  stops: number;
+  knee: number;
+  curve: number;
+  sat: number;
+  paramsHash: string;
+  status: 'pending' | 'processing' | 'ready' | 'stale' | 'failed';
+  gainMapUrl?: string;
+  optGainMapUrl?: string;
+  gainMapSize?: number;
+  optGainMapSize?: number;
+  gainMapMetadata?: UltraHdrGainMapMetadata;
+  generatedHash?: string;
+  error?: string;
+  generatedAt?: number;
+  updatedAt?: number;
 }
 
 export interface TrashItem extends AlbumItem {
@@ -4123,6 +4169,9 @@ export interface Project {
    * login password, or the API token it prints at startup. Stored as given.
    */
   comfyPassword?: string;
+  /** Ultra HDR workflow auto-generation settings (image projects). */
+  hdrEnabled?: boolean;
+  hdrDefaultParams?: UltraHdrParams;
   // Civitai projects: the checkpoint, resources and parameters drafted jobs
   // run with. The API token lives on the Civitai provider (`providerId`).
   civitaiConfig?: CivitaiGenerationConfig;

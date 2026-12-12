@@ -1,0 +1,444 @@
+import type { PrismaClient } from '@prisma/client';
+import type { S3Storage } from '../storage/s3-storage';
+import type { ProjectEventPublisher } from '../live/project-live-hub';
+import {
+  DEFAULT_ULTRA_HDR_PARAMS,
+  hashUltraHdrParams,
+  normalizeUltraHdrParams,
+  type UltraHdrParams,
+} from '../services/ultra-hdr/constants';
+import { generateGainMapFromBuffer } from '../services/ultra-hdr/engine';
+
+export interface UltraHdrQueueMonitorItem {
+  id: string;
+  albumItemId: string;
+  projectId: string;
+  projectName: string;
+  status: string;
+  preset: string | null;
+  stops: number;
+  knee: number;
+  curve: number;
+  sat: number;
+  thumbnailUrl?: string;
+  error?: string;
+  updatedAt: number;
+}
+
+export interface UltraHdrQueueStatus {
+  pending: number;
+  processing: number;
+  failed: number;
+  concurrency: number;
+  items: UltraHdrQueueMonitorItem[];
+}
+
+export function hdrRawGainMapKey(userId: string, albumItemId: string): string {
+  return `hdr-gainmaps/${userId}/${albumItemId}_raw.jpg`;
+}
+
+export function hdrOptGainMapKey(userId: string, albumItemId: string): string {
+  return `hdr-gainmaps/${userId}/${albumItemId}_opt.jpg`;
+}
+
+function parseConcurrency(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = Number(env.ULTRA_HDR_CONCURRENCY);
+  if (Number.isFinite(raw) && raw >= 1) {
+    return Math.min(8, Math.floor(raw));
+  }
+  return 1;
+}
+
+export class UltraHdrQueue {
+  private readonly concurrency: number;
+  private activeCount = 0;
+  private pumping = false;
+  private rescan = false;
+  private stopped = false;
+
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly storage: S3Storage,
+    private readonly projectEvents?: ProjectEventPublisher,
+    env: NodeJS.ProcessEnv = process.env,
+  ) {
+    this.concurrency = parseConcurrency(env);
+  }
+
+  getConcurrency(): number {
+    return this.concurrency;
+  }
+
+  async recoverInterrupted(): Promise<void> {
+    if (this.stopped) return;
+    try {
+      const res = await this.prisma.albumItemHdr.updateMany({
+        where: { status: 'processing' },
+        data: { status: 'pending' },
+      });
+      if (res.count > 0) {
+        console.log(`[UltraHdrQueue] Recovered ${res.count} interrupted HDR task(s)`);
+      }
+      this.kick();
+    } catch (err) {
+      console.error('[UltraHdrQueue] Failed to recover interrupted tasks:', err);
+    }
+  }
+
+  stop(): void {
+    this.stopped = true;
+  }
+
+  /**
+   * Called after an image generation job finishes and writes an AlbumItem.
+   * If the project has `hdrEnabled = true`, enqueues HDR gain-map generation.
+   */
+  async maybeEnqueueAutoForAlbumItem(
+    userId: string,
+    projectId: string,
+    albumItemId: string,
+  ): Promise<void> {
+    try {
+      const project = await this.prisma.project.findFirst({
+        where: { id: projectId, userId },
+        select: { hdrEnabled: true, hdrDefaultParams: true },
+      });
+      if (!project?.hdrEnabled) return;
+
+      const params = normalizeUltraHdrParams(
+        (project.hdrDefaultParams as Partial<UltraHdrParams> | null) ?? DEFAULT_ULTRA_HDR_PARAMS,
+      );
+      const paramsHash = hashUltraHdrParams(params);
+
+      await this.prisma.albumItemHdr.upsert({
+        where: { albumItemId },
+        create: {
+          albumItemId,
+          projectId,
+          userId,
+          preset: params.preset ?? 'cinema_natural',
+          stops: params.stops,
+          knee: params.knee,
+          curve: params.curve,
+          sat: params.sat,
+          paramsHash,
+          status: 'pending',
+          error: null,
+        },
+        update: {
+          preset: params.preset ?? 'cinema_natural',
+          stops: params.stops,
+          knee: params.knee,
+          curve: params.curve,
+          sat: params.sat,
+          paramsHash,
+          status: 'pending',
+          error: null,
+        },
+      });
+      this.kick();
+    } catch (err) {
+      console.error(`[UltraHdrQueue] Auto-enqueue failed for albumItem ${albumItemId}:`, err);
+    }
+  }
+
+  /**
+   * Enqueues specified album items (or all pending/stale/failed/unset image items in a project).
+   */
+  async enqueueProjectItems(
+    userId: string,
+    projectId: string,
+    albumItemIds?: string[],
+    force = false,
+  ): Promise<{ enqueued: number }> {
+    const project = await this.prisma.project.findFirst({
+      where: { id: projectId, userId },
+      select: { hdrDefaultParams: true },
+    });
+    if (!project) return { enqueued: 0 };
+
+    const defaultParams = normalizeUltraHdrParams(
+      (project.hdrDefaultParams as Partial<UltraHdrParams> | null) ?? DEFAULT_ULTRA_HDR_PARAMS,
+    );
+    const defaultHash = hashUltraHdrParams(defaultParams);
+
+    const albumItems = await this.prisma.albumItem.findMany({
+      where: {
+        projectId,
+        userId,
+        imageUrl: { not: null },
+        ...(albumItemIds ? { id: { in: albumItemIds } } : {}),
+      },
+      include: { hdr: true },
+    });
+
+    let enqueued = 0;
+    for (const item of albumItems) {
+      // Skip non-image items (videos / audio / text)
+      if (!item.imageUrl || item.duration != null) continue;
+
+      if (!item.hdr) {
+        await this.prisma.albumItemHdr.create({
+          data: {
+            albumItemId: item.id,
+            projectId,
+            userId,
+            preset: defaultParams.preset ?? 'cinema_natural',
+            stops: defaultParams.stops,
+            knee: defaultParams.knee,
+            curve: defaultParams.curve,
+            sat: defaultParams.sat,
+            paramsHash: defaultHash,
+            status: 'pending',
+          },
+        });
+        enqueued++;
+      } else if (
+        force ||
+        item.hdr.status === 'stale' ||
+        item.hdr.status === 'failed' ||
+        (item.hdr.status === 'ready' && (!item.hdr.gainMapKey || item.hdr.generatedHash !== item.hdr.paramsHash))
+      ) {
+        await this.prisma.albumItemHdr.update({
+          where: { id: item.hdr.id },
+          data: { status: 'pending', error: null },
+        });
+        enqueued++;
+      }
+    }
+
+    if (enqueued > 0) {
+      this.projectEvents?.notifyProjectChanged({
+        userId,
+        projectId,
+        reason: 'hdr-enqueued',
+      });
+      this.kick();
+    }
+    return { enqueued };
+  }
+
+  async retryFailedForUser(userId: string, projectId?: string): Promise<number> {
+    const res = await this.prisma.albumItemHdr.updateMany({
+      where: {
+        userId,
+        status: 'failed',
+        ...(projectId ? { projectId } : {}),
+      },
+      data: { status: 'pending', error: null },
+    });
+    if (res.count > 0) {
+      this.kick();
+    }
+    return res.count;
+  }
+
+  async getUserQueueStatus(userId: string): Promise<UltraHdrQueueStatus> {
+    const [pending, processing, failed, activeRows] = await Promise.all([
+      this.prisma.albumItemHdr.count({ where: { userId, status: 'pending' } }),
+      this.prisma.albumItemHdr.count({ where: { userId, status: 'processing' } }),
+      this.prisma.albumItemHdr.count({ where: { userId, status: 'failed' } }),
+      this.prisma.albumItemHdr.findMany({
+        where: { userId, status: { in: ['processing', 'pending', 'failed'] } },
+        orderBy: [{ status: 'desc' }, { updatedAt: 'asc' }],
+        take: 50,
+        include: {
+          project: { select: { name: true } },
+          albumItem: { select: { thumbnailUrl: true, optimizedUrl: true, imageUrl: true } },
+        },
+      }),
+    ]);
+
+    const items: UltraHdrQueueMonitorItem[] = await Promise.all(
+      activeRows.map(async (row) => {
+        const thumbKey = row.albumItem?.thumbnailUrl || row.albumItem?.optimizedUrl || row.albumItem?.imageUrl;
+        let thumbnailUrl: string | undefined;
+        if (thumbKey && !thumbKey.startsWith('http://') && !thumbKey.startsWith('https://')) {
+          try {
+            thumbnailUrl = await this.storage.getPresignedUrl(thumbKey);
+          } catch {
+            thumbnailUrl = undefined;
+          }
+        } else if (thumbKey) {
+          thumbnailUrl = thumbKey;
+        }
+        return {
+          id: row.id,
+          albumItemId: row.albumItemId,
+          projectId: row.projectId,
+          projectName: row.project?.name || '',
+          status: row.status,
+          preset: row.preset,
+          stops: row.stops,
+          knee: row.knee,
+          curve: row.curve,
+          sat: row.sat,
+          thumbnailUrl,
+          error: row.error ?? undefined,
+          updatedAt: row.updatedAt.getTime(),
+        };
+      }),
+    );
+
+    return {
+      pending,
+      processing,
+      failed,
+      concurrency: this.concurrency,
+      items,
+    };
+  }
+
+  kick(): void {
+    if (this.stopped) return;
+    if (this.pumping) {
+      // A pump is mid-scan and may already have looked past the row that
+      // was just queued: have it scan once more before it stops.
+      this.rescan = true;
+      return;
+    }
+    void this.pump();
+  }
+
+  private async pump(): Promise<void> {
+    if (this.pumping || this.stopped) return;
+    this.pumping = true;
+    try {
+      do {
+        this.rescan = false;
+        while (!this.stopped && this.activeCount < this.concurrency) {
+          const next = await this.claimNextFifo();
+          if (!next) break;
+          this.activeCount++;
+          void this.runTask(next.id).finally(() => {
+            this.activeCount--;
+            this.kick();
+          });
+        }
+      } while (this.rescan && !this.stopped);
+    } catch (err) {
+      console.error('[UltraHdrQueue] Failed to claim the next task:', err);
+    } finally {
+      this.pumping = false;
+    }
+  }
+
+  private async claimNextFifo(): Promise<{ id: string } | null> {
+    // FIFO by updatedAt ASC; atomic conditional update prevents double-claim.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const candidate = await this.prisma.albumItemHdr.findFirst({
+        where: { status: 'pending' },
+        orderBy: { updatedAt: 'asc' },
+        select: { id: true },
+      });
+      if (!candidate) return null;
+      const claimed = await this.prisma.albumItemHdr.updateMany({
+        where: { id: candidate.id, status: 'pending' },
+        data: { status: 'processing', error: null },
+      });
+      if (claimed.count === 1) return candidate;
+    }
+    return null;
+  }
+
+  private async runTask(hdrId: string): Promise<void> {
+    const record = await this.prisma.albumItemHdr.findUnique({
+      where: { id: hdrId },
+      include: { albumItem: true },
+    });
+    if (!record) return;
+
+    const { userId, projectId, albumItemId, albumItem } = record;
+    const targetHash = record.paramsHash;
+    this.projectEvents?.notifyProjectChanged({ userId, projectId, itemId: albumItemId, reason: 'hdr-started' });
+    const params: UltraHdrParams = normalizeUltraHdrParams({
+      preset: (record.preset as UltraHdrParams['preset']) ?? undefined,
+      stops: record.stops,
+      knee: record.knee,
+      curve: record.curve,
+      sat: record.sat,
+    });
+
+    try {
+      const rawKey = albumItem?.imageUrl;
+      if (!rawKey) {
+        throw new Error('Source album image is missing');
+      }
+
+      // 1. Generate full-resolution Raw Gain Map (streaming C++ uhdr_itm)
+      const rawBuf = await this.storage.read(rawKey);
+      const rawGm = await generateGainMapFromBuffer(rawBuf, params);
+      const rawGmKey = hdrRawGainMapKey(userId, albumItemId);
+      await this.storage.save(rawGmKey, rawGm.gainMapBuffer, 'image/jpeg');
+
+      // 2. Generate 2K Opt Gain Map for instant Album Lightbox & Studio preview
+      let optGmKey = rawGmKey;
+      let optGmSize = rawGm.gainMapBuffer.length;
+      const optSourceKey = albumItem?.optimizedUrl;
+      if (optSourceKey && optSourceKey !== rawKey) {
+        const optBuf = await this.storage.read(optSourceKey);
+        const optGm = await generateGainMapFromBuffer(optBuf, params);
+        optGmKey = hdrOptGainMapKey(userId, albumItemId);
+        await this.storage.save(optGmKey, optGm.gainMapBuffer, 'image/jpeg');
+        optGmSize = optGm.gainMapBuffer.length;
+      }
+
+      // 3. Store the result. The row may have changed while we computed:
+      //    new params saved (and maybe queued again), or the row cleared.
+      //    Each write is conditional so it never overwrites a newer status.
+      const generated = {
+        gainMapKey: rawGmKey,
+        gainMapSize: BigInt(rawGm.gainMapBuffer.length),
+        optGainMapKey: optGmKey,
+        optGainMapSize: BigInt(optGmSize),
+        gainMapMetadata: rawGm.metadata as any,
+        generatedHash: targetHash,
+        generatedAt: new Date(),
+      };
+      const asTargeted = await this.prisma.albumItemHdr.updateMany({
+        where: { id: hdrId, status: 'processing', paramsHash: targetHash },
+        data: { ...generated, status: 'ready', error: null },
+      });
+      if (asTargeted.count === 0) {
+        // The params moved on. Keep the gain map (it is still the newest one
+        // on disk); a row still marked processing becomes stale, a row queued
+        // again stays pending and runs with its new params.
+        const moved = await this.prisma.albumItemHdr.updateMany({
+          where: { id: hdrId, status: 'processing' },
+          data: { ...generated, status: 'stale', error: null },
+        });
+        const kept = moved.count > 0 ? moved : await this.prisma.albumItemHdr.updateMany({
+          where: { id: hdrId },
+          data: generated,
+        });
+        if (kept.count === 0) {
+          // The row was cleared mid-run: nothing points at these files now.
+          await Promise.allSettled(
+            [...new Set([rawGmKey, optGmKey])].map((key) => this.storage.delete(key)),
+          );
+          return;
+        }
+      }
+
+      this.projectEvents?.notifyProjectChanged({
+        userId,
+        projectId,
+        reason: 'hdr-ready',
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.error(`[UltraHdrQueue] Task ${hdrId} failed:`, message);
+      // Only a run that is still current may mark the row failed: a row that
+      // was queued again or cleared meanwhile keeps its newer state.
+      await this.prisma.albumItemHdr.updateMany({
+        where: { id: hdrId, status: 'processing' },
+        data: { status: 'failed', error: message.slice(0, 1000) },
+      }).catch(() => {});
+      this.projectEvents?.notifyProjectChanged({
+        userId,
+        projectId,
+        reason: 'hdr-failed',
+      });
+    }
+  }
+}

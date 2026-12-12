@@ -77,7 +77,6 @@
     "emptyDescription": "在下方添加內容以初始化庫",
     "references": {
       "title": "庫正在使用中",
-      "message_one": "\"{{name}}\" 被 {{count}} 個專案引用。刪除前需要移除這些引用。",
       "message_other": "\"{{name}}\" 被 {{count}} 個專案引用。刪除前需要移除這些引用。",
       "resolve": "解決引用"
     },

@@ -238,9 +238,22 @@ export class OpenAIChatProvider implements ChatProvider {
 
 function mapResponsesInput(messages: ChatMessage[]): OpenAI.Responses.ResponseInput {
   const input: OpenAI.Responses.ResponseInput = [];
+  // Tool images follow the whole run of function_call_output items, so the
+  // outputs of parallel calls stay together.
+  let toolImageContent: OpenAI.Responses.ResponseInputContent[] = [];
+  const flushToolImages = () => {
+    if (toolImageContent.length === 0) return;
+    input.push({ role: 'user', content: toolImageContent });
+    toolImageContent = [];
+  };
   for (const message of messages) {
+    if (message.role !== 'tool') flushToolImages();
     if (message.role === 'tool') {
       input.push({ type: 'function_call_output', call_id: message.toolCallId, output: message.content });
+      if (message.images && message.images.length > 0) {
+        for (const image_url of message.images) toolImageContent.push({ type: 'input_image', image_url, detail: 'auto' });
+        toolImageContent.push({ type: 'input_text', text: `[Images loaded by tool ${message.name} for visual inspection]` });
+      }
     } else if (message.role === 'assistant') {
       for (const call of message.toolCalls || []) {
         for (const item of call.openAIReasoning || []) {
@@ -280,7 +293,17 @@ function mapTool(
 
 function mapMessages(messages: ChatMessage[], preserveKimiReasoning: boolean): any[] {
   const out: any[] = [];
+  // Images a tool returned go in one user message after the whole run of tool
+  // messages: a tool message must follow its assistant turn with nothing in
+  // between, or parallel tool calls are rejected.
+  let toolImageParts: OpenAI.Chat.Completions.ChatCompletionContentPart[] = [];
+  const flushToolImages = () => {
+    if (toolImageParts.length === 0) return;
+    out.push({ role: 'user', content: toolImageParts });
+    toolImageParts = [];
+  };
   for (const m of messages) {
+    if (m.role !== 'tool') flushToolImages();
     if (m.role === 'system') {
       out.push({ role: 'system', content: m.content });
     } else if (m.role === 'user') {
@@ -319,8 +342,13 @@ function mapMessages(messages: ChatMessage[], preserveKimiReasoning: boolean): a
         tool_call_id: m.toolCallId,
         content: m.content,
       });
+      if (m.images && m.images.length > 0) {
+        for (const url of m.images) toolImageParts.push({ type: 'image_url', image_url: { url } });
+        toolImageParts.push({ type: 'text', text: `[Images loaded by tool ${m.name} for visual inspection]` });
+      }
     }
   }
+  flushToolImages();
   return out;
 }
 

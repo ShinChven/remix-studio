@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchAlbumItemInputs, imageDisplayUrl, type AlbumExportVersion, type AlbumItemInputs } from '../../../api';
 import type { ProjectMediaType } from '../../../lib/project-media';
-import { Button, ChipSet, Dialog, FilterChip, Icon, IconButton, InputChip, SuggestionChip, Text, TextField } from '../../../m3';
+import { Button, ChipSet, Dialog, FilterChip, Icon, IconButton, InputChip, SuggestionChip, Switch, Text, TextField } from '../../../m3';
 import type { AlbumItem, AlbumTagCount } from '../../../types';
 import { ChoiceTiles } from '../../ui/ChoiceTiles';
 import { Segmented } from '../../ui/Toolbar';
@@ -176,31 +176,35 @@ export interface ExportPackageDialogProps {
   defaultValue: string;
   itemCount: number;
   onClose: () => void;
-  onSubmit: (packageName: string, version: AlbumExportVersion) => Promise<void> | void;
+  onSubmit: (packageName: string, version: AlbumExportVersion, includeUltraHdr?: boolean) => Promise<void> | void;
   onWatermark?: (packageName: string, version: AlbumExportVersion) => void;
   /** Some items in the export kept only their optimized copy. */
   includesPurged?: boolean;
+  /** When defined (image albums), offers an option to export Ultra HDR versions for ready items. */
+  hdrReadyCount?: number;
 }
 
 /** Names the ZIP and picks raw or optimized files before an album export, or hands off to watermarking. */
-export function ExportPackageDialog({ open, defaultValue, itemCount, onClose, onSubmit, onWatermark, includesPurged }: ExportPackageDialogProps) {
+export function ExportPackageDialog({ open, defaultValue, itemCount, onClose, onSubmit, onWatermark, includesPurged, hdrReadyCount }: ExportPackageDialogProps) {
   const { t } = useTranslation();
   const [name, setName] = useState(defaultValue);
   const [version, setVersion] = useState<AlbumExportVersion>('raw');
+  const [includeUltraHdr, setIncludeUltraHdr] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setName(defaultValue);
     setVersion('raw');
+    setIncludeUltraHdr(Boolean(hdrReadyCount && hdrReadyCount > 0));
     setBusy(false);
-  }, [defaultValue, open]);
+  }, [defaultValue, open, hdrReadyCount]);
 
   const submit = async () => {
     if (!name.trim() || busy) return;
     setBusy(true);
     try {
-      await onSubmit(name, version);
+      await onSubmit(name, version, includeUltraHdr);
       onClose();
     } catch {
       // The caller reports the failure; the dialog stays open.
@@ -272,6 +276,14 @@ export function ExportPackageDialog({ open, defaultValue, itemCount, onClose, on
           <Text variant="body-small" className="text-on-surface-variant">
             {t('projectViewer.purgeRaw.rawVersionHint')}
           </Text>
+        )}
+        {hdrReadyCount !== undefined && hdrReadyCount > 0 && (
+          <Switch
+            label={t('ultraHdr.exportOptionLabel')}
+            supportingText={t('ultraHdr.exportOptionHint', { ready: hdrReadyCount, total: itemCount })}
+            checked={includeUltraHdr}
+            onChange={() => setIncludeUltraHdr((v) => !v)}
+          />
         )}
       </div>
     </Dialog>
