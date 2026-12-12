@@ -47,9 +47,22 @@ function loadLocale(locale: string): LocaleData {
   return localeData;
 }
 
+const PLURAL_SUFFIX = /^(.*)_(zero|one|two|few|many|other)$/;
+
+/**
+ * A plural form of the reference that the target language never selects, such
+ * as `_one` in Japanese, Korean or Chinese, where every count uses `_other`.
+ * i18next reads only the forms Intl.PluralRules gives for the language.
+ */
+function isUnusedPluralForm(key: string, reference: LocaleData, categories: Set<string>): boolean {
+  const match = key.match(PLURAL_SUFFIX);
+  return Boolean(match && `${match[1]}_other` in reference && !categories.has(match[2]));
+}
+
 function findMissingKeys(
   reference: LocaleData,
   target: LocaleData,
+  categories: Set<string>,
   prefix = ''
 ): string[] {
   let missing: string[] = [];
@@ -57,7 +70,7 @@ function findMissingKeys(
   for (const key in reference) {
     const fullKey = prefix ? `${prefix}.${key}` : key;
     if (!(key in target)) {
-      missing.push(fullKey);
+      if (!isUnusedPluralForm(key, reference, categories)) missing.push(fullKey);
     } else if (
       typeof reference[key] === 'object' &&
       reference[key] !== null &&
@@ -67,7 +80,7 @@ function findMissingKeys(
         missing.push(fullKey);
       } else {
         missing = missing.concat(
-          findMissingKeys(reference[key], target[key], fullKey)
+          findMissingKeys(reference[key], target[key], categories, fullKey)
         );
       }
     }
@@ -96,7 +109,8 @@ function run() {
     const missingFiles = referenceFiles.filter(file => !targetFiles.includes(file));
     const extraFiles = targetFiles.filter(file => !referenceFiles.includes(file));
     const targetData = loadLocale(locale);
-    const missingKeys = findMissingKeys(referenceData, targetData);
+    const pluralCategories = new Set<string>(new Intl.PluralRules(locale).resolvedOptions().pluralCategories);
+    const missingKeys = findMissingKeys(referenceData, targetData, pluralCategories);
     const hasChunkIssues = missingFiles.length > 0 || extraFiles.length > 0;
 
     if (missingFiles.length > 0) {

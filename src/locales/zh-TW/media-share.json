@@ -7,7 +7,6 @@
       "all": "所有專案",
       "allHint": "包含之後新建的專案。已封存專案只會出現在電視模式的「已封存」分頁中。",
       "selected": "指定專案",
-      "selectedCount_one": "{{count}} 個專案",
       "selectedCount_other": "{{count}} 個專案",
       "search": "搜尋專案",
       "loading": "正在載入專案…",

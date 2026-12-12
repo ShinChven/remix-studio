@@ -485,7 +485,6 @@
     "attachImage": "附加图片",
     "dropImagesHere": "将图片拖放至此",
     "maxImagesReached": "每条消息最多5张图片",
-    "imageAttached_one": "已附加{{count}}张图片",
     "imageAttached_other": "已附加{{count}}张图片",
     "pasteImage": "图片已粘贴",
     "imageTooLarge": "图片太大，无法处理",

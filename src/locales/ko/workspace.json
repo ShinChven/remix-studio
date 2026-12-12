@@ -436,7 +436,6 @@
     "attachImage": "이미지 첨부",
     "dropImagesHere": "여기에 이미지를 드롭하세요",
     "maxImagesReached": "메시지당 최대 5개의 이미지",
-    "imageAttached_one": "{{count}}개 이미지 첨부됨",
     "imageAttached_other": "{{count}}개 이미지 첨부됨",
     "pasteImage": "이미지 붙여넣기됨",
     "imageTooLarge": "이미지가 너무 커서 처리할 수 없습니다",
