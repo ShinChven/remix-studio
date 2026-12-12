@@ -13,7 +13,7 @@ import type { ProjectEventPublisher, ProjectLiveEvent, ProjectLiveEventReason } 
 
 const LIVE_PATH = '/api/live';
 
-export type LiveResource = 'project' | 'library' | 'campaign' | 'post' | 'assistant' | 'generation_batch';
+export type LiveResource = 'project' | 'library' | 'campaign' | 'post' | 'assistant' | 'generation_batch' | 'hdr_preset';
 export type LiveResourceAction = 'created' | 'updated' | 'deleted';
 
 export interface LiveResourceEvent {

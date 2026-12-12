@@ -1,20 +1,20 @@
 import crypto from 'crypto';
 
-export type UltraHdrPresetId =
-  | 'cinema_natural'
-  | 'cinema_dramatic'
-  | 'cinema_portrait'
-  | 'high_impact'
-  | 'mono'
-  | 'custom';
-
-export interface UltraHdrParams {
-  preset?: UltraHdrPresetId;
-  stops: number;
-  knee: number;
-  curve: number;
-  sat: number;
-}
+export type {
+  UltraHdrBuiltInPresetId,
+  UltraHdrCustomPreset,
+  UltraHdrEncoding,
+  UltraHdrLook,
+  UltraHdrParams,
+  UltraHdrPresetId,
+} from '../../../src/types';
+import type { UltraHdrCustomPreset, UltraHdrEncoding, UltraHdrParams } from '../../../src/types';
+import {
+  DEFAULT_ULTRA_HDR_ENCODING,
+  DEFAULT_ULTRA_HDR_PARAMS,
+  normalizeUltraHdrEncoding,
+  normalizeUltraHdrParams,
+} from '../../../src/lib/ultra-hdr-params';
 
 export interface UltraHdrGainMapMetadata {
   maxContentBoost: number;
@@ -24,15 +24,78 @@ export interface UltraHdrGainMapMetadata {
 }
 
 export {
+  DEFAULT_ULTRA_HDR_ENCODING,
   DEFAULT_ULTRA_HDR_PARAMS,
+  ULTRA_HDR_CUSTOM_PRESET_LIMIT,
+  ULTRA_HDR_GAIN_MAP_QUALITIES,
+  ULTRA_HDR_GAIN_MAP_SCALES,
   ULTRA_HDR_PARAM_RANGES,
+  ULTRA_HDR_PRESET_IDS,
+  ULTRA_HDR_PRESET_NAME_MAX,
   ULTRA_HDR_PRESETS,
+  matchUltraHdrPreset,
+  normalizeUltraHdrLook,
   normalizeUltraHdrParams,
 } from '../../../src/lib/ultra-hdr-params';
 
-export function hashUltraHdrParams(params: Pick<UltraHdrParams, 'stops' | 'knee' | 'curve' | 'sat'>): string {
-  const canonical = `${params.stops.toFixed(2)}:${params.knee.toFixed(3)}:${params.curve.toFixed(2)}:${params.sat.toFixed(2)}`;
+/**
+ * Identifies the gain map a set of params produces. Quality and size enter the hash only when they
+ * differ from the best (the defaults), so gain maps made before they existed keep their hash.
+ */
+export function hashUltraHdrParams(
+  params: Pick<UltraHdrParams, 'stops' | 'knee' | 'curve' | 'sat'> & Partial<UltraHdrEncoding>,
+): string {
+  let canonical = `${params.stops.toFixed(2)}:${params.knee.toFixed(3)}:${params.curve.toFixed(2)}:${params.sat.toFixed(2)}`;
+  const quality = params.gainMapQuality ?? DEFAULT_ULTRA_HDR_ENCODING.gainMapQuality;
+  const scale = params.gainMapScale ?? DEFAULT_ULTRA_HDR_ENCODING.gainMapScale;
+  if (quality !== DEFAULT_ULTRA_HDR_ENCODING.gainMapQuality || scale !== DEFAULT_ULTRA_HDR_ENCODING.gainMapScale) {
+    canonical += `:q${quality}:s${scale}`;
+  }
   return crypto.createHash('sha1').update(canonical).digest('hex').slice(0, 12);
+}
+
+/** An item's (or a queue row's) stored HDR columns. */
+export interface UltraHdrParamRow {
+  preset?: string | null;
+  stops: number;
+  knee: number;
+  curve: number;
+  sat: number;
+  gainMapQuality?: number | null;
+  gainMapScale?: number | null;
+}
+
+/** The params an item's stored columns describe. */
+export function ultraHdrParamsFromRow(
+  row: UltraHdrParamRow,
+  customPresets: readonly UltraHdrCustomPreset[] = [],
+): UltraHdrParams {
+  return normalizeUltraHdrParams(
+    {
+      preset: row.preset ?? undefined,
+      stops: row.stops,
+      knee: row.knee,
+      curve: row.curve,
+      sat: row.sat,
+      gainMapQuality: row.gainMapQuality ?? undefined,
+      gainMapScale: row.gainMapScale ?? undefined,
+    },
+    { customPresets },
+  );
+}
+
+/** A project's default params as stored (JSON, possibly from before quality and size existed). */
+export function projectDefaultUltraHdrParams(
+  stored: unknown,
+  customPresets: readonly UltraHdrCustomPreset[] = [],
+): UltraHdrParams {
+  const value = stored && typeof stored === 'object' && !Array.isArray(stored) ? (stored as Partial<UltraHdrParams>) : DEFAULT_ULTRA_HDR_PARAMS;
+  return normalizeUltraHdrParams(value, { customPresets });
+}
+
+/** Gain map quality and size of a stored row, or of a project's defaults. */
+export function encodingOfRow(row: { gainMapQuality?: number | null; gainMapScale?: number | null } | null | undefined): UltraHdrEncoding {
+  return normalizeUltraHdrEncoding({ gainMapQuality: row?.gainMapQuality ?? undefined, gainMapScale: row?.gainMapScale ?? undefined });
 }
 
 export function buildGainMapMetadata(params: Pick<UltraHdrParams, 'stops' | 'sat'>): UltraHdrGainMapMetadata {
@@ -84,6 +147,8 @@ export function ultraHdrParamColumns(params: UltraHdrParams, paramsHash: string)
     knee: params.knee,
     curve: params.curve,
     sat: params.sat,
+    gainMapQuality: params.gainMapQuality,
+    gainMapScale: params.gainMapScale,
     paramsHash,
   };
 }

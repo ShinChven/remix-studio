@@ -3727,6 +3727,8 @@ export interface UltraHdrQueueMonitorItem {
   knee: number;
   curve: number;
   sat: number;
+  gainMapQuality: number;
+  gainMapScale: number;
   thumbnailUrl?: string;
   error?: string;
   updatedAt: number;
@@ -3917,6 +3919,44 @@ export async function downloadUltraHdrSingle(projectId: string, albumItemId: str
 export async function getUltraHdrQueueStatus(): Promise<UltraHdrQueueStatusResponse> {
   const res = await apiFetch('/api/ultra-hdr/queue-status', { headers: getHeaders(false) });
   return handleResponse<UltraHdrQueueStatusResponse>(res, 'Failed to load Ultra HDR queue status');
+}
+
+export interface UltraHdrPresetsResponse {
+  builtIn: Array<{ id: import('./types').UltraHdrBuiltInPresetId } & import('./types').UltraHdrLook>;
+  custom: import('./types').UltraHdrCustomPreset[];
+}
+
+export type UltraHdrPresetInput = Partial<import('./types').UltraHdrLook> & { name?: string };
+
+export async function getUltraHdrPresets(): Promise<UltraHdrPresetsResponse> {
+  const res = await apiFetch('/api/ultra-hdr/presets', { headers: getHeaders(false) });
+  return handleResponse<UltraHdrPresetsResponse>(res, 'Failed to load Ultra HDR presets');
+}
+
+export async function createUltraHdrPreset(input: UltraHdrPresetInput): Promise<import('./types').UltraHdrCustomPreset> {
+  const res = await apiFetch('/api/ultra-hdr/presets', {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify(input),
+  });
+  return handleResponse(res, 'Failed to save Ultra HDR preset');
+}
+
+export async function updateUltraHdrPreset(presetId: string, input: UltraHdrPresetInput): Promise<import('./types').UltraHdrCustomPreset> {
+  const res = await apiFetch(`/api/ultra-hdr/presets/${encodeURIComponent(presetId)}`, {
+    method: 'PATCH',
+    headers: getHeaders(),
+    body: JSON.stringify(input),
+  });
+  return handleResponse(res, 'Failed to update Ultra HDR preset');
+}
+
+export async function deleteUltraHdrPreset(presetId: string): Promise<{ deleted: string }> {
+  const res = await apiFetch(`/api/ultra-hdr/presets/${encodeURIComponent(presetId)}`, {
+    method: 'DELETE',
+    headers: getHeaders(false),
+  });
+  return handleResponse(res, 'Failed to delete Ultra HDR preset');
 }
 
 export async function retryFailedUltraHdr(projectId?: string): Promise<{ retried: number }> {

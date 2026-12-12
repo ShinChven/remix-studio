@@ -4066,20 +4066,40 @@ export interface AlbumItem {
   hdr?: AlbumItemHdrInfo;
 }
 
-export type UltraHdrPresetId =
+export type UltraHdrBuiltInPresetId =
   | 'cinema_natural'
   | 'cinema_dramatic'
   | 'cinema_portrait'
   | 'high_impact'
-  | 'mono'
-  | 'custom';
+  | 'mono';
 
-export interface UltraHdrParams {
-  preset?: UltraHdrPresetId;
+/** A built-in preset id, the id of one of the user's own presets, or 'custom'. */
+export type UltraHdrPresetId = UltraHdrBuiltInPresetId | 'custom' | (string & {});
+
+/** How the gain map lifts highlights. A preset is a named look. */
+export interface UltraHdrLook {
   stops: number;
   knee: number;
   curve: number;
   sat: number;
+}
+
+/** How the gain map is stored: JPEG quality, and how many times smaller than the image per side. */
+export interface UltraHdrEncoding {
+  gainMapQuality: number;
+  gainMapScale: number;
+}
+
+export interface UltraHdrParams extends UltraHdrLook, UltraHdrEncoding {
+  preset?: UltraHdrPresetId;
+}
+
+/** A preset the user saved: a name and a look. */
+export interface UltraHdrCustomPreset extends UltraHdrLook {
+  id: string;
+  name: string;
+  createdAt?: number;
+  updatedAt?: number;
 }
 
 export interface UltraHdrGainMapMetadata {
@@ -4097,6 +4117,8 @@ export interface AlbumItemHdrInfo {
   knee: number;
   curve: number;
   sat: number;
+  gainMapQuality: number;
+  gainMapScale: number;
   paramsHash: string;
   status: 'pending' | 'processing' | 'ready' | 'stale' | 'failed';
   gainMapUrl?: string;

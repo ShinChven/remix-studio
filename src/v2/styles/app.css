@@ -8557,6 +8557,8 @@ button.v2-model-row__id:is(:hover, :focus-visible) .m3-icon { opacity: 1; }
 
 .v2-hdr-section { display: flex; flex-direction: column; gap: var(--md-sys-measurement-space150); min-width: 0; }
 .v2-hdr .v2-hdr-section__title { margin: 0; color: var(--md-sys-color-on-surface-variant); }
+.v2-hdr-section__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; margin-block: -6px; }
+.v2-hdr-presets__empty { padding-block: var(--md-sys-measurement-space200); color: var(--md-sys-color-on-surface-variant); text-align: center; }
 .v2-hdr-param { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .v2-hdr-param__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
 .v2-hdr-param__value {

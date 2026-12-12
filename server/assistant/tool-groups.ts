@@ -50,6 +50,10 @@ export const GROUP_BY_TOOL: Record<string, AssistantToolGroup> = {
   update_album_hdr_params: 'projects',
   generate_album_hdr_gainmaps: 'projects',
   export_album_hdr: 'projects',
+  list_hdr_presets: 'projects',
+  create_hdr_preset: 'projects',
+  update_hdr_preset: 'projects',
+  delete_hdr_preset: 'projects',
 
   draft_jobs: 'generation',
   start_jobs: 'generation',

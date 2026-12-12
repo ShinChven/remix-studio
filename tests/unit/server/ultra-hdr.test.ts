@@ -5,10 +5,14 @@ import {
   buildGainMapMetadata,
   DEFAULT_ULTRA_HDR_PARAMS,
   hashUltraHdrParams,
+  matchUltraHdrPreset,
   nextUltraHdrStatus,
   normalizeUltraHdrParams,
+  projectDefaultUltraHdrParams,
   ULTRA_HDR_PRESETS,
+  ultraHdrParamsFromRow,
 } from '../../../server/services/ultra-hdr/constants';
+import { UltraHdrPresetError, UltraHdrPresetService } from '../../../server/services/ultra-hdr/presets';
 import {
   generateGainMapFromBuffer,
   getUhdrAppBin,
@@ -21,7 +25,7 @@ import { spliceUltraHdrJpeg } from '../../../src/lib/ultra-hdr-compositor';
 describe('Ultra HDR constants & normalization', () => {
   it('resolves named presets and clamps out-of-range inputs', () => {
     const portrait = normalizeUltraHdrParams({ preset: 'cinema_portrait' });
-    expect(portrait).toEqual({ preset: 'cinema_portrait', ...ULTRA_HDR_PRESETS.cinema_portrait });
+    expect(portrait).toEqual({ preset: 'cinema_portrait', ...ULTRA_HDR_PRESETS.cinema_portrait, gainMapQuality: 100, gainMapScale: 1 });
 
     const clamped = normalizeUltraHdrParams({ stops: 10, knee: 0.1, curve: 9, sat: -1 });
     expect(clamped.stops).toBe(4.0);
@@ -44,6 +48,94 @@ describe('Ultra HDR constants & normalization', () => {
     const meta1 = buildGainMapMetadata({ stops: 3.0, sat: 0 });
     expect(meta1.channels).toBe(1);
     expect(meta1.maxContentBoost).toBeCloseTo(8, 4);
+  });
+});
+
+describe('Ultra HDR gain map quality and size', () => {
+  it('defaults to the best quality at full size and snaps other values to the allowed choices', () => {
+    expect(normalizeUltraHdrParams({})).toMatchObject({ gainMapQuality: 100, gainMapScale: 1 });
+    expect(normalizeUltraHdrParams({ gainMapQuality: 97, gainMapScale: 4 })).toMatchObject({ gainMapQuality: 98, gainMapScale: 4 });
+    expect(normalizeUltraHdrParams({ gainMapQuality: 10, gainMapScale: 8 })).toMatchObject({ gainMapQuality: 90, gainMapScale: 4 });
+    // Left out, they come from the given fallback rather than resetting to the best.
+    expect(normalizeUltraHdrParams({ preset: 'mono' }, { encoding: { gainMapQuality: 95, gainMapScale: 2 } }))
+      .toMatchObject({ preset: 'mono', gainMapQuality: 95, gainMapScale: 2 });
+  });
+
+  it('is not part of a preset', () => {
+    expect(normalizeUltraHdrParams({ preset: 'high_impact', gainMapQuality: 90, gainMapScale: 4 }).preset).toBe('high_impact');
+  });
+
+  it('keeps the hash of gain maps made before it existed, and changes it otherwise', () => {
+    const look = { stops: 2.5, knee: 0.55, curve: 1.2, sat: 0.25 };
+    const legacy = hashUltraHdrParams(look);
+    expect(hashUltraHdrParams({ ...look, gainMapQuality: 100, gainMapScale: 1 })).toBe(legacy);
+    expect(hashUltraHdrParams({ ...look, gainMapQuality: 98, gainMapScale: 1 })).not.toBe(legacy);
+    expect(hashUltraHdrParams({ ...look, gainMapQuality: 100, gainMapScale: 4 })).not.toBe(legacy);
+  });
+
+  it('reads stored rows and project defaults saved before it existed', () => {
+    expect(ultraHdrParamsFromRow({ preset: 'mono', stops: 3, knee: 0.55, curve: 1.2, sat: 0 })).toMatchObject({ preset: 'mono', gainMapQuality: 100, gainMapScale: 1 });
+    expect(projectDefaultUltraHdrParams({ preset: 'cinema_natural', stops: 2.5, knee: 0.55, curve: 1.2, sat: 0.25 })).toEqual(DEFAULT_ULTRA_HDR_PARAMS);
+    expect(projectDefaultUltraHdrParams(null)).toEqual(DEFAULT_ULTRA_HDR_PARAMS);
+  });
+});
+
+describe('Ultra HDR custom presets', () => {
+  const neon = { id: 'p-neon', name: 'Neon', stops: 3.2, knee: 0.47, curve: 1.4, sat: 0.4 };
+  const twin = { id: 'p-twin', name: 'Twin', ...ULTRA_HDR_PRESETS.cinema_natural };
+
+  it('resolves a custom preset id to its look, with values passed alongside overriding it', () => {
+    expect(normalizeUltraHdrParams({ preset: 'p-neon' }, { customPresets: [neon] })).toMatchObject({ preset: 'p-neon', stops: 3.2, knee: 0.47 });
+    expect(normalizeUltraHdrParams({ preset: 'p-neon', knee: 0.5 }, { customPresets: [neon] })).toMatchObject({ preset: 'custom', stops: 3.2, knee: 0.5 });
+    // Unknown ids fall back to the default look.
+    expect(normalizeUltraHdrParams({ preset: 'gone' }, { customPresets: [neon] })).toMatchObject({ preset: 'cinema_natural' });
+  });
+
+  it('names a look by the preset it was picked from when two presets share it', () => {
+    expect(matchUltraHdrPreset(twin, [twin])).toBe('cinema_natural');
+    expect(matchUltraHdrPreset(twin, [twin], 'p-twin')).toBe('p-twin');
+    expect(matchUltraHdrPreset(neon, [neon])).toBe('p-neon');
+  });
+
+  it('creates, edits and deletes only the user\'s own presets, with clamped looks', async () => {
+    const rows: any[] = [];
+    let n = 0;
+    const own = (where: any) => rows.find((r) => r.id === where.id && (!where.userId || r.userId === where.userId)) ?? null;
+    const prisma: any = {
+      ultraHdrPreset: {
+        findMany: async ({ where }: any) => rows.filter((r) => r.userId === where.userId),
+        count: async ({ where }: any) => rows.filter((r) => r.userId === where.userId).length,
+        findFirst: async ({ where }: any) => own(where),
+        create: async ({ data }: any) => {
+          const row = { id: `p${++n}`, createdAt: new Date(), updatedAt: new Date(), ...data };
+          rows.push(row);
+          return row;
+        },
+        update: async ({ where, data }: any) => Object.assign(own(where), data, { updatedAt: new Date() }),
+        delete: async ({ where }: any) => rows.splice(rows.indexOf(own(where)), 1)[0],
+      },
+    };
+    const events: any[] = [];
+    const service = new UltraHdrPresetService(prisma, { publishChange: (userId, change) => events.push({ userId, ...change }) });
+
+    const created = await service.create('u1', { name: '  Neon   night ', stops: 9, knee: 0.47 });
+    expect(created).toMatchObject({ name: 'Neon night', stops: 4, knee: 0.47, curve: 1.2, sat: 0.25 });
+    await expect(service.create('u1', { name: '   ' })).rejects.toBeInstanceOf(UltraHdrPresetError);
+
+    const renamed = await service.update('u1', created.id, { name: 'Neon', sat: 0.4 });
+    expect(renamed).toMatchObject({ name: 'Neon', stops: 4, knee: 0.47, sat: 0.4 });
+    await expect(service.update('u2', created.id, { name: 'Mine now' })).rejects.toMatchObject({ status: 404 });
+    await expect(service.delete('u2', created.id)).rejects.toMatchObject({ status: 404 });
+    await expect(service.update('u1', 'mono', { sat: 0.4 })).rejects.toMatchObject({ status: 400 });
+
+    expect(await service.list('u2')).toEqual([]);
+    await service.delete('u1', created.id);
+    expect(await service.list('u1')).toEqual([]);
+    expect(events.map((e) => `${e.userId}:${e.resource}:${e.action}`)).toEqual([
+      'u1:hdr_preset:created',
+      'u1:hdr_preset:updated',
+      'u1:hdr_preset:deleted',
+    ]);
   });
 });
 
@@ -123,5 +215,32 @@ describe('Ultra HDR native C++ engine & pure-JS compositor', () => {
     expect(vis.stats.width).toBe(w);
     expect(vis.stats.height).toBe(h);
     expect(vis.stats.p99).toBeGreaterThan(vis.stats.p50);
+  }, 30_000);
+
+  it.skipIf(!hasBins)('stores the gain map at the asked quality and a fraction of the image size', async () => {
+    const w = 130;
+    const h = 66;
+    const raw = Buffer.alloc(w * h * 3);
+    for (let i = 0; i < w * h; i++) {
+      const x = i % w;
+      const y = Math.floor(i / w);
+      const v = Math.round(128 + 120 * Math.sin(x / 5) * Math.cos(y / 4));
+      raw.fill(v, i * 3, i * 3 + 3);
+    }
+    const buf = await sharp(raw, { raw: { width: w, height: h, channels: 3 } }).jpeg({ quality: 95 }).toBuffer();
+
+    const full = await generateGainMapFromBuffer(buf, { preset: 'cinema_natural' });
+    const q90 = await generateGainMapFromBuffer(buf, { preset: 'cinema_natural', gainMapQuality: 90 });
+    const quarter = await generateGainMapFromBuffer(buf, { preset: 'cinema_natural', gainMapScale: 4 });
+
+    expect(await sharp(full.gainMapBuffer).metadata()).toMatchObject({ width: w, height: h });
+    expect(await sharp(quarter.gainMapBuffer).metadata()).toMatchObject({ width: Math.ceil(w / 4), height: Math.ceil(h / 4) });
+    expect(q90.gainMapBuffer.length).toBeLessThan(full.gainMapBuffer.length);
+    expect(quarter.gainMapBuffer.length).toBeLessThan(full.gainMapBuffer.length);
+    expect(quarter.metadata).toEqual(full.metadata);
+
+    // The packager takes a gain map smaller than the image.
+    const packaged = await packageUltraHdrBuffer(buf, quarter.gainMapBuffer, quarter.metadata);
+    expect(packaged.includes(Buffer.from('MPF\0'))).toBe(true);
   }, 30_000);
 });
