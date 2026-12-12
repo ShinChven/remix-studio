@@ -43,9 +43,13 @@ WORKDIR /native
 COPY native/uhdr-itm/uhdr_itm.cpp ./uhdr_itm.cpp
 RUN g++ -O3 -std=c++17 uhdr_itm.cpp -ljpeg -o /usr/local/bin/uhdr_itm
 
+# libultrahdr refuses images over 8192 px per side unless built with a higher
+# UHDR_MAX_DIMENSION. Packaging only splices the JPEGs, so allow libjpeg's own
+# maximum.
 RUN git clone --depth 1 --branch v1.4.0 https://github.com/google/libultrahdr.git /native/libultrahdr \
     && cmake -G Ninja -S /native/libultrahdr -B /native/libultrahdr/build \
          -DCMAKE_BUILD_TYPE=Release -DUHDR_BUILD_EXAMPLES=ON -DUHDR_BUILD_TESTS=OFF \
+         -DCMAKE_CXX_FLAGS="-DUHDR_MAX_DIMENSION=65500" \
     && cmake --build /native/libultrahdr/build --target ultrahdr_app \
     && cp /native/libultrahdr/build/ultrahdr_app /usr/local/bin/ultrahdr_app
 
