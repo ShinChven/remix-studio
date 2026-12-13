@@ -43,6 +43,15 @@ export function hdrOptGainMapKey(userId: string, albumItemId: string): string {
   return `hdr-gainmaps/${userId}/${albumItemId}_opt.jpg`;
 }
 
+/**
+ * Whether `incomingBytes` more would still fit in the user's storage limit.
+ * The app passes the same check generation and uploads use.
+ */
+export type UltraHdrStorageCheck = (
+  userId: string,
+  incomingBytes: number,
+) => Promise<{ allowed: boolean; currentUsage: number; limit: number }>;
+
 function parseConcurrency(env: NodeJS.ProcessEnv = process.env): number {
   const raw = Number(env.ULTRA_HDR_CONCURRENCY);
   if (Number.isFinite(raw) && raw >= 1) {
@@ -63,6 +72,7 @@ export class UltraHdrQueue {
     private readonly storage: S3Storage,
     private readonly projectEvents?: ProjectEventPublisher,
     env: NodeJS.ProcessEnv = process.env,
+    private readonly checkStorage?: UltraHdrStorageCheck,
   ) {
     this.concurrency = parseConcurrency(env);
   }
@@ -309,6 +319,25 @@ export class UltraHdrQueue {
     return null;
   }
 
+  private async assertGainMapsFit(
+    userId: string,
+    record: { gainMapKey: string | null; gainMapSize: bigint | null; optGainMapKey: string | null; optGainMapSize: bigint | null },
+    files: Map<string, Buffer>,
+  ): Promise<void> {
+    if (!this.checkStorage) return;
+    const stored = new Map<string, number>();
+    if (record.gainMapKey) stored.set(record.gainMapKey, Number(record.gainMapSize ?? 0));
+    if (record.optGainMapKey && !stored.has(record.optGainMapKey)) stored.set(record.optGainMapKey, Number(record.optGainMapSize ?? 0));
+    let added = 0;
+    for (const [key, buffer] of files) added += buffer.length - (stored.get(key) ?? 0);
+    if (added <= 0) return;
+    const { allowed, currentUsage, limit } = await this.checkStorage(userId, added);
+    if (!allowed) {
+      const over = (currentUsage + added - limit) / (1024 * 1024);
+      throw new Error(`Storage quota exceeded (${over.toFixed(1)} MB over limit). The gain map was not saved.`);
+    }
+  }
+
   private async runTask(hdrId: string): Promise<void> {
     const record = await this.prisma.albumItemHdr.findUnique({
       where: { id: hdrId },
@@ -331,21 +360,27 @@ export class UltraHdrQueue {
       const rawBuf = await this.storage.read(rawKey);
       const rawGm = await generateGainMapFromBuffer(rawBuf, params);
       const rawGmKey = hdrRawGainMapKey(userId, albumItemId);
-      await this.storage.save(rawGmKey, rawGm.gainMapBuffer, 'image/jpeg');
 
       // 2. Generate 2K Opt Gain Map for instant Album Lightbox & Studio preview
       let optGmKey = rawGmKey;
-      let optGmSize = rawGm.gainMapBuffer.length;
+      let optGmBuffer = rawGm.gainMapBuffer;
       const optSourceKey = albumItem?.optimizedUrl;
       if (optSourceKey && optSourceKey !== rawKey) {
         const optBuf = await this.storage.read(optSourceKey);
         const optGm = await generateGainMapFromBuffer(optBuf, params);
         optGmKey = hdrOptGainMapKey(userId, albumItemId);
-        await this.storage.save(optGmKey, optGm.gainMapBuffer, 'image/jpeg');
-        optGmSize = optGm.gainMapBuffer.length;
+        optGmBuffer = optGm.gainMapBuffer;
       }
+      const optGmSize = optGmBuffer.length;
 
-      // 3. Store the result. The row may have changed while we computed:
+      // 3. Nothing is written unless it fits the storage limit. The files
+      //    overwrite the item's earlier gain maps at the same keys, so only
+      //    what they add beyond those counts.
+      const files = new Map<string, Buffer>([[rawGmKey, rawGm.gainMapBuffer], [optGmKey, optGmBuffer]]);
+      await this.assertGainMapsFit(userId, record, files);
+      for (const [key, buffer] of files) await this.storage.save(key, buffer, 'image/jpeg');
+
+      // 4. Store the result. The row may have changed while we computed:
       //    new params saved (and maybe queued again), or the row cleared.
       //    Each write is conditional so it never overwrites a newer status.
       const generated = {
