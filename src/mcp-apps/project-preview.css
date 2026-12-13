@@ -123,3 +123,48 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.pj-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--rs-radius-md);
+  background: var(--rs-success-bg);
+  color: var(--rs-text);
+  font-size: var(--rs-text-sm);
+}
+
+.pj-summary svg {
+  flex: 0 0 auto;
+  color: var(--rs-success);
+}
+
+.pj-step-label {
+  color: var(--rs-text);
+  font-size: var(--rs-text-sm);
+  font-weight: var(--font-weight-medium, 500);
+}
+
+.pj-step-muted {
+  margin: 0;
+  color: var(--rs-text-muted);
+  font-size: var(--rs-text-sm);
+}
+
+.pj-step-thumb {
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--rs-radius-md);
+  object-fit: cover;
+  background: var(--rs-border-soft);
+}
+
+.pj-step-thumb-placeholder {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--rs-text-muted);
+}

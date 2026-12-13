@@ -51,6 +51,21 @@ const en = {
   failures: 'Failures',
   sendToAgent: 'Continue with results',
   sentToAgent: 'Sent to assistant',
+  step_text: 'Text',
+  step_library: 'Library',
+  step_image: 'Image',
+  step_video: 'Video',
+  step_audio: 'Audio',
+  step_negative_text: 'Negative prompt',
+  step_negative_text_library: 'Negative prompt library',
+  step_checkpoint: 'Checkpoint',
+  step_lora: 'LoRA',
+  emptySlot: 'Empty slot',
+  missingLibrary: 'Library not found',
+  projectCreated: 'Project created',
+  projectUpdated: 'Changes saved',
+  draftsStaged: 'New drafts: {count}',
+  samplePrompts: 'Sample prompts',
 };
 
 export type MessageKey = keyof typeof en;
@@ -109,6 +124,21 @@ const zhCN: Messages = {
   failures: '失败项',
   sendToAgent: '将结果发给助手继续',
   sentToAgent: '已发送给助手',
+  step_text: '文本',
+  step_library: '素材库',
+  step_image: '图片',
+  step_video: '视频',
+  step_audio: '音频',
+  step_negative_text: '负面提示词',
+  step_negative_text_library: '负面提示词库',
+  step_checkpoint: 'Checkpoint',
+  step_lora: 'LoRA',
+  emptySlot: '空位',
+  missingLibrary: '找不到素材库',
+  projectCreated: '项目已创建',
+  projectUpdated: '已保存更改',
+  draftsStaged: '新增草稿：{count}',
+  samplePrompts: '提示词示例',
 };
 
 const zhTW: Messages = {
@@ -164,6 +194,21 @@ const zhTW: Messages = {
   failures: '失敗項目',
   sendToAgent: '將結果傳給助手繼續',
   sentToAgent: '已傳送給助手',
+  step_text: '文字',
+  step_library: '素材庫',
+  step_image: '圖片',
+  step_video: '影片',
+  step_audio: '音訊',
+  step_negative_text: '負面提示詞',
+  step_negative_text_library: '負面提示詞庫',
+  step_checkpoint: 'Checkpoint',
+  step_lora: 'LoRA',
+  emptySlot: '空位',
+  missingLibrary: '找不到素材庫',
+  projectCreated: '專案已建立',
+  projectUpdated: '已儲存變更',
+  draftsStaged: '新增草稿：{count}',
+  samplePrompts: '提示詞範例',
 };
 
 const ja: Messages = {
@@ -219,6 +264,21 @@ const ja: Messages = {
   failures: '失敗',
   sendToAgent: '結果をアシスタントに送る',
   sentToAgent: '送信しました',
+  step_text: 'テキスト',
+  step_library: 'ライブラリ',
+  step_image: '画像',
+  step_video: '動画',
+  step_audio: '音声',
+  step_negative_text: 'ネガティブプロンプト',
+  step_negative_text_library: 'ネガティブプロンプトのライブラリ',
+  step_checkpoint: 'Checkpoint',
+  step_lora: 'LoRA',
+  emptySlot: '空きスロット',
+  missingLibrary: 'ライブラリが見つかりません',
+  projectCreated: 'プロジェクトを作成しました',
+  projectUpdated: '変更を保存しました',
+  draftsStaged: '新しい下書き：{count}',
+  samplePrompts: 'プロンプトの例',
 };
 
 const ko: Messages = {
@@ -274,6 +334,21 @@ const ko: Messages = {
   failures: '실패 항목',
   sendToAgent: '결과로 계속하기',
   sentToAgent: '어시스턴트에 전송됨',
+  step_text: '텍스트',
+  step_library: '라이브러리',
+  step_image: '이미지',
+  step_video: '동영상',
+  step_audio: '오디오',
+  step_negative_text: '네거티브 프롬프트',
+  step_negative_text_library: '네거티브 프롬프트 라이브러리',
+  step_checkpoint: 'Checkpoint',
+  step_lora: 'LoRA',
+  emptySlot: '빈 슬롯',
+  missingLibrary: '라이브러리를 찾을 수 없음',
+  projectCreated: '프로젝트를 만들었습니다',
+  projectUpdated: '변경 사항을 저장했습니다',
+  draftsStaged: '새 초안: {count}',
+  samplePrompts: '프롬프트 예시',
 };
 
 const fr: Messages = {
@@ -329,6 +404,21 @@ const fr: Messages = {
   failures: 'Échecs',
   sendToAgent: 'Continuer avec les résultats',
   sentToAgent: 'Envoyé à l’assistant',
+  step_text: 'Texte',
+  step_library: 'Bibliothèque',
+  step_image: 'Image',
+  step_video: 'Vidéo',
+  step_audio: 'Audio',
+  step_negative_text: 'Prompt négatif',
+  step_negative_text_library: 'Bibliothèque de prompts négatifs',
+  step_checkpoint: 'Checkpoint',
+  step_lora: 'LoRA',
+  emptySlot: 'Emplacement vide',
+  missingLibrary: 'Bibliothèque introuvable',
+  projectCreated: 'Projet créé',
+  projectUpdated: 'Modifications enregistrées',
+  draftsStaged: 'Nouveaux brouillons : {count}',
+  samplePrompts: 'Exemples de prompts',
 };
 
 function pickMessages(locale: string): Messages {
@@ -346,6 +436,8 @@ export type Translator = ((key: MessageKey, vars?: Record<string, string | numbe
   locale: string;
   /** Translates a status value, falling back to the raw value. */
   status: (value: string) => string;
+  /** Whether the key has a message, for keys built from data. */
+  has: (key: string) => key is MessageKey;
 };
 
 export function createTranslator(locale: string): Translator {
@@ -357,5 +449,6 @@ export function createTranslator(locale: string): Translator {
     const key = `status_${value}` as MessageKey;
     return key in messages ? messages[key] : value;
   };
+  translate.has = (key: string): key is MessageKey => key in messages;
   return translate;
 }
