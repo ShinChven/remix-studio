@@ -75,7 +75,7 @@ export function trashTitle(item: TrashItem): string {
 
 /** Bytes an item takes, with its optimized copy and thumbnail. */
 export function trashBytes(item: TrashItem): number {
-  return (item.size || 0) + (item.optimizedSize || 0) + (item.thumbnailSize || 0);
+  return (item.size || 0) + (item.optimizedSize || 0) + (item.thumbnailSize || 0) + (item.hdrSize || 0);
 }
 
 /** “3 days ago”, in the reader's language. */

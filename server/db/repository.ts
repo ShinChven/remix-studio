@@ -210,6 +210,12 @@ export interface IRepository {
     staging: number;
   }>;
 
+  /** Bytes of Ultra HDR gain maps per project, in the album and in the trash. */
+  getHdrGainMapBytes(
+    userId: string,
+    projectIds?: string[],
+  ): Promise<{ album: Map<string, number>; trash: Map<string, number> }>;
+
   /** Per-project album stats (count + size) aggregated in SQL. */
   getAlbumStatsByProject(
     userId: string,

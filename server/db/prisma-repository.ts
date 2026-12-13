@@ -229,4 +229,5 @@ export class PrismaRepository implements IRepository {
   getAllUserItems(userId: string) { return this.projects.getAllUserItems(userId); }
   getStorageUsageAggregate(userId: string) { return this.projects.getStorageUsageAggregate(userId); }
   getAlbumStatsByProject(userId: string, projectIds: string[]) { return this.projects.getAlbumStatsByProject(userId, projectIds); }
+  getHdrGainMapBytes(userId: string, projectIds?: string[]) { return this.projects.getHdrGainMapBytes(userId, projectIds); }
 }

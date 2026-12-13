@@ -4145,6 +4145,8 @@ export interface TrashItem extends AlbumItem {
   libraryType?: LibraryType;
   /** Library items: the item's own title. */
   title?: string;
+  /** Bytes of the Ultra HDR gain maps kept with the item until it is deleted for good. */
+  hdrSize?: number;
 }
 
 export interface Project {
