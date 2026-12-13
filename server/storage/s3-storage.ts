@@ -130,6 +130,8 @@ export class S3Storage implements IStorage {
     stream: Readable,
     contentType = 'application/octet-stream',
     onProgress?: (loaded: number) => void,
+    /** Aborting it stops the upload, even one stuck mid-request. */
+    signal?: AbortSignal,
   ): Promise<void> {
     const upload = new Upload({
       client: this.client,
@@ -147,6 +149,11 @@ export class S3Storage implements IStorage {
       upload.on('httpUploadProgress', (progress) => {
         onProgress(progress.loaded ?? 0);
       });
+    }
+    if (signal) {
+      const abort = () => { upload.abort().catch(() => {}); };
+      if (signal.aborted) abort();
+      else signal.addEventListener('abort', abort, { once: true });
     }
     await upload.done();
   }
