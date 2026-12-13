@@ -79,7 +79,8 @@ export function Lightbox({ images, hdrItems, startIndex, onClose, onDelete, onRe
   const { t } = useTranslation();
   const [index, setIndex] = useState(() => clampIndex(startIndex, images.length));
   const [forceSdr, setForceSdr] = useState(false);
-  const [hdrComposedSrc, setHdrComposedSrc] = useState<string | null>(null);
+  // A composite is tied to the base image it was spliced from, so it is never shown over another.
+  const [hdrComposed, setHdrComposed] = useState<{ base: string; url: string } | null>(null);
   const [playing, setPlaying] = useState(false);
   const [interval, setIntervalSec] = useState(readInterval);
   const [progress, setProgress] = useState(0);
@@ -92,7 +93,9 @@ export function Lightbox({ images, hdrItems, startIndex, onClose, onDelete, onRe
   const rootRef = useRef<HTMLDivElement>(null);
   const onIndexChangeRef = useRef(onIndexChange);
   const lastSrc = useRef<string | undefined>(images[clampIndex(startIndex, images.length)]);
-  const [shownSrc, setShownSrc] = useState(lastSrc.current);
+  // The image on screen and its position: it lags behind `index` while the next image loads.
+  const [shown, setShown] = useState(() => ({ src: lastSrc.current, index: clampIndex(startIndex, images.length) }));
+  const shownSrc = shown.src;
   const preloaded = useRef<HTMLImageElement[]>([]);
   const loader = useRef<HTMLImageElement | null>(null);
 
@@ -197,22 +200,27 @@ export function Lightbox({ images, hdrItems, startIndex, onClose, onDelete, onRe
 
   useWakeLock(playing, WAKE_LOCK_MAX_MS);
 
-  const currentSrc = images[clampIndex(index, images.length)];
-  const shownSrcRef = useRef(shownSrc);
-  shownSrcRef.current = shownSrc;
+  const currentIndex = clampIndex(index, images.length);
+  const currentSrc = images[currentIndex];
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
 
   // The incoming image is swapped in only once loaded, so the current one stays on screen meanwhile.
   // The loader is held in a ref (a detached, unreferenced image can be collected and its decode()
   // never settle), and a timeout guarantees the swap even if loading stalls.
   useEffect(() => {
-    if (!currentSrc || currentSrc === shownSrcRef.current) return;
+    if (!currentSrc) return;
+    if (currentSrc === shownRef.current.src) {
+      if (shownRef.current.index !== currentIndex) setShown({ src: currentSrc, index: currentIndex });
+      return;
+    }
     let done = false;
     const img = new Image();
     loader.current = img;
     const show = () => {
       if (done) return;
       done = true;
-      setShownSrc(currentSrc);
+      setShown({ src: currentSrc, index: currentIndex });
     };
     img.onload = () => {
       img.decode().then(show, show);
@@ -228,7 +236,7 @@ export function Lightbox({ images, hdrItems, startIndex, onClose, onDelete, onRe
       img.onerror = null;
       if (loader.current === img) loader.current = null;
     };
-  }, [currentSrc]);
+  }, [currentSrc, currentIndex]);
   const swapping = !!currentSrc && currentSrc !== shownSrc;
 
   // Neighbours are decoded ahead so stepping either way is instant.
@@ -337,7 +345,10 @@ export function Lightbox({ images, hdrItems, startIndex, onClose, onDelete, onRe
   }, [images.length, onClose, onDelete, onReuse, index]);
 
   const bounded = clampIndex(index, images?.length ?? 0);
-  const currentHdr = hdrItems?.[bounded] ?? null;
+  // HDR info follows the image on screen, not the one still loading: pairing the next
+  // item's gain map with the outgoing image splices the wrong two together.
+  const shownIndex = shownSrc == null ? -1 : images[shown.index] === shownSrc ? shown.index : images.indexOf(shownSrc);
+  const currentHdr = shownIndex >= 0 ? (hdrItems?.[shownIndex] ?? null) : null;
   const hasReadyHdr = Boolean(
     images &&
     images.length > 0 &&
@@ -350,17 +361,18 @@ export function Lightbox({ images, hdrItems, startIndex, onClose, onDelete, onRe
 
   useEffect(() => {
     if (!hasReadyHdr || forceSdr || !shownSrc || !currentHdr?.optGainMapUrl || !currentHdr.gainMapMetadata) {
-      setHdrComposedSrc(null);
+      setHdrComposed(null);
       return;
     }
     let cancelled = false;
+    const base = shownSrc;
     const cacheKey = `${currentHdr.albumItemId}:${currentHdr.generatedHash || currentHdr.paramsHash}`;
-    composeUltraHdrUrl(shownSrc, currentHdr.optGainMapUrl, currentHdr.gainMapMetadata, cacheKey)
-      .then((blobUrl) => {
-        if (!cancelled) setHdrComposedSrc(blobUrl);
+    composeUltraHdrUrl(base, currentHdr.optGainMapUrl, currentHdr.gainMapMetadata, cacheKey)
+      .then((url) => {
+        if (!cancelled) setHdrComposed({ base, url });
       })
       .catch(() => {
-        if (!cancelled) setHdrComposedSrc(null);
+        if (!cancelled) setHdrComposed(null);
       });
     return () => {
       cancelled = true;
@@ -368,7 +380,8 @@ export function Lightbox({ images, hdrItems, startIndex, onClose, onDelete, onRe
   }, [hasReadyHdr, forceSdr, shownSrc, currentHdr?.albumItemId, currentHdr?.optGainMapUrl, currentHdr?.gainMapMetadata, currentHdr?.generatedHash, currentHdr?.paramsHash]);
 
   if (!images || images.length === 0) return null;
-  const displaySrc = !forceSdr && hdrComposedSrc ? hdrComposedSrc : shownSrc;
+  const hdrComposedSrc = !forceSdr && hasReadyHdr && hdrComposed?.base === shownSrc ? hdrComposed.url : null;
+  const displaySrc = hdrComposedSrc ?? shownSrc;
   const stop = (e: MouseEvent) => e.stopPropagation();
   const prev = (e: MouseEvent) => {
     e.stopPropagation();
@@ -480,8 +493,8 @@ export function Lightbox({ images, hdrItems, startIndex, onClose, onDelete, onRe
           src={displaySrc}
           alt={t('projectViewer.imageLightbox.previewAlt', { index: bounded + 1 })}
           className="v2-lightbox__image"
-          style={!forceSdr && hdrComposedSrc ? ({ dynamicRangeLimit: 'no-limit' } as React.CSSProperties) : undefined}
-          onError={hdrComposedSrc && displaySrc === hdrComposedSrc ? () => setHdrComposedSrc(null) : undefined}
+          style={hdrComposedSrc ? ({ dynamicRangeLimit: 'no-limit' } as React.CSSProperties) : undefined}
+          onError={hdrComposedSrc ? () => setHdrComposed(null) : undefined}
           data-transition={playing && transition !== 'none' ? transition : undefined}
           onClick={stop}
         />

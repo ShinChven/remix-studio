@@ -259,7 +259,10 @@ export async function composeUltraHdrUrl(
   metadata: UltraHdrGainMapMetadata,
   cacheKey?: string,
 ): Promise<string> {
-  const key = cacheKey || `${baseUrl}|${gainMapUrl}|${metadata.maxContentBoost}|${metadata.hdrCapacityMax}`;
+  // The key always names both images: a composite is only ever reused for the
+  // exact base and gain map it was spliced from.
+  const version = cacheKey || `${metadata.maxContentBoost}|${metadata.hdrCapacityMax}`;
+  const key = `${baseUrl}|${gainMapUrl}|${version}`;
   const hit = composedUrlCache.get(key);
   if (hit) return hit;
 
