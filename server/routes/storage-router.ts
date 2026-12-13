@@ -51,11 +51,12 @@ export function createStorageRouter(repository: IRepository, userRepository: Use
       }
 
       // 1. Fetch all metadata from DB in a single pass
-      const [allItems, trashItems, libraryTrashItems, userRecord] = await Promise.all([
+      const [allItems, trashItems, libraryTrashItems, userRecord, gainMaps] = await Promise.all([
         repository.getAllUserItems(userId),
         repository.getTrashItems(userId),
         repository.getLibraryTrashItems(userId),
         userRepository.findById(userId),
+        repository.getHdrGainMapBytes(userId),
       ]);
 
       // 2. List all objects in main storage for this user with safety fallback
@@ -74,9 +75,9 @@ export function createStorageRouter(repository: IRepository, userRepository: Use
       let totalLibrarySize = 0;
       let totalCampaignSize = 0;
 
-      // Trash: sum size + optimizedSize + thumbnailSize from DB records (same as Trash page)
+      // Trash: sum size + optimizedSize + thumbnailSize (+ kept gain maps) from DB records (same as Trash page)
       const totalTrashSize = [...trashItems, ...libraryTrashItems].reduce((sum, item) => {
-        return sum + (item.size || 0) + (item.optimizedSize || 0) + (item.thumbnailSize || 0);
+        return sum + (item.size || 0) + (item.optimizedSize || 0) + (item.thumbnailSize || 0) + ((item as { hdrSize?: number }).hdrSize || 0);
       }, 0);
 
       let totalExportSize = 0;
@@ -167,6 +168,13 @@ export function createStorageRouter(repository: IRepository, userRepository: Use
             projectBreakdown[p.id] = { total: 0, album: 0, drafts: 0, workflow: 0, orphans: 0, name: p.name };
           }
         }
+      }
+
+      // Ultra HDR gain maps sit outside the project folders, under their own prefix.
+      for (const [projectId, size] of gainMaps.album) {
+        if (!projectBreakdown[projectId]) continue;
+        projectBreakdown[projectId].album += size;
+        projectBreakdown[projectId].total += size;
       }
 
       // 4. Scan S3 objects to find orphans (files in storage not referenced by any DB record)

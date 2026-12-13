@@ -62,6 +62,7 @@ import { createPushRouter } from './routes/push';
 import { createAutoTagRouter } from './routes/auto-tag';
 import { AutoTagQueue } from './services/auto-tag/queue';
 import { UltraHdrQueue } from './queue/ultra-hdr-queue';
+import { checkStorageLimit } from './utils/storage-check';
 import { createUltraHdrRouter } from './routes/ultra-hdr';
 import { UltraHdrPresetService } from './services/ultra-hdr/presets';
 import { MediaCatalog } from './media-share/catalog';
@@ -180,7 +181,8 @@ export async function createApp(config: AppConfig) {
   const exportStorage = new S3Storage(config.exportStorage);
   await exportStorage.ensureBucket(config.autoCreateBuckets);
 
-  const ultraHdrQueue = new UltraHdrQueue(prisma, storage, projectEvents, config.env);
+  const ultraHdrQueue = new UltraHdrQueue(prisma, storage, projectEvents, config.env, (userId, incomingBytes) =>
+    checkStorageLimit(userId, incomingBytes, userRepository, storage, exportStorage, repository));
   const imageProcessor = new ImageProcessor(projectRepository, storage, userRepository, exportStorage, projectEvents, ultraHdrQueue);
   const textProcessor = new TextProcessor(projectRepository, projectEvents);
   const videoProcessor = new VideoProcessor(projectRepository, storage, userRepository, exportStorage, projectEvents);

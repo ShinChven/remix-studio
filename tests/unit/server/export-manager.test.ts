@@ -162,6 +162,61 @@ describe('deleting an export while it builds', () => {
   });
 });
 
+describe('an export that stops moving', () => {
+  /** An upload that takes the stream but never finishes, until it is aborted. */
+  function stuckUpload(storage: ReturnType<typeof fakeExportStorage>) {
+    const signals: AbortSignal[] = [];
+    (storage as any).uploadStream = (_key: string, stream: Readable, _type?: string, _progress?: unknown, signal?: AbortSignal) =>
+      new Promise<void>((_, reject) => {
+        stream.resume();
+        signals.push(signal!);
+        signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+      });
+    return signals;
+  }
+
+  test('fails with a reason once nothing has reached storage for five minutes', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    const tasks = new Map<string, any>();
+    const t = task('task-stall', 2);
+    tasks.set(t.id, { ...t });
+    const storage = fakeExportStorage();
+    const signals = stuckUpload(storage);
+    const manager = makeManager(tasks, storage, () => Readable.from([Buffer.alloc(1024)]));
+
+    let finished = false;
+    const done = run(manager, t).then(() => { finished = true; });
+    await vi.waitFor(() => expect(tasks.get(t.id).current).toBe(2));
+    await vi.advanceTimersByTimeAsync(4 * 60_000);
+    expect(finished).toBe(false);
+    expect(tasks.get(t.id).status).toBe('processing');
+
+    await vi.advanceTimersByTimeAsync(60_000 + 10_000);
+    await done;
+
+    const saved = tasks.get(t.id);
+    expect(saved.status).toBe('failed');
+    expect(saved.error).toMatch(/stalled/i);
+    expect(signals[0].aborted).toBe(true);
+    expect([...storage.objects.keys()]).toEqual([]);
+  });
+
+  test('a file that cannot be read fails the export without waiting on its upload', async () => {
+    const tasks = new Map<string, any>();
+    const t = task('task-unreadable', 2);
+    tasks.set(t.id, { ...t });
+    const storage = fakeExportStorage();
+    const signals = stuckUpload(storage);
+    const manager = makeManager(tasks, storage, () => { throw new Error('read failed'); });
+
+    await run(manager, t);
+
+    expect(tasks.get(t.id).status).toBe('failed');
+    expect(tasks.get(t.id).error).toBe('read failed');
+    expect(signals[0].aborted).toBe(true);
+  });
+});
+
 describe('removing an export\'s files', () => {
   test('also aborts an upload it left unfinished', async () => {
     const storage = fakeExportStorage(

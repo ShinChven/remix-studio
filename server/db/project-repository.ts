@@ -7,6 +7,28 @@ import { normalizeUltraHdrParams } from '../../src/lib/ultra-hdr-params';
 import { checkWorkflowSave, workflowHash, type SaveWorkflowOptions } from './workflow-guard';
 import type { AlbumItemSort } from '../../src/types';
 
+/**
+ * Bytes an Ultra HDR row's gain maps take in storage. An image with no
+ * separate optimized copy keeps one file under both keys: it counts once.
+ */
+const HDR_ROW_BYTES = Prisma.sql`(
+  CASE WHEN "gainMapKey" IS NOT NULL THEN COALESCE("gainMapSize", 0) ELSE 0 END
+  + CASE WHEN "optGainMapKey" IS NOT NULL AND "optGainMapKey" IS DISTINCT FROM "gainMapKey"
+      THEN COALESCE("optGainMapSize", 0) ELSE 0 END
+)`;
+
+/**
+ * The same for the Ultra HDR row a trash entry keeps. One trashed mid-run
+ * has no files: the run removed what it wrote (see `restoredHdrRow`).
+ */
+const TRASHED_HDR_BYTES = Prisma.sql`(
+  CASE WHEN "hdr"->>'status' = 'processing' THEN 0 ELSE
+    CASE WHEN "hdr"->>'gainMapKey' IS NOT NULL THEN COALESCE(("hdr"->>'gainMapSize')::bigint, 0) ELSE 0 END
+    + CASE WHEN "hdr"->>'optGainMapKey' IS NOT NULL AND "hdr"->>'optGainMapKey' IS DISTINCT FROM "hdr"->>'gainMapKey'
+        THEN COALESCE(("hdr"->>'optGainMapSize')::bigint, 0) ELSE 0 END
+  END
+)`;
+
 /** Jobs per insert statement: well under Postgres's bound-parameter limit at ~23 columns each. */
 const JOB_INSERT_BATCH_SIZE = 1000;
 
@@ -236,11 +258,12 @@ export class ProjectRepository {
     if (projectIds.length > 0 && !summary) {
       const where = { userId, projectId: { in: projectIds } };
       const mediaSum = { size: true, optimizedSize: true, thumbnailSize: true } as const;
-      const [albumSums, trashSums, exportSums, latestItems] = await Promise.all([
+      const [albumSums, trashSums, exportSums, latestItems, gainMaps] = await Promise.all([
         this.prisma.albumItem.groupBy({ by: ['projectId'], where, _sum: mediaSum }),
         this.prisma.trashItem.groupBy({ by: ['projectId'], where, _sum: mediaSum }),
         this.prisma.exportTask.groupBy({ by: ['projectId'], where, _sum: { size: true } }),
         this.getAlbumCovers(projectIds),
+        this.getHdrGainMapBytes(userId, projectIds),
       ]);
       covers = latestItems;
 
@@ -252,6 +275,9 @@ export class ProjectRepository {
       for (const row of albumSums) add(row.projectId, row._sum.size, row._sum.optimizedSize, row._sum.thumbnailSize);
       for (const row of trashSums) add(row.projectId, row._sum.size, row._sum.optimizedSize, row._sum.thumbnailSize);
       for (const row of exportSums) add(row.projectId, row._sum.size);
+      for (const bytes of [gainMaps.album, gainMaps.trash]) {
+        for (const [projectId, size] of bytes) projectSizes[projectId] = (projectSizes[projectId] || 0) + size;
+      }
     }
 
     const mappedProjects = projects.map((p) => ({
@@ -539,7 +565,7 @@ export class ProjectRepository {
     const limit = options.limit ?? 500;
     const sort: AlbumItemSort = options.sort ?? 'newest';
 
-    const [ratioRows, sizeAgg, tagCounts] = await Promise.all([
+    const [ratioRows, sizeAgg, tagCounts, gainMaps] = await Promise.all([
       this.prisma.albumItem.groupBy({
         by: ['aspectRatio'],
         where: { projectId, userId },
@@ -547,9 +573,10 @@ export class ProjectRepository {
       }),
       this.prisma.albumItem.aggregate({
         where: { projectId, userId },
-        _sum: { size: true },
+        _sum: { size: true, optimizedSize: true, thumbnailSize: true },
       }),
       this.getAlbumTagCounts(userId, projectId),
+      this.getHdrGainMapBytes(userId, [projectId]),
     ]);
 
     const normalizedCounts = new Map<string, number>();
@@ -625,7 +652,11 @@ export class ProjectRepository {
       total,
       page,
       pages: Math.max(1, Math.ceil(total / limit)),
-      totalSize: Number(sizeAgg._sum.size || 0),
+      totalSize:
+        Number(sizeAgg._sum.size || 0) +
+        Number(sizeAgg._sum.optimizedSize || 0) +
+        Number(sizeAgg._sum.thumbnailSize || 0) +
+        (gainMaps.album.get(projectId) ?? 0),
       aspectRatioCounts,
       tagCounts,
     };
@@ -2111,22 +2142,54 @@ export class ProjectRepository {
   ): Promise<Record<string, { itemCount: number; totalSize: number }>> {
     if (projectIds.length === 0) return {};
 
-    const rows = await this.prisma.albumItem.groupBy({
-      by: ['projectId'],
-      where: { userId, projectId: { in: projectIds } },
-      _count: { _all: true },
-      _sum: { size: true, optimizedSize: true, thumbnailSize: true },
-    });
+    const [rows, gainMaps] = await Promise.all([
+      this.prisma.albumItem.groupBy({
+        by: ['projectId'],
+        where: { userId, projectId: { in: projectIds } },
+        _count: { _all: true },
+        _sum: { size: true, optimizedSize: true, thumbnailSize: true },
+      }),
+      this.getHdrGainMapBytes(userId, projectIds),
+    ]);
 
     const result: Record<string, { itemCount: number; totalSize: number }> = {};
     for (const r of rows) {
       const totalSize =
         Number(r._sum.size || 0) +
         Number(r._sum.optimizedSize || 0) +
-        Number(r._sum.thumbnailSize || 0);
+        Number(r._sum.thumbnailSize || 0) +
+        (gainMaps.album.get(r.projectId) ?? 0);
       result[r.projectId] = { itemCount: r._count._all, totalSize };
     }
     return result;
+  }
+
+  /**
+   * Bytes of Ultra HDR gain maps per project: those of album items, and those
+   * trash entries still keep. They live outside the project's media fields.
+   */
+  async getHdrGainMapBytes(
+    userId: string,
+    projectIds?: string[],
+  ): Promise<{ album: Map<string, number>; trash: Map<string, number> }> {
+    const inProjects = projectIds ? Prisma.sql`AND "projectId" = ANY(${projectIds}::text[])` : Prisma.empty;
+    const [album, trash] = await Promise.all([
+      this.prisma.$queryRaw<{ projectId: string; bytes: bigint | null }[]>`
+        SELECT "projectId", SUM(${HDR_ROW_BYTES})::bigint AS bytes
+        FROM "AlbumItemHdr"
+        WHERE "userId" = ${userId} ${inProjects}
+        GROUP BY "projectId"
+      `,
+      this.prisma.$queryRaw<{ projectId: string; bytes: bigint | null }[]>`
+        SELECT "projectId", SUM(${TRASHED_HDR_BYTES})::bigint AS bytes
+        FROM "TrashItem"
+        WHERE "userId" = ${userId} AND "hdr" IS NOT NULL ${inProjects}
+        GROUP BY "projectId"
+      `,
+    ]);
+    const toMap = (rows: { projectId: string; bytes: bigint | null }[]) =>
+      new Map(rows.map((row) => [row.projectId, Number(row.bytes ?? 0)]));
+    return { album: toMap(album), trash: toMap(trash) };
   }
 
   /**
@@ -2141,7 +2204,7 @@ export class ProjectRepository {
     trash: number;
     staging: number;
   }> {
-    const [albumAgg, postMediaAgg, libAgg, exportAgg, trashAgg, libTrashAgg, stagedReadyAgg, stagedPendingAgg] = await Promise.all([
+    const [albumAgg, postMediaAgg, libAgg, exportAgg, trashAgg, libTrashAgg, stagedReadyAgg, stagedPendingAgg, gainMaps] = await Promise.all([
       this.prisma.albumItem.aggregate({
         where: { userId },
         _sum: { size: true, optimizedSize: true, thumbnailSize: true },
@@ -2182,7 +2245,9 @@ export class ProjectRepository {
         },
         _sum: { declaredSize: true },
       }),
+      this.getHdrGainMapBytes(userId),
     ]);
+    const total = (bytes: Map<string, number>) => [...bytes.values()].reduce((sum, size) => sum + size, 0);
 
     const sum3 = (agg: { _sum: { size?: bigint | null; optimizedSize?: bigint | null; thumbnailSize?: bigint | null } }) =>
       Number(agg._sum.size || 0) +
@@ -2190,11 +2255,11 @@ export class ProjectRepository {
       Number(agg._sum.thumbnailSize || 0);
 
     return {
-      projects: sum3(albumAgg),
+      projects: sum3(albumAgg) + total(gainMaps.album),
       campaigns: Number(postMediaAgg._sum.size || 0),
       libraries: Number(libAgg._sum.size || 0),
       archives: Number(exportAgg._sum.size || 0),
-      trash: sum3(trashAgg) + Number(libTrashAgg._sum.size || 0),
+      trash: sum3(trashAgg) + total(gainMaps.trash) + Number(libTrashAgg._sum.size || 0),
       staging: Number(stagedReadyAgg._sum.storedSize || 0) + Number(stagedPendingAgg._sum.declaredSize || 0),
     };
   }
@@ -2258,6 +2323,7 @@ export class ProjectRepository {
       size: t.size != null ? Number(t.size) : undefined,
       optimizedSize: t.optimizedSize != null ? Number(t.optimizedSize) : undefined,
       thumbnailSize: t.thumbnailSize != null ? Number(t.thumbnailSize) : undefined,
+      hdrSize: trashedHdrBytes(readTrashedHdr(t.hdr)) || undefined,
       rawPurgedAt: t.rawPurgedAt instanceof Date ? t.rawPurgedAt.getTime() : undefined,
       createdAt: t.createdAt.getTime(),
       projectId: t.projectId,
@@ -2764,6 +2830,14 @@ function readTrashedHdr(value: Prisma.JsonValue | null | undefined): TrashedHdr 
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const hdr = value as unknown as TrashedHdr;
   return typeof hdr.paramsHash === 'string' ? hdr : null;
+}
+
+/** What `TRASHED_HDR_BYTES` counts, for one entry already read. */
+function trashedHdrBytes(hdr: TrashedHdr | null): number {
+  if (!hdr || hdr.status === 'processing') return 0;
+  let bytes = hdr.gainMapKey ? Number(hdr.gainMapSize ?? 0) : 0;
+  if (hdr.optGainMapKey && hdr.optGainMapKey !== hdr.gainMapKey) bytes += Number(hdr.optGainMapSize ?? 0);
+  return bytes;
 }
 
 function hdrGainMapKeys(hdr: { gainMapKey: string | null; optGainMapKey: string | null } | null): string[] {

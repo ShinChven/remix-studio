@@ -27,6 +27,16 @@ const IDLE_TIMEOUT_MS = 20_000;
 /** Heartbeat interval for in-flight tasks. */
 const HEARTBEAT_INTERVAL_MS = 10_000;
 
+/**
+ * A build that gets no file into the archive and no part to storage for this
+ * long has stalled. Its heartbeat would keep it, and the one export slot,
+ * taken forever, so it fails instead.
+ */
+const EXPORT_STALL_MS = 5 * 60_000;
+
+/** How long a failed build waits for its aborted upload to unwind. */
+const UPLOAD_UNWIND_MS = 30_000;
+
 /** Reaper polling interval — how often to check for stuck tasks. */
 const REAPER_INTERVAL_MS = 60_000;
 
@@ -469,8 +479,8 @@ export class ExportManager {
     const s3Key = `${userId}/exports/${taskId}/${asciiFileName(this.normalizePackageName(packageName, projectName))}`;
 
     // Deleting the task cancels the build: the heartbeat and every progress
-    // write notice the missing row and reject `cancelled`, which every wait
-    // below races against, so even one long file stops at once.
+    // write notice the missing row and reject `cancelled`; every wait below
+    // races it (through `aborted`), so even one long file stops at once.
     let cancel: (err: ExportCancelledError) => void = () => {};
     const cancelled = new Promise<never>((_, reject) => { cancel = reject; });
     cancelled.catch(() => {});
@@ -480,13 +490,28 @@ export class ExportManager {
       isCancelled = true;
       cancel(new ExportCancelledError(taskId));
     };
+    // Every file added and every part uploaded counts as progress.
+    let lastProgressAt = Date.now();
+    const touch = () => { lastProgressAt = Date.now(); };
+    let stall: (err: Error) => void = () => {};
+    const stalled = new Promise<never>((_, reject) => { stall = reject; });
+    stalled.catch(() => {});
+    // Every wait below races this: it rejects when the task is deleted or stalls.
+    const aborted = Promise.race([cancelled, stalled]);
+    aborted.catch(() => {});
+    const uploadAbort = new AbortController();
+
     const progress = async (updates: Partial<ExportTask>) => {
+      touch();
       if (!(await this.updateTask(userId, taskId, updates))) onDeleted();
       if (isCancelled) throw new ExportCancelledError(taskId);
     };
 
     // Heartbeat timer
     const heartbeatInterval = setInterval(async () => {
+      if (Date.now() - lastProgressAt > EXPORT_STALL_MS) {
+        stall(new Error(`Export stalled: nothing reached storage for ${EXPORT_STALL_MS / 60_000} minutes`));
+      }
       const alive = await this.repository.heartbeatExportTask(taskId).catch(() => true);
       if (!alive) onDeleted();
     }, HEARTBEAT_INTERVAL_MS);
@@ -505,6 +530,7 @@ export class ExportManager {
       let estimatedSize = 0;
       for (const item of items) {
         const { key, size: knownSize } = resolveExportSource(item, exportVersion);
+        touch();
         if (key) {
           const size = await this.imageStorage.getSize(key).catch(() => undefined);
           estimatedSize += size ?? (knownSize ?? 5 * 1024 * 1024);
@@ -526,15 +552,17 @@ export class ExportManager {
       archive.on('warning', (err) => console.warn(`[ExportManager] Archive warning for ${taskId}:`, err));
 
       archive.pipe(passThrough);
-      cancelled.catch((err) => {
+      aborted.catch((err) => {
         archive.abort();
         passThrough.destroy(err);
+        uploadAbort.abort();
       });
 
       // Run the S3 upload and the append loop concurrently
       uploadPromise = this.exportStorage.uploadStream(s3Key, passThrough, 'application/zip', (loaded) => {
+        if (loaded > bytesUploaded) touch();
         bytesUploaded = loaded;
-      });
+      }, uploadAbort.signal);
 
       // Quota byte counter on the passthrough
       let bytesWritten = 0;
@@ -553,7 +581,7 @@ export class ExportManager {
         archive.append(Buffer.from(JSON.stringify(bundleManifest, null, 2), 'utf-8'), {
           name: PROJECT_BUNDLE_MANIFEST_ENTRY,
         });
-        await Promise.race([manifestEntry, cancelled]);
+        await Promise.race([manifestEntry, aborted]);
       }
 
       const seenNames = new Set<string>();
@@ -617,13 +645,13 @@ export class ExportManager {
                 key === item.optimizedUrl && hdrRecord.optGainMapKey ? hdrRecord.optGainMapKey : hdrRecord.gainMapKey,
               ),
             ]),
-            cancelled,
+            aborted,
             new Promise<never>((_, rej) => setTimeout(() => rej(new Error(`Idle timeout reading ${key}`)), IDLE_TIMEOUT_MS)),
           ]);
           const uhdrBuffer = await packageUltraHdrBuffer(sourceBuffer, gainMapBuffer, hdrRecord.gainMapMetadata);
           const entryPromise = once(archive, 'entry');
           archive.append(uhdrBuffer, { name });
-          await Promise.race([entryPromise, cancelled]);
+          await Promise.race([entryPromise, aborted]);
           done++;
           await progress({ status: 'processing', current: done });
           continue;
@@ -632,14 +660,14 @@ export class ExportManager {
         if (makeGainMap) {
           const sourceBuffer = await Promise.race([
             this.imageStorage.read(key),
-            cancelled,
+            aborted,
             new Promise<never>((_, rej) => setTimeout(() => rej(new Error(`Idle timeout reading ${key}`)), IDLE_TIMEOUT_MS)),
           ]);
-          const gm = await Promise.race([generateGainMapFromBuffer(sourceBuffer, makeGainMap), cancelled]);
+          const gm = await Promise.race([generateGainMapFromBuffer(sourceBuffer, makeGainMap), aborted]);
           const uhdrBuffer = await packageUltraHdrBuffer(sourceBuffer, gm.gainMapBuffer, gm.metadata);
           const entryPromise = once(archive, 'entry');
           archive.append(uhdrBuffer, { name });
-          await Promise.race([entryPromise, cancelled]);
+          await Promise.race([entryPromise, aborted]);
           done++;
           await progress({ status: 'processing', current: done });
           continue;
@@ -648,13 +676,13 @@ export class ExportManager {
         if (watermarkEnabled) {
           const sourceBuffer = await Promise.race([
             this.imageStorage.read(key),
-            cancelled,
+            aborted,
             new Promise<never>((_, rej) => setTimeout(() => rej(new Error(`Idle timeout reading ${key}`)), IDLE_TIMEOUT_MS)),
           ]);
           const watermarkedBuffer = await applyPostWatermark(sourceBuffer, watermarkSettings);
           const entryPromise = once(archive, 'entry');
           archive.append(watermarkedBuffer, { name });
-          await Promise.race([entryPromise, cancelled]);
+          await Promise.race([entryPromise, aborted]);
           done++;
           await progress({ status: 'processing', current: done });
           continue;
@@ -663,7 +691,7 @@ export class ExportManager {
         // Idle-timeout wrapper around the S3 read stream
         const sourceStream = await Promise.race([
           this.imageStorage.readStream(key),
-          cancelled,
+          aborted,
           new Promise<never>((_, rej) => setTimeout(() => rej(new Error(`Idle timeout opening ${key}`)), IDLE_TIMEOUT_MS)),
         ]);
 
@@ -679,11 +707,11 @@ export class ExportManager {
         resetIdle();
         sourceStream.once('close', () => { if (idleTimer) clearTimeout(idleTimer); });
         // No error: nothing listens on the source once the archive is aborted.
-        cancelled.catch(() => sourceStream.destroy());
+        aborted.catch(() => sourceStream.destroy());
 
         const entryPromise = once(archive, 'entry');
         archive.append(sourceStream as any, { name });
-        await Promise.race([entryPromise, cancelled]);
+        await Promise.race([entryPromise, aborted]);
         if (idleTimer) clearTimeout(idleTimer);
 
         done++;
@@ -692,7 +720,7 @@ export class ExportManager {
 
       if (isCancelled) throw new ExportCancelledError(taskId);
       archive.finalize();
-      await Promise.race([uploadPromise, cancelled]);
+      await Promise.race([uploadPromise, aborted]);
 
       console.log(`[ExportManager] ${taskId}: upload done — ${(bytesUploaded / 1024 / 1024).toFixed(1)} MB`);
 
@@ -706,8 +734,15 @@ export class ExportManager {
       });
     } catch (err: any) {
       clearInterval(heartbeatInterval);
-      // Let an aborted upload finish unwinding before looking for leftovers.
-      if (uploadPromise) await uploadPromise.catch(() => {});
+      // Let an aborted upload finish unwinding before looking for leftovers,
+      // but never wait on one that hangs.
+      if (uploadPromise) {
+        uploadAbort.abort();
+        await Promise.race([
+          uploadPromise.catch(() => {}),
+          new Promise<void>((resolve) => setTimeout(resolve, UPLOAD_UNWIND_MS).unref?.()),
+        ]);
+      }
       if (isCancelled || err instanceof ExportCancelledError) {
         console.log(`[ExportManager] ${taskId}: deleted while building — stopped and removing its files`);
       } else {
