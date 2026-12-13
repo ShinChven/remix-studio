@@ -1,9 +1,16 @@
 // Ultra HDR gain maps are stored files: making one must fit the storage limit.
 import sharp from 'sharp';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { UltraHdrQueue, hdrOptGainMapKey, hdrRawGainMapKey } from '../../server/queue/ultra-hdr-queue';
 import { checkStorageLimit } from '../../server/utils/storage-check';
 import { createTestApp, uid, type TestApp, type TestUser } from '../support/test-app';
+
+// The quota check is what is under test, not the native encoder, which CI
+// does not build: a gain map here is a fixed-size stand-in.
+vi.mock('../../server/services/ultra-hdr/engine', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../server/services/ultra-hdr/engine')>()),
+  generateGainMapFromBuffer: async () => ({ gainMapBuffer: Buffer.alloc(4096, 1), metadata: {} }),
+}));
 
 let ctx: TestApp;
 let user: TestUser;
