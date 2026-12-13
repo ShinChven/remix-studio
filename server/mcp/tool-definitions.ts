@@ -62,6 +62,7 @@ import {
   resolveSupportedAspectRatio,
   resolveSupportedOption,
 } from '../../src/types';
+import type { ProjectJobCounts, ProjectViewResult, ProjectWorkflowStep, PostViewResult } from '../../src/mcp-apps/shared/contracts';
 import type { AlbumItem, CivitaiBinding, CivitaiGenerationConfig, CivitaiResource, CivitaiVideoEngine, CivitaiVideoSettings, CustomModelAlias, ModelConfig, Project, ProviderModelSettings, ProviderType, WorkflowItem } from '../../src/types';
 import { VISUAL_PROJECT_TYPES } from '../../src/lib/project-media';
 
@@ -732,7 +733,7 @@ export function createAssistantToolDefinitions(deps: ToolDependencies): Assistan
   }
 
   /** Draft / queue / done / album tallies for one project, shared by the job tools. */
-  async function readProjectCounts(userId: string, projectId: string) {
+  async function readProjectCounts(userId: string, projectId: string): Promise<ProjectJobCounts> {
     const [statusCounts, album] = await Promise.all([
       repository.countProjectJobsByStatus(userId, projectId),
       repository.getProjectAlbum(userId, projectId, { limit: 1 }),
@@ -749,6 +750,46 @@ export function createAssistantToolDefinitions(deps: ToolDependencies): Assistan
         statusCounts.draft + statusCounts.pending + statusCounts.processing
         + statusCounts.completed + statusCounts.failed,
       albumItems: album.total,
+    };
+  }
+
+  /**
+   * A project's saved workflow as the project tools report it, each library
+   * step with its library's name, type and size, plus the version
+   * update_project checks a replacement against.
+   */
+  async function readProjectWorkflowSteps(userId: string, projectId: string) {
+    const { items, workflowHash } = await repository.getProjectWorkflowState(userId, projectId);
+    const steps: ProjectWorkflowStep[] = items.map(toToolWorkflowItem);
+    const libraryIds = [...new Set(steps.map((step) => step.libraryId).filter((id): id is string => Boolean(id)))];
+    const libraries = new Map(await Promise.all(
+      libraryIds.map(async (id) => [id, await repository.getLibrarySummary(userId, id, true)] as const),
+    ));
+    for (const step of steps) {
+      if (!step.libraryId) continue;
+      const library = libraries.get(step.libraryId);
+      step.libraryName = library?.name ?? null;
+      step.libraryType = library?.type ?? null;
+      step.libraryItemCount = library?.itemCount ?? null;
+    }
+    return { steps, workflowHash };
+  }
+
+  /** The fields every project result starts with. */
+  function projectViewFields(project: Project): Omit<ProjectViewResult, 'action'> {
+    return {
+      projectId: project.id,
+      url: appUrls.project(project.id),
+      name: project.name,
+      description: project.description ?? null,
+      type: project.type ?? null,
+      status: project.status ?? null,
+      modelConfigId: project.modelConfigId ?? null,
+      aspectRatio: project.aspectRatio ?? null,
+      quality: project.quality ?? null,
+      format: project.format ?? null,
+      resolution: project.resolution ?? null,
+      duration: project.duration ?? null,
     };
   }
 
@@ -3137,31 +3178,19 @@ Use this when you already have the item id, such as from a pasted \`library:<lib
         };
       }
 
-      const [{ items: workflow, workflowHash }, jobs, albumPage] = await Promise.all([
-        repository.getProjectWorkflowState(userId, projectId),
-        repository.getProjectJobs(userId, projectId),
-        repository.getProjectAlbum(userId, projectId, { limit: 1 }),
+      const [{ steps: workflowItems, workflowHash }, counts] = await Promise.all([
+        readProjectWorkflowSteps(userId, projectId),
+        readProjectCounts(userId, projectId),
       ]);
-      const workflowItems = workflow.map(toToolWorkflowItem);
-      const response = {
-        projectId: project.id,
-        url: appUrls.project(project.id),
-        name: project.name,
-        description: project.description ?? null,
-        type: project.type,
-        status: project.status,
+      const response: ProjectViewResult & Record<string, unknown> = {
+        action: 'read',
+        ...projectViewFields(project),
         providerId: project.providerId ?? null,
-        modelConfigId: project.modelConfigId ?? null,
-        aspectRatio: project.aspectRatio ?? null,
-        quality: project.quality ?? null,
-        format: project.format ?? null,
         shuffle: project.shuffle ?? null,
         prefix: project.prefix ?? null,
         systemPrompt: project.systemPrompt ?? null,
         temperature: project.temperature ?? null,
         maxTokens: project.maxTokens ?? null,
-        duration: project.duration ?? null,
-        resolution: project.resolution ?? null,
         sound: project.sound ?? null,
         ...(project.type === 'civitai' ? { civitaiSettings: civitaiConfigToSettings(project.civitaiConfig) } : {}),
         workflowItemCount: workflowItems.length,
@@ -3169,10 +3198,7 @@ Use this when you already have the item id, such as from a pasted \`library:<lib
         workflowHash,
         workflowUpdateWarning:
           'update_project replaces the whole workflow when workflowItems is provided. Build the replacement list from THESE freshly fetched workflowItems (not an earlier copy), include every existing item you want to keep, in order, and omit only items the user explicitly asked to remove. Pass this workflowHash with it: the update is refused if the workflow changed since.',
-        counts: {
-          jobs: jobs.length,
-          album: albumPage.total,
-        },
+        counts,
       };
 
       return {
@@ -3478,6 +3504,10 @@ Recommended workflow:
       await repository.createProject(userId, project);
       projectEvents?.notifyProjectChanged({ userId, projectId, reason: 'project.created' });
 
+      const message = 'Project created successfully. Share the url so the user can open it in Remix Studio to review the workflow and run generation.';
+      // The view shows the workflow as saved; the model reads only the summary.
+      const { steps } = await readProjectWorkflowSteps(userId, projectId);
+      const view: ProjectViewResult = { action: 'created', ...projectViewFields(project), workflowItems: steps, message };
       return {
         text: JSON.stringify({
           projectId,
@@ -3486,8 +3516,9 @@ Recommended workflow:
           description: description?.trim() || null,
           type,
           workflowItemCount: workflow.length,
-          message: 'Project created successfully. Share the url so the user can open it in Remix Studio to review the workflow and run generation.',
+          message,
         }),
+        structuredContent: view,
       };
     },
   });
@@ -3840,17 +3871,32 @@ Important workflow behavior:
         reason: updates.workflow ? 'workflow.updated' : 'project.updated',
       });
       const updatedName = name ?? existingProject.name;
+      const updatedFields = Object.keys(updates);
+      const message = 'Project updated successfully.';
 
+      // The view shows the project as saved; the model reads only the summary.
+      const [updatedProject, { steps }] = await Promise.all([
+        repository.getProject(userId, projectId),
+        readProjectWorkflowSteps(userId, projectId),
+      ]);
+      const view: ProjectViewResult = {
+        action: 'updated',
+        ...projectViewFields(updatedProject ?? existingProject),
+        workflowItems: steps,
+        updatedFields,
+        message,
+      };
       return {
         text: JSON.stringify({
           projectId,
           url: appUrls.project(projectId),
           name: updatedName,
           description: description !== undefined ? (description.trim() || null) : (existingProject.description ?? null),
-          updatedFields: Object.keys(updates),
+          updatedFields,
           ...(saved.workflowHash ? { workflowHash: saved.workflowHash } : {}),
-          message: 'Project updated successfully.',
+          message,
         }),
+        structuredContent: view,
       };
     },
   });
@@ -3895,7 +3941,7 @@ Also returns the project's "url" — show it when reporting progress so the user
 
       return {
         text: JSON.stringify(response, null, 2),
-        structuredContent: response,
+        structuredContent: { ...response, action: 'counted', counts } satisfies ProjectViewResult,
       };
     },
   });
@@ -4227,6 +4273,7 @@ Returns the project's "url" — share it so the user can review the drafts befor
 
       const counts = await readProjectCounts(userId, projectId);
       const response = {
+        action: 'drafted',
         projectId,
         name: project.name,
         url: appUrls.project(projectId),
@@ -4234,7 +4281,7 @@ Returns the project's "url" — share it so the user can review the drafts befor
         promptPreviews: drafts.slice(0, 3).map((job) => job.prompt.slice(0, 200)),
         counts,
         message: `Staged ${created} draft${created === 1 ? '' : 's'}. They stay idle until start_jobs queues them.`,
-      };
+      } satisfies ProjectViewResult;
 
       return {
         text: JSON.stringify(response, null, 2),
@@ -4769,9 +4816,11 @@ Each entry carries the post's "url", its status and schedule, a short "textPrevi
       if (!post) throw new Error("Post not found");
       const payload = {
         ...post,
+        // A processed file's size is a BigInt, which JSON.stringify refuses.
+        media: post.media.map((media) => ({ ...media, size: media.size != null ? Number(media.size) : null })),
         url: appUrls.campaignPost(post.campaignId, post.id),
         campaignUrl: appUrls.campaign(post.campaignId),
-      };
+      } satisfies PostViewResult;
       return { text: JSON.stringify(payload), structuredContent: payload };
     }
   });

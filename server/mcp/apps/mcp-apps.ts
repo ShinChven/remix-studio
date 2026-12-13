@@ -4,6 +4,7 @@ import path from 'path';
 import { ResourceTemplate, type McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { S3Storage } from '../../storage/s3-storage';
 import { isInternalStorageValue } from '../tool-definitions';
+import { MEDIA_URLS_META_KEY } from '../../../src/mcp-apps/shared/contracts';
 
 /**
  * MCP Apps (the `io.modelcontextprotocol/ui` extension): interactive views
@@ -17,8 +18,6 @@ import { isInternalStorageValue } from '../tool-definitions';
 
 export const MCP_APP_MIME_TYPE = 'text/html;profile=mcp-app';
 
-/** Result `_meta` key carrying presigned URLs for the storage keys in a result. */
-export const MEDIA_URLS_META_KEY = 'remix-studio/mediaUrls';
 
 const MEDIA_URL_TTL_SECONDS = 3600;
 const MAX_MEDIA_URLS_PER_RESULT = 300;
@@ -72,6 +71,13 @@ interface McpAppTool {
   mediaKeys?: (result: StructuredResult) => (string | null | undefined)[];
 }
 
+const MEDIA_STEP_TYPES = new Set(['image', 'video', 'audio']);
+
+/** The files a project result's media steps pin, and their previews. */
+const workflowMediaKeys = (result: StructuredResult) =>
+  (result.workflowItems ?? []).flatMap((step: any) =>
+    MEDIA_STEP_TYPES.has(step.itemType) ? [step.thumbnailUrl, step.optimizedUrl, step.value] : []);
+
 const APP_TOOLS: Record<string, McpAppTool> = {
   get_album_items: {
     view: VIEWS.media,
@@ -101,12 +107,15 @@ const APP_TOOLS: Record<string, McpAppTool> = {
   },
   get_project: {
     view: VIEWS.project,
+    mediaKeys: workflowMediaKeys,
   },
   create_project_with_workflow: {
     view: VIEWS.project,
+    mediaKeys: workflowMediaKeys,
   },
   update_project: {
     view: VIEWS.project,
+    mediaKeys: workflowMediaKeys,
   },
   draft_jobs: {
     view: VIEWS.project,
@@ -125,6 +134,9 @@ const APP_TOOLS: Record<string, McpAppTool> = {
     view: VIEWS.project,
   },
 };
+
+/** The tools whose results a view renders. */
+export const MCP_APP_TOOL_NAMES = Object.keys(APP_TOOLS);
 
 /** The `_meta` a tool is registered with, or undefined when it has no view. */
 export function getMcpAppToolMeta(toolName: string): Record<string, unknown> | undefined {

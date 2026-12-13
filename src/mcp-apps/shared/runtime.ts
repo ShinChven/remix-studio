@@ -7,9 +7,7 @@ import {
   type McpUiHostContext,
 } from '@modelcontextprotocol/ext-apps/react';
 import { createTranslator, type Translator } from './i18n';
-
-/** Must match MEDIA_URLS_META_KEY in server/mcp/apps/mcp-apps.ts. */
-const MEDIA_URLS_META_KEY = 'remix-studio/mediaUrls';
+import { MEDIA_URLS_META_KEY } from './contracts';
 
 type ToolResultLike = {
   content?: { type: string; text?: string }[];
