@@ -80,6 +80,7 @@ import { PromptLimitDialog } from '../components/project/PromptLimitDialog';
 import { ResultsBar, type ProjectSection } from '../components/project/ResultsBar';
 import { SectionNav, type SectionNavItem } from '../ui/ListBar';
 import { withStableAlbumUrls } from '../lib/stableAlbumUrls';
+import { refreshLightboxHdr } from '../lib/lightboxHdr';
 import { WorkflowPanel } from '../components/project/WorkflowPanel';
 import { usePaginationScroll } from '../lib/usePaginationScroll';
 import { TopBarActions, TopBarSlotContext } from '../shell/TopBarActions';
@@ -842,6 +843,15 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
 
   useEffect(() => {
     localAlbumRef.current = localAlbum;
+  }, [localAlbum]);
+
+  // An open lightbox follows gain maps that finish while it is open.
+  useEffect(() => {
+    setLightboxData((current) => {
+      if (!current?.albumItemIds || !current.hdrItems) return current;
+      const hdrItems = refreshLightboxHdr(current.albumItemIds, current.hdrItems, localAlbum);
+      return hdrItems === current.hdrItems ? current : { ...current, hdrItems };
+    });
   }, [localAlbum]);
 
   const refreshLibrarySummaries = useCallback(async () => {
