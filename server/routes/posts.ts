@@ -26,7 +26,6 @@ import {
   type ResolvedImportMedia,
 } from '../services/campaign-media';
 import {
-  applyPostWatermark,
   DEFAULT_POST_WATERMARK_SETTING,
   normalizePostWatermarkPayload,
   postWatermarkSettingSchema,
@@ -832,7 +831,7 @@ export function createPostsRouter(
 
     if (isImage) {
       const sourceBuffer = readMediaBufferFromDataUrl(file.base64, 'image');
-      const rawBuffer = await applyPostWatermark(await processPostRawImage(sourceBuffer), watermarkSetting);
+      const rawBuffer = await processPostRawImage(sourceBuffer, watermarkSetting);
       const optBuffer = await generateOptimized(rawBuffer);
       const thumbBuffer = await generateThumbnail(rawBuffer);
 

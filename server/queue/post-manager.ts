@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { SocialChannelFactory, PreparedSocialMedia, PublishResult } from '../services/social';
 import { decrypt, encrypt } from '../utils/crypto';
+import { fitImageToBudget, THREADS_IMAGE_MAX_BYTES, X_IMAGE_UPLOAD_MAX_BYTES } from '../utils/post-image-encoding';
 import type { LiveEventPublisher } from '../live/user-live-hub';
 
 // Platforms that publish media by handing the provider a public URL it fetches
@@ -10,6 +11,27 @@ const URL_BASED_PLATFORMS = new Set(['threads']);
 // Presigned-URL lifetime. Generated fresh on each execution attempt so retries
 // after expiry still get a valid URL; long enough to cover container processing.
 const MEDIA_URL_TTL_SECONDS = 24 * 60 * 60;
+// Largest image file each platform is sent; see post-image-encoding.ts.
+const IMAGE_BYTE_BUDGETS: Record<string, number> = {
+  twitter: X_IMAGE_UPLOAD_MAX_BYTES,
+  x: X_IMAGE_UPLOAD_MAX_BYTES,
+  threads: THREADS_IMAGE_MAX_BYTES,
+};
+
+/**
+ * The stored file to publish for one post media row. An image made by the
+ * campaign import pipeline keeps its full-size copy (up to 4096 px) at
+ * `sourceUrl` and a 2048 px preview at `processedUrl`: publish the full one.
+ * Anything else publishes its processed copy, as before; for media added from
+ * an arbitrary source, `sourceUrl` is the untouched original.
+ */
+export function selectPublishKey(
+  media: { sourceUrl: string; processedUrl?: string | null },
+  type: PreparedSocialMedia['type'],
+): string {
+  if (type === 'image' && /\.raw\.jpe?g$/i.test(media.sourceUrl)) return media.sourceUrl;
+  return media.processedUrl || media.sourceUrl;
+}
 
 export class PostManager {
   private fanoutTimer: NodeJS.Timeout | null = null;
@@ -371,12 +393,17 @@ export class PostManager {
    * get presigned public URLs and skip the cost of reading bytes into memory;
    * buffer-based platforms (e.g. X) get the raw buffer. Presigned URLs are
    * minted per attempt so retries after expiry remain valid.
+   *
+   * Images go out as the post's full-size stored image, not the 2048 px
+   * preview, and never over the platform's size budget: one that would be is
+   * re-encoded for this send only, and the stored file is left as it is.
    */
   private async prepareMedia(media: any[], platform: string): Promise<PreparedSocialMedia[]> {
-    const useUrls = URL_BASED_PLATFORMS.has(platform.toLowerCase());
+    const normalizedPlatform = platform.toLowerCase();
+    const useUrls = URL_BASED_PLATFORMS.has(normalizedPlatform);
+    const imageBudget = IMAGE_BYTE_BUDGETS[normalizedPlatform];
     return Promise.all(
       media.map(async (m) => {
-        const key = m.processedUrl || m.sourceUrl;
         const mimeType = m.mimeType || 'image/jpeg';
         const type: PreparedSocialMedia['type'] =
           m.type === 'video' || m.type === 'gif' || m.type === 'image'
@@ -387,13 +414,34 @@ export class PostManager {
                 ? 'gif'
                 : 'image';
 
-        const prepared: PreparedSocialMedia = { type, mimeType, storageKey: key };
+        let key = selectPublishKey(m, type);
         if (useUrls) {
+          // The platform fetches the file itself, so it cannot be shrunk on the
+          // way out: fall back to the preview copy if the full one is too big.
+          if (type === 'image' && imageBudget && key !== (m.processedUrl || m.sourceUrl)) {
+            const size = await this.storage.getSize(key);
+            if (!size || size > imageBudget) key = m.processedUrl || m.sourceUrl;
+          }
+          const prepared: PreparedSocialMedia = { type, mimeType, storageKey: key };
           prepared.publicUrl = await this.storage.getPresignedUrl(key, MEDIA_URL_TTL_SECONDS);
-        } else {
-          prepared.buffer = await this.storage.read(key);
+          return prepared;
         }
-        return prepared;
+
+        let buffer: Buffer = await this.storage.read(key);
+        let sentMimeType = mimeType;
+        if (type === 'image' && imageBudget) {
+          const fit = await fitImageToBudget(buffer, mimeType, imageBudget);
+          buffer = fit.buffer;
+          sentMimeType = fit.mimeType;
+          console.log(
+            `[PostManager] ${normalizedPlatform} image ${m.id ?? key}: ${fit.originalBytes} bytes` +
+            (fit.reencoded
+              ? ` -> ${fit.finalBytes} bytes (re-encoded at q${fit.step?.quality} ${fit.step?.chromaSubsampling}` +
+                `${fit.step?.maxDimension ? `, max ${fit.step.maxDimension}px` : ''}; budget ${imageBudget})`
+              : `, sent unchanged (budget ${imageBudget})`),
+          );
+        }
+        return { type, mimeType: sentMimeType, storageKey: key, buffer };
       })
     );
   }
