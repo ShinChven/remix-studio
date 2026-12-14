@@ -598,7 +598,7 @@ export function UltraHdrStudio() {
     setBatchBusy(true);
     try {
       await flushSave();
-      const res = await batchUpdateUltraHdrParams(projectId, { albumItemIds: targetIds, params, enqueue: true });
+      const res = await batchUpdateUltraHdrParams(projectId, { albumItemIds: targetIds, params, enqueue: false });
       setDirty(false);
       toast.success(t('ultraHdr.batchApplied', { count: res.updated }));
       await loadData(true);
