@@ -115,16 +115,17 @@ function getScaledWatermarkMetrics(width: number, height: number, setting: PostW
   return { fontSize, padding };
 }
 
-export async function applyPostWatermark(buffer: Buffer, setting?: PostWatermarkConfig | null): Promise<Buffer> {
+/**
+ * The watermark as an SVG the size of the image, ready to composite over it,
+ * or null when there is nothing to draw.
+ */
+export function buildPostWatermarkOverlay(
+  width: number,
+  height: number,
+  setting?: PostWatermarkConfig | null,
+): Buffer | null {
   const text = setting?.text?.trim();
-  if (!setting?.enabled || !text) return buffer;
-
-  // Measure the image the way it will be drawn: autoOrient() below stands an
-  // EXIF-rotated photo upright before the watermark is laid over it.
-  const metadata = await sharp(buffer).metadata();
-  const width = metadata.autoOrient?.width || metadata.width || 0;
-  const height = metadata.autoOrient?.height || metadata.height || 0;
-  if (!width || !height) return buffer;
+  if (!setting?.enabled || !text || !width || !height) return null;
 
   const { padding, fontSize } = getScaledWatermarkMetrics(width, height, setting);
   const point = getWatermarkPoint(setting.position, width, height, padding, fontSize);
@@ -142,10 +143,23 @@ export async function applyPostWatermark(buffer: Buffer, setting?: PostWatermark
         fill-opacity="${setting.opacity}"
       >${escapeSvgText(text)}</text>
     </svg>`;
+  return Buffer.from(svg);
+}
+
+export async function applyPostWatermark(buffer: Buffer, setting?: PostWatermarkConfig | null): Promise<Buffer> {
+  if (!setting?.enabled || !setting.text?.trim()) return buffer;
+
+  // Measure the image the way it will be drawn: autoOrient() below stands an
+  // EXIF-rotated photo upright before the watermark is laid over it.
+  const metadata = await sharp(buffer).metadata();
+  const width = metadata.autoOrient?.width || metadata.width || 0;
+  const height = metadata.autoOrient?.height || metadata.height || 0;
+  const overlay = buildPostWatermarkOverlay(width, height, setting);
+  if (!overlay) return buffer;
 
   return sharp(buffer)
     .autoOrient()
-    .composite([{ input: Buffer.from(svg), blend: 'over' }])
+    .composite([{ input: overlay, blend: 'over' }])
     .jpeg({ quality: WATERMARK_JPEG_QUALITY })
     .toBuffer();
 }

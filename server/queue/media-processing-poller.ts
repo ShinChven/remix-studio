@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import sharp from 'sharp';
+import { encodePostImage } from '../utils/post-image-encoding';
 import type { LiveEventPublisher } from '../live/user-live-hub';
 
 export class MediaProcessingPoller {
@@ -73,17 +74,9 @@ export class MediaProcessingPoller {
       if (media.type === 'image') {
         const sourceBuffer = await this.storage.read(media.sourceUrl);
         
-        let sharpInstance = sharp(sourceBuffer);
-        const metadata = await sharpInstance.metadata();
-
-        // 3.2 Image Optimization Pipeline
-        if (metadata.width && metadata.width > 4096) {
-          sharpInstance = sharpInstance.resize({ width: 4096, withoutEnlargement: true });
-        }
-        
-        const processedBuffer = await sharpInstance
-          .jpeg({ quality: 85 })
-          .toBuffer();
+        // Encoded once at high quality and kept within the X upload budget;
+        // this copy is the file that gets published.
+        const processedBuffer = await encodePostImage(sourceBuffer);
 
         // 3.3 Thumbnail Generation
         const thumbBuffer = await sharp(sourceBuffer)

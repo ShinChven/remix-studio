@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import sharp from 'sharp';
 import type { PrismaClient } from '@prisma/client';
 import type { S3Storage } from '../storage/s3-storage';
 import type { IRepository } from '../db/repository';
@@ -8,16 +7,14 @@ import type { UserRepository } from '../auth/user-repository';
 import { generateOptimized, generateThumbnail } from '../utils/image-utils';
 import { extractFirstFramePng } from '../utils/video-utils';
 import { checkStorageLimit } from '../utils/storage-check';
-import { applyPostWatermark, serializePostWatermarkSetting, type PostWatermarkConfig } from '../utils/watermark';
+import { serializePostWatermarkSetting, type PostWatermarkConfig } from '../utils/watermark';
+import { encodePostImage } from '../utils/post-image-encoding';
 
 /**
  * Turning an existing stored file into a campaign draft post: the post gets its
  * own watermarked copy of the media under campaigns/{id}/posts/. Used by the
  * campaign import routes and by MCP tools that post staged uploads.
  */
-
-const POST_IMAGE_RAW_MAX_DIMENSION = 4096;
-const POST_IMAGE_RAW_QUALITY = 90;
 
 export type ImportSource =
   | { kind: 'library'; libraryId: string; itemId: string }
@@ -95,15 +92,15 @@ async function readMediaBuffer(storage: S3Storage, value: string | undefined, bu
   return storage.read(key);
 }
 
-export async function processPostRawImage(buffer: Buffer): Promise<Buffer> {
-  return sharp(buffer)
-    .rotate()
-    .resize(POST_IMAGE_RAW_MAX_DIMENSION, POST_IMAGE_RAW_MAX_DIMENSION, {
-      fit: 'inside',
-      withoutEnlargement: true,
-    })
-    .jpeg({ quality: POST_IMAGE_RAW_QUALITY })
-    .toBuffer();
+/**
+ * A post's stored image, the file that is published: see encodePostImage.
+ * The watermark is drawn in the same pass, so the image is compressed once.
+ */
+export async function processPostRawImage(
+  buffer: Buffer,
+  watermarkSetting?: PostWatermarkConfig | null,
+): Promise<Buffer> {
+  return encodePostImage(buffer, watermarkSetting);
 }
 
 async function copyIfStorageKey(
@@ -189,7 +186,7 @@ export function createCampaignMediaService(deps: CampaignMediaDependencies) {
 
     if (item.mediaType === 'image') {
       const sourceBuffer = await readMediaBuffer(storage, item.rawValue || undefined, bucket, 'image');
-      const rawBuffer = await applyPostWatermark(await processPostRawImage(sourceBuffer), watermarkSetting);
+      const rawBuffer = await processPostRawImage(sourceBuffer, watermarkSetting);
       const optBuffer = await generateOptimized(rawBuffer);
       const thumbBuffer = await generateThumbnail(rawBuffer);
 
