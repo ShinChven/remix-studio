@@ -649,7 +649,7 @@ export function AlbumTab(props: AlbumTabProps) {
                   </div>
                   <span className="v2-shot__index">
                     <span className="v2-shot__badges">
-                      {item.hdr && (
+                      {item.hdr?.status === 'ready' && (
                         <span className="v2-shot__hdr" role="img" aria-label="Ultra HDR">
                           <Icon name="hdr_on" size={16} />
                         </span>
