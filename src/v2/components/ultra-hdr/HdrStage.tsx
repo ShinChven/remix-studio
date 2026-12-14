@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cx, Icon, LoadingIndicator } from '../../../m3';
 
@@ -149,6 +149,23 @@ function transformOf(view: StageView): CSSProperties {
   return { transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` };
 }
 
+/** The image's own width over height once it has loaded, so the stage matches it to the pixel; `fallback` until then. */
+function useNaturalAspect(src: string, fallback: number) {
+  const [loaded, setLoaded] = useState<{ src: string; aspect: number } | null>(null);
+  useEffect(() => {
+    let live = true;
+    const img = new Image();
+    img.onload = () => {
+      if (live && img.naturalWidth > 0 && img.naturalHeight > 0) setLoaded({ src, aspect: img.naturalWidth / img.naturalHeight });
+    };
+    img.src = src;
+    return () => {
+      live = false;
+    };
+  }, [src]);
+  return loaded?.src === src ? loaded.aspect : fallback;
+}
+
 function stageFrame({ mode, narrow, aspect }: Pick<HdrStageProps, 'mode' | 'narrow' | 'aspect'>) {
   // Side by side holds two images: next to each other twice as wide, stacked twice as tall.
   const ratio = mode === 'side' ? (narrow ? aspect / 2 : aspect * 2) : aspect;
@@ -189,6 +206,15 @@ function Pane({
 }
 
 export function HdrStage(props: HdrStageProps) {
+  const aspect = useNaturalAspect(props.sdrSrc, props.aspect);
+  return (
+    <div className="v2-hdr-stage-wrap">
+      <StageBody {...props} aspect={aspect} />
+    </div>
+  );
+}
+
+function StageBody(props: HdrStageProps) {
   const { t } = useTranslation();
   const { mode, sdrSrc, hdrSrc, view, onViewChange, showLabels, busy, failed } = props;
   const zoomed = view.zoom > MIN_ZOOM;

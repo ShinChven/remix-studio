@@ -8283,12 +8283,24 @@ button.v2-model-row__id:is(:hover, :focus-visible) .m3-icon { opacity: 1; }
 .v2-hdr-stage[data-mode="side"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .v2-hdr-stage[data-mode="quad"] { grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); }
 .v2-hdr-stage[data-mode="side"][data-narrow] { grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1fr); }
-/* Stacked, the stage hugs the image instead of filling a fixed height with black bars. */
-.v2-hdr[data-stacked] .v2-hdr-stage {
-  width: 100%;
+/* The stage hugs the image, so its rounded corners are the image's corners and no black bars show. */
+.v2-hdr-stage-wrap {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+}
+.v2-hdr-stage-wrap > .v2-hdr-stage {
+  width: min(100cqw, 100cqh * var(--v2-hdr-aspect, 1.7778));
+  height: min(100cqh, 100cqw / var(--v2-hdr-aspect, 1.7778));
+}
+.v2-hdr[data-stacked] .v2-hdr-stage-wrap { display: block; container-type: normal; }
+.v2-hdr[data-stacked] .v2-hdr-stage-wrap > .v2-hdr-stage {
+  width: min(100%, 72svh * var(--v2-hdr-aspect, 1.7778));
+  height: auto;
+  margin-inline: auto;
   aspect-ratio: var(--v2-hdr-aspect, 1.7778);
-  max-height: 72svh;
-  min-height: 200px;
 }
 .v2-hdr-pane {
   position: relative;
@@ -8310,8 +8322,8 @@ button.v2-model-row__id:is(:hover, :focus-visible) .m3-icon { opacity: 1; }
 .v2-hdr-pane[data-static] { cursor: default; touch-action: auto; }
 .v2-hdr-img {
   display: block;
-  max-width: 100%;
-  max-height: 100%;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   transform-origin: center;
   pointer-events: none;
