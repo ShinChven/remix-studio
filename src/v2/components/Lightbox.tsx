@@ -40,6 +40,25 @@ const RING_RADIUS = 18;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 /** If the incoming image hasn't loaded by then, it is shown anyway and finishes loading in place. */
 const SWAP_TIMEOUT_MS = 1500;
+/** An Ultra HDR image needs its base and gain map fetched and spliced first, so it gets longer before SDR is shown instead. */
+const HDR_SWAP_TIMEOUT_MS = 4000;
+
+interface HdrSource {
+  gainMapUrl: string;
+  metadata: NonNullable<AlbumItemHdrInfo['gainMapMetadata']>;
+  cacheKey: string;
+}
+
+function readyHdr(info: AlbumItemHdrInfo | null | undefined): HdrSource | null {
+  if (!info || info.status !== 'ready' || !info.optGainMapUrl || !info.gainMapMetadata) return null;
+  return {
+    gainMapUrl: info.optGainMapUrl,
+    metadata: info.gainMapMetadata,
+    cacheKey: `${info.albumItemId}:${info.generatedHash || info.paramsHash}`,
+  };
+}
+
+const composeHdr = (base: string, hdr: HdrSource) => composeUltraHdrUrl(base, hdr.gainMapUrl, hdr.metadata, hdr.cacheKey);
 
 const clampIndex = (index: number, length: number) => (length <= 0 ? 0 : Math.min(Math.max(index, 0), length - 1));
 const clampInterval = (value: number) => Math.min(Math.max(Math.round(value), MIN_INTERVAL), MAX_INTERVAL);
@@ -94,7 +113,12 @@ export function Lightbox({ images, hdrItems, startIndex, onClose, onDelete, onRe
   const onIndexChangeRef = useRef(onIndexChange);
   const lastSrc = useRef<string | undefined>(images[clampIndex(startIndex, images.length)]);
   // The image on screen and its position: it lags behind `index` while the next image loads.
-  const [shown, setShown] = useState(() => ({ src: lastSrc.current, index: clampIndex(startIndex, images.length) }));
+  // `hdrUrl` is the Ultra HDR composite it was swapped in with, so HDR shows from the first frame.
+  // An Ultra HDR start image is not shown in SDR first: the swap loads its composite.
+  const [shown, setShown] = useState<{ src: string | undefined; index: number; hdrUrl: string | null }>(() => {
+    const at = clampIndex(startIndex, images.length);
+    return { src: readyHdr(hdrItems?.[at]) ? undefined : lastSrc.current, index: at, hdrUrl: null };
+  });
   const shownSrc = shown.src;
   const preloaded = useRef<HTMLImageElement[]>([]);
   const loader = useRef<HTMLImageElement | null>(null);
@@ -204,31 +228,48 @@ export function Lightbox({ images, hdrItems, startIndex, onClose, onDelete, onRe
   const currentSrc = images[currentIndex];
   const shownRef = useRef(shown);
   shownRef.current = shown;
+  const hdrAt = (i: number) => (forceSdr ? null : readyHdr(hdrItems?.[i]));
+  const targetHdr = hdrAt(currentIndex);
+  const targetHdrRef = useRef(targetHdr);
+  targetHdrRef.current = targetHdr;
 
   // The incoming image is swapped in only once loaded, so the current one stays on screen meanwhile.
+  // An Ultra HDR item is loaded as its composite, so it never appears in SDR first.
   // The loader is held in a ref (a detached, unreferenced image can be collected and its decode()
   // never settle), and a timeout guarantees the swap even if loading stalls.
   useEffect(() => {
     if (!currentSrc) return;
     if (currentSrc === shownRef.current.src) {
-      if (shownRef.current.index !== currentIndex) setShown({ src: currentSrc, index: currentIndex });
+      if (shownRef.current.index !== currentIndex) setShown((s) => ({ ...s, index: currentIndex }));
       return;
     }
     let done = false;
     const img = new Image();
     loader.current = img;
-    const show = () => {
+    const show = (hdrUrl: string | null) => {
       if (done) return;
       done = true;
-      setShown({ src: currentSrc, index: currentIndex });
+      setShown({ src: currentSrc, index: currentIndex, hdrUrl });
     };
-    img.onload = () => {
-      img.decode().then(show, show);
+    const load = (url: string, hdrUrl: string | null) => {
+      if (done) return;
+      img.onload = () => {
+        img.decode().then(() => show(hdrUrl), () => show(hdrUrl));
+      };
+      img.onerror = hdrUrl ? () => load(currentSrc, null) : () => show(null);
+      img.src = url;
+      if (img.complete && img.naturalWidth > 0) show(hdrUrl);
     };
-    img.onerror = show;
-    img.src = currentSrc;
-    if (img.complete && img.naturalWidth > 0) show();
-    const timer = window.setTimeout(show, SWAP_TIMEOUT_MS);
+    const hdr = targetHdrRef.current;
+    if (hdr) {
+      composeHdr(currentSrc, hdr).then(
+        (url) => load(url, url),
+        () => load(currentSrc, null),
+      );
+    } else {
+      load(currentSrc, null);
+    }
+    const timer = window.setTimeout(() => show(null), hdr ? HDR_SWAP_TIMEOUT_MS : SWAP_TIMEOUT_MS);
     return () => {
       done = true;
       window.clearTimeout(timer);
@@ -239,18 +280,75 @@ export function Lightbox({ images, hdrItems, startIndex, onClose, onDelete, onRe
   }, [currentSrc, currentIndex]);
   const swapping = !!currentSrc && currentSrc !== shownSrc;
 
-  // Neighbours are decoded ahead so stepping either way is instant.
+  // Neighbours are decoded ahead so stepping either way is instant; an Ultra HDR one is
+  // composed and decoded as its composite, which is what the swap will load.
   useEffect(() => {
     if (images.length <= 1) return;
     const i = clampIndex(index, images.length);
-    const neighbours = new Set([images[(i + 1) % images.length], images[(i - 1 + images.length) % images.length]]);
-    preloaded.current = [...neighbours].map((src) => {
+    const held: HTMLImageElement[] = [];
+    preloaded.current = held;
+    let cancelled = false;
+    const decode = (url: string) => {
       const img = new Image();
-      img.src = src;
+      img.src = url;
       img.decode().catch(() => {});
-      return img;
-    });
-  }, [images, index]);
+      held.push(img);
+    };
+    const seen = new Set<string>();
+    for (const n of [(i + 1) % images.length, (i - 1 + images.length) % images.length]) {
+      const src = images[n];
+      if (!src || seen.has(src)) continue;
+      seen.add(src);
+      const hdr = forceSdr ? null : readyHdr(hdrItems?.[n]);
+      if (!hdr) {
+        decode(src);
+        continue;
+      }
+      composeHdr(src, hdr).then(
+        (url) => {
+          if (!cancelled) decode(url);
+        },
+        () => {
+          if (!cancelled) decode(src);
+        },
+      );
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [images, index, hdrItems, forceSdr]);
+
+  // HDR info follows the image on screen, not the one still loading: pairing the next
+  // item's gain map with the outgoing image splices the wrong two together.
+  const shownIndex = shownSrc == null ? -1 : images[shown.index] === shownSrc ? shown.index : images.indexOf(shownSrc);
+  const shownHdr = shownIndex >= 0 ? readyHdr(hdrItems?.[shownIndex]) : null;
+  const hasReadyHdr = Boolean(shownHdr && shownSrc);
+
+  // The composite the swap brought in shows at once. This covers what the swap could not:
+  // HDR switched back on, a gain map that became ready or changed, or a swap that timed out to SDR.
+  useEffect(() => {
+    if (!shownHdr || forceSdr || !shownSrc) {
+      setHdrComposed(null);
+      return;
+    }
+    let cancelled = false;
+    const base = shownSrc;
+    composeHdr(base, shownHdr)
+      .then((url) => {
+        if (!cancelled) setHdrComposed({ base, url });
+      })
+      .catch(() => {
+        if (!cancelled) setHdrComposed(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [forceSdr, shownSrc, shownHdr?.gainMapUrl, shownHdr?.cacheKey, shownHdr?.metadata]);
+
+  const hdrComposedSrc = !forceSdr && hasReadyHdr ? (hdrComposed?.base === shownSrc ? hdrComposed.url : shown.hdrUrl) : null;
+  const displaySrc = hdrComposedSrc ?? shownSrc;
+  const lastDisplay = useRef(displaySrc);
 
   // The outgoing image stays underneath while the incoming one animates over it.
   useEffect(() => {
@@ -261,10 +359,15 @@ export function Lightbox({ images, hdrItems, startIndex, onClose, onDelete, onRe
       setPrevSrc(null);
       return;
     }
-    setPrevSrc(prev);
+    // What was on screen, so an outgoing HDR image does not drop to SDR as it leaves.
+    setPrevSrc(lastDisplay.current ?? prev);
     const timer = setTimeout(() => setPrevSrc(null), TRANSITION_MS);
     return () => clearTimeout(timer);
   }, [shownSrc, playing, transition]);
+
+  useEffect(() => {
+    lastDisplay.current = displaySrc;
+  });
 
   // The countdown restarts once the next image is actually on screen.
   useEffect(() => {
@@ -345,43 +448,7 @@ export function Lightbox({ images, hdrItems, startIndex, onClose, onDelete, onRe
   }, [images.length, onClose, onDelete, onReuse, index]);
 
   const bounded = clampIndex(index, images?.length ?? 0);
-  // HDR info follows the image on screen, not the one still loading: pairing the next
-  // item's gain map with the outgoing image splices the wrong two together.
-  const shownIndex = shownSrc == null ? -1 : images[shown.index] === shownSrc ? shown.index : images.indexOf(shownSrc);
-  const currentHdr = shownIndex >= 0 ? (hdrItems?.[shownIndex] ?? null) : null;
-  const hasReadyHdr = Boolean(
-    images &&
-    images.length > 0 &&
-    currentHdr &&
-    currentHdr.status === 'ready' &&
-    currentHdr.optGainMapUrl &&
-    currentHdr.gainMapMetadata &&
-    shownSrc,
-  );
-
-  useEffect(() => {
-    if (!hasReadyHdr || forceSdr || !shownSrc || !currentHdr?.optGainMapUrl || !currentHdr.gainMapMetadata) {
-      setHdrComposed(null);
-      return;
-    }
-    let cancelled = false;
-    const base = shownSrc;
-    const cacheKey = `${currentHdr.albumItemId}:${currentHdr.generatedHash || currentHdr.paramsHash}`;
-    composeUltraHdrUrl(base, currentHdr.optGainMapUrl, currentHdr.gainMapMetadata, cacheKey)
-      .then((url) => {
-        if (!cancelled) setHdrComposed({ base, url });
-      })
-      .catch(() => {
-        if (!cancelled) setHdrComposed(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [hasReadyHdr, forceSdr, shownSrc, currentHdr?.albumItemId, currentHdr?.optGainMapUrl, currentHdr?.gainMapMetadata, currentHdr?.generatedHash, currentHdr?.paramsHash]);
-
   if (!images || images.length === 0) return null;
-  const hdrComposedSrc = !forceSdr && hasReadyHdr && hdrComposed?.base === shownSrc ? hdrComposed.url : null;
-  const displaySrc = hdrComposedSrc ?? shownSrc;
   const stop = (e: MouseEvent) => e.stopPropagation();
   const prev = (e: MouseEvent) => {
     e.stopPropagation();
@@ -487,17 +554,34 @@ export function Lightbox({ images, hdrItems, startIndex, onClose, onDelete, onRe
           />
         )}
 
-        {prevSrc && <img src={prevSrc} alt="" aria-hidden className="v2-lightbox__image v2-lightbox__image--prev" />}
-        <img
-          key={playing && transition !== 'none' ? `${shownSrc}-${transition}` : 'static'}
-          src={displaySrc}
-          alt={t('projectViewer.imageLightbox.previewAlt', { index: bounded + 1 })}
-          className="v2-lightbox__image"
-          style={hdrComposedSrc ? ({ dynamicRangeLimit: 'no-limit' } as React.CSSProperties) : undefined}
-          onError={hdrComposedSrc ? () => setHdrComposed(null) : undefined}
-          data-transition={playing && transition !== 'none' ? transition : undefined}
-          onClick={stop}
-        />
+        {prevSrc && (
+          <img
+            src={prevSrc}
+            alt=""
+            aria-hidden
+            className="v2-lightbox__image v2-lightbox__image--prev"
+            style={prevSrc.startsWith('blob:') ? ({ dynamicRangeLimit: 'no-limit' } as React.CSSProperties) : undefined}
+          />
+        )}
+        {displaySrc && (
+          <img
+            key={playing && transition !== 'none' ? `${shownSrc}-${transition}` : 'static'}
+            src={displaySrc}
+            alt={t('projectViewer.imageLightbox.previewAlt', { index: bounded + 1 })}
+            className="v2-lightbox__image"
+            style={hdrComposedSrc ? ({ dynamicRangeLimit: 'no-limit' } as React.CSSProperties) : undefined}
+            onError={
+              hdrComposedSrc
+                ? () => {
+                    setHdrComposed(null);
+                    setShown((cur) => (cur.hdrUrl ? { ...cur, hdrUrl: null } : cur));
+                  }
+                : undefined
+            }
+            data-transition={playing && transition !== 'none' ? transition : undefined}
+            onClick={stop}
+          />
+        )}
         {swapping && <CircularProgress size={40} aria-hidden className="v2-lightbox__loading" />}
 
         {images.length > 1 && (
