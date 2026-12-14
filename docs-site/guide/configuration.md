@@ -136,6 +136,16 @@ Civitai projects use the API key saved on a **Civitai** provider in the app; not
 | `CIVITAI_ORCHESTRATION_URL` | `https://orchestration.civitai.com` | Civitai generation (orchestrator) API used to submit, poll and cancel jobs and upload source images. A provider's own API URL takes precedence. |
 | `CIVITAI_WEB_URL` | `https://civitai.com` | Civitai site whose REST API resolves model links and AIRs and searches models. |
 
+## Ultra HDR
+
+The Docker image builds the native Ultra HDR tools. Outside Docker, build them and set the paths if they are not in the default places. See [Ultra HDR](/concepts/ultra-hdr).
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `ULTRA_HDR_CONCURRENCY` | `1` | Gain maps made at once by the server-wide Ultra HDR queue. |
+| `UHDR_ITM_BIN` | `native/uhdr-itm/bin/uhdr_itm`, then `/usr/local/bin/uhdr_itm` | Path to the gain map generator. |
+| `UHDR_APP_BIN` | `native/uhdr-itm/bin/ultrahdr_app`, then `/usr/local/bin/ultrahdr_app` | Path to the Ultra HDR packager (`ultrahdr_app` from libultrahdr). |
+
 ## TV & Devices (DLNA)
 
 TV mode and WebDAV need no configuration. The DLNA media server is off unless enabled, and needs the app on the host network. See [TV, WebDAV & DLNA](/integrations/tv-and-devices).

@@ -8,6 +8,27 @@ Please open a ticket on [GitHub Issues](https://github.com/ShinChven/remix-studi
 
 ---
 
+## 2.5.0 — Ultra HDR, open API, album purge, and image annotations
+
+*Give every album image an Ultra HDR version and tune it in a dedicated studio, connect other apps through a REST API, free space by dropping album originals, and annotate images in the editor.*
+
+**Added**
+
+- **[Ultra HDR](/concepts/ultra-hdr)** — Gain maps for image albums that light up highlights on HDR screens and leave the original untouched elsewhere. Turn on automatic gain maps per project, or open the **Ultra HDR** studio to compare SDR and HDR side by side, in a split or across four looks, pick from five cinema presets or your own, and set gain map quality and size. Download single Ultra HDR JPEGs or export the album as a ZIP. The Assistant and MCP clients can look at your images and tune each one.
+- **[Open API](/integrations/open-api) & Connected apps** — Read and add to libraries and albums over REST with scoped OAuth and personal access tokens, and manage authorized apps and tokens on one page.
+- **Purge album originals** — Keep only the optimized copy of each image in an album to free storage, with a preview of what goes first.
+- **Image editor annotations** — Shapes, arrows, text, highlighter, mosaic and numbered steps that stay editable, with full undo and redo.
+- **Existing Gumroad products** — Add an export to a product already in your store.
+- **Nano Banana 3** — On the Google, Vertex AI and APIMart image providers.
+
+**Fixed**
+
+- Saving a project can no longer wipe or roll back its workflow.
+- Exports that stall now fail instead of holding the export slot forever.
+- MCP App views show project workflows and posts correctly, and assistant tools register cleanly with Gemini, gateways and Kimi.
+
+---
+
 ## 2.4.0 — Azure Foundry, OpenRouter, per-model controls, and redesigned assistant composer
 
 *Connect Microsoft Foundry and OpenRouter, toggle individual models on any provider, search models reliably over MCP, and control assistant tools right from the redesigned composer.*

@@ -2,6 +2,24 @@
 
 All notable changes to Remix Studio are documented here by version number.
 
+## [2.5.0] - 2026-12-14
+
+### Added
+
+- **Ultra HDR**: Image albums can carry an Ultra HDR version of every picture — the untouched original plus a gain map — stored as gain maps only (`AlbumItemHdr`, `UltraHdrPreset`; full-size gain map for downloads and exports, a preview gain map from the optimized copy for the album and lightbox). Image projects can queue a gain map for each new image automatically. A dedicated studio (`/project/:id/ultra-hdr`) offers side-by-side, split, four-look and single views with zoom, five built-in looks plus up to 50 user presets, gain map quality (Q100/98/95/90) and size (full, 1/2, 1/4), per-image or batch settings, and single Ultra HDR downloads or ZIP exports. Gain maps are made by a server-wide FIFO queue (`ULTRA_HDR_CONCURRENCY`, default `1`) with a streaming native `uhdr_itm` tool (under 60 MB at 8K) and packaged with libultrahdr built for images over 8192 px per side; the browser splices previews in milliseconds without server work. Gain maps count toward storage and quota, follow items through the recycle bin, and are visible and retryable in the Queue Monitor. Ten MCP and Assistant tools cover settings, visual inspection, generation, export and presets. See [Ultra HDR](https://shinchven.github.io/remix-studio/concepts/ultra-hdr).
+- **Open API and Connected Apps**: A REST API at `/api/open` lets third-party programs read and add to libraries and project albums, with `library:read`, `library:write`, `album:read` and `album:write` scopes on OAuth and personal access tokens (`mcp:tools` stays the default). A new **Connected apps** page manages authorized apps, access tokens and connection guides.
+- **Purge Album Originals**: Image albums can delete their full-size originals and keep the optimized copy as each item's only file, with a preview of what goes and the space freed. Items keep their original while a draft or queued job reads it, when it has transparency, or while an export of the project runs.
+- **Image Editor Annotations**: The workflow image editor adds rectangle, ellipse, arrow, line, pen, highlighter, text, mosaic and numbered-step tools. Annotations stay editable (select, move, resize, restyle), with undo/redo across every change including crop, and keyboard shortcuts.
+- **Add Exports to an Existing Gumroad Product**: The sell screen can attach an export to a product already in the connected store, leaving its title, price, description and covers as they are.
+- **Nano Banana 3**: Added to the Google, Vertex AI and APIMart image providers (APIMart: 1K–8K output, 14 aspect ratios plus auto, up to 14 reference images, transparent backgrounds with PNG or WebP).
+
+### Fixed
+
+- **Project Workflows Never Wiped by a Save**: Saving a project no longer replaces its workflow with an empty or out-of-date list.
+- **Stalled Exports Fail Instead of Hanging**: An export that adds no file and uploads no part for five minutes now fails and frees its slot.
+- **MCP App Views for Projects and Posts**: The project view shows workflow steps and queue counts correctly, and `get_post` renders its post.
+- **Assistant Tool Schemas**: Tool JSON schemas are sanitized for Gemini, API gateways and Kimi so tools no longer fail to register.
+
 ## [2.4.0] - 2026-12-08
 
 ### Added

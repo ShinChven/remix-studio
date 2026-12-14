@@ -126,6 +126,7 @@ export default defineConfig({
           items: [
             { text: 'Providers & Models', link: '/concepts/providers' },
             { text: 'Queue & Concurrency', link: '/concepts/queue' },
+            { text: 'Ultra HDR', link: '/concepts/ultra-hdr' },
             { text: 'Exports & Delivery', link: '/concepts/exports' },
             { text: 'Storage', link: '/concepts/storage' },
             { text: 'Recycle Bin (Trash)', link: '/concepts/trash' },
