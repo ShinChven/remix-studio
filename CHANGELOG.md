@@ -2,6 +2,12 @@
 
 All notable changes to Remix Studio are documented here by version number.
 
+## [Unreleased]
+
+### Added
+
+- **Lyria 4**: Google AI audio projects can generate music with `lyria-4` (Gemini API, background Interactions with the same polling as Lyria 3.5): full songs of about 45 seconds to 5 minutes in 48 kHz stereo MP3 or WAV, with the lyrics and song plan kept alongside the audio. Lyria 4 takes no image input, so reference images are not offered or sent.
+
 ## [2.5.0] - 2026-12-14
 
 ### Added

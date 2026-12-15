@@ -362,6 +362,26 @@ sends `fast`.
 Source: [API reference](https://docs.bfl.ml/api-reference/utility/generate-an-image-with-flux-3-1)
 and [overview](https://docs.bfl.ml/flux_3_1/flux31_image_overview).
 
+## Lyria 4 (verified December 16, 2026)
+
+`lyria-4` is a stable Gemini API model (v1beta, Interactions API), released
+December 15, 2026, on Google AI only (no Vertex AI profile yet). It shares the
+Lyria 3.5 path in `google-ai-audio-generator.ts`: a background interaction
+polled by `checkStatus`, `response_format` `{ type: 'audio' }` for MP3 (48 kHz
+stereo, 192 kbps) or with `mime_type: 'audio/wav'` for 16-bit WAV. Text blocks
+in the output (lyrics and the song plan) are kept as the item's text.
+
+- No image input: reference images are dropped for `lyria-4` and the profile
+  does not set `supportsReferenceImages`. Its optional instrumental audio clip
+  and multi-turn edits (`previous_interaction_id`, stems) are not wired up.
+- No duration, seed or instrumental field: length and structure come from the
+  prompt (timestamps, `[Verse]`/`[Chorus]` tags); instrumental mode appends the
+  same "Instrumental only" line as Lyria 3.5. `system_instruction` returns 400.
+- $0.10 per request on the paid tier.
+
+Source: [Lyria 4 model page](https://aistudio.google.com/docs/models/lyria-4)
+and [music generation guide](https://aistudio.google.com/docs/music-generation).
+
 ## Supported generations
 
 Text models start at Gemini 3.5, GPT-6 and Claude 5, on every provider
@@ -397,6 +417,8 @@ model picked. Assistant summaries use `gemini-3.5-flash-lite`, `gpt-6-luna` and
 | Gemma 4 | `gemma-4-31b-it` | text | 65,536 |
 | Veo 3.1 | `veo-3.1-generate-preview` | video | 720p/1080p/4k, 4-8s |
 | Veo 3.1 Lite | `veo-3.1-lite-generate-preview` | video | 720p/1080p, 4-8s |
+| Lyria 4 | `lyria-4` | audio | Music generation (Interactions), 48 kHz, ~45 s–5 min, text only |
+| Lyria 3.5 | `lyria-3.5` | audio | Music generation (Interactions), text + up to 10 images |
 | Lyria 3 Clip | `lyria-3-clip-preview` | audio | Music generation |
 | Lyria 3 Pro | `lyria-3-pro-preview` | audio | Music generation |
 | Gemini 3.8 Flash TTS | `gemini-3.8-flash-tts` | audio | 32k context window |

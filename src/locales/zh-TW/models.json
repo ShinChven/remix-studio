@@ -39,6 +39,7 @@
     "vertex-veo-3.1-video": "支援選用首尾影格的 Veo 影片生成，需要 Google Cloud 專案端點。",
     "vertex-gemini-3.8-flash-tts-audio": "用於旁白和對話的表現力語音合成，支援單人或雙人。",
     "google-gemini-3.8-flash-tts-audio": "用於旁白和對話的表現力語音合成，支援單人或雙人。",
+    "google-lyria-4-audio": "Google 最新的音樂模型：生成約 45 秒至 5 分鐘的完整歌曲，48 kHz 立體聲，並附帶歌詞和歌曲結構。僅支援文字提示詞，不使用參考圖。",
     "google-lyria-3.5-audio": "根據提示詞和選用參考圖生成完整歌曲，支援 MP3 或 WAV。",
     "apimart-gemini-4-neon-text": "Gemini 4 Neon 支援複雜的圖文輸入，具備百萬 token 上下文。",
     "vertex-gemini-4-neon-text": "Gemini 4 Neon 支援複雜的圖文輸入，具備百萬 token 上下文。",

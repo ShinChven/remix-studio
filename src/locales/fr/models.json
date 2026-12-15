@@ -39,6 +39,7 @@
     "vertex-veo-3.1-video": "Génération vidéo Veo avec images de début et de fin facultatives. Nécessite un endpoint de projet Google Cloud.",
     "vertex-gemini-3.8-flash-tts-audio": "Synthèse vocale expressive pour les récits et les dialogues à une ou deux voix.",
     "google-gemini-3.8-flash-tts-audio": "Synthèse vocale expressive pour les récits et les dialogues à une ou deux voix.",
+    "google-lyria-4-audio": "Le dernier modèle musical de Google : des morceaux complets d’environ 45 secondes à 5 minutes en stéréo 48 kHz, avec paroles et plan du morceau. Texte uniquement ; les images de référence ne sont pas utilisées.",
     "google-lyria-3.5-audio": "Génère des morceaux complets à partir d’un texte et d’images facultatives, en MP3 ou WAV.",
     "apimart-gemini-4-neon-text": "Gemini 4 Neon traite les textes et images complexes avec un contexte d’un million de tokens.",
     "vertex-gemini-4-neon-text": "Gemini 4 Neon traite les textes et images complexes avec un contexte d’un million de tokens.",

@@ -169,6 +169,30 @@ test('Lyria 3.5 polls music and retains associated lyrics', async () => {
   });
 });
 
+test('Lyria 4 sends text only and polls through Interactions', async () => {
+  await mockFetch((call) => call.method === 'POST'
+    ? Response.json({ id: 'music-4' })
+    : Response.json({ status: 'completed', steps: [{ type: 'model_output', content: [
+      { type: 'text', text: 'Song plan' }, { type: 'text', text: 'Lyrics' }, { type: 'audio', data, mime_type: 'audio/mpeg' },
+    ] }] }), async (calls) => {
+    const generator = buildAudioGenerator('GoogleAI', 'key');
+    assert.deepEqual(await generator.generate({
+      modelId: 'lyria-4',
+      prompt: 'A synthwave anthem',
+      audioConfig: createDefaultAudioProjectConfig('music'),
+      outputFormat: 'mp3',
+      refImages: [{ data, mimeType: 'image/png' }],
+    }), { ok: true, status: 'processing', taskId: 'music-4' });
+    assert.match(calls[0].url, /\/v1beta\/interactions$/);
+    assert.equal(calls[0].body.model, 'lyria-4');
+    assert.deepEqual(calls[0].body.input, [{ type: 'text', text: 'A synthwave anthem' }]);
+    assert.deepEqual(calls[0].body.response_format, { type: 'audio' });
+    assert.deepEqual(await generator.checkStatus!('music-4'), {
+      status: 'completed', audioBytes: bytes, mimeType: 'audio/mpeg', text: 'Song plan\n\nLyrics',
+    });
+  });
+});
+
 test('GPT-6.2 assistant tool calls round-trip their Responses IDs and reasoning', async () => {
   await mockFetch(() => Response.json({
     id: 'resp_test',
