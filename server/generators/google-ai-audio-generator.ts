@@ -36,22 +36,28 @@ export class GoogleAIAudioGenerator extends AudioGenerator {
     const model = req.modelId === 'gemini-3.1-flash-tts-preview'
       ? 'gemini-3.8-flash-lite-tts'
       : req.modelId || DEFAULT_TTS_MODEL;
-    if (model === 'lyria-3.5') return this.generateLyria35(req);
+    if (model === 'lyria-3.5' || model === 'lyria-4') return this.generateInteractionsMusic(req, model);
     if (model.startsWith('gemini-4-live')) return this.generateLiveSpeech(req, model);
     return this.isLyriaModel(model)
       ? this.generateMusic(req, model)
       : this.generateTts(req, model);
   }
 
-  private async generateLyria35(req: AudioGenerateRequest): Promise<AudioGenerateResult> {
+  /**
+   * Lyria 3.5 and Lyria 4 run as background Interactions. Lyria 4 takes no
+   * image input (its only extra input is an instrumental audio clip), so
+   * reference images go to Lyria 3.5 alone.
+   */
+  private async generateInteractionsMusic(req: AudioGenerateRequest, model: 'lyria-3.5' | 'lyria-4'): Promise<AudioGenerateResult> {
     try {
       const instrumental = req.audioConfig.kind === 'remix-audio-music' && req.audioConfig.mode === 'instrumental';
+      const images = model === 'lyria-3.5' ? (req.refImages || []).slice(0, 10) : [];
       const input = [
         { type: 'text', text: instrumental ? `${req.prompt}\n\nInstrumental only, no vocals.` : req.prompt },
-        ...(req.refImages || []).slice(0, 10).map((image) => ({ type: 'image', data: image.data, mime_type: image.mimeType })),
+        ...images.map((image) => ({ type: 'image', data: image.data, mime_type: image.mimeType })),
       ];
       const result = await new GoogleInteractionsClient(this.apiKey, this.apiUrl).create({
-        model: 'lyria-3.5',
+        model,
         input,
         response_format: { type: 'audio', ...(req.outputFormat === 'wav' ? { mime_type: 'audio/wav' } : {}) },
       });

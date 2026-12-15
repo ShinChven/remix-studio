@@ -658,6 +658,14 @@ export const PROVIDER_MODELS_MAP: Record<ProviderType, ModelConfig[]> = {
       },
     },
     {
+      id: 'google-lyria-4-audio',
+      name: 'Lyria 4',
+      generatorId: 'GoogleAI',
+      modelId: 'lyria-4',
+      category: 'audio',
+      options: { audioFormats: ['mp3', 'wav'], audioGenerationKind: 'music' },
+    },
+    {
       id: 'google-lyria-3.5-audio',
       name: 'Lyria 3.5',
       generatorId: 'GoogleAI',

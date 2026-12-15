@@ -39,6 +39,7 @@
     "vertex-veo-3.1-video": "첫 프레임과 마지막 프레임을 지정할 수 있는 Veo 영상 생성입니다. Google Cloud 프로젝트 엔드포인트가 필요합니다.",
     "vertex-gemini-3.8-flash-tts-audio": "내레이션과 대화에 적합한 표현력 높은 음성 합성입니다. 화자 한 명 또는 두 명을 지원합니다.",
     "google-gemini-3.8-flash-tts-audio": "내레이션과 대화에 적합한 표현력 높은 음성 합성입니다. 화자 한 명 또는 두 명을 지원합니다.",
+    "google-lyria-4-audio": "Google의 최신 음악 모델로, 약 45초~5분 길이의 곡을 48kHz 스테레오로 만들고 가사와 곡 구성도 함께 제공합니다. 텍스트 프롬프트만 지원하며 참조 이미지는 사용하지 않습니다.",
     "google-lyria-3.5-audio": "프롬프트와 선택적 참조 이미지로 전체 곡을 제작하고 MP3 또는 WAV로 출력합니다.",
     "apimart-gemini-4-neon-text": "Gemini 4 Neon은 백만 토큰 컨텍스트로 복잡한 텍스트와 이미지를 처리합니다.",
     "vertex-gemini-4-neon-text": "Gemini 4 Neon은 백만 토큰 컨텍스트로 복잡한 텍스트와 이미지를 처리합니다.",

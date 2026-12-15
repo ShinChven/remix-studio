@@ -39,6 +39,7 @@
     "vertex-veo-3.1-video": "最初と最後のフレームを指定できる Veo 動画生成。Google Cloud のプロジェクトエンドポイントが必要です。",
     "vertex-gemini-3.8-flash-tts-audio": "ナレーションや会話向けの表現豊かな音声合成で、1人または2人の話者に対応します。",
     "google-gemini-3.8-flash-tts-audio": "ナレーションや会話向けの表現豊かな音声合成で、1人または2人の話者に対応します。",
+    "google-lyria-4-audio": "Google の最新音楽モデル。約 45 秒〜5 分の楽曲を 48 kHz ステレオで生成し、歌詞と楽曲構成も返します。テキストプロンプトのみで、参考画像は使用しません。",
     "google-lyria-3.5-audio": "プロンプトと任意の参考画像から曲全体を生成し、MP3 または WAV で出力します。",
     "apimart-gemini-4-neon-text": "Gemini 4 Neon は最大100万トークンのコンテキストで複雑なテキストと画像を処理します。",
     "vertex-gemini-4-neon-text": "Gemini 4 Neon は最大100万トークンのコンテキストで複雑なテキストと画像を処理します。",
