@@ -300,6 +300,9 @@ model Job {
   workflowSnapshot Json? // WorkflowItem[]
   comfyInputs      Json? // ComfyJobInput[] (ComfyUI projects)
   civitaiParams    Json? // CivitaiGenerationConfig (Civitai projects)
+  // The project's Ultra HDR auto-generation setting when the job was queued:
+  // { enabled, params }. Null on jobs queued before it was recorded.
+  hdr              Json?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @default(now()) @updatedAt
 

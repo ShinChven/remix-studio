@@ -93,6 +93,28 @@ export function projectDefaultUltraHdrParams(
   return normalizeUltraHdrParams(value, { customPresets });
 }
 
+/**
+ * A project's Ultra HDR auto-generation setting as a job records it when it is
+ * queued. The job's images get gain maps by this, not by whatever the project
+ * says when they finish. `params` is the project's stored default, as stored.
+ */
+export interface JobHdrSnapshot {
+  enabled: boolean;
+  params?: unknown;
+}
+
+export function jobHdrSnapshot(project: { hdrEnabled: boolean; hdrDefaultParams: unknown }): JobHdrSnapshot {
+  return project.hdrEnabled ? { enabled: true, params: project.hdrDefaultParams ?? null } : { enabled: false };
+}
+
+/** The snapshot a job's `hdr` column holds, or null when it holds none. */
+export function readJobHdrSnapshot(value: unknown): JobHdrSnapshot | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const { enabled, params } = value as Record<string, unknown>;
+  if (typeof enabled !== 'boolean') return null;
+  return enabled ? { enabled, params: params ?? null } : { enabled };
+}
+
 /** Gain map quality and size of a stored row, or of a project's defaults. */
 export function encodingOfRow(row: { gainMapQuality?: number | null; gainMapScale?: number | null } | null | undefined): UltraHdrEncoding {
   return normalizeUltraHdrEncoding({ gainMapQuality: row?.gainMapQuality ?? undefined, gainMapScale: row?.gainMapScale ?? undefined });

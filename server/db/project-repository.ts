@@ -4,6 +4,7 @@ import { Project, ProjectStatus, Job, WorkflowItem, AlbumItem, TrashItem, ComfyB
 import { civitaiModelItemValue, sanitizeCivitaiBinding, sanitizeCivitaiConfig } from '../../src/lib/civitai';
 import { stripToKey } from '../utils/storage-keys';
 import { normalizeUltraHdrParams } from '../../src/lib/ultra-hdr-params';
+import { jobHdrSnapshot } from '../services/ultra-hdr/constants';
 import { checkWorkflowSave, workflowHash, type SaveWorkflowOptions } from './workflow-guard';
 import type { AlbumItemSort } from '../../src/types';
 
@@ -482,6 +483,7 @@ export class ProjectRepository {
     await this.assertOwnedProject(userId, projectId);
     if (jobs.length === 0) return 0;
 
+    const hdr = jobs.some((job) => (job.status ?? 'draft') === 'pending') ? await this.jobHdrColumn(projectId) : undefined;
     const rows = jobs.map((job) => ({
       id: job.id,
       projectId,
@@ -506,6 +508,7 @@ export class ProjectRepository {
       workflowSnapshot: job.workflowSnapshot ?? null,
       comfyInputs: job.comfyInputs ?? null,
       civitaiParams: job.civitaiParams ?? null,
+      ...((job.status ?? 'draft') === 'pending' ? { hdr } : {}),
       createdAt: job.createdAt ? new Date(job.createdAt) : new Date(),
     }));
 
@@ -523,6 +526,7 @@ export class ProjectRepository {
     const ids = Array.from(new Set(jobIds.map((id) => id.trim()).filter(Boolean)));
     if (ids.length === 0) return 0;
 
+    const hdr = await this.jobHdrColumn(projectId);
     const result = await this.prisma.job.updateMany({
       where: {
         projectId,
@@ -533,6 +537,7 @@ export class ProjectRepository {
       data: {
         status: 'pending',
         error: null,
+        hdr,
         ...(batchId !== undefined ? { batchId } : {}),
       },
     });
@@ -1520,6 +1525,7 @@ export class ProjectRepository {
       workflowSnapshot: remapSnapshot(job.workflowSnapshot),
       comfyInputs: copyJsonColumn(job.comfyInputs),
       civitaiParams: copyJsonColumn(job.civitaiParams),
+      hdr: copyJsonColumn(job.hdr),
       tags: copyJsonColumn(job.tags),
       sourceItems: copyJsonColumn(job.sourceItems),
     }));
@@ -2344,8 +2350,26 @@ export class ProjectRepository {
     };
   }
 
+  /**
+   * What a job queued now records of the project's Ultra HDR auto-generation
+   * setting, so turning it on or off later does not change the job's images.
+   */
+  private async jobHdrColumn(projectId: string): Promise<Prisma.InputJsonValue> {
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      select: { hdrEnabled: true, hdrDefaultParams: true },
+    });
+    return jobHdrSnapshot({
+      hdrEnabled: Boolean(project?.hdrEnabled),
+      hdrDefaultParams: project?.hdrDefaultParams ?? null,
+    }) as unknown as Prisma.InputJsonValue;
+  }
+
   private async saveJobs(userId: string, projectId: string, jobs: Job[]): Promise<void> {
     await this.assertOwnedProject(userId, projectId);
+
+    let hdr: Prisma.InputJsonValue | undefined;
+    const queuedHdr = async () => (hdr ??= await this.jobHdrColumn(projectId));
 
     for (const job of jobs) {
       const existing = await this.prisma.job.findUnique({
@@ -2432,6 +2456,9 @@ export class ProjectRepository {
         if (dbStatus === 'failed' && nextStatus === 'pending') {
           updateData.error = null;
         }
+        if (dbStatus !== 'pending' && nextStatus === 'pending') {
+          updateData.hdr = await queuedHdr();
+        }
 
         // Deliberately not touching: taskId, imageUrl, thumbnailUrl,
         // optimizedUrl, resultText, size, optimizedSize, thumbnailSize, error
@@ -2479,6 +2506,7 @@ export class ProjectRepository {
           workflowSnapshot: job.workflowSnapshot ?? null,
           comfyInputs: job.comfyInputs ?? null,
           civitaiParams: job.civitaiParams ?? null,
+          ...((job.status ?? 'pending') === 'pending' ? { hdr: await queuedHdr() } : {}),
         };
         await this.prisma.job.create({ data: createData as any });
       }

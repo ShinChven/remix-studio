@@ -92,6 +92,48 @@ describe('image generation through the queue', () => {
   });
 });
 
+describe('Ultra HDR auto-generation', () => {
+  async function setHdr(projectId: string, hdrEnabled: boolean) {
+    expect((await api.patch(`/api/projects/${projectId}/hdr/settings`, { hdrEnabled })).status).toBe(200);
+  }
+
+  // Starts a job with the project's HDR setting at `queuedWith`, flips the
+  // setting while the provider is still working, and reports whether the
+  // finished image was queued for a gain map.
+  async function gainMapQueuedAfterFlip(queuedWith: boolean) {
+    const projectId = await createProject('image', 'openai-gpt-image-1-mini', `a lighthouse ${queuedWith}`);
+    await setHdr(projectId, queuedWith);
+    const release = mock.holdImages();
+    try {
+      const seen = mock.requests.length;
+      expect((await api.post(`/api/projects/${projectId}/jobs/generate`, { count: 1, seed: 1 })).body).toMatchObject({ success: true });
+      expect((await api.post(`/api/projects/${projectId}/jobs/start`, { mode: 'allDrafts' })).status).toBe(202);
+      await waitFor(
+        async () => mock.requests.slice(seen).some((r) => r.path === '/v1/images/generations'),
+        (reached) => reached,
+      );
+      await setHdr(projectId, !queuedWith);
+    } finally {
+      release();
+    }
+    const items = await waitFor(
+      () => ctx.prisma.albumItem.findMany({ where: { projectId }, select: { id: true } }),
+      (rows) => rows.length === 1,
+    );
+    // The gain map is queued right after the album item is written.
+    await new Promise((r) => setTimeout(r, 500));
+    return (await ctx.prisma.albumItemHdr.count({ where: { albumItemId: items[0].id } })) > 0;
+  }
+
+  test('a job queued with HDR on gets a gain map even if HDR is turned off before it finishes', async () => {
+    expect(await gainMapQueuedAfterFlip(true)).toBe(true);
+  });
+
+  test('a job queued with HDR off gets none even if HDR is turned on before it finishes', async () => {
+    expect(await gainMapQueuedAfterFlip(false)).toBe(false);
+  });
+});
+
 describe('text generation through the queue', () => {
   test('a prompt becomes a text album item', async () => {
     const projectId = await createProject('text', 'openai-gpt-6.1-terra-text', 'write a haiku');
