@@ -3,7 +3,9 @@ import type { S3Storage } from '../storage/s3-storage';
 import type { ProjectEventPublisher } from '../live/project-live-hub';
 import {
   hashUltraHdrParams,
+  jobHdrSnapshot,
   projectDefaultUltraHdrParams,
+  readJobHdrSnapshot,
   ultraHdrParamColumns,
   ultraHdrParamsFromRow,
 } from '../services/ultra-hdr/constants';
@@ -103,21 +105,33 @@ export class UltraHdrQueue {
 
   /**
    * Called after an image generation job finishes and writes an AlbumItem.
-   * If the project has `hdrEnabled = true`, enqueues HDR gain-map generation.
+   * Enqueues HDR gain-map generation when the job was queued with the
+   * project's auto-generation on, using the parameters recorded then. A job
+   * queued before jobs recorded this goes by the project's current setting.
    */
   async maybeEnqueueAutoForAlbumItem(
     userId: string,
     projectId: string,
     albumItemId: string,
+    jobId: string,
   ): Promise<void> {
     try {
-      const project = await this.prisma.project.findFirst({
-        where: { id: projectId, userId },
-        select: { hdrEnabled: true, hdrDefaultParams: true },
+      const job = await this.prisma.job.findFirst({
+        where: { id: jobId, projectId, userId },
+        select: { hdr: true },
       });
-      if (!project?.hdrEnabled) return;
+      let setting = readJobHdrSnapshot(job?.hdr);
+      if (!setting) {
+        const project = await this.prisma.project.findFirst({
+          where: { id: projectId, userId },
+          select: { hdrEnabled: true, hdrDefaultParams: true },
+        });
+        if (!project) return;
+        setting = jobHdrSnapshot(project);
+      }
+      if (!setting.enabled) return;
 
-      const params = projectDefaultUltraHdrParams(project.hdrDefaultParams);
+      const params = projectDefaultUltraHdrParams(setting.params);
       const columns = ultraHdrParamColumns(params, hashUltraHdrParams(params));
 
       await this.prisma.albumItemHdr.upsert({

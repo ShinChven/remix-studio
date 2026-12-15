@@ -5,10 +5,12 @@ import {
   buildGainMapMetadata,
   DEFAULT_ULTRA_HDR_PARAMS,
   hashUltraHdrParams,
+  jobHdrSnapshot,
   matchUltraHdrPreset,
   nextUltraHdrStatus,
   normalizeUltraHdrParams,
   projectDefaultUltraHdrParams,
+  readJobHdrSnapshot,
   ULTRA_HDR_PRESETS,
   ultraHdrParamsFromRow,
 } from '../../../server/services/ultra-hdr/constants';
@@ -287,5 +289,28 @@ describe('saving Ultra HDR settings strictly', () => {
 
   it('still clamps and snaps numbers that are out of range', () => {
     expect(parse({ stops: 99, gainMapQuality: 97, gainMapScale: 3 })).toMatchObject({ stops: 4, gainMapQuality: 98, gainMapScale: 2 });
+  });
+});
+
+describe('job HDR snapshot', () => {
+  it('records the project default only while auto-generation is on', () => {
+    const stored = { preset: 'vivid', stops: 3 };
+    expect(jobHdrSnapshot({ hdrEnabled: true, hdrDefaultParams: stored })).toEqual({ enabled: true, params: stored });
+    expect(jobHdrSnapshot({ hdrEnabled: true, hdrDefaultParams: null })).toEqual({ enabled: true, params: null });
+    expect(jobHdrSnapshot({ hdrEnabled: false, hdrDefaultParams: stored })).toEqual({ enabled: false });
+  });
+
+  it('reads back what it wrote, so a later project change does not apply', () => {
+    const queued = readJobHdrSnapshot(jobHdrSnapshot({ hdrEnabled: false, hdrDefaultParams: null }));
+    expect(queued).toEqual({ enabled: false });
+    const on = readJobHdrSnapshot(JSON.parse(JSON.stringify(jobHdrSnapshot({ hdrEnabled: true, hdrDefaultParams: { stops: 2 } }))));
+    expect(projectDefaultUltraHdrParams(on?.params)).toEqual(projectDefaultUltraHdrParams({ stops: 2 }));
+  });
+
+  it('treats a missing or malformed column as no snapshot', () => {
+    expect(readJobHdrSnapshot(null)).toBeNull();
+    expect(readJobHdrSnapshot(undefined)).toBeNull();
+    expect(readJobHdrSnapshot([])).toBeNull();
+    expect(readJobHdrSnapshot({ enabled: 'yes' })).toBeNull();
   });
 });

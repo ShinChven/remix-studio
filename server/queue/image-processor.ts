@@ -110,7 +110,7 @@ export class ImageProcessor {
       }
       if (this.ultraHdrQueue) {
         for (const albumItem of albumItems) {
-          void this.ultraHdrQueue.maybeEnqueueAutoForAlbumItem(userId, projectId, albumItem.id);
+          void this.ultraHdrQueue.maybeEnqueueAutoForAlbumItem(userId, projectId, albumItem.id, job.id);
         }
       }
       const albumItem = albumItems[0];

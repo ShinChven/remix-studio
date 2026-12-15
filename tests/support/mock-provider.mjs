@@ -95,6 +95,8 @@ function responsesReply(body) {
  */
 export async function startMockProvider(port = 0) {
   const requests = [];
+  // While set, image requests are recorded but not answered until released.
+  let imageHold = null;
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url || '/', 'http://localhost');
     const raw = await readBody(req);
@@ -116,6 +118,7 @@ export async function startMockProvider(port = 0) {
     if (req.method === 'POST' && path === '/chat/completions') return json(res, 200, chatCompletion(body));
     if (req.method === 'POST' && path === '/responses') return json(res, 200, responsesReply(body));
     if (req.method === 'POST' && (path === '/images/generations' || path === '/images/edits')) {
+      if (imageHold) await imageHold;
       return json(res, 200, { created: Math.floor(Date.now() / 1000), data: [{ b64_json: MOCK_PNG_BASE64 }] });
     }
     return json(res, 404, { error: { message: `Mock provider has no ${req.method} ${url.pathname}` } });
@@ -127,6 +130,11 @@ export async function startMockProvider(port = 0) {
     url: `http://127.0.0.1:${address.port}/v1`,
     port: address.port,
     requests,
+    holdImages: () => {
+      let release;
+      imageHold = new Promise((resolve) => { release = resolve; });
+      return () => { imageHold = null; release(); };
+    },
     close: () => new Promise((resolve) => server.close(() => resolve())),
   };
 }

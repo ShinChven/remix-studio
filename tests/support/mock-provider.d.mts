@@ -9,6 +9,8 @@ export interface MockProvider {
   url: string;
   port: number;
   requests: MockRequest[];
+  /** Holds image requests unanswered until the returned function is called. */
+  holdImages(): () => void;
   close(): Promise<void>;
 }
 
