@@ -100,7 +100,7 @@ const sizeLabel = formatBytes;
 
 /** File types the album upload takes, by album kind (the server checks the bytes). */
 const UPLOAD_ACCEPT: Record<'image' | 'video' | 'audio', string> = {
-  image: 'image/png,image/jpeg,image/webp,image/gif',
+  image: 'image/png,image/jpeg,image/webp,image/gif,image/heic,image/heif,.heic,.heif',
   video: 'video/mp4,video/webm,video/quicktime,video/x-matroska,.mkv',
   audio: 'audio/mpeg,audio/aac,audio/mp4,audio/x-m4a,audio/wav,audio/x-wav,audio/ogg,audio/webm,.mp3,.m4a,.wav,.aac,.ogg',
 };

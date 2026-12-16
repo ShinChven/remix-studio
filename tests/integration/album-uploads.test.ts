@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import ffmpegPath from 'ffmpeg-static';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
+import { heifConvertAvailable } from '../../server/services/heif-convert';
 import { createTestApp, uid, type TestApp, type TestUser } from '../support/test-app';
 
 // The native gain map encoder is not built in CI; the queue only has to accept the item.
@@ -162,6 +163,33 @@ describe('uploading to an album', () => {
     expect(item).toMatchObject({ format: 'mp4', aspectRatio: '16:9', duration: 1 });
     expect(item.thumbnailUrl).toMatch(/\.thumb\.jpg$/);
   }, 30_000);
+});
+
+const portraitHeic = () => fs.readFile(path.join(__dirname, '../fixtures/portrait.heic'));
+
+describe.skipIf(!(await heifConvertAvailable()))('uploading an iPhone HEIC photo', () => {
+  test('stores it as an upright JPEG named after the photo, with its metadata', async () => {
+    const projectId = await project('image');
+    const res = await upload(owner, projectId, await portraitHeic(), 'IMG_7001.HEIC', 'image/heic');
+    expect(res.status).toBe(201);
+
+    const item = await albumItem(res.body.id);
+    expect(item).toMatchObject({ format: 'jpeg', aspectRatio: '2:3' });
+    expect(item.imageUrl).toBe(`${owner.id}/${projectId}/IMG_7001.jpg`);
+    const stored = await sharp(await ctx.storage.read(item.imageUrl!)).metadata();
+    expect(stored).toMatchObject({ format: 'jpeg', width: 64, height: 96 });
+    expect(stored.orientation ?? 1).toBe(1);
+    expect(stored.icc?.length).toBeGreaterThan(0);
+    expect(stored.exif?.toString('latin1')).toContain('iPhone 16 Pro');
+    expect(item.thumbnailUrl).toBe(`${owner.id}/${projectId}/IMG_7001.thumb.jpg`);
+  });
+
+  test('a video album refuses it', async () => {
+    const projectId = await project('video');
+    const res = await upload(owner, projectId, await portraitHeic(), 'IMG_7001.HEIC', 'image/heic');
+    expect(res.status).toBe(415);
+    expect(res.body.error).toContain('IMG_7001.HEIC');
+  });
 });
 
 describe('what an album refuses', () => {
