@@ -1071,6 +1071,17 @@ export async function saveAudio(base64: string, projectId: string): Promise<{
   }>(res, 'Failed to save audio');
 }
 
+/** Adds a file from the user's device to a project's album (image, video or audio, by the album's kind). */
+export async function uploadAlbumFile(projectId: string, file: File): Promise<{ id: string; kind: 'image' | 'video' | 'audio' }> {
+  const form = new FormData();
+  form.append('file', file, file.name);
+  const res = await apiFetch(`/api/projects/${encodeURIComponent(projectId)}/album/uploads`, {
+    method: 'POST',
+    body: form,
+  });
+  return handleResponse<{ id: string; kind: 'image' | 'video' | 'audio' }>(res, 'Failed to upload the file');
+}
+
 /**
  * Returns an image URL safe for use in <img> tags.
  * All image URLs from the API are already presigned MinIO URLs (starting with 'http').

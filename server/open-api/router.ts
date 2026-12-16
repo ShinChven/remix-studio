@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { albumFormatForKey, albumUploadKind } from '../services/album-upload';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
@@ -174,16 +175,7 @@ function normalizedTags(tags: string[] | undefined): string[] {
  * Civitai project makes video when its format is mp4, stills otherwise.
  */
 export function albumFileKind(project: { type: string; format: string | null }): 'image' | 'video' | 'audio' {
-  if (project.type === 'video' || project.type === 'audio') return project.type;
-  if ((project.type === 'comfyui' || project.type === 'civitai') && project.format === 'mp4') return 'video';
-  return 'image';
-}
-
-/** The format column for a stored file, among the values the app knows; null for others (gif, mov, mkv). */
-function albumFormat(key: string): string | null {
-  const ext = key.split('.').pop()?.toLowerCase() ?? '';
-  if (ext === 'jpg' || ext === 'jpeg') return 'jpeg';
-  return ['png', 'webp', 'mp4', 'webm', 'wav', 'mp3', 'm4a', 'aac', 'ogg'].includes(ext) ? ext : null;
+  return albumUploadKind(project) ?? 'image';
 }
 
 function describeUpload(upload: {
@@ -693,7 +685,7 @@ export function createOpenApiRouter(deps: OpenApiDependencies) {
           imageUrl: copied.key,
           thumbnailUrl: copied.thumbnailKey ?? null,
           optimizedUrl: copied.optimizedKey ?? null,
-          format: albumFormat(copied.key),
+          format: albumFormatForKey(copied.key),
           size: BigInt(Number(upload.size)),
           optimizedSize: optimizedSize != null ? BigInt(optimizedSize) : null,
           thumbnailSize: thumbnailSize != null ? BigInt(thumbnailSize) : null,

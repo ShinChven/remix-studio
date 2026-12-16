@@ -104,22 +104,26 @@ export class UltraHdrQueue {
   }
 
   /**
-   * Called after an image generation job finishes and writes an AlbumItem.
-   * Enqueues HDR gain-map generation when the job was queued with the
-   * project's auto-generation on, using the parameters recorded then. A job
-   * queued before jobs recorded this goes by the project's current setting.
+   * Called after an image generation job finishes and writes an AlbumItem, or
+   * after an image is uploaded to an album (no jobId). Enqueues HDR gain-map
+   * generation when the job was queued with the project's auto-generation on,
+   * using the parameters recorded then. An upload, or a job queued before jobs
+   * recorded this, goes by the project's current setting.
    */
   async maybeEnqueueAutoForAlbumItem(
     userId: string,
     projectId: string,
     albumItemId: string,
-    jobId: string,
+    jobId?: string,
   ): Promise<void> {
     try {
-      const job = await this.prisma.job.findFirst({
-        where: { id: jobId, projectId, userId },
-        select: { hdr: true },
-      });
+      // A file added by hand has no job, so the project's current setting applies.
+      const job = jobId
+        ? await this.prisma.job.findFirst({
+            where: { id: jobId, projectId, userId },
+            select: { hdr: true },
+          })
+        : null;
       let setting = readJobHdrSnapshot(job?.hdr);
       if (!setting) {
         const project = await this.prisma.project.findFirst({

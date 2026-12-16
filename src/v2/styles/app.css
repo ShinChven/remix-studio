@@ -4730,6 +4730,16 @@
   font: var(--md-sys-typescale-label-medium);
 }
 .v2-filter-link:hover { background: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent); }
+.v2-album-upload-progress {
+  display: inline-flex;
+  min-width: 0;
+  flex-shrink: 1;
+  align-items: center;
+  gap: 6px;
+  color: var(--md-sys-color-on-surface-variant);
+  white-space: nowrap;
+}
+.v2-album-upload-progress > span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .v2-tag-line { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 0 8px; }
 .v2-tag-line__tag {
   overflow: hidden;

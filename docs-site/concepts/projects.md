@@ -117,6 +117,8 @@ The final tab is named for the project modality. It contains durable `AlbumItem`
 - Text projects show generated text and its prompt/context; multiple text results can be compared.
 - Audio projects provide audio result controls.
 
+**Upload** in the album's toolbar (or on an empty album) adds files from your device: images to an image album, videos to a video album, audio to an audio album. Pick several at once; each is stored like a generated result, with its thumbnail and optimized copy, and keeps its file name (`IMG_0042.jpg`, numbered `IMG_0042_2.jpg` when the album already has one). Camera photos stored sideways are turned upright, and the aspect ratio and video length are read from the file. Uploaded items show **Uploaded** where a generated one shows its model. Text albums take no uploads.
+
 The collection supports selection, page-size choices, filename changes, tagging, export, copying and moving to a library or another project, workflow reuse, and recycle-bin deletion. With items selected, these live in one **Actions** menu. The search box matches an item's name and its prompt across the whole album, not just the page on screen.
 
 The active tab, page, and supported filters live in URL search parameters, so navigation and shared links can preserve the same view. The album opens at 500 items per page; a page size you pick (25 to 500, or all) is remembered for that project in this browser, and an `albumSize` parameter in a shared link still takes precedence.
