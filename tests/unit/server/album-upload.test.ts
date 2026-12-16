@@ -65,6 +65,32 @@ describe('prepareUploadedImage', () => {
   });
 });
 
+describe('prepareUploadedImage keeps what the photo carries', () => {
+  test('a turned photo keeps its colour profile, EXIF and XMP', async () => {
+    const blank = () => sharp({ create: { width: 40, height: 20, channels: 3, background: '#e43' } });
+    const p3Icc = (await sharp(await blank().withIccProfile('p3').jpeg().toBuffer()).metadata()).icc;
+    const xmp = '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmp:Rating="5"/></rdf:RDF></x:xmpmeta>';
+    const sideways = await blank()
+      .withMetadata({ orientation: 6 })
+      .withIccProfile('p3')
+      .withExifMerge({ IFD0: { Make: 'Apple', Model: 'iPhone 16 Pro' } })
+      .withXmp(xmp)
+      .jpeg()
+      .toBuffer();
+    const before = await sharp(sideways).metadata();
+    expect(before.orientation).toBe(6);
+    expect(before.icc?.equals(p3Icc!)).toBe(true);
+
+    const prepared = await prepareUploadedImage(sideways, 'image/jpeg');
+    const meta = await sharp(prepared.buffer).metadata();
+    expect(meta).toMatchObject({ width: 20, height: 40 });
+    expect(meta.orientation ?? 1).toBe(1);
+    expect(meta.icc?.equals(p3Icc!)).toBe(true);
+    expect(meta.exif?.toString('latin1')).toContain('iPhone 16 Pro');
+    expect(meta.xmp?.toString()).toContain('xmp:Rating="5"');
+  });
+});
+
 describe('uploadFilenameBase', () => {
   test('keeps a device file name readable', () => {
     expect(uploadFilenameBase('IMG_1234.JPG')).toBe('IMG_1234');
