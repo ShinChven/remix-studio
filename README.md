@@ -50,6 +50,7 @@ The assistant can bind projects, libraries, campaigns, and posts as `@` context,
 - **Run resiliently across providers** — Model profiles drive valid controls for text, image, video, audio, and music workflows. Database-backed jobs, per-provider concurrency, detached polling, restart recovery, tracked generation batches with event-driven assistant auto-resume, and browser push notifications keep pipelines moving.
 - **Bring your own pipeline** — Batch an API-format ComfyUI workflow on a GPU you host, or generate images and videos with any checkpoint and LoRA on Civitai; every input combines and shuffles like a regular workflow step.
 - **Organise results** — Results inherit the tags of the library items they came from, a vision model can tag albums and libraries for you, and **Copy ID for AI** or **Start chat with AI** hands the assistant or an agent the exact item you mean.
+- **Ultra HDR for image albums** — Give album images a gain map that lifts highlights on HDR screens and leaves the original untouched everywhere else. Turn it on per project for every new image, or tune each picture in the Ultra HDR studio with side-by-side, split and multi-look comparisons, cinema presets and your own. Download single Ultra HDR JPEGs or export the album as Ultra HDR, with EXIF, colour profile and XMP kept.
 - **Turn output into operations** — Keep results in durable albums, reuse prior configurations, remix or quick-watermark images, export archives, release packages to Google Drive, OneDrive, or Gumroad, and schedule campaigns for X and Threads.
 - **Watch it anywhere** — Browse albums on the living-room TV, in a file manager over WebDAV, or in a TV's own media app over DLNA, read-only and per device.
 
@@ -72,6 +73,7 @@ Find detailed setup, configuration, and operations guidance on the [documentatio
 - [Workflows and combinations](https://shinchven.github.io/remix-studio/concepts/workflows) and [supported AI workflows](https://shinchven.github.io/remix-studio/concepts/supported-workflows)
 - [Providers and models](https://shinchven.github.io/remix-studio/concepts/providers), [campaigns](https://shinchven.github.io/remix-studio/concepts/campaigns), and [exports](https://shinchven.github.io/remix-studio/concepts/exports)
 - [Projects and albums](https://shinchven.github.io/remix-studio/concepts/projects), including ComfyUI, Civitai, remixing, and notifications
+- [Ultra HDR](https://shinchven.github.io/remix-studio/concepts/ultra-hdr) gain maps and the HDR studio
 - [TV, WebDAV & DLNA](https://shinchven.github.io/remix-studio/integrations/tv-and-devices)
 - [Local development](https://shinchven.github.io/remix-studio/guide/local-development) or [Docker deployment](https://shinchven.github.io/remix-studio/guide/docker-deployment)
 - [What's new in 2.5.1](https://shinchven.github.io/remix-studio/whats-new)
