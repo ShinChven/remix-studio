@@ -57,8 +57,10 @@ export interface PreparedImage {
 /**
  * Camera photos often store their pixels sideways with an EXIF orientation
  * tag. Thumbnails, optimized copies and Ultra HDR gain maps all read the raw
- * pixels, so such a photo is turned upright once, here, keeping its metadata
- * and colour profile. Upright files are returned unchanged, byte for byte.
+ * pixels, so such a photo is turned upright once, here. It keeps all of its
+ * metadata: EXIF (location, capture time, camera), XMP, and its own colour
+ * profile, so a Display P3 photo stays P3 rather than being converted to
+ * sRGB. Upright files are returned unchanged, byte for byte.
  */
 export async function prepareUploadedImage(buffer: Buffer, mimeType: string): Promise<PreparedImage> {
   const meta = await sharp(buffer).metadata();
@@ -67,7 +69,7 @@ export async function prepareUploadedImage(buffer: Buffer, mimeType: string): Pr
     return { buffer, width: meta.width, height: meta.height };
   }
 
-  let pipeline = sharp(buffer).rotate().withMetadata();
+  let pipeline = sharp(buffer).rotate().keepMetadata();
   if (mimeType === 'image/jpeg') pipeline = pipeline.jpeg({ quality: 100, chromaSubsampling: '4:4:4' });
   else if (mimeType === 'image/webp') pipeline = pipeline.webp({ lossless: true });
   else pipeline = pipeline.png();

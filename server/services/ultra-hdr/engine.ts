@@ -10,6 +10,7 @@ import {
   type UltraHdrGainMapMetadata,
   type UltraHdrParams,
 } from './constants';
+import { carryXmpIntoUltraHdr } from './xmp-carry';
 
 const execFileAsync = promisify(execFile);
 
@@ -112,6 +113,7 @@ export async function generateGainMapFromBuffer(
 /**
  * Packages a base image + precomputed Gain Map + metadata into a standard
  * Google Ultra HDR JPEG (ISO 21496-1 / MPF) using `ultrahdr_app` Scenario 4 (~15ms).
+ * The base's EXIF, colour profile and XMP all carry over.
  */
 export async function packageUltraHdrBuffer(
   baseImageBuffer: Buffer,
@@ -157,7 +159,8 @@ export async function packageUltraHdrBuffer(
       ['-m', '0', '-i', baseJpg, '-g', gmJpg, '-f', cfgPath, '-z', outJpg],
       { timeout: 60_000 },
     );
-    return await fs.promises.readFile(outJpg);
+    // ultrahdr_app keeps EXIF and the colour profile but not the photo's XMP.
+    return carryXmpIntoUltraHdr(baseImageBuffer, await fs.promises.readFile(outJpg));
   } finally {
     await fs.promises.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   }
