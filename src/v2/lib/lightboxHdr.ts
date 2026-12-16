@@ -38,3 +38,40 @@ export function refreshLightboxHdr(
   });
   return changed ? next : current;
 }
+
+export interface LightboxEntries {
+  images: string[];
+  index: number;
+  albumItemIds?: string[];
+  hdrItems?: HdrSlot[];
+}
+
+/**
+ * An open lightbox once some album items are gone. Images, item ids and gain
+ * maps are pruned by the same positions, so every image keeps its own gain map.
+ * Entries without an item id are matched by image URL. Returns `current` itself
+ * when nothing was removed, and null when nothing is left.
+ */
+export function pruneLightboxEntries<T extends LightboxEntries>(
+  current: T,
+  deletedItemIds: ReadonlySet<string>,
+  deletedImageUrls: ReadonlySet<string>,
+): T | null {
+  const kept: number[] = [];
+  current.images.forEach((image, index) => {
+    const albumItemId = current.albumItemIds?.[index];
+    const deleted = albumItemId ? deletedItemIds.has(albumItemId) : deletedImageUrls.has(image);
+    if (!deleted) kept.push(index);
+  });
+
+  if (kept.length === current.images.length) return current;
+  if (kept.length === 0) return null;
+
+  return {
+    ...current,
+    images: kept.map((i) => current.images[i]),
+    albumItemIds: current.albumItemIds ? kept.map((i) => current.albumItemIds?.[i] || '') : undefined,
+    hdrItems: current.hdrItems ? kept.map((i) => current.hdrItems?.[i] ?? null) : undefined,
+    index: Math.min(current.index, kept.length - 1),
+  };
+}

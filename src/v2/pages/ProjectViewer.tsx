@@ -80,7 +80,7 @@ import { PromptLimitDialog } from '../components/project/PromptLimitDialog';
 import { ResultsBar, type ProjectSection } from '../components/project/ResultsBar';
 import { SectionNav, type SectionNavItem } from '../ui/ListBar';
 import { withStableAlbumUrls } from '../lib/stableAlbumUrls';
-import { refreshLightboxHdr } from '../lib/lightboxHdr';
+import { pruneLightboxEntries, refreshLightboxHdr } from '../lib/lightboxHdr';
 import { WorkflowPanel } from '../components/project/WorkflowPanel';
 import { usePaginationScroll } from '../lib/usePaginationScroll';
 import { TopBarActions, TopBarSlotContext } from '../shell/TopBarActions';
@@ -2246,29 +2246,14 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
     setLightboxData((current) => {
       if (!current) return current;
 
-      const nextEntries = current.images
-        .map((image, index) => ({ image, albumItemId: current.albumItemIds?.[index] }))
-        .filter(({ image, albumItemId }) => (
-          albumItemId
-            ? !deletedItemIds.has(albumItemId)
-            : !deletedImageUrls.has(image)
-        ));
-
-      if (nextEntries.length === current.images.length) return current;
-      if (nextEntries.length === 0) return null;
-
-      const nextIndex = Math.min(current.index, nextEntries.length - 1);
-      const nextItemId = nextEntries[nextIndex]?.albumItemId;
-      if (nextItemId) {
-        document.getElementById(`album-item-${nextItemId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const next = pruneLightboxEntries(current, deletedItemIds, deletedImageUrls);
+      if (next && next !== current) {
+        const nextItemId = next.albumItemIds?.[next.index];
+        if (nextItemId) {
+          document.getElementById(`album-item-${nextItemId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
       }
-
-      return {
-        ...current,
-        images: nextEntries.map((entry) => entry.image),
-        albumItemIds: current.albumItemIds ? nextEntries.map((entry) => entry.albumItemId || '') : undefined,
-        index: nextIndex,
-      };
+      return next;
     });
   };
 
