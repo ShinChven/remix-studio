@@ -2,11 +2,21 @@
 
 All notable changes to Remix Studio are documented here by version number.
 
-## [Unreleased]
+## [2.5.1] - 2026-12-17
 
 ### Added
 
+- **Album Uploads**: The album toolbar and an empty album have an **Upload** button for the album's kind of media (images, videos or audio; text albums take none). Several files go up one by one, so one bad file does not stop the rest. Each is stored like a generated result with a thumbnail and optimized copy, keeps its device file name (numbered on a clash), and has its aspect ratio and video length read from the file. Photos stored sideways are turned upright first, keeping their EXIF, XMP and colour profile, and uploaded images get an Ultra HDR gain map when the project makes them for new images.
+- **iPhone HEIC Photos**: Image albums accept HEIC uploads, converted to JPEG with libheif's `heif-convert` (`libheif-examples`, added to the Docker image) before anything else sees them; `IMG_0042.HEIC` is stored as `IMG_0042.jpg` with its EXIF, colour profile and XMP.
 - **Lyria 4**: Google AI audio projects can generate music with `lyria-4` (Gemini API, background Interactions with the same polling as Lyria 3.5): full songs of about 45 seconds to 5 minutes in 48 kHz stereo MP3 or WAV, with the lyrics and song plan kept alongside the audio. Lyria 4 takes no image input, so reference images are not offered or sent.
+
+### Fixed
+
+- **Gain Maps Follow the Queued HDR Setting**: A job records the project's Ultra HDR setting when it is queued, so changing auto-generation or its preset mid-batch no longer splits the batch.
+- **Full-Size Post Images**: Posts publish the full-size stored image instead of the 2048 px preview, encoded once (quality 95, 4:4:4) with the watermark drawn on the raw pixels, and re-encoded per send only when over the platform's byte budget (3.5 MB for X).
+- **Ultra HDR Downloads Keep XMP**: Ultra HDR downloads and exports keep the photo's XMP (ratings, titles, descriptions, editing history), minus any description of an earlier gain map.
+- **Lightbox HDR**: Ultra HDR images open and step without showing SDR first, neighbours are composed ahead, a gain map that finishes while the lightbox is open is picked up, and deleting an item no longer shifts every later image onto its neighbour's gain map.
+- **HDR Badge**: Album cards show the Ultra HDR badge only once the gain map is ready.
 
 ## [2.5.0] - 2026-12-14
 

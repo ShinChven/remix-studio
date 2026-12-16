@@ -8,6 +8,25 @@ Please open a ticket on [GitHub Issues](https://github.com/ShinChven/remix-studi
 
 ---
 
+## 2.5.1 — Album uploads, iPhone photos, and Lyria 4
+
+*Add your own photos, videos and audio to an album, iPhone HEIC included, generate music with Lyria 4, and get sharper post images and steadier Ultra HDR.*
+
+**Added**
+
+- **Album uploads** — An **Upload** button on the album toolbar takes the album's kind of media, several files at once. Photos keep their metadata and colour profile, are turned upright, and get Ultra HDR gain maps like generated images.
+- **iPhone HEIC photos** — Uploaded HEIC photos are stored as JPEG with their metadata intact.
+- **Lyria 4** — Full songs of up to 5 minutes on the Google AI provider, with lyrics kept alongside the audio.
+
+**Fixed**
+
+- Posts publish full-size images, encoded once and kept under X's size limit.
+- Ultra HDR downloads and exports keep the photo's XMP.
+- A batch's gain maps follow the HDR setting it was queued with, even if you change it mid-run.
+- The lightbox shows Ultra HDR without an SDR flash, picks up gain maps that finish while it is open, and keeps the right gain map on each image after a delete; the HDR badge appears only once the gain map is ready.
+
+---
+
 ## 2.5.0 — Ultra HDR, open API, album purge, and image annotations
 
 *Give every album image an Ultra HDR version and tune it in a dedicated studio, connect other apps through a REST API, free space by dropping album originals, and annotate images in the editor.*
