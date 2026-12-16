@@ -56,6 +56,11 @@ features:
     details: Batch an API-format ComfyUI workflow on a GPU you host, or generate images and Wan or Hunyuan videos with any checkpoint and LoRA on Civitai — every input combines and shuffles like a regular workflow step.
     link: /concepts/projects#comfyui-projects
     linkText: Project types
+  - icon: 🌅
+    title: Ultra HDR
+    details: Give album images a gain map that lights up highlights on HDR screens and leaves the original untouched elsewhere. Tune each picture in a dedicated studio with SDR and HDR side by side, then download or export Ultra HDR JPEGs.
+    link: /concepts/ultra-hdr
+    linkText: Ultra HDR
   - icon: 📺
     title: Albums on Your TV
     details: Browse albums on the living-room TV with a remote-friendly viewer, in Finder or Explorer over WebDAV, or in a TV's own media app over DLNA — read-only, per device.

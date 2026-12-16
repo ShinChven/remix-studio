@@ -10,7 +10,8 @@ From a project's final-results tab:
 2. Enter a package name.
 3. Choose the **raw** or **optimized** asset version where the modality supports both.
 4. For a project that makes images — an image project, a ComfyUI project with image output, or a Civitai image project — optionally open the watermark screen.
-5. Queue the export and follow it on **Exports**.
+5. When any selected image has an [Ultra HDR](/concepts/ultra-hdr) gain map, optionally switch on **Export Ultra HDR version**.
+6. Queue the export and follow it on **Exports**.
 
 The server verifies project ownership and resolves the selected album records. Before creating a task it estimates the ZIP size from the chosen asset versions and checks the user's storage quota.
 
@@ -34,6 +35,12 @@ The final archive is stored in `S3_EXPORT_BUCKET`, separate from project/library
 ## Raw and Optimized Versions
 
 When **optimized** is selected, the worker prefers the item's optimized object and falls back to the original if no optimized version exists. **Raw** uses the original output object.
+
+## Ultra HDR Exports
+
+With **Export Ultra HDR version** on, each still image goes into the ZIP as an Ultra HDR JPEG: the chosen version joined with its gain map, keeping the original's EXIF, colour profile and XMP. An image whose gain map is missing or was made from older settings gets one made from its saved settings during the export. Video, audio and text items go in unchanged. The **Ultra HDR** studio and the `export_album_hdr` MCP tool start the same kind of export.
+
+Ultra HDR and watermarking do not combine: a watermarked export carries plain JPEGs. See [Ultra HDR](/concepts/ultra-hdr).
 
 Thumbnails are previews and are not the source of a normal archive. Filename metadata is sanitized for the ZIP, and duplicate entry names are disambiguated.
 
@@ -131,4 +138,5 @@ Source album files must remain available until export processing completes. Dele
 
 - [Storage](/concepts/storage) — two buckets, quota accounting, and endpoints.
 - [Projects & Albums](/concepts/projects) — selecting source results.
+- [Ultra HDR](/concepts/ultra-hdr) — gain maps and the HDR studio.
 - [Selling Exports](/concepts/selling-exports) — Gumroad product publishing.

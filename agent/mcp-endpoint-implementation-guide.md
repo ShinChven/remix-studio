@@ -744,7 +744,20 @@ useHostStyles(app, app?.getHostContext());   // host CSS variables
 
 A view reads `structuredContent`, falling back to parsing the text. It can page or refresh with `app.callServerTool({ name, arguments })`, but only when the host advertises `serverTools`. It opens links through `app.openLink({ url })`. It has **no network access to your server**, so all code and CSS is inlined, and media can come only from URLs the server signed into the result.
 
-### 13.2 Build each view to a single HTML file
+### 13.2 Share the result contract
+
+Nothing at runtime checks that a view reads the fields a tool returns. A renamed field does not raise an error. The view falls back to placeholders instead: steps labelled "Step", empty stats, a card with only a title. The type system is the only thing that catches it, so the tool and the view have to share one type.
+
+- **Contract types.** `src/mcp-apps/shared/contracts.ts` defines the result each view renders (`ProjectViewResult`, `PostViewResult`), and the `MEDIA_URLS_META_KEY` constant. Both the server (`tool-definitions.ts`, `mcp-apps.ts`) and the views import it. It holds types and constants only, so importing it adds no runtime code to either side.
+- **Handlers check their result against the contract.** A handler builds its `structuredContent` as the contract type, or with `satisfies`: `structuredContent: { … } satisfies ProjectViewResult`. The model's text result stays free-form.
+- **One shape per view.** Several tools can feed one view. All the project tools (`get_project`, `create_project_with_workflow`, `update_project`, `draft_jobs`, `get_project_job_counts`) return `ProjectViewResult`. The three that return a whole project build it with the shared `projectViewFields()` helper; `draft_jobs` and `get_project_job_counts` return only the project id, name, link and `counts`. An `action` field (`read`, `created`, `updated`, `drafted`, `counted`) tells the view what the call did, so it does not infer that from which fields are present.
+- **Results must survive `JSON.stringify`.** Prisma `BigInt` columns such as `PostMedia.size` throw on serialization. Convert them to numbers before returning, as the REST routes do.
+- **Keep result-to-display logic in a pure function.** `src/mcp-apps/project-model.ts` exports `toProjectView(result, t)`, which turns a `ProjectViewResult` into labelled steps, stats and a summary line. The `.tsx` file only renders that model, so the model can be tested without a DOM or a host.
+- **Contract tests.** `tests/unit/server/mcp-app-contracts.test.ts` runs the real handlers against mocked repositories, passes their `structuredContent` through the view's model, and asserts that no placeholder comes out. It also checks that every name in `MCP_APP_TOOL_NAMES` is a real tool.
+
+The project and post results are covered so far. The media-grid, queue-monitor, post-preview and generation-batch views still declare their own result interfaces in their `.tsx` files.
+
+### 13.3 Build each view to a single HTML file
 
 `scripts/build-mcp-apps.mjs` runs one Vite build per view with `vite-plugin-singlefile`, writing `dist/mcp-apps/<view>.html`. Inlining needs a single entry, hence one build each.
 
@@ -760,7 +773,7 @@ await build({
 
 `package.json` has `"build:mcp-apps": "node scripts/build-mcp-apps.mjs"`, and the main `build` script runs it before the server bundle. In development, run `npm run build:mcp-apps` once. Until you do, the resource returns a short "has not been built" page instead of failing.
 
-### 13.3 Serve the views and attach them to tools
+### 13.4 Serve the views and attach them to tools
 
 `server/mcp/apps/mcp-apps.ts` holds a `VIEWS` table (file, `ui://remix-studio/<view>.html` URI, title, description) and an `APP_TOOLS` table that maps tool names to a view, plus an optional `mediaKeys(result)` extractor.
 
@@ -769,7 +782,7 @@ await build({
 - **Resources.** `registerMcpAppResources()` registers each view twice: the plain URI, and a `ResourceTemplate` matching `<uri>{?v}`. Any version query, including a stale one from a tool list fetched before a deploy, then reads the current build. The resource has MIME type `text/html;profile=mcp-app` and `_meta.ui = { csp: { resourceDomains: [storageOrigin] }, prefersBorder: true }`. The storage origin is read from a presigned URL, so AWS virtual-hosted buckets, path-style MinIO and R2 custom domains all come out right.
 - **Signed media in the result.** `buildMcpAppResultMeta()` runs the tool's `mediaKeys` extractor on `structuredContent`, presigns up to 300 keys for one hour, and returns them under the result `_meta` key `remix-studio/mediaUrls`. Hosts pass `_meta` to the view but keep it out of the model's context, so the model's text result does not change. The keys came from the handler's own user-scoped result, so they need no second ownership check.
 
-The meta key is a string constant in both `mcp-apps.ts` and `shared/runtime.ts`. Change it in both places or nowhere.
+The meta key is `MEDIA_URLS_META_KEY` in `src/mcp-apps/shared/contracts.ts`. `mcp-apps.ts` writes it and `shared/runtime.ts` reads it, both through that import.
 
 ---
 
@@ -856,6 +869,8 @@ The test harness in `tests/support/test-app.ts` builds the real app against a te
 
 `tests/integration/mcp-oauth.test.ts` covers the sign-in. It checks the 401 challenge and discovery. It runs register → consent (with the user's cookie) → token → `tools/list` for a public client with PKCE, a basic-auth client with PKCE, and a client with a secret and no PKCE. It also checks refresh rotation, single-use codes, a wrong verifier, deny, and a personal access token. It then checks everything 7.6 refuses. Run it before and after any change to `server/routes/oauth.ts` or to the bearer check: the first group must pass on both sides.
 
+`tests/unit/server/mcp-app-contracts.test.ts` covers the MCP Apps results (13.2). It needs no services: run `npm test`.
+
 Still to write:
 
 - **Unit, confirmation gate:** preview on the first call, error without a hash, error on a hash for different arguments, execution on a matching hash, and no gate for read tools.
@@ -871,16 +886,17 @@ Still to write:
 3. Write the description for the model: what, when, returns, next tool. `.describe()` every field, with bounds and defaults.
 4. In the handler: user-scoped lookups, ownership checks on every id and storage key, quota check before creating stored data, `isError` results with a next step, links from `appUrls`, and `liveEvents`/`projectEvents` after writes.
 5. For a write tool, add a `summarizeToolEffect()` case in `server/mcp/tool-confirmation.ts`.
-6. If a view should render the result, add it to `APP_TOOLS` in `server/mcp/apps/mcp-apps.ts`, with a `mediaKeys` extractor if it shows stored media, and return `structuredContent`.
+6. If a view should render the result, add it to `APP_TOOLS` in `server/mcp/apps/mcp-apps.ts`, with a `mediaKeys` extractor if it shows stored media. Return `structuredContent` typed as the view's contract from `src/mcp-apps/shared/contracts.ts` (13.2), and add a case to `tests/unit/server/mcp-app-contracts.test.ts`.
 7. If the tool needs local files or a shell, set `mcpOnly: true`.
 8. Run `npm run lint`, then call the tool through `tools/list` and `tools/call` as in Step 15. The in-app assistant picks it up with no other change.
 
 ## Recipe: adding a view
 
-1. Create `src/mcp-apps/<view>.html`, `<view>.tsx` and `<view>.css`. Build on `useToolView()` and the shared UI. Type the result shape next to the component.
-2. Add the name to `MCP_APP_VIEWS` in `scripts/build-mcp-apps.mjs` and an entry to `VIEWS` in `server/mcp/apps/mcp-apps.ts`.
-3. Map the tools that render with it in `APP_TOOLS`.
-4. Run `npm run build:mcp-apps`, then check the view in the Inspector or Claude, and in the in-app chat.
+1. Create `src/mcp-apps/<view>.html`, `<view>.tsx` and `<view>.css`. Build on `useToolView()` and the shared UI.
+2. Define the result type in `src/mcp-apps/shared/contracts.ts`, not next to the component, and have every handler that feeds the view return it (13.2). Put the result-to-display mapping in a pure `<view>-model.ts` and cover it in the contract test.
+3. Add the name to `MCP_APP_VIEWS` in `scripts/build-mcp-apps.mjs` and an entry to `VIEWS` in `server/mcp/apps/mcp-apps.ts`.
+4. Map the tools that render with it in `APP_TOOLS`.
+5. Run `npm run build:mcp-apps`, then check the view in the Inspector or Claude, and in the in-app chat.
 
 ---
 
@@ -897,6 +913,8 @@ Still to write:
 | Client is signed out every hour | It is not using the refresh token, or it stored the old refresh token after rotation. The 60-second grace window covers only a lost response. |
 | A client suddenly has to sign in again | A refresh token was replayed outside the grace window and its whole rotation chain was revoked. Look for `reuse_detected` in the logs. |
 | `Stateless transport cannot be reused across requests` | One transport instance was reused across requests. Create one (and one server) per request. |
+| View shows placeholders ("Step", empty stats, a card with only a title) | The handler's `structuredContent` does not match what the view reads. Type it with the view's contract (13.2) and run the contract test. |
+| `get_post` or another tool fails with `Do not know how to serialize a BigInt` | A Prisma `BigInt` column went into the result unconverted. |
 | View shows broken images | The media key is not returned by `mediaKeys`, the presigned URL expired (one hour), or the storage origin is missing from `csp.resourceDomains`. |
 | A host keeps rendering an old view after deploy | The `?v=` hash was not derived from the built HTML, or the views were not rebuilt. |
 | Tool works in Claude but not in the in-app chat | It is marked `mcpOnly`, or the view called a non-read tool through the bridge. |
