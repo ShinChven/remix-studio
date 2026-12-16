@@ -58,6 +58,7 @@ FROM node:26-bookworm-slim AS runner
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
       openssl ca-certificates postgresql-client libjpeg62-turbo \
+      libheif-examples \
       fonts-dejavu-core fonts-noto-core fonts-noto-cjk fontconfig \
     && fc-cache -f \
     && rm -rf /var/lib/apt/lists/*

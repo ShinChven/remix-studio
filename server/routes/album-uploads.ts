@@ -8,6 +8,7 @@ import type { IRepository } from '../db/repository';
 import type { ProjectEventPublisher } from '../live/project-live-hub';
 import type { UltraHdrQueue } from '../queue/ultra-hdr-queue';
 import { basenameFromKey } from '../services/album-rename';
+import { convertHeifToJpeg, HeifConvertError, isHeifImage } from '../services/heif-convert';
 import { albumFormatForKey, albumUploadKind, aspectRatioLabel, prepareUploadedImage, uniqueUploadFilename, uploadFilenameBase } from '../services/album-upload';
 import {
   detectMediaType,
@@ -76,7 +77,25 @@ export function createAlbumUploadRouter(deps: AlbumUploadDependencies) {
         let buffer: Buffer = Buffer.from(await file.arrayBuffer());
         if (buffer.length === 0) return c.json({ error: 'The file is empty' }, 400);
 
-        const detected = detectMediaType(buffer.subarray(0, MEDIA_SNIFF_BYTES), file.type);
+        // HEIC photos are stored as JPEGs, which everything downstream reads.
+        let declaredType = file.type;
+        if (isHeifImage(buffer.subarray(0, MEDIA_SNIFF_BYTES))) {
+          if (accepted !== 'image') {
+            return c.json({ error: `This album takes ${KIND_LABEL[accepted]}; "${file.name}" is ${KIND_LABEL.image}` }, 415);
+          }
+          if (buffer.length > MEDIA_SIZE_LIMIT_BYTES.image) {
+            return c.json({ error: `"${file.name}" is too large (max ${Math.round(MEDIA_SIZE_LIMIT_BYTES.image / (1024 * 1024))}MB)` }, 413);
+          }
+          try {
+            buffer = await convertHeifToJpeg(buffer);
+          } catch (e) {
+            if (e instanceof HeifConvertError) return c.json({ error: `"${file.name}": ${e.message}` }, 415);
+            throw e;
+          }
+          declaredType = 'image/jpeg';
+        }
+
+        const detected = detectMediaType(buffer.subarray(0, MEDIA_SNIFF_BYTES), declaredType);
         if (!detected) {
           return c.json({ error: `"${file.name}" is not a supported file type` }, 415);
         }
