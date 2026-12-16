@@ -8,7 +8,7 @@ Each album item has one saved set of HDR settings and one gain map made from the
 
 In an image project's settings, switch on **Ultra HDR** and pick the default look, gain map quality and size. From then on each newly generated image is queued for a full-resolution gain map once its original and optimized copies are saved. The album shows the SDR picture while the item waits, and switches to HDR when its gain map is ready. A failed gain map never affects the image itself.
 
-Images already in the album are not queued by the switch. Open the studio to generate them.
+Images you [upload to the album](/concepts/projects#album-texts-or-audios) are queued the same way while the switch is on, so your own photos get gain maps too. Images already in the album are not queued by the switch. Open the studio to generate them.
 
 ## The Ultra HDR Studio
 

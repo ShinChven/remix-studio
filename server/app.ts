@@ -14,6 +14,7 @@ import { createAuthRouter } from './routes/auth';
 import { createLibraryRouter } from './routes/libraries';
 import { createProjectRouter } from './routes/projects';
 import { createImageRouter } from './routes/images';
+import { createAlbumUploadRouter } from './routes/album-uploads';
 import { createVideoRouter } from './routes/videos';
 import { createAudioRouter } from './routes/audios';
 import { createProviderRouter } from './routes/providers';
@@ -279,6 +280,7 @@ export async function createApp(config: AppConfig) {
   app.route('/', createPushRouter(pushService));
   const autoTagQueue = new AutoTagQueue({ prisma, repository, storage, projectEvents, liveEvents });
   app.route('/', createAutoTagRouter(prisma, repository, autoTagQueue));
+  app.route('/', createAlbumUploadRouter({ prisma, storage, exportStorage, repository, userRepository, ultraHdrQueue, projectEvents }));
   app.route('/', createUltraHdrRouter(prisma, storage, ultraHdrQueue, exportManager, new UltraHdrPresetService(prisma, liveEvents), projectEvents));
 
   // === Media sharing: TV mode, WebDAV and DLNA ===

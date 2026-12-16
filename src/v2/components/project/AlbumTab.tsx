@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { imageDisplayUrl, startAlbumExport, startAutoTag, type AlbumExportVersion, type RawPurgeResult } from '../../../api';
+import { imageDisplayUrl, startAlbumExport, startAutoTag, uploadAlbumFile, type AlbumExportVersion, type RawPurgeResult } from '../../../api';
 import type { ProjectMediaType } from '../../../lib/project-media';
 import { copyText, resourceRef, startResourceChat } from '../../../lib/resource-ref';
 import { Button, Checkbox, Dialog, Icon, IconButton, LoadingIndicator, MenuDivider, MenuGroup, MenuItem, SubMenu, Text } from '../../../m3';
@@ -98,6 +98,13 @@ function cssAspectRatio(value?: string) {
 
 const sizeLabel = formatBytes;
 
+/** File types the album upload takes, by album kind (the server checks the bytes). */
+const UPLOAD_ACCEPT: Record<'image' | 'video' | 'audio', string> = {
+  image: 'image/png,image/jpeg,image/webp,image/gif',
+  video: 'video/mp4,video/webm,video/quicktime,video/x-matroska,.mkv',
+  audio: 'audio/mpeg,audio/aac,audio/mp4,audio/x-m4a,audio/wav,audio/x-wav,audio/ogg,audio/webm,.mp3,.m4a,.wav,.aac,.ogg',
+};
+
 /** The project's results: a filterable, paged grid (or list, for text and audio) with bulk actions. */
 export function AlbumTab(props: AlbumTabProps) {
   const {
@@ -162,6 +169,34 @@ export function AlbumTab(props: AlbumTabProps) {
   const canRemix = Boolean(props.remix) && mediaType === 'image';
   const canPurgeRaw = mediaType === 'image';
   const audioRefs = useRef<Record<string, HTMLAudioElement | null>>({});
+  const uploadInputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState<{ done: number; total: number } | null>(null);
+  const uploadKind = mediaType === 'text' ? null : mediaType;
+  /** Where an item came from: its model, or "Uploaded" for a file added by hand. */
+  const sourceLabel = (item: AlbumItem) => (!item.jobId && !item.providerId ? t('projectViewer.album.uploaded') : getModelName(item.providerId, item.modelConfigId));
+  const uploadLabel = isVideo ? t('projectViewer.album.uploadVideos') : isAudio ? t('projectViewer.album.uploadAudio') : t('projectViewer.album.uploadImages');
+
+  /** Adds the picked files to the album one at a time, so one bad file does not stop the rest. */
+  const uploadFiles = async (files: File[]) => {
+    if (files.length === 0 || uploading) return;
+    let added = 0;
+    setUploading({ done: 0, total: files.length });
+    for (const [index, file] of files.entries()) {
+      try {
+        await uploadAlbumFile(projectId, file);
+        added += 1;
+      } catch (err) {
+        toast.error(t('projectViewer.album.uploadFailed', { name: file.name, message: err instanceof Error ? err.message : String(err) }));
+      }
+      setUploading({ done: index + 1, total: files.length });
+    }
+    setUploading(null);
+    if (added > 0) {
+      toast.success(added === files.length ? t('projectViewer.album.uploadDone', { count: added }) : t('projectViewer.album.uploadPartial', { count: added, total: files.length }));
+      await props.onAlbumChanged?.();
+    }
+  };
+  const openUploadPicker = () => uploadInputRef.current?.click();
 
   const hasRatioFilter = selectedAspectRatios.length > 0;
   const showRatioFilter = !isText && !isAudio && aspectRatioCounts.length > 0;
@@ -375,6 +410,30 @@ export function AlbumTab(props: AlbumTabProps) {
 
   const tools = (
     <>
+      {uploadKind && (
+        <>
+          <input
+            ref={uploadInputRef}
+            type="file"
+            multiple
+            hidden
+            accept={UPLOAD_ACCEPT[uploadKind]}
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? []);
+              e.target.value = '';
+              void uploadFiles(files);
+            }}
+          />
+          {uploading ? (
+            <span className="v2-album-upload-progress" role="status">
+              <LoadingIndicator size={24} aria-label={t('projectViewer.album.uploading', uploading)} />
+              <Text as="span" variant="label-medium">{t('projectViewer.album.uploading', uploading)}</Text>
+            </span>
+          ) : (
+            <IconButton icon="upload" size="sm" label={uploadLabel} tooltip onClick={openUploadPicker} />
+          )}
+        </>
+      )}
       <ListSearch value={search} onChange={props.onSearchChange} label={t('projectViewer.album.searchPlaceholder')} />
       {(showRatioFilter || tagCounts.length > 0 || hasTagFilter || hasRatioFilter) && (
         <HoverMenuButton
@@ -475,7 +534,9 @@ export function AlbumTab(props: AlbumTabProps) {
   const infoRows = (item: AlbumItem) =>
     [
       item.imageUrl ? { label: t('v2.project.filename'), value: albumFilename(item) } : null,
-      { label: t('projectViewer.common.model'), value: `${getProviderName(item.providerId)} · ${getModelName(item.providerId, item.modelConfigId)}` },
+      !item.jobId && !item.providerId
+        ? { label: t('projectViewer.album.source'), value: t('projectViewer.album.uploaded') }
+        : { label: t('projectViewer.common.model'), value: `${getProviderName(item.providerId)} · ${getModelName(item.providerId, item.modelConfigId)}` },
       item.createdAt ? { label: t('v2.project.created'), value: new Date(item.createdAt).toLocaleString(uiLocale()) } : null,
       item.aspectRatio ? { label: t('projectViewer.settings.aspectRatio'), value: item.aspectRatio } : null,
       item.resolution || item.quality ? { label: item.resolution ? t('projectViewer.settings.resolution') : t('projectViewer.settings.quality'), value: item.resolution || item.quality } : null,
@@ -536,6 +597,13 @@ export function AlbumTab(props: AlbumTabProps) {
           className="v2-pane-empty"
           title={isText ? t('projectViewer.album.noTexts') : isVideo ? t('projectViewer.album.noVideos') : isAudio ? t('projectViewer.album.noAudios') : t('projectViewer.album.galleryEmpty')}
           description={t('projectViewer.album.emptyDescription', { target })}
+          action={
+            uploadKind ? (
+              <Button variant="tonal" icon="upload" disabled={uploading !== null} onClick={openUploadPicker}>
+                {uploadLabel}
+              </Button>
+            ) : undefined
+          }
         />
       ) : albumItems.length === 0 ? (
         <EmptyState icon="filter_alt_off" className="v2-pane-empty" title={t('projectViewer.album.noFilterMatches')} description={t('projectViewer.album.noFilterMatchesDescription')} />
@@ -582,7 +650,7 @@ export function AlbumTab(props: AlbumTabProps) {
                       {item.prompt}
                     </Text>
                     <Text as="span" variant="body-small" className="v2-line__meta">
-                      {[getModelName(item.providerId, item.modelConfigId), item.format?.toUpperCase(), item.size ? sizeLabel(item.size) : null, shortDate(item.createdAt)].filter(Boolean).join(' · ')}
+                      {[sourceLabel(item), item.format?.toUpperCase(), item.size ? sizeLabel(item.size) : null, shortDate(item.createdAt)].filter(Boolean).join(' · ')}
                     </Text>
                   </button>
                   <span className="v2-line__tags">
@@ -663,7 +731,7 @@ export function AlbumTab(props: AlbumTabProps) {
                   <button type="button" className="v2-shot__name" title={`${filename}\n${t('v2.project.albumDetails.title')}`} onClick={() => setInfoItem(item)}>
                     {filename}
                   </button>
-                  <span className="v2-shot__sub">{[getModelName(item.providerId, item.modelConfigId), shortDate(item.createdAt)].filter(Boolean).join(' · ')}</span>
+                  <span className="v2-shot__sub">{[sourceLabel(item), shortDate(item.createdAt)].filter(Boolean).join(' · ')}</span>
                   <TagLine tags={item.tags} onTagClick={toggleTag} limit={3} />
                 </div>
               </article>
