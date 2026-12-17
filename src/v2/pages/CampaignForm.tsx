@@ -195,7 +195,7 @@ export function CampaignForm() {
                   return (
                     <button key={account.id} type="button" role="checkbox" aria-checked={on} className="v2-destination m3-focus-ring" data-selected={on ? '' : undefined} onClick={() => toggle(account.id)}>
                       <Ripple />
-                      <AccountAvatar account={account} size={40} refreshOn={['twitter', 'x', 'threads']} />
+                      <AccountAvatar account={account} size={40} refreshOn={['twitter', 'x', 'threads', 'instagram', 'deviantart']} />
                       <span className="flex min-w-0 flex-1 flex-col text-start">
                         <Text as="span" variant="label-large" className="truncate">
                           {displayName(account)}

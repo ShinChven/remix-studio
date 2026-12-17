@@ -14,7 +14,9 @@ import {
 } from '../services/ultra-hdr/constants';
 import { prepareVisualInspectionImage } from '../services/ultra-hdr/engine';
 import { builtInUltraHdrPresets, UltraHdrPresetError, UltraHdrPresetService } from '../services/ultra-hdr/presets';
-import { startProjectAlbumExport } from '../services/project-export';
+import { ProjectExportError, startProjectAlbumExport } from '../services/project-export';
+import { createCampaignMediaService } from '../services/campaign-media';
+import { watermarkInputShape, watermarkOptionFromInput } from './campaign-media-tools';
 import { savedUltraHdrParams } from '../services/ultra-hdr/saved-params';
 import { parseUltraHdrSettings, UltraHdrSettingsError } from '../services/ultra-hdr/settings-input';
 
@@ -57,6 +59,7 @@ function presetToolError(e: unknown) {
 export function createUltraHdrTools(deps: ToolDependencies): AssistantToolDefinition[] {
   const { prisma, storage, ultraHdrQueue, projectEvents } = deps;
   const presets = new UltraHdrPresetService(prisma, deps.liveEvents);
+  const campaignMedia = createCampaignMediaService(deps);
   const tools: AssistantToolDefinition[] = [];
 
   // 1. Update project-level workflow Ultra HDR auto-generation settings
@@ -354,29 +357,44 @@ export function createUltraHdrTools(deps: ToolDependencies): AssistantToolDefini
       projectId: z.string().min(1).describe('Project ID'),
       itemIds: z.array(z.string().min(1)).optional().describe('Optional subset of albumItemIds; omit to export the entire album.'),
       packageName: z.string().optional().describe('Optional ZIP archive display name.'),
+      ...watermarkInputShape('none', 'The watermark is drawn on each image and held at no boost on its gain map, so it shows at the same brightness on HDR and SDR screens. Try it first with preview_watermark.'),
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
     category: 'mutate',
     requiresConfirmation: false,
     handler: async (userId, input) => {
-      const started = await startProjectAlbumExport(
-        {
-          repository: deps.repository,
-          userRepository: deps.userRepository,
-          storage: deps.storage,
-          exportStorage: deps.exportStorage,
-          exportManager: deps.exportManager,
-        },
-        userId,
-        {
-          projectId: input.projectId,
-          itemIds: input.itemIds,
-          packageName: input.packageName,
-          exportVersion: 'raw',
-          includeUltraHdr: true,
-        },
-      );
-      return { text: JSON.stringify(started), structuredContent: started };
+      let watermarkSettings;
+      try {
+        watermarkSettings = await campaignMedia.resolveWatermarkOption(userId, watermarkOptionFromInput(input), 'none');
+      } catch (e: any) {
+        return { text: JSON.stringify({ error: e?.message || 'Invalid watermark settings' }), isError: true };
+      }
+      let started;
+      try {
+        started = await startProjectAlbumExport(
+          {
+            repository: deps.repository,
+            userRepository: deps.userRepository,
+            storage: deps.storage,
+            exportStorage: deps.exportStorage,
+            exportManager: deps.exportManager,
+          },
+          userId,
+          {
+            projectId: input.projectId,
+            itemIds: input.itemIds,
+            packageName: input.packageName,
+            exportVersion: 'raw',
+            includeUltraHdr: true,
+            ...(watermarkSettings ? { watermarkSettings } : {}),
+          },
+        );
+      } catch (e) {
+        if (e instanceof ProjectExportError) return { text: JSON.stringify({ error: e.message }), isError: true };
+        throw e;
+      }
+      const payload = { ...started, watermarked: Boolean(watermarkSettings) };
+      return { text: JSON.stringify(payload), structuredContent: payload };
     },
   });
 

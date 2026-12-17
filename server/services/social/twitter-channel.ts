@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { ISocialChannel, TokenSet, SocialProfile, PreparedSocialMedia, PublishResult } from './index';
+import { ISocialChannel, TokenSet, SocialProfile, PreparedSocialMedia, PublishResult, PublishOptions, MediaKind, selectXMedia } from './index';
 
 export class TwitterChannel implements ISocialChannel {
   platformName = 'twitter';
@@ -92,6 +92,10 @@ export class TwitterChannel implements ISocialChannel {
     };
   }
 
+  selectMedia<T extends { type: MediaKind }>(items: T[]): T[] {
+    return selectXMedia(items);
+  }
+
   async getProfile(accessToken: string): Promise<SocialProfile> {
     const response = await fetch('https://api.x.com/2/users/me?user.fields=name,username,profile_image_url', {
       headers: { Authorization: `Bearer ${accessToken}` },
@@ -108,12 +112,11 @@ export class TwitterChannel implements ISocialChannel {
     };
   }
 
-  async publish(text: string, media: PreparedSocialMedia[], tokens: TokenSet): Promise<PublishResult> {
-    // 1. Upload media first (Best effort: max 4 media items per tweet)
+  async publish(text: string, media: PreparedSocialMedia[], tokens: TokenSet, options: PublishOptions = {}): Promise<PublishResult> {
+    // 1. Upload media first
     const mediaIds: string[] = [];
-    const bestEffortMedia = media.slice(0, 4);
 
-    for (const item of bestEffortMedia) {
+    for (const item of this.selectMedia(media)) {
       if (!item.buffer) continue; // X requires the raw buffer
       const mediaId = await this.uploadMedia({ buffer: item.buffer, mimeType: item.mimeType }, tokens.accessToken);
       mediaIds.push(mediaId);
@@ -124,6 +127,8 @@ export class TwitterChannel implements ISocialChannel {
     if (text) payload.text = text;
     if (mediaIds.length > 0) {
       payload.media = { media_ids: mediaIds };
+      // X's label discloses AI-generated media, so it goes only on posts that carry media.
+      if (options.aiGenerated) payload.made_with_ai = true;
     }
 
     const response = await fetch('https://api.x.com/2/tweets', {

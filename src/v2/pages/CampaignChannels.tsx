@@ -40,17 +40,24 @@ function humanizeConnectError(error: string, t: TFunction): string {
   }
 }
 
-function ConnectButtons() {
+/** One button per platform; a full-width stack on a phone, so the four never wrap raggedly. */
+function ConnectButtons({ align = 'end' }: { align?: 'end' | 'center' }) {
   const { t } = useTranslation();
   return (
-    <>
+    <div className="v2-connect-buttons" data-align={align}>
       <Button variant="filled" icon="add" href="/api/social/twitter/connect">
         {t('v2.campaigns.channelsPage.connect', { name: 'X' })}
       </Button>
       <Button variant="tonal" icon="add" href="/api/social/threads/connect">
         {t('v2.campaigns.channelsPage.connect', { name: 'Threads' })}
       </Button>
-    </>
+      <Button variant="tonal" icon="add" href="/api/social/instagram/connect">
+        {t('v2.campaigns.channelsPage.connect', { name: 'Instagram' })}
+      </Button>
+      <Button variant="tonal" icon="add" href="/api/social/deviantart/connect">
+        {t('v2.campaigns.channelsPage.connect', { name: 'DeviantArt' })}
+      </Button>
+    </div>
   );
 }
 
@@ -88,13 +95,13 @@ export function CampaignChannels() {
         ) : list.error ? (
           <ErrorState message={errorText(list.error, t('v2.campaigns.channelsPage.loadFailed'))} onRetry={() => void list.reload()} retryLabel={t('v2.common.retry')} />
         ) : accounts.length === 0 ? (
-          <EmptyState icon="share" shape="flower" title={t('v2.campaigns.channelsPage.none')} description={t('v2.campaigns.channelsPage.noneHint')} action={<div className="flex flex-wrap justify-center gap-2"><ConnectButtons /></div>} />
+          <EmptyState icon="share" shape="flower" title={t('v2.campaigns.channelsPage.none')} description={t('v2.campaigns.channelsPage.noneHint')} action={<ConnectButtons align="center" />} />
         ) : (
           <RowList>
             {accounts.map((account) => (
               <Row
                 key={account.id}
-                lead={<AccountAvatar account={account} size={44} refreshOn={['twitter', 'x', 'threads']} />}
+                lead={<AccountAvatar account={account} size={44} refreshOn={['twitter', 'x', 'threads', 'instagram', 'deviantart']} />}
                 title={
                   <span className="flex items-center gap-2">
                     {displayName(account)}

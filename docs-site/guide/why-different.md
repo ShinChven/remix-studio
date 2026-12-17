@@ -16,7 +16,7 @@ Crucially, composition and execution are separate. You can inspect the resolved 
 
 ## Campaign Workspace
 
-Project output does not have to end as a downloaded file. Campaigns reuse generated/library media, prepare post copy in batches, process attachments, schedule posts, and retain per-channel results for X and Threads. A failure on one target remains visible without hiding a success on another. Read [Campaigns](/concepts/campaigns).
+Project output does not have to end as a downloaded file. Campaigns reuse generated/library media, prepare post copy in batches, process attachments, schedule posts, and retain per-channel results for X, Threads, Instagram, and DeviantArt. A failure on one target remains visible without hiding a success on another. Read [Campaigns](/concepts/campaigns).
 
 ## Batch Execution
 

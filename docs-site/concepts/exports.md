@@ -40,7 +40,7 @@ When **optimized** is selected, the worker prefers the item's optimized object a
 
 With **Export Ultra HDR version** on, each still image goes into the ZIP as an Ultra HDR JPEG: the chosen version joined with its gain map, keeping the original's EXIF, colour profile and XMP. An image whose gain map is missing or was made from older settings gets one made from its saved settings during the export. Video, audio and text items go in unchanged. The **Ultra HDR** studio and the `export_album_hdr` MCP tool start the same kind of export.
 
-Ultra HDR and watermarking do not combine: a watermarked export carries plain JPEGs. See [Ultra HDR](/concepts/ultra-hdr).
+A watermark and Ultra HDR combine in an export started with the `export_album_hdr` MCP tool and a watermark: the watermark is drawn on each image and held at no boost on its gain map. The web watermark screen exports plain JPEGs. See [Ultra HDR](/concepts/ultra-hdr#watermarks).
 
 Thumbnails are previews and are not the source of a normal archive. Filename metadata is sanitized for the ZIP, and duplicate entry names are disambiguated.
 

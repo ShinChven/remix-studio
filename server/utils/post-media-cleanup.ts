@@ -1,6 +1,8 @@
 import { S3Storage } from '../storage/s3-storage';
 
 type PostMediaLike = {
+  id?: string;
+  postId?: string;
   sourceUrl?: string | null;
   processedUrl?: string | null;
   thumbnailUrl?: string | null;
@@ -14,6 +16,14 @@ type CleanupScope = {
 
 export function safeStorageKeyPart(value: string): string {
   return value.replace(/[^a-zA-Z0-9-_]/g, '_');
+}
+
+/**
+ * Where an image framed for Instagram is kept while a send is in flight. The
+ * send removes it; post cleanup removes it too, in case a send was cut short.
+ */
+export function instagramImageKey(campaignId: string, postId: string, mediaId: string): string {
+  return `campaigns/${safeStorageKeyPart(campaignId)}/posts/${postId}/media/${mediaId}.instagram.jpg`;
 }
 
 export function stripToStorageKey(value: string | null | undefined, bucket: string): string | undefined {
@@ -60,6 +70,8 @@ export function collectPostMediaStorageKeys(
       if (!key || !isCampaignOwnedKey(key, scope)) continue;
       keys.add(key);
     }
+    const postId = media.postId ?? scope.postId;
+    if (media.id && postId) keys.add(instagramImageKey(scope.campaignId, postId, media.id));
   }
 
   return Array.from(keys);

@@ -20,6 +20,8 @@ const PUBLIC_ROUTES = new Set<string>([
   // Called by Meta's servers, verified by their signed request.
   'POST /api/social/threads/deauthorize',
   'POST /api/social/threads/data-deletion',
+  'POST /api/social/instagram/deauthorize',
+  'POST /api/social/instagram/data-deletion',
   // The open API's description and index: no data, only how to call it.
   'GET /api/open/openapi.json',
   'GET /api/open',

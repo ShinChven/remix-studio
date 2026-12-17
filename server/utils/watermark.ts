@@ -146,6 +146,27 @@ export function buildPostWatermarkOverlay(
   return Buffer.from(svg);
 }
 
+/**
+ * Hold an Ultra HDR gain map at "no boost" wherever the watermark is drawn, so
+ * the watermark shows at the same brightness on an HDR screen as on an SDR one
+ * instead of being lifted like a highlight. The same text is drawn in black,
+ * which a gain map reads as no boost, at the same opacity. A gain map is the
+ * image scaled evenly, and the watermark's size and spacing follow the short
+ * edge, so drawing it at the gain map's own size lines it up with the image.
+ */
+export async function applyWatermarkToGainMap(gainMap: Buffer, setting?: PostWatermarkConfig | null): Promise<Buffer> {
+  if (!setting?.enabled || !setting.text?.trim()) return gainMap;
+  const metadata = await sharp(gainMap).metadata();
+  const width = metadata.width || 0;
+  const height = metadata.height || 0;
+  const overlay = buildPostWatermarkOverlay(width, height, { ...setting, color: '#000000' });
+  if (!overlay) return gainMap;
+
+  let pipeline = sharp(gainMap).composite([{ input: overlay, blend: 'over' }]);
+  if (metadata.channels === 1) pipeline = pipeline.toColourspace('b-w');
+  return pipeline.jpeg({ quality: 100, chromaSubsampling: '4:4:4' }).toBuffer();
+}
+
 export async function applyPostWatermark(buffer: Buffer, setting?: PostWatermarkConfig | null): Promise<Buffer> {
   if (!setting?.enabled || !setting.text?.trim()) return buffer;
 

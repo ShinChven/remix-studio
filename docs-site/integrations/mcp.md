@@ -18,9 +18,11 @@ Available MCP capabilities include:
 - **Read one item by ID** with `get_album_item` (its full prompt, `sourceItems` and, for a text project, the full generated text, with the project's name and link) or `get_library_item` (the full text, or the storage key of a media item, with the library's name, type and link). Both take the IDs from a reference the user copied with **Copy ID for AI** — see [item references](#item-references).
 - **Tag album items** with `tag_album_items` — `add`, `remove`, or `replace` tags on the ids given in `item_ids`, or on every item in the album with `all_items`, optionally narrowed by `filter_tags` and `aspect_ratios`.
 - **Rename album items** with `rename_album_items` — rename specific items with `updates`, or batch-replace / prepend / strip filename prefixes across `item_ids` or `all_items` with `old_prefix` and `new_prefix` while keeping storage keys, thumbnails, optimized files, and originating job records in sync.
+- **Look over an album** with `view_album_items`: numbered contact sheets of up to 16 thumbnails each, 64 items per call, or up to 6 images on their own for a closer look. The model sees the images and gets a map from each number to its item id.
 - **Download** stored files with `get_file_urls`, which converts internal storage keys into temporary presigned URLs (optionally as save-as download links).
 - **Upload** image, video and audio files with `create_upload`, then add them to a library (`add_files_to_library`), pin them in a project workflow (`uploadId` on `update_project` / `create_project_with_workflow` items), or post them to a campaign (`create_posts_from_files`, `add_media_to_post`). See [file uploads](#file-uploads).
-- **Export** a project album as a .zip with `export_project_album`, or a whole project as a portable bundle with `export_project`.
+- **Export** a project album as a .zip with `export_project_album`, or a whole project as a portable bundle with `export_project`. Album exports can carry a watermark; see [watermarks](#watermarks).
+- **Turn album images into posts** with `create_posts_from_album_items`: up to 100 draft posts per call, each with text and 1–20 images or videos, watermarked as they are copied in. See [album to campaign](#album-to-campaign).
 - **Create and update** workflow-backed projects, including [Civitai projects](#civitai-projects).
 - **Stage and run generation**: `draft_jobs` builds draft jobs from a project's workflow, `start_jobs` queues all of them or a chosen number and creates a tracked generation batch, `get_generation_batch` checks live batch progress and outputs, and `get_project_job_counts` reports drafts, queue depth, completed runs, and album totals.
 - **Monitor the queue** across every project with `get_queue_status`, which returns the counts behind the [queue monitor](/concepts/queue) page — running, queued, failed, and provider slots — with `breakdown` reproducing either tab of that page (`providers` for each provider queue's slots, limit, and depth; `projects` for each project holding jobs), and never the job list itself.
@@ -37,6 +39,36 @@ Both are queued in the background, exactly like an export started from the web i
 - The call waits up to `wait_seconds` (default 120, max 600) and returns `downloadUrl` once the archive is ready — a temporary link valid for about 24 hours.
 - If the archive is still building when the wait runs out, the response carries `status`, `filesArchived`/`filesTotal`, and a `taskId`. Re-call the same tool with `task_id` to keep waiting; do not start a second export.
 - Finished archives appear in the user's exports list and count against their storage quota, so an export can be refused with a storage-limit error.
+
+### Watermarks
+
+The tools that copy or export images take the same two watermark inputs, and draw it with the same code as the web app:
+
+- `watermark`: `"saved"` draws the user's post watermark, the one set on the campaign and export watermark screens; `"none"` draws nothing. Read the saved one with `get_watermark_settings`.
+- `watermarkSettings` (`watermark_settings` on `export_project_album`): a watermark for this call only, without changing the saved one — `text`, `position`, `color`, `opacity`, `fontSize` and `padding`. It wins over `watermark`.
+
+| Tool | Default |
+| :--- | :--- |
+| `create_posts_from_album_items`, `add_media_to_post` | `"saved"` |
+| `export_project_album`, `export_album_hdr` | `"none"` |
+
+`preview_watermark` draws a watermark on 1–4 images at full size, exactly as posts and exports will, and returns them scaled to 1024 px so the model can check the position, size and contrast before committing to it. It saves nothing. Videos are never watermarked.
+
+`export_album_hdr` with a watermark gives Ultra HDR JPEGs with the watermark drawn on the image and held at no boost on the gain map, so it looks the same on HDR and SDR screens. See [Ultra HDR](/concepts/ultra-hdr#watermarks).
+
+### Album to campaign
+
+A typical run, from "pick the best 20 and post them with my watermark":
+
+1. `view_album_items` to look over the album and choose.
+2. `preview_watermark` on one or two of the chosen images.
+3. `create_campaign`, or `list_campaigns` for an existing one.
+4. `create_posts_from_album_items` with the posts, each listing its media in order. Items may be given as plain ids with the call's `projectId`, or as `{ itemId, projectId }` / `{ itemId, libraryId }`; one item may appear in several posts.
+5. `schedule_post` for each draft.
+
+`create_posts_from_album_items` runs in the background on the same queue as the web's batch create. It waits up to `wait_seconds` (default 60, max 300) and returns every post's id, or a `taskId` while it is still running: call it again with just `taskId` to keep waiting. Posts that cannot be made (an item was deleted, or storage ran out) are reported one by one; the rest are still created.
+
+A post may hold more media than one platform takes. When it is published, each channel keeps what it can — X up to 20 images or one video, Threads and Instagram up to 20 items, DeviantArt the first image — so put the image that matters most first.
 
 ### File access
 
@@ -59,7 +91,7 @@ File bytes never travel inside a tool call. A client that has the file on disk (
 | Image, video or audio library | `add_files_to_library` | A library item per file; the title defaults to the file name |
 | Project workflow | `update_project`, `create_project_with_workflow` | An `image`, `video` or `audio` item with `uploadId` instead of `value` |
 | Campaign | `create_posts_from_files` | One draft post per image or video, with the post watermark applied |
-| Existing post | `add_media_to_post` | A post media item, processed in the background |
+| Existing post | `add_media_to_post` | A post media item, watermarked and ready at once |
 
 Rules the server enforces:
 
@@ -173,11 +205,11 @@ The exact schemas are returned by MCP tool discovery. At the current source vers
 | Account | `get_current_account` | — |
 | Libraries | `list_libraries`, `get_library_items`, `get_library_item`, `search_library_items` | `create_library`, `update_library`, `create_prompt`, `batch_create_prompts`, `update_prompt`, `update_library_item`, `batch_update_library_items`, `delete_library_items` |
 | Assistant skills | `list_skills` | `create_skill`, `update_skill`, `delete_skill` |
-| Projects | `get_project`, `list_albums`, `get_album_items`, `get_album_item`, `list_available_models`, `get_storage_usage` | `create_project_with_workflow`, `update_project`, `tag_album_items`, `rename_album_items`, `export_project`, `export_project_album` |
+| Projects | `get_project`, `list_albums`, `get_album_items`, `get_album_item`, `view_album_items`, `list_available_models`, `get_storage_usage` | `create_project_with_workflow`, `update_project`, `tag_album_items`, `rename_album_items`, `export_project`, `export_project_album` |
 | Jobs | `get_project_job_counts`, `get_generation_batch`, `get_queue_status` | `draft_jobs`, `start_jobs`, `clear_failed_jobs` |
 | Files | `get_file_urls`, `get_upload` | `create_upload`, `add_files_to_library`, `create_posts_from_files` |
 | Campaigns | `list_social_accounts`, `list_campaigns` | `create_campaign`, `update_campaign` |
-| Posts | `list_posts`, `get_post`, `get_post_text` | `create_post`, `update_post`, `update_post_text`, `add_media_to_post`, `schedule_post` |
+| Posts | `list_posts`, `get_post`, `get_post_text`, `get_watermark_settings`, `preview_watermark` | `create_post`, `create_posts_from_album_items`, `update_post`, `update_post_text`, `add_media_to_post`, `schedule_post` |
 
 Important boundaries:
 

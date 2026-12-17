@@ -230,7 +230,7 @@ export function CampaignHistory() {
               return (
                 <Row
                   key={post.id}
-                  lead={<AccountAvatar account={account} seed={post.id} size={36} refreshOn={['twitter', 'x', 'threads']} />}
+                  lead={<AccountAvatar account={account} seed={post.id} size={36} refreshOn={['twitter', 'x', 'threads', 'instagram', 'deviantart']} />}
                   title={
                     <span className="flex flex-wrap items-center gap-2">
                       {account?.profileName || t('v2.campaigns.unknownAccount')}

@@ -99,6 +99,8 @@ Changing the key pair invalidates every existing browser subscription; each devi
 | :--- | :--- |
 | `X_CLIENT_ID` / `X_CLIENT_SECRET` | OAuth 2.0 credentials for X (Twitter) campaigns. See [X Setup](/integrations/x-platform). |
 | `THREADS_APP_ID` / `THREADS_APP_SECRET` | Threads (Meta) use-case credentials. Redirect: `${APP_URL}/api/social/threads/callback`. See [Threads Setup](/integrations/threads-platform). |
+| `INSTAGRAM_APP_ID` / `INSTAGRAM_APP_SECRET` | Instagram app ID and secret from a Meta app's Instagram use case (Instagram API with Instagram Login). Redirect: `${APP_URL}/api/social/instagram/callback`. See [Instagram Setup](/integrations/instagram-platform). |
+| `DEVIANTART_CLIENT_ID` / `DEVIANTART_CLIENT_SECRET` | DeviantArt OAuth 2.0 credentials. Redirect: `${APP_URL}/api/social/deviantart/callback`. See [DeviantArt Setup](/integrations/deviantart-platform). |
 
 ## Releases
 

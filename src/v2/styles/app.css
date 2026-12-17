@@ -5910,6 +5910,19 @@
 @media (min-width: 600px) { .v2-scope-options { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .v2-inline-form { display: flex; flex-direction: column; gap: 12px; padding: 12px; border-radius: var(--md-sys-shape-corner-large); background: var(--md-sys-color-surface-container-high); }
 @media (min-width: 840px) { .v2-page-header__actions { flex-wrap: nowrap; } }
+
+/* Campaign channels: the connect buttons. */
+.v2-connect-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--md-sys-measurement-space100);
+}
+.v2-connect-buttons[data-align="center"] { justify-content: center; }
+@media (max-width: 599.98px) {
+  .v2-page-header__actions:has(> .v2-connect-buttons) { flex-basis: 100%; }
+  .v2-connect-buttons { flex-direction: column; align-items: stretch; width: 100%; }
+}
 .v2-tool-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .v2-tool-toolbar > :first-child { flex: 1 1 240px; max-width: 360px; }
 .v2-tool-count { margin-inline-start: 6px; color: var(--md-sys-color-on-surface-variant); font-variant-numeric: tabular-nums; }

@@ -24,6 +24,8 @@ import { createGenerateRouter } from './routes/generate';
 import { createTrashRouter } from './routes/trash';
 import { createCampaignsRouter } from './routes/campaigns';
 import { createPostsRouter } from './routes/posts';
+import { createCampaignMediaService } from './services/campaign-media';
+import { CampaignPostBatchQueue } from './services/campaign-post-batch';
 import { ProviderRepository } from './db/provider-repository';
 import { ProjectRepository } from './db/project-repository';
 import { createStorageRouter } from './routes/storage-router';
@@ -272,7 +274,12 @@ export async function createApp(config: AppConfig) {
   app.route('/', createTrashRouter(repository, storage, projectEvents, liveEvents, ultraHdrQueue));
   app.route('/', createStorageRouter(repository, userRepository, storage, exportStorage));
   app.route('/', createCampaignsRouter(prisma, storage, liveEvents));
-  app.route('/', createPostsRouter(prisma, postManager, providerRepository, storage, exportStorage, repository, userRepository, liveEvents));
+  // One queue for batch post creation, shared by the campaign pages and the MCP tools.
+  const campaignPostBatches = new CampaignPostBatchQueue({
+    campaignMedia: createCampaignMediaService({ prisma, storage, exportStorage, repository, userRepository }),
+    onPostCreated: (userId, campaignId, postId) => liveEvents.publishChange(userId, { resource: 'post', action: 'created', id: postId, campaignId }),
+  });
+  app.route('/', createPostsRouter(prisma, postManager, providerRepository, storage, exportStorage, repository, userRepository, liveEvents, campaignPostBatches));
   app.route('/', createOAuthRouter(prisma));
   app.route('/', createSocialRouter(prisma));
   app.route('/', createReleaseRouter(prisma));
@@ -302,6 +309,7 @@ export async function createApp(config: AppConfig) {
     exportManager,
     queueManager,
     ultraHdrQueue,
+    campaignPostBatches,
     projectEvents,
     liveEvents,
   };
@@ -486,6 +494,8 @@ export async function createApp(config: AppConfig) {
     assistantRepo,
     queueManager,
     dlnaService,
+    /** What the MCP tools and the assistant run with. */
+    toolDeps,
     startBackgroundWork,
     startQueueRecovery,
     attachLive,

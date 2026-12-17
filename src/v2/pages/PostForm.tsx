@@ -3,13 +3,16 @@ import { errorText } from '../lib/errors';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { addPostMedia, createPost, fetchCampaign, fetchPost, removePostMedia, reorderPostMedia, saveImage, saveVideo, updatePost } from '../../api';
-import { Button, cx, Icon, IconButton, LoadingIndicator, Text, TextField } from '../../m3';
+import { Button, cx, Icon, IconButton, LoadingIndicator, Switch, Text, TextField } from '../../m3';
 import { AccountAvatar } from '../components/campaigns/AccountAvatar';
 import { toDatetimeLocal } from '../lib/posts';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { LoadingState, Page, PageHeader, Section } from '../ui/Page';
 import { useToast } from '../ui/useToast';
 import { readFileAsDataUrl } from '../lib/files';
+
+/** Longest caption Instagram takes; see server/services/social/instagram-channel.ts. */
+const INSTAGRAM_CAPTION_MAX = 2200;
 
 interface SocialAccount {
   id: string;
@@ -55,7 +58,7 @@ function getFileMediaType(file: File): 'image' | 'video' | 'gif' {
 
 
 
-/** Creates or edits a campaign post: text, up to four images or videos in order, and when it goes out. */
+/** Creates or edits a campaign post: text, any number of images or videos in order, and when it goes out. */
 export function PostForm() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -65,6 +68,7 @@ export function PostForm() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [campaign, setCampaign] = useState<any>(null);
   const [content, setContent] = useState('');
+  const [aiGenerated, setAiGenerated] = useState(true);
   const [scheduledAt, setScheduledAt] = useState('');
   const [existingMedia, setExistingMedia] = useState<PostMedia[]>([]);
   const [removedMediaIds, setRemovedMediaIds] = useState<Set<string>>(new Set());
@@ -88,6 +92,7 @@ export function PostForm() {
       if (isEditing && postId) {
         const post = await fetchPost(postId);
         setContent(post.textContent || '');
+        setAiGenerated(post.aiGenerated ?? true);
         setScheduledAt(post.scheduledAt ? toDatetimeLocal(new Date(post.scheduledAt)) : '');
         setExistingMedia(post.media || []);
       }
@@ -110,16 +115,19 @@ export function PostForm() {
   );
   const totalMediaCount = visibleExistingMedia.length + newFiles.length;
   const overX = content.length > 280 && targetAccounts.some((a) => ['x', 'twitter'].includes(a.platform?.toLowerCase()));
+  const hasImage =
+    visibleExistingMedia.some((media) => media.type === 'image' || media.type === 'gif') ||
+    newFiles.some((file) => file.type.startsWith('image/'));
+  const deviantArtNeedsImage = !hasImage && targetAccounts.some((a) => a.platform?.toLowerCase() === 'deviantart');
+  const targetsInstagram = targetAccounts.some((a) => a.platform?.toLowerCase() === 'instagram');
+  const overInstagram = targetsInstagram && content.trim().length > INSTAGRAM_CAPTION_MAX;
+  const instagramNeedsMedia = targetsInstagram && totalMediaCount === 0;
 
   const addFiles = (files: File[]) => {
     if (files.length === 0) return;
     const supported = files.filter((file) => file.type.startsWith('image/') || file.type.startsWith('video/'));
     if (supported.length !== files.length) {
       toast.error(t('v2.campaigns.postForm.unsupported'));
-      return;
-    }
-    if (totalMediaCount + supported.length > 4) {
-      toast.error(t('v2.campaigns.postForm.tooMany'));
       return;
     }
     setNewFiles((prev) => [...prev, ...supported]);
@@ -234,8 +242,8 @@ export function PostForm() {
       const status = scheduledAt ? 'scheduled' : 'draft';
       const schedule = scheduledAt ? new Date(scheduledAt).toISOString() : null;
       const post = isEditing && postId
-        ? await updatePost(postId, { textContent: content, status, scheduledAt: schedule })
-        : await createPost({ campaignId, textContent: content, status, scheduledAt: schedule });
+        ? await updatePost(postId, { textContent: content, aiGenerated, status, scheduledAt: schedule })
+        : await createPost({ campaignId, textContent: content, aiGenerated, status, scheduledAt: schedule });
 
       for (const mediaId of removedMediaIds) {
         await removePostMedia(mediaId);
@@ -303,8 +311,10 @@ export function PostForm() {
               value={content}
               onValueChange={setContent}
               supportingText={t('v2.campaigns.dialogs.characters', { count: content.length })}
-              error={overX}
-              errorText={t('v2.campaigns.postForm.overX', { count: content.length })}
+              error={overX || overInstagram}
+              errorText={overInstagram
+                ? t('v2.campaigns.postForm.overInstagram', { count: content.trim().length })
+                : t('v2.campaigns.postForm.overX', { count: content.length })}
               fullWidth
             />
             <div
@@ -328,13 +338,23 @@ export function PostForm() {
                       <LoadingIndicator size={18} aria-hidden /> {t('v2.campaigns.postForm.savingOrder')}
                     </Text>
                   )}
-                  <span className="v2-info-chip">{totalMediaCount}/4</span>
+                  <span className="v2-info-chip">{totalMediaCount}</span>
                   <Button variant="tonal" size="xs" icon="add_photo_alternate" onClick={() => fileInputRef.current?.click()}>
                     {t('v2.campaigns.postForm.addFiles')}
                   </Button>
                   <input ref={fileInputRef} type="file" multiple accept={POST_MEDIA_ACCEPT} hidden onChange={handleFileChange} />
                 </span>
               </div>
+              {deviantArtNeedsImage && (
+                <Text variant="body-small" className="flex items-center gap-1 text-on-surface-variant">
+                  <Icon name="info" size={16} aria-hidden /> {t('v2.campaigns.postForm.deviantArtNeedsImage')}
+                </Text>
+              )}
+              {instagramNeedsMedia && (
+                <Text variant="body-small" className="flex items-center gap-1 text-on-surface-variant">
+                  <Icon name="info" size={16} aria-hidden /> {t('v2.campaigns.postForm.instagramNeedsMedia')}
+                </Text>
+              )}
               {totalMediaCount > 0 ? (
                 <>
                   <Text variant="body-small" className="text-on-surface-variant">
@@ -371,6 +391,12 @@ export function PostForm() {
                 </button>
               )}
             </div>
+            <Switch
+              label={t('v2.campaigns.postForm.aiGenerated')}
+              supportingText={t('v2.campaigns.postForm.aiGeneratedHint')}
+              checked={aiGenerated}
+              onChange={(e) => setAiGenerated(e.target.checked)}
+            />
           </div>
         </Section>
         <div className="v2-split__rail flex flex-col gap-4">
@@ -385,7 +411,7 @@ export function PostForm() {
               <span className="flex flex-wrap gap-2">
                 {targetAccounts.map((account) => (
                   <span key={account.id} className="v2-channel-chip" title={`${accountName(account)} · ${account.platform}`}>
-                    <AccountAvatar account={account} size={24} refreshOn={['twitter', 'x', 'threads']} />
+                    <AccountAvatar account={account} size={24} refreshOn={['twitter', 'x', 'threads', 'instagram', 'deviantart']} />
                     <span className="truncate">{accountName(account)}</span>
                   </span>
                 ))}

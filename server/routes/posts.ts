@@ -11,28 +11,26 @@ import { resolveChatProvider } from '../assistant/chat-provider-factory';
 import { S3Storage } from '../storage/s3-storage';
 import { IRepository } from '../db/repository';
 import { UserRepository } from '../auth/user-repository';
-import { generateOptimized, generateThumbnail } from '../utils/image-utils';
-import { extractFirstFramePng } from '../utils/video-utils';
 import { collectPostMediaStorageKeys, deleteStorageKeys } from '../utils/post-media-cleanup';
 import type { LiveEventPublisher } from '../live/user-live-hub';
 import { getProviderRecordModels } from '../../src/types';
 import {
   bufferFromDataUrl,
   createCampaignMediaService,
-  processPostRawImage,
   StorageLimitError,
   stripToStorageKey,
-  type ImportSource,
-  type ResolvedImportMedia,
 } from '../services/campaign-media';
+import {
+  CampaignPostBatchQueue,
+  serializeCampaignPostBatch,
+  type CampaignPostBatchJob,
+} from '../services/campaign-post-batch';
 import {
   DEFAULT_POST_WATERMARK_SETTING,
   normalizePostWatermarkPayload,
   postWatermarkSettingSchema,
   serializePostWatermarkSetting,
-  type PostWatermarkConfig,
 } from '../utils/watermark';
-import { VISUAL_PROJECT_TYPES } from '../../src/lib/project-media';
 
 const CAMPAIGN_MEDIA_UPLOAD_LIMIT_BYTES = 500 * 1024 * 1024;
 const POST_AI_CONTEXT_IMAGE_MAX_DIMENSION = 1024;
@@ -60,37 +58,6 @@ type BatchGenerateTextTask = {
   total: number;
   completed: number;
   results: BatchGenerateTextItem[];
-  error?: string;
-  createdAt: number;
-  updatedAt: number;
-};
-
-type BatchCreateMediaStatus = 'queued' | 'running' | 'completed' | 'failed';
-
-type BatchCreateMediaJob =
-  | { kind: 'upload'; itemId: string; label: string; base64: string; content?: string }
-  | { kind: 'import'; itemId: string; label: string; source: ImportSource; content?: string };
-
-type BatchCreateMediaItem = {
-  itemId: string;
-  label: string;
-  status: BatchCreateMediaStatus;
-  ok: boolean;
-  postId?: string;
-  mediaId?: string;
-  error?: string;
-};
-
-type BatchCreateMediaTask = {
-  id: string;
-  userId: string;
-  campaignId: string;
-  jobs: BatchCreateMediaJob[];
-  watermarkSetting: PostWatermarkConfig | null;
-  status: BatchCreateMediaStatus;
-  total: number;
-  completed: number;
-  results: BatchCreateMediaItem[];
   error?: string;
   createdAt: number;
   updatedAt: number;
@@ -128,30 +95,8 @@ function cleanGeneratedPostText(value: string): string {
     .trim();
 }
 
-function videoMimeExt(mimeType: string): string {
-  switch (mimeType) {
-    case 'video/webm':
-      return 'webm';
-    case 'video/quicktime':
-      return 'mov';
-    case 'video/x-matroska':
-      return 'mkv';
-    case 'video/mp4':
-    default:
-      return 'mp4';
-  }
-}
 
-function dataUrlMimeType(value: string): string | null {
-  const match = value.match(/^data:([\w/+.-]+);base64,/);
-  return match?.[1] || null;
-}
 
-function readMediaBufferFromDataUrl(value: string, expectedPrefix: 'image' | 'video'): Buffer {
-  const buffer = bufferFromDataUrl(value, expectedPrefix);
-  if (!buffer) throw new Error(`Invalid ${expectedPrefix} data URL`);
-  return buffer;
-}
 
 async function imageValueToModelDataUri(storage: S3Storage, value: string | null | undefined, bucket: string): Promise<string | null> {
   if (!value) return null;
@@ -191,6 +136,8 @@ export function createPostsRouter(
   repository: IRepository,
   userRepository: UserRepository,
   liveEvents?: LiveEventPublisher,
+  /** Shared with the MCP tools; created here when not given. */
+  campaignPostBatches?: CampaignPostBatchQueue,
 ) {
   const postsRouter = new Hono<{ Variables: { user: JwtPayload } }>();
 
@@ -208,12 +155,6 @@ export function createPostsRouter(
   const maxBatchGenerateTextItemConcurrency = 3;
   const batchGenerateTextRetentionMs = 30 * 60 * 1000;
 
-  const batchCreateMediaTasks = new Map<string, BatchCreateMediaTask>();
-  const pendingBatchCreateMediaTaskIds: string[] = [];
-  let activeBatchCreateMediaTasks = 0;
-  const maxActiveBatchCreateMediaTasks = 2;
-  const maxBatchCreateMediaItemConcurrency = 4;
-  const batchCreateMediaRetentionMs = 30 * 60 * 1000;
 
   const ensurePostWatermarkSetting = async (userId: string) => {
     const setting = await prisma.postWatermarkSetting.upsert({
@@ -224,12 +165,17 @@ export function createPostsRouter(
     return serializePostWatermarkSetting(setting);
   };
 
-  const { findPostWatermarkSetting, assertStorageAllowed, createImportMediaPost } = createCampaignMediaService({
+  const campaignMedia = createCampaignMediaService({
     prisma,
     storage,
     exportStorage,
     repository,
     userRepository,
+  });
+  const { findPostWatermarkSetting, createImportMediaPost, createUploadMediaPost, resolveImportSources } = campaignMedia;
+  const postBatches = campaignPostBatches ?? new CampaignPostBatchQueue({
+    campaignMedia,
+    onPostCreated: (userId, campaignId, postId) => publishPostChange(userId, { action: 'created', id: postId, campaignId }),
   });
 
   const cleanupBatchGenerateTextTasks = () => {
@@ -410,132 +356,10 @@ export function createPostsRouter(
     }
   };
 
-  const cleanupBatchCreateMediaTasks = () => {
-    const now = Date.now();
-    for (const [id, task] of batchCreateMediaTasks) {
-      if ((task.status === 'completed' || task.status === 'failed') && now - task.updatedAt > batchCreateMediaRetentionMs) {
-        batchCreateMediaTasks.delete(id);
-      }
-    }
-  };
-
-  const serializeBatchCreateMediaTask = (task: BatchCreateMediaTask) => ({
-    batchId: task.id,
-    status: task.status,
-    total: task.total,
-    completed: task.completed,
-    results: task.results,
-    error: task.error,
-    createdAt: task.createdAt,
-    updatedAt: task.updatedAt,
-  });
-
-  const processBatchCreateMediaTask = async (task: BatchCreateMediaTask) => {
-    task.status = 'running';
-    task.updatedAt = Date.now();
-
-    try {
-      const safeCampaignId = task.campaignId.replace(/[^a-zA-Z0-9-_]/g, '_');
-
-      // Resolve all library/album sources up front in a single batched query.
-      // If any source can't be resolved (e.g. deleted since it was picked), fall
-      // back to per-source resolution so only the missing items fail rather than
-      // the whole batch. Unresolved items are left absent and marked failed below.
-      const importJobs = task.jobs.filter((job): job is Extract<BatchCreateMediaJob, { kind: 'import' }> => job.kind === 'import');
-      const resolvedByItemId = new Map<string, ResolvedImportMedia>();
-      if (importJobs.length > 0) {
-        try {
-          const resolved = await resolveImportSources(task.userId, importJobs.map((job) => job.source));
-          importJobs.forEach((job, index) => resolvedByItemId.set(job.itemId, resolved[index]));
-        } catch {
-          await Promise.all(importJobs.map(async (job) => {
-            try {
-              const [one] = await resolveImportSources(task.userId, [job.source]);
-              resolvedByItemId.set(job.itemId, one);
-            } catch {
-              /* leave unresolved; runOne marks it failed individually */
-            }
-          }));
-        }
-      }
-
-      const pending = [...task.jobs];
-
-      const runOne = async (job: BatchCreateMediaJob) => {
-        const result = task.results.find((item) => item.itemId === job.itemId);
-        if (!result) return;
-
-        result.status = 'running';
-        task.updatedAt = Date.now();
-
-        try {
-          let created: { postId: string; mediaId: string };
-          if (job.kind === 'upload') {
-            created = await createUploadMediaPost(task.userId, task.campaignId, safeCampaignId, { base64: job.base64, name: job.label }, task.watermarkSetting, job.content);
-          } else {
-            const resolved = resolvedByItemId.get(job.itemId);
-            if (!resolved) throw new Error('Media item not found or unsupported');
-            created = await createImportMediaPost(task.userId, task.campaignId, safeCampaignId, resolved, task.watermarkSetting, job.content);
-          }
-          publishPostChange(task.userId, { action: 'created', id: created.postId, campaignId: task.campaignId });
-          result.status = 'completed';
-          result.ok = true;
-          result.postId = created.postId;
-          result.mediaId = created.mediaId;
-        } catch (err: any) {
-          result.status = 'failed';
-          result.error = err?.message || 'Failed to create post';
-        } finally {
-          task.completed = task.results.filter((item) => item.status === 'completed' || item.status === 'failed').length;
-          task.updatedAt = Date.now();
-        }
-      };
-
-      const worker = async () => {
-        while (pending.length > 0) {
-          const next = pending.shift();
-          if (!next) break;
-          await runOne(next);
-        }
-      };
-
-      const workerCount = Math.min(maxBatchCreateMediaItemConcurrency, pending.length);
-      await Promise.all(Array.from({ length: workerCount }, () => worker()));
-
-      task.status = 'completed';
-      task.completed = task.total;
-      task.updatedAt = Date.now();
-    } catch (error: any) {
-      task.status = 'failed';
-      task.error = error?.message || 'Failed to create batch';
-      task.results = task.results.map((result) => (
-        result.status === 'queued' || result.status === 'running'
-          ? { ...result, status: 'failed', ok: false, error: task.error }
-          : result
-      ));
-      task.completed = task.total;
-      task.updatedAt = Date.now();
-    } finally {
-      activeBatchCreateMediaTasks = Math.max(0, activeBatchCreateMediaTasks - 1);
-      cleanupBatchCreateMediaTasks();
-      void startNextBatchCreateMediaTask();
-    }
-  };
-
-  const startNextBatchCreateMediaTask = async () => {
-    while (activeBatchCreateMediaTasks < maxActiveBatchCreateMediaTasks && pendingBatchCreateMediaTaskIds.length > 0) {
-      const nextId = pendingBatchCreateMediaTaskIds.shift();
-      if (!nextId) return;
-      const task = batchCreateMediaTasks.get(nextId);
-      if (!task || task.status !== 'queued') continue;
-      activeBatchCreateMediaTasks++;
-      void processBatchCreateMediaTask(task);
-    }
-  };
-
   const createPostSchema = z.object({
     campaignId: z.string().min(1),
     textContent: z.string().optional(),
+    aiGenerated: z.boolean().optional(),
     scheduledAt: z.string().optional().nullable(),
     status: z.string().optional().default('draft'),
   });
@@ -683,6 +507,7 @@ export function createPostsRouter(
           userId: user.userId,
           campaignId: data.campaignId,
           textContent: data.textContent,
+          ...(data.aiGenerated !== undefined && { aiGenerated: data.aiGenerated }),
           scheduledAt: data.scheduledAt ? new Date(data.scheduledAt) : null,
           status: data.status,
         },
@@ -712,192 +537,6 @@ export function createPostsRouter(
     sources: z.array(importSourceSchema).min(1).max(100),
     watermarkSettings: postWatermarkSettingSchema.optional(),
   });
-
-  async function resolveImportSources(userId: string, sources: ImportSource[]): Promise<ResolvedImportMedia[]> {
-    const resolved = new Map<string, ResolvedImportMedia>();
-    const librarySourceGroups = new Map<string, ImportSource[]>();
-    const albumSourceGroups = new Map<string, ImportSource[]>();
-
-    for (const source of sources) {
-      if (source.kind === 'library') {
-        const group = librarySourceGroups.get(source.libraryId) || [];
-        group.push(source);
-        librarySourceGroups.set(source.libraryId, group);
-      } else {
-        const group = albumSourceGroups.get(source.projectId) || [];
-        group.push(source);
-        albumSourceGroups.set(source.projectId, group);
-      }
-    }
-
-    for (const [libraryId, group] of librarySourceGroups) {
-      const itemIds = group.map((source) => source.itemId);
-      const items = await prisma.libraryItem.findMany({
-        where: {
-          id: { in: itemIds },
-          libraryId,
-          library: {
-            userId,
-            type: { in: ['image', 'video'] },
-          },
-        },
-        include: {
-          library: {
-            select: { type: true },
-          },
-        },
-      });
-
-      for (const item of items) {
-        resolved.set(`library:${libraryId}:${item.id}`, {
-          source: { kind: 'library', libraryId, itemId: item.id },
-          mediaType: item.library.type === 'video' ? 'video' : 'image',
-          rawValue: item.content,
-          thumbnailValue: item.thumbnailUrl,
-          optimizedValue: item.optimizedUrl,
-          rawSize: item.size == null ? undefined : Number(item.size),
-        });
-      }
-    }
-
-    for (const [projectId, group] of albumSourceGroups) {
-      const itemIds = group.map((source) => source.itemId);
-      const items = await prisma.albumItem.findMany({
-        where: {
-          id: { in: itemIds },
-          projectId,
-          userId,
-          project: {
-            userId,
-            // ComfyUI and Civitai projects make images or videos too.
-            type: { in: [...VISUAL_PROJECT_TYPES] },
-          },
-        },
-        include: {
-          project: {
-            select: { type: true },
-          },
-        },
-      });
-
-      for (const item of items) {
-        resolved.set(`album:${projectId}:${item.id}`, {
-          source: { kind: 'album', projectId, itemId: item.id },
-          mediaType: item.project.type === 'video' || item.format === 'mp4' ? 'video' : 'image',
-          rawValue: item.imageUrl,
-          thumbnailValue: item.thumbnailUrl,
-          optimizedValue: item.optimizedUrl,
-          rawSize: item.size == null ? undefined : Number(item.size),
-        });
-      }
-    }
-
-    return sources.map((source) => {
-      const key = source.kind === 'library'
-        ? `library:${source.libraryId}:${source.itemId}`
-        : `album:${source.projectId}:${source.itemId}`;
-      const item = resolved.get(key);
-      if (!item) {
-        throw new Error(`Media item not found or unsupported: ${key}`);
-      }
-      return item;
-    });
-  }
-
-  // Creates a single draft post + media from an uploaded base64 data URL.
-  // Shared by the synchronous upload endpoint and the async batch worker.
-  const createUploadMediaPost = async (
-    userId: string,
-    campaignId: string,
-    safeCampaignId: string,
-    file: { base64: string; name?: string },
-    watermarkSetting: PostWatermarkConfig | null,
-    content?: string,
-  ): Promise<{ postId: string; mediaId: string }> => {
-    const mimeType = dataUrlMimeType(file.base64);
-    const isImage = Boolean(mimeType?.startsWith('image/'));
-    const isVideo = Boolean(mimeType?.startsWith('video/'));
-    if (!mimeType || (!isImage && !isVideo)) {
-      throw new Error(`Unsupported media type${file.name ? ` for ${file.name}` : ''}`);
-    }
-
-    const postId = randomUUID();
-    const mediaId = randomUUID();
-    const baseKey = `campaigns/${safeCampaignId}/posts/${postId}/media/${mediaId}`;
-    let rawKey: string;
-    let processedKey: string;
-    let thumbKey: string;
-    let storedSize = 0;
-
-    if (isImage) {
-      const sourceBuffer = readMediaBufferFromDataUrl(file.base64, 'image');
-      const rawBuffer = await processPostRawImage(sourceBuffer, watermarkSetting);
-      const optBuffer = await generateOptimized(rawBuffer);
-      const thumbBuffer = await generateThumbnail(rawBuffer);
-
-      storedSize = rawBuffer.length + optBuffer.length + thumbBuffer.length;
-      await assertStorageAllowed(userId, storedSize);
-
-      rawKey = `${baseKey}.raw.jpg`;
-      processedKey = `${baseKey}.opt.jpg`;
-      thumbKey = `${baseKey}.thumb.jpg`;
-
-      await Promise.all([
-        storage.save(rawKey, rawBuffer, 'image/jpeg'),
-        storage.save(processedKey, optBuffer, 'image/jpeg'),
-        storage.save(thumbKey, thumbBuffer, 'image/jpeg'),
-      ]);
-    } else {
-      const sourceBuffer = readMediaBufferFromDataUrl(file.base64, 'video');
-      const ext = videoMimeExt(mimeType!);
-      const posterPng = await extractFirstFramePng(sourceBuffer);
-      const optBuffer = await generateOptimized(posterPng);
-      const thumbBuffer = await generateThumbnail(posterPng);
-
-      storedSize = sourceBuffer.length + optBuffer.length + thumbBuffer.length;
-      await assertStorageAllowed(userId, storedSize);
-
-      rawKey = `${baseKey}.raw.${ext}`;
-      processedKey = rawKey;
-      thumbKey = `${baseKey}.thumb.jpg`;
-      const optKey = `${baseKey}.opt.jpg`;
-
-      await Promise.all([
-        storage.save(rawKey, sourceBuffer, mimeType!),
-        storage.save(optKey, optBuffer, 'image/jpeg'),
-        storage.save(thumbKey, thumbBuffer, 'image/jpeg'),
-      ]);
-    }
-
-    await prisma.$transaction([
-      prisma.post.create({
-        data: {
-          id: postId,
-          userId,
-          campaignId,
-          textContent: content?.trim() || '',
-          status: 'draft',
-        },
-      }),
-      prisma.postMedia.create({
-        data: {
-          id: mediaId,
-          postId,
-          sourceUrl: rawKey,
-          processedUrl: processedKey,
-          thumbnailUrl: thumbKey,
-          type: isVideo ? 'video' : 'image',
-          status: 'ready',
-          quality: 'high',
-          mimeType: isVideo ? mimeType! : 'image/jpeg',
-          size: storedSize,
-          position: 0,
-        },
-      }),
-    ]);
-
-    return { postId, mediaId };
-  };
 
   postsRouter.post('/api/campaigns/:campaignId/posts/import-media', authMiddleware, async (c) => {
     const user = c.get('user') as JwtPayload;
@@ -969,7 +608,6 @@ export function createPostsRouter(
         });
         if (!campaign) return c.json({ error: 'Campaign not found' }, 404);
 
-        const safeCampaignId = campaignId.replace(/[^a-zA-Z0-9-_]/g, '_');
         const watermarkSetting = data.watermarkSettings
           ? normalizePostWatermarkPayload(data.watermarkSettings)
           : await findPostWatermarkSetting(user.userId);
@@ -978,7 +616,7 @@ export function createPostsRouter(
         try {
           for (const file of data.files) {
             try {
-              created.push(await createUploadMediaPost(user.userId, campaignId, safeCampaignId, file, watermarkSetting));
+              created.push(await createUploadMediaPost(user.userId, campaignId, file, watermarkSetting));
             } catch (error: any) {
               if (error instanceof StorageLimitError) return c.json({ error: error.message }, 403);
               throw error;
@@ -1041,32 +679,18 @@ export function createPostsRouter(
           ? normalizePostWatermarkPayload(data.watermarkSettings)
           : await findPostWatermarkSetting(user.userId);
 
-        const jobs: BatchCreateMediaJob[] = data.items.map((item) => (
-          item.kind === 'upload'
-            ? { kind: 'upload', itemId: item.itemId, label: item.label || item.itemId, base64: item.base64, content: item.content }
-            : { kind: 'import', itemId: item.itemId, label: item.label || item.itemId, source: item.source, content: item.content }
-        ));
+        const jobs: CampaignPostBatchJob[] = data.items.map((item) => ({
+          itemId: item.itemId,
+          label: item.label || item.itemId,
+          content: item.content,
+          media: [item.kind === 'upload'
+            ? { kind: 'upload' as const, base64: item.base64, name: item.label || item.itemId }
+            : { kind: 'import' as const, source: item.source }],
+        }));
 
-        const batchId = randomUUID();
-        const task: BatchCreateMediaTask = {
-          id: batchId,
-          userId: user.userId,
-          campaignId,
-          jobs,
-          watermarkSetting,
-          status: 'queued',
-          total: jobs.length,
-          completed: 0,
-          results: jobs.map((job) => ({ itemId: job.itemId, label: job.label, status: 'queued', ok: false })),
-          createdAt: Date.now(),
-          updatedAt: Date.now(),
-        };
+        const task = postBatches.enqueue({ userId: user.userId, campaignId, jobs, watermarkSetting });
 
-        batchCreateMediaTasks.set(batchId, task);
-        pendingBatchCreateMediaTaskIds.push(batchId);
-        void startNextBatchCreateMediaTask();
-
-        return c.json(serializeBatchCreateMediaTask(task), 202);
+        return c.json(serializeCampaignPostBatch(task), 202);
       } catch (error: any) {
         console.error('Failed to queue batch media creation:', error);
         return c.json({ error: error?.message || 'Failed to queue batch media creation' }, 400);
@@ -1078,13 +702,13 @@ export function createPostsRouter(
     const user = c.get('user') as JwtPayload;
     const campaignId = c.req.param('campaignId');
     const batchId = c.req.param('batchId');
-    const task = batchCreateMediaTasks.get(batchId);
+    const task = postBatches.get(user.userId, batchId);
 
-    if (!task || task.userId !== user.userId || task.campaignId !== campaignId) {
+    if (!task || task.campaignId !== campaignId) {
       return c.json({ error: 'Batch not found' }, 404);
     }
 
-    return c.json(serializeBatchCreateMediaTask(task));
+    return c.json(serializeCampaignPostBatch(task));
   });
 
   // ========== Scheduled Posts ==========
@@ -1284,6 +908,7 @@ export function createPostsRouter(
 
   const updatePostSchema = z.object({
     textContent: z.string().optional(),
+    aiGenerated: z.boolean().optional(),
     scheduledAt: z.string().optional().nullable(),
     status: z.string().optional(),
   });
@@ -1308,6 +933,7 @@ export function createPostsRouter(
         where: { id },
         data: {
           ...(data.textContent !== undefined && { textContent: data.textContent }),
+          ...(data.aiGenerated !== undefined && { aiGenerated: data.aiGenerated }),
           ...(data.scheduledAt !== undefined && { scheduledAt: data.scheduledAt ? new Date(data.scheduledAt) : null }),
           ...(data.status !== undefined && { status: data.status }),
         }

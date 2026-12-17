@@ -1,4 +1,4 @@
-import { ISocialChannel, TokenSet, SocialProfile, PreparedSocialMedia, PublishResult } from './index';
+import { ISocialChannel, TokenSet, SocialProfile, PreparedSocialMedia, PublishResult, PublishOptions, MediaKind, selectThreadsMedia, THREADS_MAX_CAROUSEL_ITEMS } from './index';
 
 /**
  * Threads (Meta) social channel adapter.
@@ -141,6 +141,10 @@ export class ThreadsChannel implements ISocialChannel {
     return undefined;
   }
 
+  selectMedia<T extends { type: MediaKind }>(items: T[]): T[] {
+    return selectThreadsMedia(items);
+  }
+
   async getProfile(accessToken: string): Promise<SocialProfile> {
     const params = new URLSearchParams({
       fields: 'id,username,name,threads_profile_picture_url,threads_biography',
@@ -159,17 +163,23 @@ export class ThreadsChannel implements ISocialChannel {
     };
   }
 
-  async publish(text: string, media: PreparedSocialMedia[], tokens: TokenSet): Promise<PublishResult> {
+  async publish(text: string, media: PreparedSocialMedia[], tokens: TokenSet, options: PublishOptions = {}): Promise<PublishResult> {
     const accessToken = tokens.accessToken;
+    media = this.selectMedia(media);
+    // Post-level fields go on the container that gets published: the post's own
+    // container, or a carousel's parent. Threads rejects is_made_with_ai on a
+    // carousel item.
+    const postParams: Record<string, string> = { text };
+    if (options.aiGenerated) postParams.is_made_with_ai = 'true';
 
     let creationId: string;
     if (media.length === 0) {
-      creationId = await this.createTextContainer(text, accessToken);
+      creationId = await this.createTextContainer(postParams, accessToken);
     } else if (media.length === 1) {
-      creationId = await this.createSingleMediaContainer(text, media[0], accessToken);
+      creationId = await this.createSingleMediaContainer(postParams, media[0], accessToken);
       await this.waitForContainerReady(creationId, accessToken);
     } else {
-      creationId = await this.createCarouselContainer(text, media, accessToken);
+      creationId = await this.createCarouselContainer(postParams, media, accessToken);
       await this.waitForContainerReady(creationId, accessToken);
     }
 
@@ -178,27 +188,25 @@ export class ThreadsChannel implements ISocialChannel {
     return { externalId: publishedId, externalUrl };
   }
 
-  private async createTextContainer(text: string, accessToken: string): Promise<string> {
-    return this.createContainer({ media_type: 'TEXT', text }, accessToken);
+  private async createTextContainer(postParams: Record<string, string>, accessToken: string): Promise<string> {
+    return this.createContainer({ media_type: 'TEXT', ...postParams }, accessToken);
   }
 
   private async createSingleMediaContainer(
-    text: string,
+    postParams: Record<string, string>,
     item: PreparedSocialMedia,
     accessToken: string,
   ): Promise<string> {
-    const params = this.mediaParams(item);
-    params.text = text;
-    return this.createContainer(params, accessToken);
+    return this.createContainer({ ...this.mediaParams(item), ...postParams }, accessToken);
   }
 
   private async createCarouselContainer(
-    text: string,
+    postParams: Record<string, string>,
     media: PreparedSocialMedia[],
     accessToken: string,
   ): Promise<string> {
-    if (media.length > 20) {
-      throw new Error(`Threads carousels support at most 20 items (got ${media.length}).`);
+    if (media.length > THREADS_MAX_CAROUSEL_ITEMS) {
+      throw new Error(`Threads carousels support at most ${THREADS_MAX_CAROUSEL_ITEMS} items (got ${media.length}).`);
     }
 
     const childIds: string[] = [];
@@ -215,7 +223,7 @@ export class ThreadsChannel implements ISocialChannel {
     }
 
     return this.createContainer(
-      { media_type: 'CAROUSEL', children: childIds.join(','), text },
+      { media_type: 'CAROUSEL', children: childIds.join(','), ...postParams },
       accessToken,
     );
   }
