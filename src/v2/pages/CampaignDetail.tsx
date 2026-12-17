@@ -242,7 +242,7 @@ export function CampaignDetail() {
             <dd>
               {accounts.map((account) => (
                 <span key={account.id} className="v2-channel-chip" title={`${displayAccountName(account)} · ${account.platform}`}>
-                  <AccountAvatar account={account} size={24} refreshOn={['twitter', 'x', 'threads']} />
+                  <AccountAvatar account={account} size={24} refreshOn={['twitter', 'x', 'threads', 'instagram', 'deviantart']} />
                   <span className="truncate">{displayAccountName(account)}</span>
                 </span>
               ))}

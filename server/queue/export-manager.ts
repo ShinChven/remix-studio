@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { ZipArchive } from 'archiver';
 import { PassThrough } from 'node:stream';
 import { once } from 'node:events';
@@ -7,7 +8,7 @@ import { AlbumItem } from '../../src/types';
 import { IRepository } from '../db/repository';
 import { UserRepository } from '../auth/user-repository';
 import { getUserStorageUsage } from '../utils/storage-check';
-import { applyPostWatermark, type PostWatermarkConfig } from '../utils/watermark';
+import { applyPostWatermark, applyWatermarkToGainMap, type PostWatermarkConfig } from '../utils/watermark';
 import { PROJECT_BUNDLE_MANIFEST_ENTRY } from '../services/project-bundle';
 import type { PrismaClient } from '@prisma/client';
 import { generateGainMapFromBuffer, packageUltraHdrBuffer } from '../services/ultra-hdr/engine';
@@ -50,6 +51,31 @@ const ORPHAN_MIN_AGE_MS = 10 * 60_000;
 const EXPORT_KEY = /^([^/]+)\/exports\/(?:([^/]+)\/)?[^/]+$/;
 const IMPORT_KEY = /^([^/]+)\/project-imports\/([^/]+)\/[^/]+$/;
 const COVER_KEY = /^([^/]+)\/gumroad-covers\/[^/]+\/[^/]+$/;
+
+/**
+ * An Ultra HDR JPEG with the watermark on it: the watermark is drawn on the
+ * base image, and the gain map is held at no boost under it, so it looks the
+ * same on HDR and SDR screens. When the gain map does not match the image's
+ * proportions (an EXIF-rotated photo, say), the image goes out watermarked
+ * without HDR rather than with a misplaced boost.
+ */
+export async function packageWatermarkedUltraHdr(
+  source: Buffer,
+  gainMap: Buffer,
+  metadata: UltraHdrGainMapMetadata,
+  watermark: PostWatermarkConfig,
+  label: string,
+): Promise<Buffer> {
+  const base = await applyPostWatermark(source, watermark);
+  const [baseMeta, gainMeta] = await Promise.all([sharp(base).metadata(), sharp(gainMap).metadata()]);
+  const baseRatio = (baseMeta.width || 0) / (baseMeta.height || 1);
+  const gainRatio = (gainMeta.width || 0) / (gainMeta.height || 1);
+  if (!baseMeta.width || !gainMeta.width || Math.abs(baseRatio - gainRatio) > 0.02 * baseRatio) {
+    console.warn(`[ExportManager] ${label}: gain map ${gainMeta.width}x${gainMeta.height} does not match image ${baseMeta.width}x${baseMeta.height}; exporting watermarked without Ultra HDR`);
+    return base;
+  }
+  return packageUltraHdrBuffer(base, await applyWatermarkToGainMap(gainMap, watermark), metadata);
+}
 
 /** Gumroad gets a one-hour link to a watermarked cover; after that the file is never read. */
 const COVER_ORPHAN_AGE_MS = 60 * 60_000 + ORPHAN_MIN_AGE_MS;
@@ -620,8 +646,8 @@ export class ExportManager {
         const { key } = resolveExportSource(item, exportVersion);
         if (!key) { done++; continue; }
 
-        const hdrRecord = includeUltraHdr && !watermarkEnabled ? hdrByItemId.get(item.id) : undefined;
-        const makeGainMap = includeUltraHdr && !hdrRecord && !watermarkEnabled && isStillImage(item, key)
+        const hdrRecord = includeUltraHdr ? hdrByItemId.get(item.id) : undefined;
+        const makeGainMap = includeUltraHdr && !hdrRecord && isStillImage(item, key)
           ? ultraHdrParams?.get(item.id)
           : undefined;
 
@@ -648,7 +674,9 @@ export class ExportManager {
             aborted,
             new Promise<never>((_, rej) => setTimeout(() => rej(new Error(`Idle timeout reading ${key}`)), IDLE_TIMEOUT_MS)),
           ]);
-          const uhdrBuffer = await packageUltraHdrBuffer(sourceBuffer, gainMapBuffer, hdrRecord.gainMapMetadata);
+          const uhdrBuffer = watermarkEnabled
+            ? await packageWatermarkedUltraHdr(sourceBuffer, gainMapBuffer, hdrRecord.gainMapMetadata, watermarkSettings!, `${taskId}:${key}`)
+            : await packageUltraHdrBuffer(sourceBuffer, gainMapBuffer, hdrRecord.gainMapMetadata);
           const entryPromise = once(archive, 'entry');
           archive.append(uhdrBuffer, { name });
           await Promise.race([entryPromise, aborted]);
@@ -663,8 +691,12 @@ export class ExportManager {
             aborted,
             new Promise<never>((_, rej) => setTimeout(() => rej(new Error(`Idle timeout reading ${key}`)), IDLE_TIMEOUT_MS)),
           ]);
+          // The gain map comes from the image without the watermark, so the
+          // watermark is never read as a highlight to lift.
           const gm = await Promise.race([generateGainMapFromBuffer(sourceBuffer, makeGainMap), aborted]);
-          const uhdrBuffer = await packageUltraHdrBuffer(sourceBuffer, gm.gainMapBuffer, gm.metadata);
+          const uhdrBuffer = watermarkEnabled
+            ? await packageWatermarkedUltraHdr(sourceBuffer, gm.gainMapBuffer, gm.metadata, watermarkSettings!, `${taskId}:${key}`)
+            : await packageUltraHdrBuffer(sourceBuffer, gm.gainMapBuffer, gm.metadata);
           const entryPromise = once(archive, 'entry');
           archive.append(uhdrBuffer, { name });
           await Promise.race([entryPromise, aborted]);

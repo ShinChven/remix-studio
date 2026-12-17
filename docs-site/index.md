@@ -48,7 +48,7 @@ features:
     linkText: Libraries & prompts
   - icon: 📅
     title: Campaign Workspace
-    details: Turn generated copy and media into campaign posts, schedule them on a timeline, and publish across connected social channels like X and Threads.
+    details: Turn generated copy and media into campaign posts, schedule them on a timeline, and publish across connected social channels like X, Threads, Instagram, and DeviantArt.
     link: /concepts/campaigns
     linkText: Plan campaigns
   - icon: 🖥️

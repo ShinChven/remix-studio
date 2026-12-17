@@ -51,7 +51,7 @@ The assistant can bind projects, libraries, campaigns, and posts as `@` context,
 - **Bring your own pipeline** — Batch an API-format ComfyUI workflow on a GPU you host, or generate images and videos with any checkpoint and LoRA on Civitai; every input combines and shuffles like a regular workflow step.
 - **Organise results** — Results inherit the tags of the library items they came from, a vision model can tag albums and libraries for you, and **Copy ID for AI** or **Start chat with AI** hands the assistant or an agent the exact item you mean.
 - **Ultra HDR for image albums** — Give album images a gain map that lifts highlights on HDR screens and leaves the original untouched everywhere else. Turn it on per project for every new image, or tune each picture in the Ultra HDR studio with side-by-side, split and multi-look comparisons, cinema presets and your own. Download single Ultra HDR JPEGs or export the album as Ultra HDR, with EXIF, colour profile and XMP kept.
-- **Turn output into operations** — Keep results in durable albums, reuse prior configurations, remix or quick-watermark images, export archives, release packages to Google Drive, OneDrive, or Gumroad, and schedule campaigns for X and Threads.
+- **Turn output into operations** — Keep results in durable albums, reuse prior configurations, remix or quick-watermark images, export archives, release packages to Google Drive, OneDrive, or Gumroad, and schedule campaigns for X, Threads, Instagram, and DeviantArt.
 - **Watch it anywhere** — Browse albums on the living-room TV, in a file manager over WebDAV, or in a TV's own media app over DLNA, read-only and per device.
 
 ## Human Control Where It Matters

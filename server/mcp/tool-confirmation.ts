@@ -47,6 +47,14 @@ function confirmationHashFor(toolName: string, args: unknown): string {
   return crypto.createHash('sha256').update(`${toolName}\x00${normalized}`).digest('hex');
 }
 
+/** How a watermarking tool call's watermark reads in its confirmation, after `with` / `without`. */
+function watermarkNote(args: Record<string, unknown>, defaultMode: 'saved' | 'none'): string {
+  const settings = (args.watermarkSettings ?? args.watermark_settings) as { text?: unknown } | undefined;
+  if (settings && typeof settings === 'object') return `with the watermark "${String(settings.text ?? '')}"`;
+  const mode = args.watermark === 'saved' || args.watermark === 'none' ? args.watermark : defaultMode;
+  return mode === 'saved' ? 'with the saved post watermark' : 'without a watermark';
+}
+
 export function summarizeToolEffect(
   tool: Pick<AssistantToolDefinition, 'name' | 'title' | 'category'>,
   args: unknown,
@@ -205,7 +213,8 @@ export function summarizeToolEffect(
       }
       const itemIds = Array.isArray(objectArgs.item_ids) ? objectArgs.item_ids : null;
       const scope = itemIds ? `${itemIds.length} selected item${itemIds.length === 1 ? '' : 's'}` : 'every item';
-      return `Export ${scope} from the album of project ${getLabel(objectArgs.project_id, 'project')} as a .zip.`;
+      const watermark = watermarkNote(objectArgs, 'none');
+      return `Export ${scope} from the album of project ${getLabel(objectArgs.project_id, 'project')} as a .zip${watermark === 'without a watermark' ? '' : `, ${watermark}`}.`;
     }
     case 'create_campaign':
       return `Create campaign named "${String(objectArgs.name ?? '')}".`;
@@ -216,15 +225,20 @@ export function summarizeToolEffect(
     case 'create_post':
       return `Create a post in campaign ${getLabel(objectArgs.campaignId, 'campaign')}.`;
     case 'update_post': {
-      const fields = ['textContent', 'scheduledAt', 'status'].filter((key) => Object.prototype.hasOwnProperty.call(objectArgs, key));
+      const fields = ['textContent', 'aiGenerated', 'scheduledAt', 'status'].filter((key) => Object.prototype.hasOwnProperty.call(objectArgs, key));
       return `Update post ${getLabel(objectArgs.postId, 'post')}${fields.length ? ` (${fields.join(', ')})` : ''}.`;
     }
     case 'update_post_text':
       return `Update text for post ${getLabel(objectArgs.postId, 'post')}.`;
-    case 'add_media_to_post':
-      return typeof objectArgs.uploadId === 'string' && objectArgs.uploadId
-        ? `Add uploaded file ${String(objectArgs.uploadId)} to post ${getLabel(objectArgs.postId, 'post')}.`
-        : `Add media to post ${getLabel(objectArgs.postId, 'post')}.`;
+    case 'add_media_to_post': {
+      const source = objectArgs.source as { projectId?: unknown; libraryId?: unknown; itemId?: unknown } | undefined;
+      const what = typeof objectArgs.uploadId === 'string' && objectArgs.uploadId
+        ? `uploaded file ${String(objectArgs.uploadId)}`
+        : source && typeof source === 'object'
+          ? `${source.libraryId ? 'library' : 'album'} item ${String(source.itemId ?? '')}`
+          : 'media';
+      return `Add ${what} to post ${getLabel(objectArgs.postId, 'post')}, ${watermarkNote(objectArgs, 'saved')}.`;
+    }
     case 'add_files_to_library': {
       const count = Array.isArray(objectArgs.files) ? objectArgs.files.length : 0;
       return `Add ${count} uploaded file${count === 1 ? '' : 's'} to library ${getLabel(objectArgs.library_id, 'library')}.`;
@@ -232,6 +246,14 @@ export function summarizeToolEffect(
     case 'create_posts_from_files': {
       const count = Array.isArray(objectArgs.files) ? objectArgs.files.length : 0;
       return `Create ${count} draft post${count === 1 ? '' : 's'} in campaign ${getLabel(objectArgs.campaignId, 'campaign')}, one per uploaded file, with the post watermark applied.`;
+    }
+    case 'create_posts_from_album_items': {
+      if (typeof objectArgs.taskId === 'string' && objectArgs.taskId) {
+        return `Check on post batch ${String(objectArgs.taskId)}.`;
+      }
+      const posts = Array.isArray(objectArgs.posts) ? objectArgs.posts : [];
+      const mediaCount = posts.reduce((sum: number, post: any) => sum + (Array.isArray(post?.media) ? post.media.length : 0), 0);
+      return `Create ${posts.length} draft post${posts.length === 1 ? '' : 's'} (${mediaCount} media item${mediaCount === 1 ? '' : 's'} in all) in campaign ${getLabel(objectArgs.campaignId, 'campaign')}, ${watermarkNote(objectArgs, 'saved')}.`;
     }
     case 'schedule_post':
       return `Schedule post ${getLabel(objectArgs.postId, 'post')}.`;

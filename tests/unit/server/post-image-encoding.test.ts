@@ -194,4 +194,37 @@ describe('PostManager media preparation', () => {
     const [fallback] = await tooBig.prepare([row], 'threads');
     expect(fallback.publicUrl).toBe(`https://storage.test/${optKey}`);
   });
+
+  test('gives Instagram framed copies, all in the first image\'s frame, and records them for removal', async () => {
+    const portrait = await scene(1000, 1500).jpeg().toBuffer();
+    const landscape = await scene(1600, 900).jpeg().toBuffer();
+    const files: Record<string, Buffer> = {
+      [rawKey]: portrait,
+      'campaigns/c/posts/p/media/n.raw.jpg': landscape,
+    };
+    const { storage } = managerWith(files);
+    const saved: Record<string, Buffer> = {};
+    (storage as any).save = vi.fn(async (key: string, buffer: Buffer) => { saved[key] = buffer; });
+    const manager = new PostManager({} as any, storage);
+    const temporary: string[] = [];
+    const items = await (manager as any).prepareMedia(
+      [row, { id: 'n', type: 'image', sourceUrl: 'campaigns/c/posts/p/media/n.raw.jpg' }, { id: 'v', type: 'video', mimeType: 'video/mp4', sourceUrl: 'v.mp4', processedUrl: 'v.mp4' }],
+      'instagram',
+      { campaignId: 'c', postId: 'p' },
+      temporary,
+    );
+
+    expect(temporary).toEqual(['campaigns/c/posts/p/media/m.instagram.jpg', 'campaigns/c/posts/p/media/n.instagram.jpg']);
+    expect(items.map((item: any) => item.publicUrl)).toEqual([
+      'https://storage.test/campaigns/c/posts/p/media/m.instagram.jpg',
+      'https://storage.test/campaigns/c/posts/p/media/n.instagram.jpg',
+      'https://storage.test/v.mp4',
+    ]);
+    // Both images are 4:5, the frame the first (2:3) one goes into.
+    for (const key of temporary) {
+      const meta = await sharp(saved[key]).metadata();
+      expect(meta.width! / meta.height!).toBeCloseTo(0.8, 2);
+    }
+    expect(files[rawKey]).toBe(portrait);
+  });
 });

@@ -21,7 +21,8 @@ The editor:
 - Requires at least text or media.
 - Accepts image and video uploads, and media picked from libraries and project albums — including the image and video results of ComfyUI and Civitai projects.
 - Lets you remove and drag to reorder media.
-- Supports up to four media items in the current post editor.
+- Puts no limit on the number of media items. Each channel publishes as many as its platform takes in one post, in post order, and leaves the rest out.
+- Has an **AI-generated** switch, on by default, that discloses the post as AI-generated where the channel has a label for it (see [AI-Generated Label](#ai-generated-label)).
 - Saves without a time as a draft.
 - Rejects a scheduled time less than about five minutes in the future in the UI.
 
@@ -76,6 +77,8 @@ Optional per-user watermark settings are applied to image media during processin
 
 An external MCP client can do the same with `create_posts_from_files`: it uploads the files, then creates one draft post per image or video, with the watermark applied as on this screen. See [file uploads](/integrations/mcp#file-uploads).
 
+An agent working from an album uses `create_posts_from_album_items` instead. It runs on the same queue as this screen, but each post can hold several images or videos, and the watermark can be the saved one, none, or one given for that call. See [album to campaign](/integrations/mcp#album-to-campaign).
+
 ### Batch AI Text Generation
 
 Select posts, then choose an assistant-capable provider/model and a reusable prompt from a text library or enter instructions directly. The task can optionally include each post's images as model context.
@@ -92,6 +95,30 @@ The current channel adapters are:
 
 - **X (Twitter)** — OAuth 2.0, media upload, and post creation. See [X Setup](/integrations/x-platform).
 - **Threads (Meta)** — long-lived token flow, public media fetching, and container publishing. See [Threads Setup](/integrations/threads-platform).
+- **Instagram** — Instagram Login for professional accounts, public media fetching, and container publishing. See [Instagram Setup](/integrations/instagram-platform).
+- **DeviantArt** — OAuth 2.0 with PKCE, Sta.sh upload, and publishing to the gallery. See [DeviantArt Setup](/integrations/deviantart-platform).
+
+How many media items each channel takes from a post:
+
+| Channel | Takes |
+| --- | --- |
+| X | Up to 20 images. A post that starts with a video or GIF goes out as that one item, since X allows a single video or GIF per post. |
+| Threads | Up to 20 images and videos, as a carousel. |
+| Instagram | Up to 20 images and videos, as a carousel; one video on its own goes out as a reel. Instagram has no text-only posts, so a post with no media fails there. |
+| DeviantArt | The first image or GIF, as one deviation. Videos are left out, and a post with no image fails on DeviantArt. |
+
+### AI-Generated Label
+
+A post's **AI-generated** setting is sent as each platform's own disclosure:
+
+| Channel | Field | When |
+| --- | --- | --- |
+| X | `made_with_ai` | The post carries media; X's label covers AI-generated media. |
+| Threads | `is_made_with_ai` | Any post. Threads shows its AI info label; turning the setting off does not stop Threads labeling content it detects itself. |
+| Instagram | `is_ai_generated` | When the setting is on, on the post (a carousel's label goes on the carousel, not its items). |
+| DeviantArt | `is_ai_generated` | Every deviation, set to the post's value. |
+
+New posts start with the setting on, including posts made from files, by import, and through MCP. MCP's `create_post` and `update_post` take it as `aiGenerated`.
 
 Access and refresh tokens are encrypted at rest. The scheduler proactively refreshes eligible tokens before expiry, and the publisher can retry after an authentication failure.
 

@@ -7,7 +7,7 @@ import { SocialChannelFactory } from '../services/social';
 import { encrypt, decrypt } from '../utils/crypto';
 
 /**
- * Parse and verify a Meta `signed_request` (used by the Threads/Meta deauthorize
+ * Parse and verify a Meta `signed_request` (used by the Threads and Instagram deauthorize
  * and data-deletion callbacks). Format is `<base64url sig>.<base64url payload>`;
  * the signature is HMAC-SHA256 of the raw payload string keyed by the app secret.
  * Returns the decoded payload, or null if missing/invalid.
@@ -183,41 +183,48 @@ export function createSocialRouter(prisma: PrismaClient) {
     return c.json({ success: true });
   });
 
-  // ---- Meta Threads lifecycle callbacks (server-to-server, NO authMiddleware) ----
-  // Meta calls these with a signed_request; they satisfy the required "Uninstall
-  // Callback URL" and "Delete Callback URL" fields in the Threads app dashboard.
+  // ---- Meta lifecycle callbacks for Threads and Instagram (server-to-server, NO authMiddleware) ----
+  // Meta calls these with a signed_request signed with the app secret; they fill
+  // the "Uninstall/Deauthorize Callback URL" and "Data Deletion Request URL"
+  // fields in each app's dashboard.
+  const metaApps = [
+    { platform: 'threads', secretEnv: 'THREADS_APP_SECRET' },
+    { platform: 'instagram', secretEnv: 'INSTAGRAM_APP_SECRET' },
+  ] as const;
 
-  // Uninstall / deauthorize: user removed the app -> delete their Threads account + tokens.
-  router.post('/api/social/threads/deauthorize', async (c) => {
-    const body = await c.req.parseBody();
-    const data = parseSignedRequest(body['signed_request'] as string | undefined, process.env.THREADS_APP_SECRET || '');
-    if (!data?.user_id) return c.json({ error: 'Invalid signed_request' }, 400);
+  for (const { platform, secretEnv } of metaApps) {
+    // Uninstall / deauthorize: the user removed the app -> delete their account and tokens.
+    router.post(`/api/social/${platform}/deauthorize`, async (c) => {
+      const body = await c.req.parseBody();
+      const data = parseSignedRequest(body['signed_request'] as string | undefined, process.env[secretEnv] || '');
+      if (!data?.user_id) return c.json({ error: 'Invalid signed_request' }, 400);
 
-    await prisma.socialAccount.deleteMany({
-      where: { platform: 'threads', accountId: String(data.user_id) },
-    });
-    return c.json({ success: true });
-  });
-
-  // Data deletion request: delete the user's data and return the JSON Meta requires.
-  router.post('/api/social/threads/data-deletion', async (c) => {
-    const body = await c.req.parseBody();
-    const data = parseSignedRequest(body['signed_request'] as string | undefined, process.env.THREADS_APP_SECRET || '');
-    if (!data?.user_id) return c.json({ error: 'Invalid signed_request' }, 400);
-
-    const userId = String(data.user_id);
-    await prisma.socialAccount.deleteMany({
-      where: { platform: 'threads', accountId: userId },
+      await prisma.socialAccount.deleteMany({
+        where: { platform, accountId: String(data.user_id) },
+      });
+      return c.json({ success: true });
     });
 
-    // Deletion is synchronous, so the status URL just confirms completion.
-    const confirmationCode = `threads_${userId}_${Date.now()}`;
-    const appUrl = process.env.APP_URL || 'http://localhost:3000';
-    return c.json({
-      url: `${appUrl}/campaigns/channels?threads_deletion=${confirmationCode}`,
-      confirmation_code: confirmationCode,
+    // Data deletion request: delete the user's data and return the JSON Meta requires.
+    router.post(`/api/social/${platform}/data-deletion`, async (c) => {
+      const body = await c.req.parseBody();
+      const data = parseSignedRequest(body['signed_request'] as string | undefined, process.env[secretEnv] || '');
+      if (!data?.user_id) return c.json({ error: 'Invalid signed_request' }, 400);
+
+      const userId = String(data.user_id);
+      await prisma.socialAccount.deleteMany({
+        where: { platform, accountId: userId },
+      });
+
+      // Deletion is synchronous, so the status URL just confirms completion.
+      const confirmationCode = `${platform}_${userId}_${Date.now()}`;
+      const appUrl = process.env.APP_URL || 'http://localhost:3000';
+      return c.json({
+        url: `${appUrl}/campaigns/channels?${platform}_deletion=${confirmationCode}`,
+        confirmation_code: confirmationCode,
+      });
     });
-  });
+  }
 
   // Refresh social account profile
   router.post('/api/social/:platform/:accountId/refresh-profile', authMiddleware, async (c) => {

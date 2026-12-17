@@ -1125,6 +1125,8 @@ model Post {
   campaignId  String
   userId      String
   textContent String?   @db.Text
+  // Discloses the post as AI-generated to channels that label it (X, Threads, DeviantArt).
+  aiGenerated Boolean   @default(true)
   status      String    @default("draft") // "draft", "scheduled", "completed", "failed"
   scheduledAt DateTime?
   createdAt   DateTime  @default(now())

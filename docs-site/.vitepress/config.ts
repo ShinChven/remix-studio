@@ -176,6 +176,8 @@ export default defineConfig({
           items: [
             { text: 'X (Twitter) Setup', link: '/integrations/x-platform' },
             { text: 'Threads Setup', link: '/integrations/threads-platform' },
+            { text: 'Instagram Setup', link: '/integrations/instagram-platform' },
+            { text: 'DeviantArt Setup', link: '/integrations/deviantart-platform' },
           ],
         },
       ],

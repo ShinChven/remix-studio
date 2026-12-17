@@ -122,7 +122,7 @@ Keep an encrypted copy of production configuration in a secret manager or offlin
 - `PROVIDER_ENCRYPTION_KEY` — required to decrypt saved provider, social, store, and connected-service credentials.
 - `JWT_SECRET` — changing it invalidates existing access tokens.
 - Database and object-storage credentials, or the identity configuration used to obtain them.
-- OAuth client secrets for Google, X, Threads, and Gumroad.
+- OAuth client secrets for Google, X, Threads, Instagram, DeviantArt, and Gumroad.
 
 Do not put an unencrypted `.env` file in the same publicly accessible backup location as the database and buckets.
 

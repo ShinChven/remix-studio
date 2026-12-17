@@ -1,13 +1,23 @@
+import sharp from 'sharp';
 import { PrismaClient } from '@prisma/client';
-import { SocialChannelFactory, PreparedSocialMedia, PublishResult } from '../services/social';
+import { SocialChannelFactory, PreparedSocialMedia, PublishResult, MediaKind } from '../services/social';
 import { decrypt, encrypt } from '../utils/crypto';
-import { fitImageToBudget, THREADS_IMAGE_MAX_BYTES, X_IMAGE_UPLOAD_MAX_BYTES } from '../utils/post-image-encoding';
+import {
+  DEVIANTART_IMAGE_MAX_BYTES,
+  fitImageToBudget,
+  fitInstagramImage,
+  instagramFrameRatio,
+  INSTAGRAM_IMAGE_MAX_BYTES,
+  THREADS_IMAGE_MAX_BYTES,
+  X_IMAGE_UPLOAD_MAX_BYTES,
+} from '../utils/post-image-encoding';
+import { instagramImageKey } from '../utils/post-media-cleanup';
 import type { LiveEventPublisher } from '../live/user-live-hub';
 
 // Platforms that publish media by handing the provider a public URL it fetches
 // server-side (vs. uploading raw bytes). These get presigned URLs instead of
 // in-memory buffers.
-const URL_BASED_PLATFORMS = new Set(['threads']);
+const URL_BASED_PLATFORMS = new Set(['threads', 'instagram']);
 // Presigned-URL lifetime. Generated fresh on each execution attempt so retries
 // after expiry still get a valid URL; long enough to cover container processing.
 const MEDIA_URL_TTL_SECONDS = 24 * 60 * 60;
@@ -16,6 +26,8 @@ const IMAGE_BYTE_BUDGETS: Record<string, number> = {
   twitter: X_IMAGE_UPLOAD_MAX_BYTES,
   x: X_IMAGE_UPLOAD_MAX_BYTES,
   threads: THREADS_IMAGE_MAX_BYTES,
+  deviantart: DEVIANTART_IMAGE_MAX_BYTES,
+  instagram: INSTAGRAM_IMAGE_MAX_BYTES,
 };
 
 /**
@@ -31,6 +43,15 @@ export function selectPublishKey(
 ): string {
   if (type === 'image' && /\.raw\.jpe?g$/i.test(media.sourceUrl)) return media.sourceUrl;
   return media.processedUrl || media.sourceUrl;
+}
+
+/** What kind of media a post media row is, from its stored type or MIME type. */
+export function mediaKind(media: { type?: string | null; mimeType?: string | null }): MediaKind {
+  if (media.type === 'video' || media.type === 'gif' || media.type === 'image') return media.type;
+  const mimeType = media.mimeType || 'image/jpeg';
+  if (mimeType.startsWith('video/')) return 'video';
+  if (mimeType === 'image/gif') return 'gif';
+  return 'image';
 }
 
 export class PostManager {
@@ -312,31 +333,44 @@ export class PostManager {
         if (refreshed) accessToken = refreshed;
       }
 
-      const mediaItems = await this.prepareMedia(post.media, account.platform);
-
-      let result: PublishResult;
-      try {
-        result = await channel.publish(post.textContent || '', mediaItems, { accessToken });
-      } catch (publishErr: any) {
-        // Reactive refresh: if auth failed, refresh token and retry once
-        const isAuthError = publishErr.message && (
-          publishErr.message.includes('401') ||
-          publishErr.message.includes('403') ||
-          publishErr.message.includes('Unauthorized') ||
-          publishErr.message.includes('Forbidden')
+      const kept = channel.selectMedia(post.media.map((m) => ({ ...m, type: mediaKind(m) })));
+      if (kept.length < post.media.length) {
+        console.log(
+          `[PostManager] ${account.platform} takes ${kept.length} of ${post.media.length} media items for post ${post.id}; the rest are left out.`,
         );
-        if (isAuthError && account.refreshToken) {
-          console.log(`[PostManager] Auth error on publish, attempting reactive token refresh for account ${account.id}`);
-          const refreshed = await this.refreshAccountToken(account, channel, true);
-          if (refreshed) {
-            accessToken = refreshed;
-            result = await channel.publish(post.textContent || '', mediaItems, { accessToken });
+      }
+      // Files made for this send only (Instagram's framed copies), removed once it is over.
+      const temporaryKeys: string[] = [];
+      let result!: PublishResult;
+      try {
+        const mediaItems = await this.prepareMedia(kept, account.platform, { campaignId: post.campaignId, postId: post.id }, temporaryKeys);
+        const publishOptions = { aiGenerated: post.aiGenerated };
+
+        try {
+          result = await channel.publish(post.textContent || '', mediaItems, { accessToken }, publishOptions);
+        } catch (publishErr: any) {
+          // Reactive refresh: if auth failed, refresh token and retry once
+          const isAuthError = publishErr.message && (
+            publishErr.message.includes('401') ||
+            publishErr.message.includes('403') ||
+            publishErr.message.includes('Unauthorized') ||
+            publishErr.message.includes('Forbidden')
+          );
+          if (isAuthError && account.refreshToken) {
+            console.log(`[PostManager] Auth error on publish, attempting reactive token refresh for account ${account.id}`);
+            const refreshed = await this.refreshAccountToken(account, channel, true);
+            if (refreshed) {
+              accessToken = refreshed;
+              result = await channel.publish(post.textContent || '', mediaItems, { accessToken }, publishOptions);
+            } else {
+              throw publishErr;
+            }
           } else {
             throw publishErr;
           }
-        } else {
-          throw publishErr;
         }
+      } finally {
+        await Promise.all(temporaryKeys.map((key) => this.storage.delete(key).catch(() => {})));
       }
 
       const externalId = result.externalId;
@@ -398,21 +432,20 @@ export class PostManager {
    * preview, and never over the platform's size budget: one that would be is
    * re-encoded for this send only, and the stored file is left as it is.
    */
-  private async prepareMedia(media: any[], platform: string): Promise<PreparedSocialMedia[]> {
+  private async prepareMedia(
+    media: any[],
+    platform: string,
+    post?: { campaignId: string; postId: string },
+    temporaryKeys: string[] = [],
+  ): Promise<PreparedSocialMedia[]> {
     const normalizedPlatform = platform.toLowerCase();
+    if (normalizedPlatform === 'instagram' && post) return this.prepareInstagramMedia(media, post, temporaryKeys);
     const useUrls = URL_BASED_PLATFORMS.has(normalizedPlatform);
     const imageBudget = IMAGE_BYTE_BUDGETS[normalizedPlatform];
     return Promise.all(
       media.map(async (m) => {
         const mimeType = m.mimeType || 'image/jpeg';
-        const type: PreparedSocialMedia['type'] =
-          m.type === 'video' || m.type === 'gif' || m.type === 'image'
-            ? m.type
-            : mimeType.startsWith('video/')
-              ? 'video'
-              : mimeType === 'image/gif'
-                ? 'gif'
-                : 'image';
+        const type = mediaKind(m);
 
         let key = selectPublishKey(m, type);
         if (useUrls) {
@@ -444,6 +477,58 @@ export class PostManager {
         return { type, mimeType: sentMimeType, storageKey: key, buffer };
       })
     );
+  }
+
+  /**
+   * Instagram fetches each file from a URL and takes only JPEGs in a 4:5 to
+   * 1.91:1 frame, cropping every carousel image to the first one's shape. Each
+   * image is framed for this send (see fitInstagramImage), all to the first
+   * image's frame, and stored next to the post's media until the send is over.
+   * Videos go as they are.
+   */
+  private async prepareInstagramMedia(
+    media: any[],
+    post: { campaignId: string; postId: string },
+    temporaryKeys: string[],
+  ): Promise<PreparedSocialMedia[]> {
+    let frameRatio: number | undefined;
+    const prepared: PreparedSocialMedia[] = [];
+    for (const m of media) {
+      const type = mediaKind(m);
+      const key = selectPublishKey(m, type);
+      if (type === 'video') {
+        prepared.push({
+          type,
+          mimeType: m.mimeType || 'video/mp4',
+          storageKey: key,
+          publicUrl: await this.storage.getPresignedUrl(key, MEDIA_URL_TTL_SECONDS),
+        });
+        continue;
+      }
+      const source = await this.storage.read(key);
+      if (frameRatio === undefined) {
+        const meta = await sharp(source).metadata();
+        const width = meta.autoOrient?.width || meta.width || 1;
+        const height = meta.autoOrient?.height || meta.height || 1;
+        frameRatio = instagramFrameRatio(width, height);
+      }
+      const fitted = await fitInstagramImage(source, frameRatio);
+      const framedKey = instagramImageKey(post.campaignId, post.postId, m.id);
+      temporaryKeys.push(framedKey);
+      await this.storage.save(framedKey, fitted.buffer, 'image/jpeg');
+      console.log(
+        `[PostManager] instagram image ${m.id}: ${fitted.width}x${fitted.height}, ${fitted.buffer.length} bytes` +
+        (fitted.padded ? ', padded into the frame' : ''),
+      );
+      prepared.push({
+        type: 'image',
+        mimeType: 'image/jpeg',
+        storageKey: framedKey,
+        publicUrl: await this.storage.getPresignedUrl(framedKey, MEDIA_URL_TTL_SECONDS),
+        ...(m.altText ? { altText: m.altText } : {}),
+      });
+    }
+    return prepared;
   }
 
   private async failPostForInactiveCampaign(postId: string) {

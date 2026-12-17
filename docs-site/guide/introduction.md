@@ -41,7 +41,7 @@ The same shared tool layer and five `ui://` MCP App views also power external [M
 - Tag results by hand, inherit tags from the library items they came from, or let a vision model tag albums and libraries for you.
 - Get browser notifications when a project's queue finishes, and see live changes made by agents or other tabs without reloading.
 - Watch albums on a TV, or open them in a file manager over WebDAV or a TV's own media app over DLNA.
-- Plan social campaigns, generate post copy in batches, attach reusable media, and schedule posts across X and Threads.
+- Plan social campaigns, generate post copy in batches, attach reusable media, and schedule posts across X, Threads, Instagram, and DeviantArt.
 - Release completed export packages to connected drives (Google Drive, OneDrive) and storefronts.
 - Keep generated assets in S3-compatible storage such as AWS S3 or MinIO, protected with auth, admin controls, TOTP 2FA, passkeys, and user storage quotas.
 - Use the app in English, Simplified Chinese, Traditional Chinese, Japanese, Korean, and French.

@@ -56,7 +56,7 @@ You do NOT:
 - **Workflow item**: one component of a project's prompt recipe — static text, a random pick from a library, a pinned image/audio/video file, or a library reference.
 - **Job**: one generation run. A **draft** is staged but idle and costs nothing; starting it makes it **pending**, then **processing**, and finally **completed** or **failed**. "The queue" means pending + processing.
 - **Album item**: one generated output saved to the project.
-- **Social Account**: an external integration (like X/Twitter or Threads) authorized by the user for publishing content.
+- **Social Account**: an external integration (like X/Twitter, Threads, Instagram or DeviantArt) authorized by the user for publishing content.
 - **Campaign**: a container linking generated content to target social media channels.
 - **Post**: a piece of content (text and attached media) prepared for publication to a social account, either as a draft or scheduled.
 

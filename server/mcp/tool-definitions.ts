@@ -10,6 +10,13 @@ import type { QueueManager } from '../queue/queue-manager';
 import type { ExportManager, ExportTask } from '../queue/export-manager';
 import type { UltraHdrQueue } from '../queue/ultra-hdr-queue';
 import { createUltraHdrTools } from './ultra-hdr-tools';
+import {
+  createCampaignMediaTools,
+  mediaSourceSchema,
+  toImportSource,
+  watermarkInputShape,
+  watermarkOptionFromInput,
+} from './campaign-media-tools';
 import type { ProjectEventPublisher } from '../live/project-live-hub';
 import type { LiveEventPublisher, LiveResourceChange } from '../live/user-live-hub';
 import { checkStorageLimit } from '../utils/storage-check';
@@ -36,7 +43,13 @@ import {
   StagedUploadError,
   type ReadyStagedUpload,
 } from '../services/staged-uploads';
-import { createCampaignMediaService, StorageLimitError } from '../services/campaign-media';
+import {
+  createCampaignMediaService,
+  StorageLimitError,
+  type ImportMediaInput,
+} from '../services/campaign-media';
+import type { PostWatermarkConfig } from '../utils/watermark';
+import type { CampaignPostBatchQueue } from '../services/campaign-post-batch';
 import { composeDraftJobs } from '../services/draft-jobs';
 import { createJobBatch, getJobBatchSnapshot } from '../services/job-batches';
 import {
@@ -237,6 +250,8 @@ export interface ToolDependencies {
   exportManager: ExportManager;
   /** Global FIFO Ultra HDR gain-map queue. */
   ultraHdrQueue?: UltraHdrQueue;
+  /** Batch post creation queue, shared with the campaign pages. */
+  campaignPostBatches?: CampaignPostBatchQueue;
   /** Optional live-update hub so open project views refresh after job changes. */
   projectEvents?: ProjectEventPublisher;
   /** Optional per-user change feed so open library, campaign and post pages refresh. */
@@ -2017,6 +2032,7 @@ For a single file, get_file_urls is cheaper — it needs no archive. To move a p
         .default('raw')
         .describe('Which asset variant to archive: "raw" originals (default) or "optimized" smaller variants where available. Items whose original was purged (rawPurgedAt set) have only their optimized copy, which both variants give.'),
       package_name: z.string().min(1).max(200).optional().describe('Optional archive filename (default "<project name>_Album.zip")'),
+      ...watermarkInputShape('none', 'Image projects only; try it first with preview_watermark.', 'watermark_settings'),
       task_id: z.string().min(1).optional().describe('Resume waiting on an export already started by this tool. When set, no new export is started and the other inputs are ignored.'),
       wait_seconds: z
         .number()
@@ -2043,12 +2059,19 @@ For a single file, get_file_urls is cheaper — it needs no archive. To move a p
         if (!project_id?.trim()) {
           return { text: JSON.stringify({ error: 'project_id is required unless task_id is provided.' }), isError: true };
         }
+        let watermarkSettings: PostWatermarkConfig | null;
+        try {
+          watermarkSettings = await campaignMedia.resolveWatermarkOption(userId, watermarkOptionFromInput(input), 'none');
+        } catch (e: any) {
+          return { text: JSON.stringify({ error: e?.message || 'Invalid watermark settings' }), isError: true };
+        }
         try {
           const started: StartedProjectExport = await startProjectAlbumExport(exportDeps, userId, {
             projectId: project_id.trim(),
             itemIds: item_ids?.length ? item_ids : undefined,
             packageName: package_name,
             exportVersion: export_version,
+            ...(watermarkSettings ? { watermarkSettings } : {}),
           });
           taskId = started.taskId;
         } catch (e) {
@@ -4689,13 +4712,14 @@ Returns a "batchId" that tracks this wave of jobs. Pass "autoResume: true" (with
     inputSchema: {
       campaignId: z.string().min(1),
       textContent: z.string().max(28000).optional(),
+      aiGenerated: z.boolean().optional().describe('Whether the post is disclosed as AI-generated to channels that label it (X made_with_ai, Threads is_made_with_ai, DeviantArt is_ai_generated). New posts default to true.'),
       scheduledAt: z.string().optional().describe('ISO date string (e.g. 2026-05-01T12:00:00Z)'),
       status: z.enum(MCP_POST_STATUS_VALUES).optional().describe('draft or scheduled'),
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
     category: 'mutate',
     requiresConfirmation: true,
-    handler: async (userId, { campaignId, textContent, scheduledAt, status }) => {
+    handler: async (userId, { campaignId, textContent, aiGenerated, scheduledAt, status }) => {
       const campaign = await prisma.campaign.findUnique({ where: { id: campaignId }});
       if (!campaign || campaign.userId !== userId) throw new Error("Campaign not found");
       const parsedScheduledAt = parseScheduledAt(scheduledAt);
@@ -4709,6 +4733,7 @@ Returns a "batchId" that tracks this wave of jobs. Pass "autoResume: true" (with
           userId,
           campaignId,
           textContent: textContent?.trim() || undefined,
+          ...(aiGenerated !== undefined && { aiGenerated }),
           scheduledAt: parsedScheduledAt,
           status: nextStatus,
         }
@@ -4841,6 +4866,7 @@ Each entry carries the post's "url", its status and schedule, a short "textPrevi
           id: true,
           campaignId: true,
           textContent: true,
+          aiGenerated: true,
           status: true,
           scheduledAt: true,
           createdAt: true,
@@ -4857,6 +4883,7 @@ Each entry carries the post's "url", its status and schedule, a short "textPrevi
         campaignName: post.campaign?.name ?? null,
         textContent: post.textContent ?? '',
         textLength: (post.textContent ?? '').length,
+        aiGenerated: post.aiGenerated,
         status: post.status,
         scheduledAt: post.scheduledAt,
         createdAt: post.createdAt,
@@ -4873,13 +4900,14 @@ Each entry carries the post's "url", its status and schedule, a short "textPrevi
     inputSchema: {
       postId: z.string().min(1),
       textContent: z.string().max(28000).optional(),
+      aiGenerated: z.boolean().optional().describe('Whether the post is disclosed as AI-generated to channels that label it (X made_with_ai, Threads is_made_with_ai, DeviantArt is_ai_generated). New posts default to true.'),
       scheduledAt: z.string().optional().describe('ISO date string; pass an empty string to unset'),
       status: z.enum(MCP_POST_STATUS_VALUES).optional(),
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
     category: 'mutate',
     requiresConfirmation: true,
-    handler: async (userId, { postId, textContent, scheduledAt, status }) => {
+    handler: async (userId, { postId, textContent, aiGenerated, scheduledAt, status }) => {
       const post = await prisma.post.findUnique({ where: { id: postId }});
       if (!post || post.userId !== userId) throw new Error("Post not found");
       const hasScheduledAtUpdate = scheduledAt !== undefined;
@@ -4895,6 +4923,7 @@ Each entry carries the post's "url", its status and schedule, a short "textPrevi
         where: { id: postId },
         data: {
           ...(textContent !== undefined && { textContent: textContent.trim() || null }),
+          ...(aiGenerated !== undefined && { aiGenerated }),
           ...(hasScheduledAtUpdate && { scheduledAt: nextScheduledAt }),
           ...(status !== undefined && { status })
         }
@@ -4959,25 +4988,33 @@ Each entry carries the post's "url", its status and schedule, a short "textPrevi
   tools.push({
     name: 'add_media_to_post',
     title: 'Add Media to Post',
-    description: 'Add a media item to an existing post: either a stored file (an image or video storage key from get_library_items, get_album_items or get_post) or a file uploaded with create_upload. The media is processed in the background before the post can be scheduled.',
+    description: `Add one image or video to the end of an existing post. Give exactly one of: source (an album or library item), uploadId (a file uploaded with create_upload), or sourceUrl (a stored image or video key from get_library_items, get_album_items or get_post). The post gets its own copy, with the watermark drawn on an image (default "saved"), and it is ready at once. For many posts at a time, use create_posts_from_album_items.`,
     inputSchema: {
       postId: z.string().min(1),
-      sourceUrl: z.string().min(1).optional().describe('Internal S3 key for media owned by the authenticated user. Pass this or uploadId.'),
-      uploadId: z.string().min(1).optional().describe('A ready image or video upload from create_upload. Pass this or sourceUrl.'),
-      type: z.enum(POST_MEDIA_TYPE_VALUES).optional().describe('image, video, or gif. Required with sourceUrl; with uploadId it is taken from the file.'),
+      source: mediaSourceSchema.optional().describe('An album item { itemId, projectId } or a library item { itemId, libraryId }.'),
+      uploadId: z.string().min(1).optional().describe('A ready image or video upload from create_upload.'),
+      sourceUrl: z.string().min(1).optional().describe('Internal storage key for media owned by the authenticated user.'),
+      type: z.enum(POST_MEDIA_TYPE_VALUES).optional().describe('image, video, or gif. Required with sourceUrl; otherwise taken from the file. A GIF is stored as a still image.'),
+      ...watermarkInputShape('saved'),
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
     category: 'mutate',
     requiresConfirmation: true,
-    handler: async (userId, { postId, sourceUrl, uploadId, type }) => {
-      if (Boolean(sourceUrl) === Boolean(uploadId)) return errorResult('Pass exactly one of sourceUrl or uploadId.');
+    handler: async (userId, input) => {
+      const { postId, source, sourceUrl, uploadId, type } = input;
+      if ([source, sourceUrl, uploadId].filter(Boolean).length !== 1) return errorResult('Pass exactly one of source, uploadId or sourceUrl.');
       const post = await prisma.post.findUnique({ where: { id: postId }});
       if (!post || post.userId !== userId) throw new Error("Post not found");
 
-      const mediaId = crypto.randomUUID();
-      let mediaSource: string;
-      let mediaType: (typeof POST_MEDIA_TYPE_VALUES)[number];
-      if (uploadId) {
+      let item: ImportMediaInput;
+      if (source) {
+        try {
+          [item] = await campaignMedia.resolveImportSources(userId, [toImportSource(source)]);
+        } catch (error: any) {
+          return errorResult(error?.message || 'Media item not found');
+        }
+        if (type && (type === 'video') !== (item.mediaType === 'video')) return errorResult(`type "${type}" does not match the item, which is ${item.mediaType}.`);
+      } else if (uploadId) {
         let upload: ReadyStagedUpload;
         try {
           [upload] = await resolveReadyStagedUploads(prisma, userId, [uploadId]);
@@ -4987,39 +5024,39 @@ Each entry carries the post's "url", its status and schedule, a short "textPrevi
         if (upload.kind === 'audio') return errorResult('Posts take images and videos; this upload is audio.');
         const uploadType = upload.kind === 'video' ? 'video' : upload.mimeType === 'image/gif' ? 'gif' : 'image';
         if (type && type !== uploadType) return errorResult(`type "${type}" does not match the upload, which is ${uploadType}.`);
-        const headroom = await assertBytesHeadroom(userId, Number(upload.size));
-        if (headroom) return headroom;
-
-        // The media poller makes the processed copy and thumbnail from this source.
-        const safeCampaignId = post.campaignId.replace(/[^a-zA-Z0-9-_]/g, '_');
-        const ext = upload.storageKey.slice(upload.storageKey.lastIndexOf('.') + 1);
-        mediaSource = `campaigns/${safeCampaignId}/posts/${post.id}/media/${mediaId}.src.${ext}`;
-        await storage.copy(upload.storageKey, mediaSource);
-        mediaType = uploadType;
+        item = {
+          mediaType: upload.kind === 'video' ? 'video' : 'image',
+          rawValue: upload.storageKey,
+          thumbnailValue: upload.thumbnailKey,
+          optimizedValue: upload.optimizedKey,
+          rawSize: Number(upload.size),
+        };
       } else {
         if (!type) return errorResult('type is required with sourceUrl.');
-        mediaSource = await assertPostMediaSourceAllowed(prisma, userId, post.campaignId, sourceUrl);
-        mediaType = type;
+        const key = await assertPostMediaSourceAllowed(prisma, userId, post.campaignId, sourceUrl);
+        item = { mediaType: type === 'video' ? 'video' : 'image', rawValue: key };
       }
 
-      const max = await prisma.postMedia.aggregate({
-        where: { postId },
-        _max: { position: true },
-      });
-      const nextPosition = (max._max.position ?? -1) + 1;
-      const media = await prisma.postMedia.create({
-        data: {
-          id: mediaId,
-          postId,
-          sourceUrl: mediaSource,
-          type: mediaType,
-          position: nextPosition,
-          status: 'pending'
-        }
-      });
+      let watermarkSetting: PostWatermarkConfig | null;
+      try {
+        watermarkSetting = await campaignMedia.resolveWatermarkOption(userId, watermarkOptionFromInput(input), 'saved');
+      } catch (error: any) {
+        return errorResult(error?.message || 'Invalid watermark settings');
+      }
+
+      let stored;
+      try {
+        [stored] = await campaignMedia.addMediaToPost(userId, post, [{ kind: 'stored', item }], watermarkSetting);
+      } catch (error) {
+        if (error instanceof StorageLimitError) return errorResult(error.message);
+        throw error;
+      }
+      const media = await prisma.postMedia.findUnique({ where: { id: stored.id } });
       publishChange(userId, { resource: 'post', action: 'updated', id: post.id, campaignId: post.campaignId });
       const payload = {
         ...media,
+        size: media?.size == null ? media?.size : Number(media.size),
+        watermarked: stored.watermarked,
         campaignId: post.campaignId,
         postUrl: appUrls.campaignPost(post.campaignId, post.id),
         campaignUrl: appUrls.campaign(post.campaignId),
@@ -5065,6 +5102,7 @@ Each entry carries the post's "url", its status and schedule, a short "textPrevi
   });
 
   tools.push(...createUltraHdrTools(deps));
+  tools.push(...createCampaignMediaTools(deps));
 
   return tools;
 }

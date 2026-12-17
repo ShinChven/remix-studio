@@ -70,6 +70,14 @@ The browser joins the optimized JPEG and the preview gain map into an Ultra HDR 
 
 Both gain maps count toward the user's storage, and a gain map that would go over the storage limit is not saved: the item fails with a quota error and the earlier gain map stays. Deleting an item, or emptying it from the [Recycle Bin](/concepts/trash), deletes its gain maps; a trashed item gets its HDR settings back on restore. When an album's originals are purged to keep only the optimized copies, the full gain maps go with them, and downloads and exports then use the optimized copy.
 
+## Watermarks
+
+An Ultra HDR export can carry a watermark: pass `watermark` or `watermarkSettings` to `export_album_hdr`. The watermark is drawn on each image as in any watermarked export. The gain map is made from the image without the watermark, so the text is never read as a highlight, and then the same text is drawn on the gain map in black at the same opacity. Black on a gain map means no boost, so the watermark shows at the same brightness on an HDR screen as on an SDR one instead of glowing like a highlight.
+
+A gain map is the image scaled evenly, and a watermark's size and margins follow the image's short edge, so drawing it at the gain map's own size lines it up with the image whatever the gain map's scale. An image whose stored gain map does not match its proportions goes into the ZIP watermarked without HDR, and the server logs it.
+
+Campaign post images are plain JPEGs, with no gain map.
+
 ## The Gain Map Queue
 
 Gain maps are made by one queue for the whole server, separate from the [generation queue](/concepts/queue). It runs items first in, first out, `ULTRA_HDR_CONCURRENCY` at a time (default `1`).
@@ -101,5 +109,5 @@ The same tools are available to MCP clients and to the built-in [Assistant](/con
 | `inspect_album_images_for_hdr` | Load images for the model to look at, with brightness statistics, to choose settings per image. |
 | `update_album_hdr_params` | Save settings for chosen images, optionally queuing them. |
 | `generate_album_hdr_gainmaps` | Queue gain maps for chosen images, or every image that needs one. |
-| `export_album_hdr` | Start an Ultra HDR ZIP export. |
+| `export_album_hdr` | Start an Ultra HDR ZIP export, optionally with a watermark. |
 | `list_hdr_presets` / `create_hdr_preset` / `update_hdr_preset` / `delete_hdr_preset` | Manage the user's own presets. |

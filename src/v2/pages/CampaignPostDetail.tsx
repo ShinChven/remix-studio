@@ -206,7 +206,7 @@ export function CampaignPostDetail() {
               <ul className="v2-delivery">
                 {executions.map((execution) => (
                   <li key={execution.id}>
-                    {execution.socialAccount ? <AccountAvatar account={execution.socialAccount} size={32} refreshOn={['twitter', 'x', 'threads']} /> : <Icon name="public" />}
+                    {execution.socialAccount ? <AccountAvatar account={execution.socialAccount} size={32} refreshOn={['twitter', 'x', 'threads', 'instagram', 'deviantart']} /> : <Icon name="public" />}
                     <span className="flex min-w-0 flex-1 flex-col">
                       <Text as="span" variant="label-large" className="truncate">
                         {execution.socialAccount ? displayAccountName(execution.socialAccount) : t('v2.campaigns.postPage.channel')}
@@ -223,7 +223,7 @@ export function CampaignPostDetail() {
                 ))}
                 {pending.map((account) => (
                   <li key={account.id}>
-                    <AccountAvatar account={account} size={32} refreshOn={['twitter', 'x', 'threads']} />
+                    <AccountAvatar account={account} size={32} refreshOn={['twitter', 'x', 'threads', 'instagram', 'deviantart']} />
                     <Text as="span" variant="label-large" className="min-w-0 flex-1 truncate">
                       {displayAccountName(account)}
                     </Text>
