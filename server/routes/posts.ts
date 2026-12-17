@@ -12,6 +12,7 @@ import { S3Storage } from '../storage/s3-storage';
 import { IRepository } from '../db/repository';
 import { UserRepository } from '../auth/user-repository';
 import { collectPostMediaStorageKeys, deleteStorageKeys } from '../utils/post-media-cleanup';
+import { normalizePostTags, postTagsInput } from '../utils/post-tags';
 import type { LiveEventPublisher } from '../live/user-live-hub';
 import { getProviderRecordModels } from '../../src/types';
 import {
@@ -360,6 +361,7 @@ export function createPostsRouter(
     campaignId: z.string().min(1),
     textContent: z.string().optional(),
     aiGenerated: z.boolean().optional(),
+    tags: postTagsInput.optional(),
     scheduledAt: z.string().optional().nullable(),
     status: z.string().optional().default('draft'),
   });
@@ -508,6 +510,7 @@ export function createPostsRouter(
           campaignId: data.campaignId,
           textContent: data.textContent,
           ...(data.aiGenerated !== undefined && { aiGenerated: data.aiGenerated }),
+          ...(data.tags !== undefined && { tags: normalizePostTags(data.tags) }),
           scheduledAt: data.scheduledAt ? new Date(data.scheduledAt) : null,
           status: data.status,
         },
@@ -909,6 +912,7 @@ export function createPostsRouter(
   const updatePostSchema = z.object({
     textContent: z.string().optional(),
     aiGenerated: z.boolean().optional(),
+    tags: postTagsInput.optional(),
     scheduledAt: z.string().optional().nullable(),
     status: z.string().optional(),
   });
@@ -934,6 +938,7 @@ export function createPostsRouter(
         data: {
           ...(data.textContent !== undefined && { textContent: data.textContent }),
           ...(data.aiGenerated !== undefined && { aiGenerated: data.aiGenerated }),
+          ...(data.tags !== undefined && { tags: normalizePostTags(data.tags) }),
           ...(data.scheduledAt !== undefined && { scheduledAt: data.scheduledAt ? new Date(data.scheduledAt) : null }),
           ...(data.status !== undefined && { status: data.status }),
         }

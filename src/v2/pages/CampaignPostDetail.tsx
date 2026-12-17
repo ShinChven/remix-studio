@@ -30,6 +30,7 @@ interface SocialAccount {
 interface CampaignPost {
   id: string;
   textContent?: string | null;
+  tags?: string[];
   status: string;
   scheduledAt?: string | null;
   campaignId: string;
@@ -146,6 +147,15 @@ export function CampaignPostDetail() {
                 {t('v2.campaigns.postPage.generateWithAi')}
               </Button>
             </div>
+          )}
+          {post.tags && post.tags.length > 0 && (
+            <Text as="p" variant="body-medium" className="flex flex-wrap gap-x-3 gap-y-1 text-primary" aria-label={t('v2.campaigns.postForm.tags')}>
+              {post.tags.map((tag) => (
+                <span key={tag} className="min-w-0 break-words">
+                  #{tag}
+                </span>
+              ))}
+            </Text>
           )}
           {post.media && post.media.length > 0 && (
             <div className="v2-post-detail__media" data-count={Math.min(post.media.length, 4)}>

@@ -10,8 +10,9 @@ import { ISocialChannel, TokenSet, SocialProfile, PreparedSocialMedia, PublishRe
  *   refresh tokens three months; PostManager refreshes ahead of expiry.
  * - A deviation is one image. Publishing uploads the file to Sta.sh
  *   (`stash/submit`), then publishes that Sta.sh item (`stash/publish`).
- * - A post carries only text, so the deviation's title, description and tags
- *   are taken from it: see `deviationFields`. `is_ai_generated` follows the
+ * - The deviation's title and description are taken from the post's text,
+ *   its tags from the post's tags and the text's hashtags: see
+ *   `deviationFields`. `is_ai_generated` follows the
  *   post's AI-generated setting.
  */
 export class DeviantArtChannel implements ISocialChannel {
@@ -134,7 +135,7 @@ export class DeviantArtChannel implements ISocialChannel {
       throw new Error('DeviantArt upload needs the image file (buffer was missing).');
     }
 
-    const fields = deviationFields(text);
+    const fields = deviationFields(text, options.tags);
     const aiGenerated = options.aiGenerated ?? false;
     const itemId = await this.submitToStash(image, fields, aiGenerated, tokens.accessToken);
     return this.publishStashItem(itemId, aiGenerated, tokens.accessToken);
@@ -204,22 +205,24 @@ export const DEVIANTART_TITLE_MAX = 50;
 export const DEVIANTART_TAGS_MAX = 30;
 
 /**
- * Title, description and tags for a deviation, from a post's text.
+ * Title, description and tags for a deviation, from a post's text and tags.
  *
  * - Title: the first line that has words once hashtags and links are taken
  *   out, cut to 50 characters at a word boundary; "Untitled" when there is none.
  * - Description: the whole post text.
- * - Tags: the post's hashtags, as letters, digits and underscores (all a tag
- *   may hold, accents dropped), without duplicates, at most 30.
+ * - Tags: the post's tags, then the text's hashtags, as letters, digits and
+ *   underscores (all a tag may hold: accents and spaces dropped), without
+ *   duplicates, at most 30.
  */
-export function deviationFields(text: string): DeviationFields {
+export function deviationFields(text: string, postTags: readonly string[] = []): DeviationFields {
   const description = text.trim();
 
   const tags: string[] = [];
   const seen = new Set<string>();
-  for (const match of description.matchAll(/#([\p{L}\p{N}_]+)/gu)) {
+  const hashtags = Array.from(description.matchAll(/#([\p{L}\p{N}_]+)/gu), (match) => match[1]);
+  for (const raw of [...postTags, ...hashtags]) {
     // Accents are dropped (café -> cafe); anything else outside A-Z, 0-9 and _ goes.
-    const tag = match[1].normalize('NFD').replace(/\p{M}/gu, '').replace(/[^A-Za-z0-9_]/g, '');
+    const tag = raw.normalize('NFD').replace(/\p{M}/gu, '').replace(/[^A-Za-z0-9_]/g, '');
     const key = tag.toLowerCase();
     if (!tag || seen.has(key)) continue;
     seen.add(key);

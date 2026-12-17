@@ -5,6 +5,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { addPostMedia, createPost, fetchCampaign, fetchPost, removePostMedia, reorderPostMedia, saveImage, saveVideo, updatePost } from '../../api';
 import { Button, cx, Icon, IconButton, LoadingIndicator, Switch, Text, TextField } from '../../m3';
 import { AccountAvatar } from '../components/campaigns/AccountAvatar';
+import { PostTagsField } from '../components/campaigns/PostTagsField';
 import { toDatetimeLocal } from '../lib/posts';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { LoadingState, Page, PageHeader, Section } from '../ui/Page';
@@ -69,6 +70,7 @@ export function PostForm() {
   const [campaign, setCampaign] = useState<any>(null);
   const [content, setContent] = useState('');
   const [aiGenerated, setAiGenerated] = useState(true);
+  const [tags, setTags] = useState<string[]>([]);
   const [scheduledAt, setScheduledAt] = useState('');
   const [existingMedia, setExistingMedia] = useState<PostMedia[]>([]);
   const [removedMediaIds, setRemovedMediaIds] = useState<Set<string>>(new Set());
@@ -93,6 +95,7 @@ export function PostForm() {
         const post = await fetchPost(postId);
         setContent(post.textContent || '');
         setAiGenerated(post.aiGenerated ?? true);
+        setTags(post.tags ?? []);
         setScheduledAt(post.scheduledAt ? toDatetimeLocal(new Date(post.scheduledAt)) : '');
         setExistingMedia(post.media || []);
       }
@@ -242,8 +245,8 @@ export function PostForm() {
       const status = scheduledAt ? 'scheduled' : 'draft';
       const schedule = scheduledAt ? new Date(scheduledAt).toISOString() : null;
       const post = isEditing && postId
-        ? await updatePost(postId, { textContent: content, aiGenerated, status, scheduledAt: schedule })
-        : await createPost({ campaignId, textContent: content, aiGenerated, status, scheduledAt: schedule });
+        ? await updatePost(postId, { textContent: content, aiGenerated, tags, status, scheduledAt: schedule })
+        : await createPost({ campaignId, textContent: content, aiGenerated, tags, status, scheduledAt: schedule });
 
       for (const mediaId of removedMediaIds) {
         await removePostMedia(mediaId);
@@ -391,6 +394,7 @@ export function PostForm() {
                 </button>
               )}
             </div>
+            <PostTagsField tags={tags} onChange={setTags} />
             <Switch
               label={t('v2.campaigns.postForm.aiGenerated')}
               supportingText={t('v2.campaigns.postForm.aiGeneratedHint')}

@@ -12,6 +12,8 @@ import { ISocialChannel, TokenSet, SocialProfile, PreparedSocialMedia, PublishRe
  *   still relies on the `state` cookie handled by the router.
  * - Publishing is container-based and Meta fetches media from public URLs, so
  *   `publish()` requires `PreparedSocialMedia.publicUrl` rather than a buffer.
+ * - A post's first tag goes out as its `topic_tag` (one per post, checked
+ *   against Meta's posts guide on 2026-12-17): see `threadsTopicTag`.
  */
 export class ThreadsChannel implements ISocialChannel {
   platformName = 'threads';
@@ -171,6 +173,8 @@ export class ThreadsChannel implements ISocialChannel {
     // carousel item.
     const postParams: Record<string, string> = { text };
     if (options.aiGenerated) postParams.is_made_with_ai = 'true';
+    const topic = threadsTopicTag(options.tags);
+    if (topic) postParams.topic_tag = topic;
 
     let creationId: string;
     if (media.length === 0) {
@@ -312,4 +316,24 @@ export class ThreadsChannel implements ISocialChannel {
       return undefined;
     }
   }
+}
+
+/** Longest topic Threads takes. */
+export const THREADS_TOPIC_TAG_MAX = 50;
+
+/**
+ * The Threads topic for a post: its first tag that still has a letter or
+ * digit once periods and ampersands (which a topic may not hold) are taken
+ * out, cut to 50 characters. A post takes one topic, so later tags are left
+ * out; with none, Threads picks the topic from the text's first hashtag.
+ */
+export function threadsTopicTag(tags: readonly string[] = []): string | undefined {
+  for (const tag of tags) {
+    const topic = Array.from(tag.replace(/^#+/, '').replace(/[.&]/g, '').replace(/\s+/g, ' ').trim())
+      .slice(0, THREADS_TOPIC_TAG_MAX)
+      .join('')
+      .trim();
+    if (/[\p{L}\p{N}]/u.test(topic)) return topic;
+  }
+  return undefined;
 }

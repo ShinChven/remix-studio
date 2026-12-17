@@ -47,7 +47,7 @@ The deviation's fields come from the post text:
 | --- | --- |
 | Title | The first line with words in it, without hashtags or links, cut to 50 characters. `Untitled` when there is none. |
 | Description | The whole post text. |
-| Tags | The post's hashtags, as letters, digits, and underscores with accents dropped, up to 30. Hashtags with no Latin letters or digits are skipped. |
+| Tags | The post's [tags](/concepts/campaigns#tags), then its hashtags, as letters, digits, and underscores with accents and spaces dropped, up to 30. Tags with no Latin letters or digits are skipped. |
 
 A deviation is marked **AI-generated** when the post's **AI-generated** switch is on, which it is by default. Every deviation is published as **not mature**, into your default gallery. Your DeviantArt account settings decide the rest, such as whether third-party AI use is allowed.
 
