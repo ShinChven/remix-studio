@@ -3053,7 +3053,7 @@ export async function deleteCampaign(id: string): Promise<void> {
   return handleResponse<void>(res, 'Failed to delete campaign');
 }
 
-export async function createPost(data: { campaignId: string; textContent?: string; aiGenerated?: boolean; scheduledAt?: string | null; status?: string }): Promise<any> {
+export async function createPost(data: { campaignId: string; textContent?: string; aiGenerated?: boolean; tags?: string[]; scheduledAt?: string | null; status?: string }): Promise<any> {
   const res = await apiFetch('/api/posts', {
     method: 'POST',
     headers: getHeaders(),
@@ -3067,7 +3067,7 @@ export async function fetchPost(id: string): Promise<any> {
   return handleResponse<any>(res, 'Failed to get post');
 }
 
-export async function updatePost(id: string, data: { textContent?: string; aiGenerated?: boolean; scheduledAt?: string | null; status?: string }): Promise<any> {
+export async function updatePost(id: string, data: { textContent?: string; aiGenerated?: boolean; tags?: string[]; scheduledAt?: string | null; status?: string }): Promise<any> {
   const res = await apiFetch(`/api/posts/${id}`, {
     method: 'PUT',
     headers: getHeaders(),

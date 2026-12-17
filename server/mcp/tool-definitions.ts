@@ -20,6 +20,7 @@ import {
 import type { ProjectEventPublisher } from '../live/project-live-hub';
 import type { LiveEventPublisher, LiveResourceChange } from '../live/user-live-hub';
 import { checkStorageLimit } from '../utils/storage-check';
+import { normalizePostTags, postTagsInput } from '../utils/post-tags';
 import {
   ProjectExportError,
   startProjectAlbumExport,
@@ -4713,13 +4714,14 @@ Returns a "batchId" that tracks this wave of jobs. Pass "autoResume: true" (with
       campaignId: z.string().min(1),
       textContent: z.string().max(28000).optional(),
       aiGenerated: z.boolean().optional().describe('Whether the post is disclosed as AI-generated to channels that label it (X made_with_ai, Threads is_made_with_ai, DeviantArt is_ai_generated). New posts default to true.'),
+      tags: postTagsInput.optional().describe('The post\'s tags, without "#" (at most 30, each up to 50 characters). Sent as DeviantArt tags, after the hashtags in the text, and as the Threads topic (first tag only); X and Instagram have no tag field and do not get them. Replaces the post\'s tags; pass [] to clear them.'),
       scheduledAt: z.string().optional().describe('ISO date string (e.g. 2026-05-01T12:00:00Z)'),
       status: z.enum(MCP_POST_STATUS_VALUES).optional().describe('draft or scheduled'),
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
     category: 'mutate',
     requiresConfirmation: true,
-    handler: async (userId, { campaignId, textContent, aiGenerated, scheduledAt, status }) => {
+    handler: async (userId, { campaignId, textContent, aiGenerated, tags, scheduledAt, status }) => {
       const campaign = await prisma.campaign.findUnique({ where: { id: campaignId }});
       if (!campaign || campaign.userId !== userId) throw new Error("Campaign not found");
       const parsedScheduledAt = parseScheduledAt(scheduledAt);
@@ -4734,6 +4736,7 @@ Returns a "batchId" that tracks this wave of jobs. Pass "autoResume: true" (with
           campaignId,
           textContent: textContent?.trim() || undefined,
           ...(aiGenerated !== undefined && { aiGenerated }),
+          ...(tags !== undefined && { tags: normalizePostTags(tags) }),
           scheduledAt: parsedScheduledAt,
           status: nextStatus,
         }
@@ -4867,6 +4870,7 @@ Each entry carries the post's "url", its status and schedule, a short "textPrevi
           campaignId: true,
           textContent: true,
           aiGenerated: true,
+          tags: true,
           status: true,
           scheduledAt: true,
           createdAt: true,
@@ -4884,6 +4888,7 @@ Each entry carries the post's "url", its status and schedule, a short "textPrevi
         textContent: post.textContent ?? '',
         textLength: (post.textContent ?? '').length,
         aiGenerated: post.aiGenerated,
+        tags: post.tags,
         status: post.status,
         scheduledAt: post.scheduledAt,
         createdAt: post.createdAt,
@@ -4901,13 +4906,14 @@ Each entry carries the post's "url", its status and schedule, a short "textPrevi
       postId: z.string().min(1),
       textContent: z.string().max(28000).optional(),
       aiGenerated: z.boolean().optional().describe('Whether the post is disclosed as AI-generated to channels that label it (X made_with_ai, Threads is_made_with_ai, DeviantArt is_ai_generated). New posts default to true.'),
+      tags: postTagsInput.optional().describe('The post\'s tags, without "#" (at most 30, each up to 50 characters). Sent as DeviantArt tags, after the hashtags in the text, and as the Threads topic (first tag only); X and Instagram have no tag field and do not get them. Replaces the post\'s tags; pass [] to clear them.'),
       scheduledAt: z.string().optional().describe('ISO date string; pass an empty string to unset'),
       status: z.enum(MCP_POST_STATUS_VALUES).optional(),
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
     category: 'mutate',
     requiresConfirmation: true,
-    handler: async (userId, { postId, textContent, aiGenerated, scheduledAt, status }) => {
+    handler: async (userId, { postId, textContent, aiGenerated, tags, scheduledAt, status }) => {
       const post = await prisma.post.findUnique({ where: { id: postId }});
       if (!post || post.userId !== userId) throw new Error("Post not found");
       const hasScheduledAtUpdate = scheduledAt !== undefined;
@@ -4924,6 +4930,7 @@ Each entry carries the post's "url", its status and schedule, a short "textPrevi
         data: {
           ...(textContent !== undefined && { textContent: textContent.trim() || null }),
           ...(aiGenerated !== undefined && { aiGenerated }),
+          ...(tags !== undefined && { tags: normalizePostTags(tags) }),
           ...(hasScheduledAtUpdate && { scheduledAt: nextScheduledAt }),
           ...(status !== undefined && { status })
         }

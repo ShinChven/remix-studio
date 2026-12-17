@@ -225,7 +225,7 @@ export function summarizeToolEffect(
     case 'create_post':
       return `Create a post in campaign ${getLabel(objectArgs.campaignId, 'campaign')}.`;
     case 'update_post': {
-      const fields = ['textContent', 'aiGenerated', 'scheduledAt', 'status'].filter((key) => Object.prototype.hasOwnProperty.call(objectArgs, key));
+      const fields = ['textContent', 'aiGenerated', 'tags', 'scheduledAt', 'status'].filter((key) => Object.prototype.hasOwnProperty.call(objectArgs, key));
       return `Update post ${getLabel(objectArgs.postId, 'post')}${fields.length ? ` (${fields.join(', ')})` : ''}.`;
     }
     case 'update_post_text':

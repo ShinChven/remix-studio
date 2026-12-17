@@ -1127,6 +1127,8 @@ model Post {
   textContent String?   @db.Text
   // Discloses the post as AI-generated to channels that label it (X, Threads, DeviantArt).
   aiGenerated Boolean   @default(true)
+  // Sent to channels with a tag field: DeviantArt tags, the Threads topic (first tag).
+  tags        String[]  @default([])
   status      String    @default("draft") // "draft", "scheduled", "completed", "failed"
   scheduledAt DateTime?
   createdAt   DateTime  @default(now())

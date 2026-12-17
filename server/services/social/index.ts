@@ -79,6 +79,12 @@ export interface PublishOptions {
    * `is_ai_generated`.
    */
   aiGenerated?: boolean;
+  /**
+   * The post's tags, without "#". Sent where the platform has a tag field:
+   * DeviantArt's tags (ahead of the text's hashtags) and the Threads topic
+   * (first tag only). X and Instagram have none, so they leave them out.
+   */
+  tags?: string[];
 }
 
 /** Structured result of a publish, provider-neutral. */

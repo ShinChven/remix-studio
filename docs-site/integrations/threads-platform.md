@@ -78,6 +78,7 @@ Threads publishes images and videos by fetching them from a **public URL** that 
 
 - Your storage's public endpoint (`S3_PUBLIC_ENDPOINT` / custom domain) must be reachable from the public internet, or Meta cannot fetch the media and publishing will fail.
 - The Threads adapter supports text-only, one image/video, and carousel publishing. A carousel holds up to 20 items: a post with more publishes its first 20 and leaves the rest out.
+- A post's first [tag](/concepts/campaigns#tags) is sent as its topic (`topic_tag`). Without tags, Threads takes the topic from the first hashtag in the text.
 - Remix Studio creates child containers sequentially, waits for every child and the parent container to finish processing, then publishes. A container that reports `ERROR`/`EXPIRED` or does not finish within the polling window fails that channel execution.
 
 ## Troubleshooting

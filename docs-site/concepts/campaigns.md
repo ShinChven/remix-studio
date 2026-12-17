@@ -120,6 +120,19 @@ A post's **AI-generated** setting is sent as each platform's own disclosure:
 
 New posts start with the setting on, including posts made from files, by import, and through MCP. MCP's `create_post` and `update_post` take it as `aiGenerated`.
 
+### Tags
+
+A post keeps up to 30 **tags**, each up to 50 characters, typed without `#`. They go to the platforms that have a tag field, and the post text is sent unchanged everywhere:
+
+| Channel | Tags go out as |
+| --- | --- |
+| DeviantArt | The deviation's tags, ahead of the hashtags in the text, up to 30 in all. |
+| Threads | The post's topic (`topic_tag`): the first tag only, since a Threads post has one topic. Periods and ampersands are dropped. A post without tags gets the topic Threads takes from its first hashtag. |
+| X | Not sent: X has no tag field. Write hashtags in the text. |
+| Instagram | Not sent: Instagram has no tag field. Write hashtags in the caption. |
+
+MCP's `create_post` and `update_post` take them as `tags`, which replaces the post's tags; `[]` clears them.
+
 Access and refresh tokens are encrypted at rest. The scheduler proactively refreshes eligible tokens before expiry, and the publisher can retry after an authentication failure.
 
 Platform rules still apply. For example, character limits, media combinations, account access tier, and rate limits can cause one channel execution to fail while another succeeds.

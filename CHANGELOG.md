@@ -2,6 +2,12 @@
 
 All notable changes to Remix Studio are documented here by version number.
 
+## [Unreleased]
+
+### Added
+
+- **Post Tags**: Posts have tags, edited under the post text and taken by MCP's `create_post` and `update_post`. DeviantArt gets them as the deviation's tags, ahead of the text's hashtags; Threads gets the first one as the post's topic. X and Instagram have no tag field, so they get the text as it is.
+
 ## [2.6.0] - 2026-12-17
 
 ### Added

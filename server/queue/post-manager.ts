@@ -344,7 +344,7 @@ export class PostManager {
       let result!: PublishResult;
       try {
         const mediaItems = await this.prepareMedia(kept, account.platform, { campaignId: post.campaignId, postId: post.id }, temporaryKeys);
-        const publishOptions = { aiGenerated: post.aiGenerated };
+        const publishOptions = { aiGenerated: post.aiGenerated, tags: post.tags };
 
         try {
           result = await channel.publish(post.textContent || '', mediaItems, { accessToken }, publishOptions);
