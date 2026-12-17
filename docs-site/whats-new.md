@@ -8,6 +8,16 @@ Please open a ticket on [GitHub Issues](https://github.com/ShinChven/remix-studi
 
 ---
 
+## 2.7.0 — Post tags
+
+*Give a campaign post its own tags, sent to the platforms that have them.*
+
+**Added**
+
+- **Post tags** — Add tags under the post text. DeviantArt uses them as the deviation's tags, and Threads uses the first one as the post's topic. X and Instagram have no tags, so the post text goes there as it is.
+
+---
+
 ## 2.6.0 — DeviantArt, Instagram, and albums to campaigns
 
 *Publish to DeviantArt and Instagram, label AI-generated posts, put any number of images in a post, and let an agent pick album images, watermark them and turn them into posts or an export.*

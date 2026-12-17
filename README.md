@@ -76,7 +76,7 @@ Find detailed setup, configuration, and operations guidance on the [documentatio
 - [Ultra HDR](https://shinchven.github.io/remix-studio/concepts/ultra-hdr) gain maps and the HDR studio
 - [TV, WebDAV & DLNA](https://shinchven.github.io/remix-studio/integrations/tv-and-devices)
 - [Local development](https://shinchven.github.io/remix-studio/guide/local-development) or [Docker deployment](https://shinchven.github.io/remix-studio/guide/docker-deployment)
-- [What's new in 2.6.0](https://shinchven.github.io/remix-studio/whats-new)
+- [What's new in 2.7.0](https://shinchven.github.io/remix-studio/whats-new)
 
 ## Community and License
 

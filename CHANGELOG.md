@@ -2,7 +2,7 @@
 
 All notable changes to Remix Studio are documented here by version number.
 
-## [Unreleased]
+## [2.7.0] - 2026-12-17
 
 ### Added
 
