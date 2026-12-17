@@ -8,6 +8,21 @@ Please open a ticket on [GitHub Issues](https://github.com/ShinChven/remix-studi
 
 ---
 
+## 2.6.0 — DeviantArt, Instagram, and albums to campaigns
+
+*Publish to DeviantArt and Instagram, label AI-generated posts, put any number of images in a post, and let an agent pick album images, watermark them and turn them into posts or an export.*
+
+**Added**
+
+- **DeviantArt** — Campaigns publish to your DeviantArt gallery, with title and tags taken from the post text.
+- **Instagram** — Photo posts, carousels of up to 20 items and Reels on professional accounts. Images get black bars instead of being cropped.
+- **Any number of media per post** — Each platform takes what it can when the post goes out.
+- **AI-generated label** — One switch per post, sent to X, Threads, Instagram and DeviantArt.
+- **Albums to campaigns over MCP** — An agent can look through an album, preview the watermark, and build watermarked multi-image posts from the images it picks.
+- **Watermarked exports** — Album exports over MCP take a watermark, Ultra HDR exports included.
+
+---
+
 ## 2.5.1 — Album uploads, iPhone photos, and Lyria 4
 
 *Add your own photos, videos and audio to an album, iPhone HEIC included, generate music with Lyria 4, and get sharper post images and steadier Ultra HDR.*

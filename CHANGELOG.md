@@ -2,6 +2,21 @@
 
 All notable changes to Remix Studio are documented here by version number.
 
+## [2.6.0] - 2026-12-17
+
+### Added
+
+- **DeviantArt Channel**: Campaigns publish to DeviantArt: the image goes up through Sta.sh and is published to the gallery with a title, description and tags taken from the post text, marked as not mature, with the AI-generated flag. It takes the post's first image or GIF. Set `DEVIANTART_CLIENT_ID` and `DEVIANTART_CLIENT_SECRET`.
+- **Instagram Channel**: Campaigns publish to Instagram professional accounts through the Instagram API with Instagram Login: one image as a photo post, two to 20 items as a carousel, one video as a Reel. Images are framed with black bars into the 4:5–1.91:1 range Instagram accepts instead of being cropped, every carousel image takes the first one's frame, and the framed copies are deleted after publishing. Captions are limited to 2,200 characters and 30 hashtags. Meta's deauthorize and data-deletion callbacks serve Threads and Instagram alike. Set `INSTAGRAM_APP_ID` and `INSTAGRAM_APP_SECRET`.
+- **Any Number of Media per Post**: A post holds as many media as you like; each platform keeps what it can take when the post goes out (X up to 20 photos, or one GIF or video; Threads and Instagram up to 20 items; DeviantArt the first image or GIF).
+- **AI-Generated Label**: Posts have an **AI-generated** switch, on by default, sent as X's `made_with_ai` (posts with media), Threads' `is_made_with_ai`, Instagram's `is_ai_generated` and DeviantArt's `is_ai_generated`.
+- **Album to Campaign over MCP**: `view_album_items` shows an album as numbered contact sheets of 16, or up to 6 images at full size, so an agent can look before it picks; `get_watermark_settings` and `preview_watermark` show the watermark on chosen images; `create_posts_from_album_items` builds multi-image posts from album items, watermarked, as a background task shared with the web batch create; `add_media_to_post` accepts album and library items and is ready at once. The in-app assistant has the same tools.
+- **Watermarked Exports**: `export_project_album` and `export_album_hdr` take a watermark, the saved one or settings given in the call. In Ultra HDR exports the gain map is held to black under the text, so the mark stays at SDR brightness.
+
+### Changed
+
+- **Channels Page on Phones**: The connect buttons stack full width on a phone.
+
 ## [2.5.1] - 2026-12-17
 
 ### Added
