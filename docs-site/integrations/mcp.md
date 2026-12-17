@@ -22,6 +22,7 @@ Available MCP capabilities include:
 - **Download** stored files with `get_file_urls`, which converts internal storage keys into temporary presigned URLs (optionally as save-as download links).
 - **Upload** image, video and audio files with `create_upload`, then add them to a library (`add_files_to_library`), pin them in a project workflow (`uploadId` on `update_project` / `create_project_with_workflow` items), or post them to a campaign (`create_posts_from_files`, `add_media_to_post`). See [file uploads](#file-uploads).
 - **Export** a project album as a .zip with `export_project_album`, or a whole project as a portable bundle with `export_project`. Album exports can carry a watermark; see [watermarks](#watermarks).
+- **Write posts** with `create_post` and `update_post`: text, schedule, the AI-generated label (`aiGenerated`) and the post's `tags`. `get_post` and `get_post_text` return them. See [Tags](/concepts/campaigns#tags) for where tags are sent.
 - **Turn album images into posts** with `create_posts_from_album_items`: up to 100 draft posts per call, each with text and 1–20 images or videos, watermarked as they are copied in. See [album to campaign](#album-to-campaign).
 - **Create and update** workflow-backed projects, including [Civitai projects](#civitai-projects).
 - **Stage and run generation**: `draft_jobs` builds draft jobs from a project's workflow, `start_jobs` queues all of them or a chosen number and creates a tracked generation batch, `get_generation_batch` checks live batch progress and outputs, and `get_project_job_counts` reports drafts, queue depth, completed runs, and album totals.
@@ -64,7 +65,8 @@ A typical run, from "pick the best 20 and post them with my watermark":
 2. `preview_watermark` on one or two of the chosen images.
 3. `create_campaign`, or `list_campaigns` for an existing one.
 4. `create_posts_from_album_items` with the posts, each listing its media in order. Items may be given as plain ids with the call's `projectId`, or as `{ itemId, projectId }` / `{ itemId, libraryId }`; one item may appear in several posts.
-5. `schedule_post` for each draft.
+5. `update_post` with `tags` for posts that should carry them: posts are created without tags.
+6. `schedule_post` for each draft.
 
 `create_posts_from_album_items` runs in the background on the same queue as the web's batch create. It waits up to `wait_seconds` (default 60, max 300) and returns every post's id, or a `taskId` while it is still running: call it again with just `taskId` to keep waiting. Posts that cannot be made (an item was deleted, or storage ran out) are reported one by one; the rest are still created.
 
@@ -222,6 +224,7 @@ Important boundaries:
 - `clear_failed_jobs` deletes failed job records only — drafts, queued, running, and completed jobs are untouched, and album items already saved survive. A cleared failure can no longer be retried. `projectId` and `providerId` are alternatives, not filters to combine; omitting both clears every failed job in the account. Pending jobs in an affected project are re-enqueued, so a project stalled behind failures resumes on its own.
 - `tag_album_items` takes exactly one of `add`, `remove`, or `replace` per call. `replace` discards whatever other tags the items carried, and `replace: []` clears them entirely. Tags are normalised on write — trimmed, de-duplicated case-insensitively, capped at 64 characters each and 30 per item.
 - Export tools are confirmation-gated writes because the archive they produce consumes the user's storage quota. Polling with `task_id` goes through the same protocol.
+- `tags` on `create_post` and `update_post` replaces the post's tags, and `tags: []` clears them. They are normalised on write: a leading `#` removed, spaces collapsed, de-duplicated case-insensitively, capped at 50 characters each and 30 per post.
 - Media added to a post must be an internal storage key already owned by the authenticated user and valid for that campaign, or an `uploadId` from `create_upload`.
 - Image, video and audio workflow items may only name storage keys the authenticated user already owns (from `get_project`, `get_library_items` or `get_album_items`). Use `uploadId` to pin a new file.
 - Scheduling requires a valid time, an active channel on the campaign, and ready media.

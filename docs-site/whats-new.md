@@ -15,6 +15,7 @@ Please open a ticket on [GitHub Issues](https://github.com/ShinChven/remix-studi
 **Added**
 
 - **Post tags** — Add tags under the post text. DeviantArt uses them as the deviation's tags, and Threads uses the first one as the post's topic. X and Instagram have no tags, so the post text goes there as it is.
+- **Tags over MCP** — `create_post` and `update_post` take a post's tags, and `get_post` returns them.
 
 ---
 

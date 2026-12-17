@@ -41,7 +41,7 @@ Access tokens last one hour. Remix Studio refreshes them before scheduled posts 
 
 A deviation holds one image, so DeviantArt takes the post's **first image or GIF** and leaves the rest of its media out. Videos are not sent. A post with no image fails on DeviantArt while its other channels still publish.
 
-The deviation's fields come from the post text:
+The deviation's fields come from the post's text and tags:
 
 | Field | Taken from |
 | --- | --- |

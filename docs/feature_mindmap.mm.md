@@ -96,6 +96,7 @@
       - Import media from Library or Project Album
       - Upload new media for posts
       - Reorder post media
+      - Tag posts (DeviantArt tags, Threads topic)
       - Schedule posts (Date/Time)
       - Global Scheduled Posts views: List view and Calendar view (month navigation, daily counts)
     - **Batch Operations**

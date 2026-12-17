@@ -59,6 +59,7 @@ Restart the server, open **Campaigns → Channels**, and choose **Connect Instag
 - **Media is required.** Instagram has no text-only posts: a post with no image or video fails on Instagram, and the post editor says so.
 - **One image** is a feed post; **one video** goes out as a reel shown in the feed; **two or more items** become a carousel of up to 20 images and videos. A post with more publishes its first 20.
 - **Caption**: the post text, up to 2,200 characters and 30 hashtags. A longer caption fails rather than being cut; the post editor flags it.
+- **Tags**: Instagram has no tag field, so the post's [tags](/concepts/campaigns#tags) are not sent. Write hashtags in the post text instead.
 - **AI label**: with the post's AI-generated setting on, the post is sent with `is_ai_generated`. See [AI-Generated Label](/concepts/campaigns#ai-generated-label).
 
 ### Images

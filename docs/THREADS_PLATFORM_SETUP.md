@@ -105,6 +105,8 @@ configured S3-compatible storage.
   will fail.
 - Supported post shapes: text-only, single image, single video, and carousels of
   **2 to 20** image/video items.
+- A post's first tag is sent as its topic (`topic_tag`). Without tags, Threads takes
+  the topic from the first hashtag in the text.
 
 ## Troubleshooting
 

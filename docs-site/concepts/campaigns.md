@@ -14,7 +14,7 @@ Assigning a channel targets that social account for posts in the campaign. Disco
 
 ## Posts
 
-A post contains optional text, ordered media, a status, an optional schedule, and one execution record per target social account.
+A post contains optional text, ordered media, optional tags, a status, an optional schedule, and one execution record per target social account.
 
 The editor:
 
@@ -22,6 +22,7 @@ The editor:
 - Accepts image and video uploads, and media picked from libraries and project albums — including the image and video results of ComfyUI and Civitai projects.
 - Lets you remove and drag to reorder media.
 - Puts no limit on the number of media items. Each channel publishes as many as its platform takes in one post, in post order, and leaves the rest out.
+- Takes up to 30 **tags**, added in a field under the media (several at once, separated by commas or `#`) and removed with each chip's ×. They are sent to the channels with a tag field (see [Tags](#tags)), and the post page lists them.
 - Has an **AI-generated** switch, on by default, that discloses the post as AI-generated where the channel has a label for it (see [AI-Generated Label](#ai-generated-label)).
 - Saves without a time as a draft.
 - Rejects a scheduled time less than about five minutes in the future in the UI.
@@ -76,6 +77,8 @@ The media batch screen queues uploads or owned media from libraries/albums and c
 Optional per-user watermark settings are applied to image media during processing. Thumbnail previews show the queued source and the resulting draft posts remain editable.
 
 An external MCP client can do the same with `create_posts_from_files`: it uploads the files, then creates one draft post per image or video, with the watermark applied as on this screen. See [file uploads](/integrations/mcp#file-uploads).
+
+Posts made this way start without tags; add them in the editor, or with MCP's `update_post`.
 
 An agent working from an album uses `create_posts_from_album_items` instead. It runs on the same queue as this screen, but each post can hold several images or videos, and the watermark can be the saved one, none, or one given for that call. See [album to campaign](/integrations/mcp#album-to-campaign).
 
