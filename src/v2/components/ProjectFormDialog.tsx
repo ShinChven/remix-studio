@@ -133,6 +133,8 @@ export function ProjectFormDialog({ projectId, copyFromId, onClose, onSaved }: P
             comfyWorkflow: sourceProject.comfyWorkflow,
             comfyPassword: sourceProject.comfyPassword,
             civitaiConfig: sourceProject.civitaiConfig,
+            hdrEnabled: sourceProject.hdrEnabled,
+            hdrDefaultParams: sourceProject.hdrDefaultParams,
           }),
         } as Project);
       } else {

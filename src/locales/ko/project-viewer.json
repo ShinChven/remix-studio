@@ -833,7 +833,7 @@
     "lightboxShowHdr": "SDR 표시 중 · Ultra HDR로 전환",
     "lightboxShowSdr": "Ultra HDR 표시 중 · SDR로 전환",
     "workflowEnableLabel": "Ultra HDR 자동 생성",
-    "workflowEnableHint": "이미지가 생성될 때마다 전체 해상도 Ultra HDR 게인 맵을 대기열에 추가합니다.",
+    "workflowEnableHint": "새 이미지마다 Ultra HDR을 자동으로 추가합니다.",
     "exportOptionLabel": "Ultra HDR 버전 내보내기",
     "exportOptionHint": "{{total}}개 중 {{ready}}개는 최신 게인 맵이 있습니다. 나머지는 내보내는 동안 저장된 설정으로 만들어집니다.",
     "queueTitle": "Ultra HDR 대기열",

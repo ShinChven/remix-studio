@@ -877,7 +877,7 @@
     "lightboxShowHdr": "Showing SDR · switch to Ultra HDR",
     "lightboxShowSdr": "Showing Ultra HDR · switch to SDR",
     "workflowEnableLabel": "Auto-generate Ultra HDR",
-    "workflowEnableHint": "Queue a full-resolution Ultra HDR gain map after each image is generated.",
+    "workflowEnableHint": "Add Ultra HDR to every new image automatically.",
     "exportOptionLabel": "Export Ultra HDR version",
     "exportOptionHint": "{{ready}} of {{total}} images have a current gain map; the rest get one made from their saved settings during the export.",
     "queueTitle": "Ultra HDR queue",

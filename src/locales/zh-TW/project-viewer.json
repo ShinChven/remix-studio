@@ -823,7 +823,7 @@
     "lightboxShowHdr": "正在顯示 SDR · 切換到 Ultra HDR",
     "lightboxShowSdr": "正在顯示 Ultra HDR · 切換到 SDR",
     "workflowEnableLabel": "自動產生 Ultra HDR",
-    "workflowEnableHint": "每張圖片產生後，自動把全解析度 Ultra HDR 增益圖加入佇列。",
+    "workflowEnableHint": "為每張新圖片自動加上 Ultra HDR。",
     "exportOptionLabel": "匯出 Ultra HDR 版本",
     "exportOptionHint": "{{total}} 張中有 {{ready}} 張已有最新增益圖；其餘會在匯出時依已儲存的設定產生。",
     "queueTitle": "Ultra HDR 佇列",

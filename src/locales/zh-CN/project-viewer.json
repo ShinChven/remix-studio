@@ -833,7 +833,7 @@
     "lightboxShowHdr": "正在显示 SDR · 切换到 Ultra HDR",
     "lightboxShowSdr": "正在显示 Ultra HDR · 切换到 SDR",
     "workflowEnableLabel": "自动生成 Ultra HDR",
-    "workflowEnableHint": "每张图片生成后，自动把全分辨率 Ultra HDR 增益图加入队列。",
+    "workflowEnableHint": "为每张新图片自动加上 Ultra HDR。",
     "exportOptionLabel": "导出 Ultra HDR 版本",
     "exportOptionHint": "{{total}} 张中有 {{ready}} 张已有最新增益图；其余会在导出时按已保存的设置生成。",
     "queueTitle": "Ultra HDR 队列",

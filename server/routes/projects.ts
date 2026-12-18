@@ -1,3 +1,4 @@
+import { normalizeUltraHdrParams } from '../../src/lib/ultra-hdr-params';
 import { Hono } from 'hono';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
@@ -1111,6 +1112,8 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
         comfyWorkflow: comfyFields.comfyWorkflow ?? undefined,
         comfyPassword: comfyFields.comfyPassword ?? undefined,
         civitaiConfig: sanitizeCivitaiConfig(body.civitaiConfig),
+        hdrEnabled: typeof body.hdrEnabled === 'boolean' ? body.hdrEnabled : undefined,
+        hdrDefaultParams: body.hdrDefaultParams && typeof body.hdrDefaultParams === 'object' ? normalizeUltraHdrParams(body.hdrDefaultParams) : undefined,
       };
 
       await repository.createProject(user.userId, project);
