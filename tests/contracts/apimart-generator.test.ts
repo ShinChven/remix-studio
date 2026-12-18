@@ -63,6 +63,8 @@ const contracts: Array<{
   { model: 'hy-image-v3.5-preview', quality: '4K', expected: { resolution: '4K' } },
   { model: 'muse-image-ext', quality: '1K', ratio: 'auto', expected: {}, omitted: ['resolution', 'size', 'aspect_ratio'] },
   { model: 'muse-image-ext', ratio: '3:2', expected: { aspect_ratio: '3:2' }, omitted: ['size'] },
+  { model: 'muse-image-2-ext', quality: '2K', ratio: '4:5', expected: { resolution: '2K', aspect_ratio: '4:5' }, omitted: ['size'] },
+  { model: 'muse-image-2-ext', quality: '1K', ratio: 'auto', expected: { resolution: '1K' }, omitted: ['size', 'aspect_ratio'] },
   { model: 'mai-image-2.6-flash', quality: '2K', ratio: '4:1', expected: { resolution: '2K', size: '4:1' } },
   { model: 'mai-image-2.6', quality: '2K', refs: ['https://example.com/ref.png'], expected: {}, omitted: ['size', 'resolution'] },
   { model: 'qwen-image-2.0-pro', quality: '2K', expected: { resolution: '2K' } },

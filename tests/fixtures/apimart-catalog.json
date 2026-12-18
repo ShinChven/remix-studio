@@ -11,6 +11,10 @@
       "category": "image"
     },
     {
+      "id": "muse-image-2-ext",
+      "category": "image"
+    },
+    {
       "id": "gpt-6.1-terra",
       "category": "chat"
     },

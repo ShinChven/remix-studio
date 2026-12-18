@@ -205,6 +205,7 @@
     "apimart-flux-3-image-klein": "FLUX 3 Image Klein — 支援生成與編輯，最多使用 10 張參考圖，可選 768sq、1K、1.5K、2K、4K。",
     "apimart-hy-image-v3-5-preview": "HY Image 3.5 Preview — 支援 1K、2K、4K 圖像生成與編輯，最多使用五張參考圖。",
     "apimart-muse-image-ext": "Muse Image Ext — 每個任務根據文字或最多九張參考圖生成一張 WebP 圖片，支援七種寬高比，無解析度選項。",
+    "apimart-muse-image-2-ext": "Muse Image 2.0 Ext — 每個任務產生一張 WebP 圖片，支援 1K、2K，最多使用九張參考圖，長寬比選擇豐富。",
     "apimart-mai-image-2-6": "MAI Image 2.6 — 支援 1K、2K 生成與編輯，最多使用五張參考圖。編輯時輸出尺寸由模型決定，不受所選尺寸控制。",
     "apimart-mai-image-2-6-flash": "MAI Image 2.6 Flash — 支援 1K、2K 生成與編輯，最多使用五張參考圖。編輯時輸出尺寸由模型決定，不受所選尺寸控制。",
     "apimart-qwen-image-3-0-pro": "Qwen Image 3.0 Pro — 支援 1K、2K 生成與編輯，最多三張參考圖，提示詞約 4,500 token。",

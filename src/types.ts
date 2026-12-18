@@ -2880,6 +2880,17 @@ export const PROVIDER_MODELS_MAP: Record<ProviderType, ModelConfig[]> = {
       },
     },
     {
+      id: 'apimart-muse-image-2-ext',
+      name: 'Muse Image 2.0 Ext',
+      generatorId: 'APIMart',
+      modelId: 'muse-image-2-ext',
+      category: 'image',
+      options: {
+        aspectRatios: ['1:1', '4:3', '3:4', '16:9', '9:16', '3:2', '2:3', '4:5', '5:4', '21:9', '1:4', '4:1', 'auto'],
+        qualities: ['1K', '2K'],
+      },
+    },
+    {
       id: 'apimart-mai-image-2-6',
       name: 'MAI Image 2.6',
       generatorId: 'APIMart',
