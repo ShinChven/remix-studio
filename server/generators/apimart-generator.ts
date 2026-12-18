@@ -235,6 +235,7 @@ export class APIMartGenerator extends ImageGenerator {
     const isGptImage1 = model === 'gpt-image-1-official' || model === 'gpt-image-1.5-official';
     const isGrokOfficial = model.startsWith('grok-imagine-image');
     const isNanoBanana3Ext = model === NANO_BANANA_3_EXT_MODEL_ID;
+    const isMuseImage = model === 'muse-image-ext' || model === 'muse-image-2-ext';
     const payload: Record<string, unknown> = {
       prompt: req.prompt,
       ...(!isMidjourney ? (isNanoBanana3Ext ? { model } : { model, n: 1 }) : {}),
@@ -242,10 +243,10 @@ export class APIMartGenerator extends ImageGenerator {
 
     const aspectRatio = req.aspectRatio;
     if (aspectRatio && aspectRatio !== 'auto') {
-      const ratioField = isGrokOfficial || model.startsWith('flux-3-image') || model === 'muse-image-ext' || isNanoBanana3Ext
+      const ratioField = isGrokOfficial || model.startsWith('flux-3-image') || isMuseImage || isNanoBanana3Ext
         ? 'aspect_ratio' : 'size';
       payload[ratioField] = aspectRatio;
-    } else if (aspectRatio === 'auto' && !isMidjourney && model !== 'muse-image-ext' &&
+    } else if (aspectRatio === 'auto' && !isMidjourney && !isMuseImage &&
       (!model.startsWith('seedream-') || imageUrls.length > 0 || /^(seedream-5-0-(pro|flash)|seedream-5\.5)$/.test(model))) {
       payload[isGrokOfficial || model.startsWith('flux-3-image') || isNanoBanana3Ext ? 'aspect_ratio' : 'size'] = 'auto';
     }

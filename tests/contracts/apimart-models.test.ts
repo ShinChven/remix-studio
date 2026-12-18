@@ -37,7 +37,7 @@ const aliases: Record<string, string> = {
 
 test('catalog covers every generation model in the public marketplace snapshot', () => {
   const snapshot = JSON.parse(fs.readFileSync(new URL('../fixtures/apimart-catalog.json', import.meta.url), 'utf8'));
-  assert.equal(snapshot.models.length, 213);
+  assert.equal(snapshot.models.length, 214);
   const models = PROVIDER_MODELS_MAP.APIMart;
   assert.equal(new Set(models.map((m) => m.id)).size, models.length);
   for (const item of snapshot.models) {

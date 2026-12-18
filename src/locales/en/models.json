@@ -205,6 +205,7 @@
     "apimart-flux-3-image-klein": "FLUX 3 Image Klein — Generate and edit with up to 10 references at 768sq, 1K, 1.5K, 2K or 4K.",
     "apimart-hy-image-v3-5-preview": "HY Image 3.5 Preview — Generate and edit at 1K, 2K or 4K with up to five reference images.",
     "apimart-muse-image-ext": "Muse Image Ext — Generate one WebP image per task from text or up to nine references, with seven aspect ratios. No resolution control.",
+    "apimart-muse-image-2-ext": "Muse Image 2.0 Ext — Generate one WebP image per task at 1K or 2K, with up to nine image references and a wide range of aspect ratios.",
     "apimart-mai-image-2-6": "MAI Image 2.6 — Generate and edit with up to five references at 1K or 2K. Editing dimensions follow the model rather than the selected size.",
     "apimart-mai-image-2-6-flash": "MAI Image 2.6 Flash — Generate and edit with up to five references at 1K or 2K. Editing dimensions follow the model rather than the selected size.",
     "apimart-qwen-image-3-0-pro": "Qwen Image 3.0 Pro — Generate and edit at 1K or 2K with up to three reference images; prompts up to approximately 4,500 tokens.",

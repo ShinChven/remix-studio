@@ -205,6 +205,7 @@
     "apimart-flux-3-image-klein": "FLUX 3 Image Klein — 最大10枚の参照画像で生成・編集。768sq・1K・1.5K・2K・4Kに対応します。",
     "apimart-hy-image-v3-5-preview": "HY Image 3.5 Preview — 1K・2K・4Kで生成・編集でき、参照画像は最大5枚です。",
     "apimart-muse-image-ext": "Muse Image Ext — テキストまたは最大9枚の参照からWebP画像を1枚生成。7種類の縦横比に対応し、解像度指定はありません。",
+    "apimart-muse-image-2-ext": "Muse Image 2.0 Ext — 1 タスクにつき WebP 画像を 1 枚生成。1K / 2K 対応、参照画像は最大 9 枚、幅広いアスペクト比を選べます。",
     "apimart-mai-image-2-6": "MAI Image 2.6 — 1K・2Kで生成・編集でき、参照画像は最大5枚。編集時のサイズは選択値によらずモデルが決定します。",
     "apimart-mai-image-2-6-flash": "MAI Image 2.6 Flash — 1K・2Kで生成・編集でき、参照画像は最大5枚。編集時のサイズは選択値によらずモデルが決定します。",
     "apimart-qwen-image-3-0-pro": "Qwen Image 3.0 Pro — 1K・2Kで生成・編集でき、参照画像は最大3枚。プロンプトは約4,500トークンまでです。",
