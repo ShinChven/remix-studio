@@ -833,7 +833,7 @@
     "lightboxShowHdr": "SDR を表示中 · Ultra HDR に切り替え",
     "lightboxShowSdr": "Ultra HDR を表示中 · SDR に切り替え",
     "workflowEnableLabel": "Ultra HDR を自動生成",
-    "workflowEnableHint": "画像を生成するたびに、フル解像度の Ultra HDR ゲインマップをキューに追加します。",
+    "workflowEnableHint": "新しい画像すべてに Ultra HDR を自動で付けます。",
     "exportOptionLabel": "Ultra HDR 版を書き出す",
     "exportOptionHint": "{{total}} 枚中 {{ready}} 枚は最新のゲインマップがあります。残りはエクスポート中に保存済みの設定から作成されます。",
     "queueTitle": "Ultra HDR キュー",
