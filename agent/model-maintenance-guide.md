@@ -406,6 +406,7 @@ model picked. Assistant summaries use `gemini-3.5-flash-lite`, `gpt-6-luna` and
 | nano banana Pro | `gemini-3-pro-image` | image | 32,768 |
 | nano banana 2.1 | `gemini-nano-banana-2.1` | image | 32,768 |
 | nano banana 2 Lite | `gemini-3.1-flash-lite-image` | image | 32,768 |
+| Gemini Helium | `gemini-helium` | text | 65,536 |
 | Gemini 4 Carbon | `gemini-4-carbon` | text | 65,536 |
 | Gemini 4 Argon | `gemini-4-argon` | text | 65,536 |
 | Gemini 4 Hydrogen | `gemini-4-hydrogen` | text | 65,536 |
@@ -431,6 +432,24 @@ turn, the spoken reply gathered until `turnComplete`. Its voices come from the
 Gemini voice catalog (`GET /v1beta/voices?type=prebuilt`, served to the UI by
 `GET /api/providers/:id/voices`), so it sets `voiceCatalog: 'gemini-prebuilt'`
 instead of a fixed `voices` list. Catalog voice IDs are lowercase (`kore`).
+
+Gemini Helium (`gemini-helium`, released December 18, 2026 as the successor to
+Gemini 4 Hydrogen) drops the `4` generation digit from its model ID and is listed
+on Google AI, Vertex AI (`publishers/google/models/gemini-helium`), and
+OpenRouter (`google/gemini-helium`). It has a 1M unified context window, a
+65,536-token default synchronous output limit (extendable to 128K / 1M via
+background long decode), multimodal input, and five `thinkingLevel` tiers
+(`minimal`, `low`, `medium`, `high` default, `xhigh`). It is in
+`MODELS_WITHOUT_SAMPLING_PARAMETERS` (omitting `temperature` on Google AI,
+Vertex AI, and OpenRouter). `geminiSupportsThinking` in `server/utils/gemini.ts`
+centralizes the thinking/thought-streaming check so `gemini-helium` is matched
+alongside `gemini-4` and `gemini-3`; `resolveRealGeminiModelId` maps
+`gemini-helium` and `gemini-4-helium` aliases to `gemini-helium`.
+`GoogleAITextGenerator` no longer sends top-level `thinkingConfig` (which is
+invalid in REST `generateContent`) or discarded `includeThoughts: true`
+summaries; `gemma-4` sends `generationConfig.thinkingConfig.thinkingLevel`,
+and both Gemini REST text generators skip `part.thought` when picking output
+text. The REST generators' fallback remains `gemini-3.8-flash`.
 
 Gemini 4 (`gemini-4-carbon`, `gemini-4-argon`, `gemini-4-hydrogen`) is listed
 on both Google AI and Vertex AI with the 3.8 Flash request shape. All three are

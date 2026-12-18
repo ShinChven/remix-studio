@@ -77,7 +77,7 @@ export class VertexAITextGenerator extends TextGenerator {
         return { ok: false, error: `Finish reason: ${finishReason}` };
       }
 
-      const textPart = candidate.content?.parts?.find((p: any) => p.text);
+      const textPart = candidate.content?.parts?.find((p: any) => p.text && !p.thought);
       if (!textPart) return { ok: false, error: 'No text in response' };
 
       return { ok: true, text: textPart.text };

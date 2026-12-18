@@ -7,6 +7,7 @@
  * on which models still accept them.
  */
 const MODELS_WITHOUT_SAMPLING_PARAMETERS = new Set([
+  'gemini-helium',
   'gemini-4-neon',
   'gemini-4-carbon',
   'gemini-4-argon',
@@ -19,6 +20,20 @@ const MODELS_WITHOUT_SAMPLING_PARAMETERS = new Set([
 
 export function geminiSupportsSamplingParameters(modelId: string): boolean {
   return !MODELS_WITHOUT_SAMPLING_PARAMETERS.has(modelId);
+}
+
+/**
+ * Gemini models that expose thinking output / thought streaming.
+ * Gemini Helium dropped the `4` generation digit from its model ID, so keep
+ * this check centralized instead of matching `gemini-4` directly at call sites.
+ */
+export function geminiSupportsThinking(modelId: string): boolean {
+  return (
+    modelId.includes('gemini-helium') ||
+    modelId.includes('gemini-4') ||
+    modelId.includes('gemini-3') ||
+    modelId.includes('thinking')
+  );
 }
 
 export function nanoBanana3Background(background?: string, format?: string): string | undefined {

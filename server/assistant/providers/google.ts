@@ -9,7 +9,7 @@ import {
   toolParametersJsonSchema,
 } from './types';
 import type { ChatMessage } from './types';
-import { geminiSupportsSamplingParameters } from '../../utils/gemini';
+import { geminiSupportsSamplingParameters, geminiSupportsThinking } from '../../utils/gemini';
 
 /**
  * The SDK defaults to `v1`, which lacks preview models and some chat
@@ -22,6 +22,7 @@ const GEMINI_API_VERSION = 'v1beta';
  * model IDs accepted by the current Google API.
  */
 export function resolveRealGeminiModelId(modelId: string): string {
+  if (modelId.includes('gemini-helium') || modelId.includes('gemini-4-helium')) return 'gemini-helium';
   if (modelId.includes('gemini-4-neon')) return 'gemini-4-neon';
   if (modelId.includes('gemini-4-carbon')) return 'gemini-4-carbon';
   if (modelId.includes('gemini-4-argon')) return 'gemini-4-argon';
@@ -96,13 +97,7 @@ export class GoogleAIChatProvider implements ChatProvider {
       config.thinkingConfig = { thinkingLevel: 'HIGH' } as any;
     } else {
       const thinkingConfig: any = {};
-      if (
-        includeThoughts && (
-          realModelId.includes('gemini-4') ||
-          realModelId.includes('gemini-3') ||
-          realModelId.includes('thinking')
-        )
-      ) {
+      if (includeThoughts && geminiSupportsThinking(realModelId)) {
         thinkingConfig.includeThoughts = true;
       }
       // Flash-Lite ships with thinking at its minimal level, which is tuned for
@@ -118,12 +113,7 @@ export class GoogleAIChatProvider implements ChatProvider {
     }
 
     const shouldStreamThoughts = typeof req.onThought === 'function'
-      && (
-        realModelId.includes('gemma-4') ||
-        realModelId.includes('gemini-4') ||
-        realModelId.includes('gemini-3') ||
-        realModelId.includes('thinking')
-      );
+      && (realModelId.includes('gemma-4') || geminiSupportsThinking(realModelId));
 
     const res = shouldStreamThoughts
       ? await this.generateContentWithThoughtStreaming(realModelId, contents, config, req.onThought!)
