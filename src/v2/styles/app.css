@@ -4958,9 +4958,8 @@
 }
 .v2-shot__name:hover { color: var(--md-sys-color-primary); }
 .v2-shot__sub { overflow: hidden; color: var(--md-sys-color-on-surface-variant); font: var(--md-sys-typescale-body-small); text-overflow: ellipsis; white-space: nowrap; }
-.v2-shot__sub--source { display: flex; min-width: 0; gap: 6px; }
-.v2-shot__model { overflow: hidden; min-width: 0; color: var(--md-sys-color-on-surface); text-overflow: ellipsis; }
-.v2-shot__date { flex-shrink: 0; margin-inline-start: auto; }
+/* The model a result came from, in full: it wraps rather than being cut, so results can be compared. */
+.v2-shot__model { color: var(--md-sys-color-on-surface); font: var(--md-sys-typescale-body-small); overflow-wrap: anywhere; }
 .v2-shot__caption .v2-tag-line { margin-top: 2px; }
 
 /* Album: text and audio lines */

@@ -746,12 +746,10 @@ export function AlbumTab(props: AlbumTabProps) {
                   <button type="button" className="v2-shot__name" title={`${filename}\n${t('v2.project.albumDetails.title')}`} onClick={() => setInfoItem(item)}>
                     {filename}
                   </button>
-                  <span className="v2-shot__sub v2-shot__sub--source">
-                    <span className="v2-shot__model" title={sourceTitle(item)}>
-                      {sourceLabel(item)}
-                    </span>
-                    <span className="v2-shot__date">{shortDate(item.createdAt)}</span>
+                  <span className="v2-shot__model" title={sourceTitle(item)}>
+                    {sourceLabel(item)}
                   </span>
+                  <span className="v2-shot__sub">{shortDate(item.createdAt)}</span>
                   <TagLine tags={item.tags} onTagClick={toggleTag} limit={3} />
                 </div>
               </article>
