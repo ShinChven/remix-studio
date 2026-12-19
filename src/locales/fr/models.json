@@ -294,6 +294,7 @@
     "apimart-o3-mini-text": "o3-mini via l’API de conversation APIMart. Échantillonnage par défaut du modèle, sans paramètre de température.",
     "apimart-o1-text": "o1 via l’API de conversation APIMart. Échantillonnage par défaut du modèle, sans paramètre de température.",
     "apimart-deepseek-r1-text": "deepseek-r1 via l’API de conversation APIMart.",
+    "apimart-seedance-2-6-video": "Génération vidéo Seedance 2.6 via APIMart (4–30 s ou auto, 720p/1080p/4k), avec références image, vidéo et audio.",
     "apimart-seedance-2.5-video": "Génération vidéo Seedance 2.5 via APIMart (4–30s, 720p/480p/1080p).",
     "apimart-seedance-2.0-video": "Génération vidéo Seedance 2.0 via APIMart (4–15s, 720p/480p/1080p/4k).",
     "apimart-seedance-2.0-fast-video": "Génération vidéo seedance-2.0-fast via APIMart (4–15s, 720p/480p).",

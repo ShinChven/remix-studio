@@ -294,6 +294,7 @@
     "apimart-o3-mini-text": "APIMart를 통해 사용하는 o3-mini 텍스트 생성 및 채팅 모델입니다. 모델의 기본 샘플링을 사용하며 온도를 전송하지 않습니다.",
     "apimart-o1-text": "APIMart를 통해 사용하는 o1 텍스트 생성 및 채팅 모델입니다. 모델의 기본 샘플링을 사용하며 온도를 전송하지 않습니다.",
     "apimart-deepseek-r1-text": "APIMart를 통해 사용하는 deepseek-r1 텍스트 생성 및 채팅 모델입니다.",
+    "apimart-seedance-2-6-video": "APIMart를 통한 Seedance 2.6 영상 생성(4–30초 또는 자동, 720p/1080p/4k). 이미지, 영상, 음성 참조를 지원합니다.",
     "apimart-seedance-2.5-video": "APIMart의 Seedance 2.5 영상 생성 모델 (4–30s, 720p/480p/1080p)입니다.",
     "apimart-seedance-2.0-video": "APIMart의 Seedance 2.0 영상 생성 모델 (4–15s, 720p/480p/1080p/4k)입니다.",
     "apimart-seedance-2.0-fast-video": "APIMart의 seedance-2.0-fast 영상 생성 모델 (4–15s, 720p/480p)입니다.",

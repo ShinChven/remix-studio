@@ -294,6 +294,7 @@
     "apimart-o3-mini-text": "APIMart 経由で o3-mini を利用するテキスト生成・チャットモデル。 モデル既定のサンプリングを使い、温度は送信しません。",
     "apimart-o1-text": "APIMart 経由で o1 を利用するテキスト生成・チャットモデル。 モデル既定のサンプリングを使い、温度は送信しません。",
     "apimart-deepseek-r1-text": "APIMart 経由で deepseek-r1 を利用するテキスト生成・チャットモデル。",
+    "apimart-seedance-2-6-video": "APIMart 経由の Seedance 2.6 動画生成（4〜30秒または自動、720p/1080p/4k）。画像・動画・音声の参照に対応。",
     "apimart-seedance-2.5-video": "APIMart 経由の Seedance 2.5 動画生成 (4–30s, 720p/480p/1080p)。",
     "apimart-seedance-2.0-video": "APIMart 経由の Seedance 2.0 動画生成 (4–15s, 720p/480p/1080p/4k)。",
     "apimart-seedance-2.0-fast-video": "APIMart 経由の seedance-2.0-fast 動画生成 (4–15s, 720p/480p)。",

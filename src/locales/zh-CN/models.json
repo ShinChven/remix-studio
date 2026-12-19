@@ -294,6 +294,7 @@
     "apimart-o3-mini-text": "通过 APIMart 调用 o3-mini，用于文本生成与问答。 使用模型默认采样，不发送温度参数。",
     "apimart-o1-text": "通过 APIMart 调用 o1，用于文本生成与问答。 使用模型默认采样，不发送温度参数。",
     "apimart-deepseek-r1-text": "通过 APIMart 调用 deepseek-r1，用于文本生成与问答。",
+    "apimart-seedance-2-6-video": "通过 APIMart 使用 Seedance 2.6 生成视频（4–30 秒或自动，720p/1080p/4k），支持图像、视频和音频参考。",
     "apimart-seedance-2.5-video": "通过 APIMart 使用 Seedance 2.5 生成视频 (4–30s, 720p/480p/1080p)。",
     "apimart-seedance-2.0-video": "通过 APIMart 使用 Seedance 2.0 生成视频 (4–15s, 720p/480p/1080p/4k)。",
     "apimart-seedance-2.0-fast-video": "通过 APIMart 使用 seedance-2.0-fast 生成视频 (4–15s, 720p/480p)。",

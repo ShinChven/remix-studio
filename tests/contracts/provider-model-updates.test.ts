@@ -345,6 +345,25 @@ test('APIMart distinguishes Kling long-image variants and Seedance Flash fields'
   });
 });
 
+test('APIMart sends Seedance 2.6 with its own resolutions and auto duration', async () => {
+  await mockFetch(() => Response.json({ code: 200, data: [{ status: 'submitted', task_id: 'task_1' }] }), async (calls) => {
+    const video = buildVideoGenerator('APIMart', 'key');
+    const result = await video.generate({
+      modelId: 'seedance-2-6', prompt: 'A fox', aspectRatio: '16:9', resolution: '4K', duration: -1, sound: 'on',
+      refImageUrls: ['https://media.example/a.png'], refVideoUrls: ['https://media.example/v.mp4'], refAudioUrls: ['https://media.example/a.mp3'],
+    });
+    assert.deepEqual(result, { ok: true, status: 'processing', taskId: 'task_1' });
+    assert.deepEqual(calls[0].body, {
+      model: 'seedance-2-6', prompt: 'A fox', size: '16:9', resolution: '4k', duration: -1, generate_audio: true,
+      image_urls: ['https://media.example/a.png'], video_urls: ['https://media.example/v.mp4'], audio_urls: ['https://media.example/a.mp3'],
+    });
+    assert.equal((await video.generate({ modelId: 'seedance-2-6', prompt: 'A fox', resolution: '480p', duration: 45, sound: 'off' })).ok, true);
+    assert.equal(calls[1].body.resolution, '720p');
+    assert.equal(calls[1].body.duration, 5);
+    assert.equal(calls[1].body.generate_audio, false);
+  });
+});
+
 test('BytePlus sends Seedream 5.5 dimensions and routes Seedance 2.5 Flash', async () => {
   await mockFetch((call) => call.url.includes('/images/generations')
     ? Response.json({ data: [{ b64_json: data }] })
