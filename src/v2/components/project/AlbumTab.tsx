@@ -98,6 +98,22 @@ function cssAspectRatio(value?: string) {
 
 const sizeLabel = formatBytes;
 
+/**
+ * The resolution or quality an item was made at. `standard` is only the
+ * placeholder stored for models that offer no choice, so it is left out.
+ */
+function resolutionLabel(item: AlbumItem) {
+  const value = item.resolution || item.quality;
+  return value && value !== 'standard' ? value : undefined;
+}
+
+/** A clip length as `8s` or `1:05`. */
+function formatDuration(seconds: number) {
+  const total = Math.round(seconds);
+  if (total < 60) return `${total}s`;
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
 /** File types the album upload takes, by album kind (the server checks the bytes). */
 const UPLOAD_ACCEPT: Record<'image' | 'video' | 'audio', string> = {
   image: 'image/png,image/jpeg,image/webp,image/gif,image/heic,image/heif,.heic,.heif',
@@ -174,6 +190,8 @@ export function AlbumTab(props: AlbumTabProps) {
   const uploadKind = mediaType === 'text' ? null : mediaType;
   /** Where an item came from: its model, or "Uploaded" for a file added by hand. */
   const sourceLabel = (item: AlbumItem) => (!item.jobId && !item.providerId ? t('projectViewer.album.uploaded') : getModelName(item.providerId, item.modelConfigId));
+  /** The full provider and model an item was made with, for a tooltip. */
+  const sourceTitle = (item: AlbumItem) => (!item.jobId && !item.providerId ? sourceLabel(item) : `${getProviderName(item.providerId)} · ${getModelName(item.providerId, item.modelConfigId)}`);
   const uploadLabel = isVideo ? t('projectViewer.album.uploadVideos') : isAudio ? t('projectViewer.album.uploadAudio') : t('projectViewer.album.uploadImages');
 
   /** Adds the picked files to the album one at a time, so one bad file does not stop the rest. */
@@ -613,7 +631,7 @@ export function AlbumTab(props: AlbumTabProps) {
                   {item.textContent || item.prompt}
                 </Text>
                 <Text as="span" variant="body-small" className="v2-line__meta">
-                  {[getModelName(item.providerId, item.modelConfigId), shortDate(item.createdAt), (item.imageContexts?.length || 0) > 0 ? t('projectViewer.album.imageContexts', { count: item.imageContexts?.length || 0 }) : null].filter(Boolean).join(' · ')}
+                  {[getModelName(item.providerId, item.modelConfigId), resolutionLabel(item), shortDate(item.createdAt), (item.imageContexts?.length || 0) > 0 ? t('projectViewer.album.imageContexts', { count: item.imageContexts?.length || 0 }) : null].filter(Boolean).join(' · ')}
                 </Text>
               </button>
               <span className="v2-line__tags">
@@ -645,7 +663,7 @@ export function AlbumTab(props: AlbumTabProps) {
                       {item.prompt}
                     </Text>
                     <Text as="span" variant="body-small" className="v2-line__meta">
-                      {[sourceLabel(item), item.format?.toUpperCase(), item.size ? sizeLabel(item.size) : null, shortDate(item.createdAt)].filter(Boolean).join(' · ')}
+                      {[sourceLabel(item), resolutionLabel(item), item.duration ? formatDuration(item.duration) : null, item.format?.toUpperCase(), item.size ? sizeLabel(item.size) : null, shortDate(item.createdAt)].filter(Boolean).join(' · ')}
                     </Text>
                   </button>
                   <span className="v2-line__tags">
@@ -718,6 +736,8 @@ export function AlbumTab(props: AlbumTabProps) {
                         </span>
                       )}
                       {item.aspectRatio && <span>{item.aspectRatio}</span>}
+                      {resolutionLabel(item) && <span>{resolutionLabel(item)}</span>}
+                      {isVideo && item.duration ? <span>{formatDuration(item.duration)}</span> : null}
                     </span>
                     <span>#{indexLabel(index)}</span>
                   </span>
@@ -726,7 +746,12 @@ export function AlbumTab(props: AlbumTabProps) {
                   <button type="button" className="v2-shot__name" title={`${filename}\n${t('v2.project.albumDetails.title')}`} onClick={() => setInfoItem(item)}>
                     {filename}
                   </button>
-                  <span className="v2-shot__sub">{[sourceLabel(item), shortDate(item.createdAt)].filter(Boolean).join(' · ')}</span>
+                  <span className="v2-shot__sub v2-shot__sub--source">
+                    <span className="v2-shot__model" title={sourceTitle(item)}>
+                      {sourceLabel(item)}
+                    </span>
+                    <span className="v2-shot__date">{shortDate(item.createdAt)}</span>
+                  </span>
                   <TagLine tags={item.tags} onTagClick={toggleTag} limit={3} />
                 </div>
               </article>
