@@ -4929,7 +4929,8 @@
   font: var(--md-sys-typescale-label-small);
   font-variant-numeric: tabular-nums;
 }
-.v2-shot__badges { display: flex; min-width: 0; align-items: center; gap: 4px; }
+.v2-shot__badges { display: flex; min-width: 0; align-items: center; gap: 4px; overflow: hidden; }
+.v2-shot__badges > span { flex-shrink: 0; white-space: nowrap; }
 .v2-shot__badges > .v2-shot__hdr {
   display: inline-grid;
   place-items: center;
@@ -4957,6 +4958,8 @@
 }
 .v2-shot__name:hover { color: var(--md-sys-color-primary); }
 .v2-shot__sub { overflow: hidden; color: var(--md-sys-color-on-surface-variant); font: var(--md-sys-typescale-body-small); text-overflow: ellipsis; white-space: nowrap; }
+/* The model a result came from, in full: it wraps rather than being cut, so results can be compared. */
+.v2-shot__model { color: var(--md-sys-color-on-surface); font: var(--md-sys-typescale-body-small); overflow-wrap: anywhere; }
 .v2-shot__caption .v2-tag-line { margin-top: 2px; }
 
 /* Album: text and audio lines */
