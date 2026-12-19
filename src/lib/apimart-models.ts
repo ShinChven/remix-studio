@@ -91,6 +91,22 @@ export const APIMART_TEXT_MODELS: ModelConfig[] = TEXT_MODELS.map(
 );
 
 export const APIMART_VIDEO_MODELS: ModelConfig[] = [
+  {
+    id: 'apimart-seedance-2-6-video',
+    name: 'Seedance 2.6',
+    generatorId: 'APIMart',
+    modelId: 'seedance-2-6',
+    category: 'video',
+    options: {
+      durations: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, -1],
+      resolutions: ['720p', '1080p', '4k'],
+      aspectRatios: ['adaptive', '16:9', '4:3', '1:1', '3:4', '9:16', '21:9'],
+      sounds: ['on', 'off'],
+      supportsReferenceImages: true,
+      supportsReferenceVideo: true,
+      supportsReferenceAudio: true,
+    },
+  },
     {
       id: 'apimart-seedance-2-5-flash-video',
       name: 'Seedance 2.5 Flash',

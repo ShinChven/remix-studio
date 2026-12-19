@@ -339,6 +339,18 @@ when moving projects off retired upstream models:
 
 The inventory below records the earlier November catalog and request contracts.
 
+### APIMart Seedance 2.6 (verified December 19, 2026)
+
+Seedance 2.6 (`seedance-2-6`, see the [model page](https://apimart.ai/model/doubao-seedance-2-6)
+and [API reference](https://docs.apimart.ai/en/api-reference/videos/seedance-2-6/generation))
+submits to `/v1/videos/generations` like the other Seedance 2.x profiles. The
+dashed ID is the canonical one: `doubao-seedance-2-6` is an accepted alias and
+`seedance-2.6` is rejected. Resolutions are `720p`, `1080p` and `4k` (no 480p);
+durations are 4–30 seconds or `-1` for the model to decide, defaulting to 5.
+`size` takes `adaptive` plus six ratios. It takes up to 30 images, 10 videos and
+10 audio clips; images go out as `image_urls`, which the API treats as reference
+images, so the profile needs no first/last-frame or edit/extend roles.
+
 ## FLUX 3.1 Image (verified December 4, 2026)
 
 FLUX 3.1 Image is served by Black Forest Labs' own API only: Replicate and
