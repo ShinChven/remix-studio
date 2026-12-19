@@ -82,6 +82,10 @@ describe('storage usage counts Ultra HDR gain maps', () => {
     expect(projects.status).toBe(200);
     expect(projects.body.items.find((p: any) => p.id === projectId).totalSize).toBe(albumBytes + trashBytes);
 
+    const project = await api.get(`/api/projects/${projectId}`);
+    expect(project.status).toBe(200);
+    expect(project.body.totalSize).toBe(albumBytes + trashBytes);
+
     const album = await api.get(`/api/projects/${projectId}/album?limit=10`);
     expect(album.status).toBe(200);
     expect(album.body.totalSize).toBe(albumBytes);

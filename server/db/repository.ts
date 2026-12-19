@@ -216,6 +216,9 @@ export interface IRepository {
     projectIds?: string[],
   ): Promise<{ album: Map<string, number>; trash: Map<string, number> }>;
 
+  /** Bytes each project holds: album, trash, exports and their HDR gain maps. */
+  getProjectSizes(userId: string, projectIds: string[]): Promise<Record<string, number>>;
+
   /** Per-project album stats (count + size) aggregated in SQL. */
   getAlbumStatsByProject(
     userId: string,

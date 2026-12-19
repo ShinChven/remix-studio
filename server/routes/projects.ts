@@ -640,7 +640,8 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
       if (!projectId) return c.json({ error: 'Project id is required' }, 400);
       const project = await repository.getProject(user.userId, projectId);
       if (!project) return c.json({ error: 'Not found' }, 404);
-      return c.json(project);
+      const sizes = await repository.getProjectSizes(user.userId, [projectId]);
+      return c.json({ ...project, totalSize: sizes[projectId] || 0 });
     } catch (e) {
       console.error('[GET /api/projects/:id]', e);
       return c.json({ error: 'Failed to get project' }, 500);
