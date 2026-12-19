@@ -4,6 +4,8 @@ import { civitaiModelItems, civitaiVideoEngine, isCivitaiVideo } from '../../../
 import { Button, Dialog, Icon, IconButton, LoadingIndicator, MenuDivider, MenuItem, Ripple, Text } from '../../../m3';
 import { PROVIDER_MODELS_MAP, resolveCustomModels, type Library, type Project, type Provider, type ProviderType, type WorkflowItem } from '../../../types';
 import { fetchProject } from '../../../api';
+import { copyText, resourceRef } from '../../../lib/resource-ref';
+import { useToast } from '../../ui/useToast';
 import { formatBytes, uiLocale } from '../../lib/format';
 import { CivitaiModelStep } from './CivitaiModelStep';
 import { CivitaiSettingsPanel } from './CivitaiSettings';
@@ -130,6 +132,16 @@ export function WorkflowPanel(props: WorkflowPanelProps) {
       .catch(() => { /* keep the last known total */ });
     return () => { cancelled = true; };
   }, [infoOpen, projectId]);
+  const toast = useToast();
+  const copyReference = async () => {
+    const reference = resourceRef.project(projectId);
+    try {
+      await copyText(reference);
+      toast.success(`${t('resourceRef.copied')} · ${reference}`);
+    } catch {
+      toast.error(`${t('resourceRef.copyFailed')} · ${reference}`);
+    }
+  };
 
   const hasCheckpoint = civitaiModelItems(items, 'checkpoint').length > 0;
   const civitaiVideo = isCivitai && isCivitaiVideo(localProject.civitaiConfig);
@@ -272,6 +284,9 @@ export function WorkflowPanel(props: WorkflowPanelProps) {
             <MenuDivider />
             <MenuItem icon="info" trailingText="I" onSelect={() => setInfoOpen(true)}>
               {t('v2.projectEditor.main.projectInfo', { defaultValue: 'Project info' })}
+            </MenuItem>
+            <MenuItem icon="tag" disabled={!projectId} onSelect={() => void copyReference()}>
+              {t('resourceRef.copy')}
             </MenuItem>
             <MenuItem icon="edit" onSelect={props.onNavigateToEdit}>
               {t('v2.project.editProject')}

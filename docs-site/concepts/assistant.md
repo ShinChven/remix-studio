@@ -69,7 +69,7 @@ The assistant reads live account-scoped workspace data through tools rather than
 - Usable provider/model pairings.
 - Social accounts, campaigns, posts, post text, and post media metadata.
 
-Bind workspace context directly in the composer: type `@` to mention a library, project, campaign, or post, or paste a reference copied with **Copy ID for AI** (`library:<libraryId>/item:<itemId>`, `project:<projectId>/album-item:<itemId>`, or `campaign:<campaignId>/post:<postId>`). **Start chat with AI**, next to **Copy ID for AI**, opens a fresh conversation with that reference pre-filled.
+Bind workspace context directly in the composer: type `@` to mention a library, project, campaign, or post, or paste a reference copied with **Copy ID for AI** (`project:<projectId>`, `library:<libraryId>/item:<itemId>`, `project:<projectId>/album-item:<itemId>`, or `campaign:<campaignId>/post:<postId>`). **Start chat with AI**, next to **Copy ID for AI**, opens a fresh conversation with that reference pre-filled.
 
 The composer also accepts image attachments and paste (including Gboard image/GIF/sticker insertion on Android Chrome), plus browser audio recording transcribed via a configured Google AI provider.
 
