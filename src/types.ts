@@ -201,6 +201,8 @@ export interface ModelConfig {
   modelVariant?: string; // Provider version selector when variants share an API model ID
   category: Exclude<ProjectType, 'comfyui' | 'civitai'>; // 'image' | 'text' | 'video' | 'audio'
   apiUrl?: string; // Optional override
+  docsUrl?: string; // Official API or model reference documentation URL
+  modelPageUrl?: string; // Official model catalog/workspace page URL when distinct or available
   promptLimit?: PromptLimitMeta;
   options: {
     aspectRatios?: string[];
@@ -3795,6 +3797,18 @@ export const PROVIDER_MODELS_MAP: Record<ProviderType, ModelConfig[]> = {
   ],
 };
 
+// Attach verified documentation and model page URLs onto every bundled entry so
+// custom aliases and provider record projections inherit them automatically.
+for (const models of Object.values(PROVIDER_MODELS_MAP)) {
+  for (const model of models) {
+    const links = MODEL_DOCS_MAP[model.id];
+    if (links) {
+      model.docsUrl = links.docsUrl;
+      if (links.modelPageUrl) model.modelPageUrl = links.modelPageUrl;
+    }
+  }
+}
+
 /**
  * Helper to get all text-category models for a given provider type (static catalog).
  */
@@ -4233,6 +4247,8 @@ export interface TrashedProject {
   /** Civitai projects: whether they make images or videos. */
   mediaType?: 'image' | 'video';
 }
+
+import { MODEL_DOCS_MAP } from './lib/model-docs';
 
 export interface Project {
   id: string;

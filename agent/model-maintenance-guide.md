@@ -147,9 +147,13 @@ This repo's current pattern is model metadata first: `promptLimit` is the source
 ### Adding a new model to an existing provider
 
 1. Add an entry to `PROVIDER_MODELS_MAP[ProviderType]` in `src/types.ts`
-2. Add its explanation, keyed by the entry's `id`, to `modelDescriptions` in
+2. Add its official documentation link (`docsUrl`, plus optional `modelPageUrl`)
+   to `MODEL_DOCS_MAP` in `src/lib/model-docs.ts` (keyed by the entry's `id`);
+   MCP tools (`search_available_models`, `list_available_models`, `get_project`)
+   surface these automatically
+3. Add its explanation, keyed by the entry's `id`, to `modelDescriptions` in
    `src/locales/<locale>/models.json` for all six locales (see below)
-3. The UI and generators pick the model up automatically via `modelId`
+4. The UI and generators pick the model up automatically via `modelId`
 
 ### Adding a new model category to a provider (e.g. adding audio to a text/image provider)
 
