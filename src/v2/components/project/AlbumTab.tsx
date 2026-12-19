@@ -375,12 +375,16 @@ export function AlbumTab(props: AlbumTabProps) {
 
   // Everything at once, or what the filters show: the same actions the selection gets.
   const scopeActions: ActionMenuItem[] = [
-    { key: 'export', label: useAllScope ? t('projectViewer.album.exportAll') : t('projectViewer.album.exportPage'), icon: 'folder_zip', onSelect: () => openExport(true) },
+    { key: 'export', divider: Boolean(uploadKind), label: useAllScope ? t('projectViewer.album.exportAll') : t('projectViewer.album.exportPage'), icon: 'folder_zip', onSelect: () => openExport(true) },
     { key: 'tag', label: useAllScope ? t('projectViewer.album.tagAll') : t('projectViewer.album.tagResults'), icon: 'sell', onSelect: () => setBatchTagOpen(true) },
     { key: 'autotag', hidden: !canAutoTag, label: useAllScope ? t('projectViewer.album.autoTagAll') : t('projectViewer.album.autoTagResults'), icon: 'wand_stars', onSelect: () => setAutoTagOpen(true) },
     { key: 'copy', label: useAllScope ? t('projectViewer.transfer.copyAllTo') : t('projectViewer.transfer.copyPageTo'), icon: 'content_copy', onSelect: () => setTransferAction('copy') },
     { key: 'purge-raw', hidden: !canPurgeRaw, divider: true, label: useAllScope ? t('projectViewer.purgeRaw.actionAll') : t('projectViewer.purgeRaw.actionResults'), icon: 'photo_size_select_large', onSelect: () => setPurgeOpen(true) },
   ];
+  // Adding files lives in the bar's overflow menu, ahead of the actions on what the album holds.
+  const barMenuUpload: ActionMenuItem[] = uploadKind
+    ? [{ key: 'upload', label: uploadLabel, icon: 'upload', disabled: uploading !== null, onSelect: openUploadPicker }]
+    : [];
   const selectionMore: ActionMenuItem[] = [
     { key: 'autotag', hidden: !canAutoTag, label: t('projectViewer.album.autoTagSelected'), icon: 'wand_stars', onSelect: () => setAutoTagOpen(true) },
     { key: 'copy', label: t('projectViewer.transfer.copyTo'), icon: 'content_copy', onSelect: () => setTransferAction('copy') },
@@ -424,13 +428,11 @@ export function AlbumTab(props: AlbumTabProps) {
               void uploadFiles(files);
             }}
           />
-          {uploading ? (
+          {uploading && (
             <span className="v2-album-upload-progress" role="status">
               <LoadingIndicator size={24} aria-label={t('projectViewer.album.uploading', uploading)} />
               <Text as="span" variant="label-medium">{t('projectViewer.album.uploading', uploading)}</Text>
             </span>
-          ) : (
-            <IconButton icon="upload" size="sm" label={uploadLabel} tooltip onClick={openUploadPicker} />
           )}
         </>
       )}
@@ -580,7 +582,7 @@ export function AlbumTab(props: AlbumTabProps) {
         onSelectAll={() => toggleSelectAllAlbum(itemIds)}
         summary={total > 0 && (isText || isAudio ? t('v2.project.itemCount', { count: total }) : `${t('v2.project.itemCount', { count: total })} · ${formatBytes(totalSize)}`)}
         tools={tools}
-        menuItems={total > 0 ? scopeActions : []}
+        menuItems={[...barMenuUpload, ...(total > 0 ? scopeActions : [])]}
         below={filterRow}
       />
 
@@ -597,13 +599,6 @@ export function AlbumTab(props: AlbumTabProps) {
           className="v2-pane-empty"
           title={isText ? t('projectViewer.album.noTexts') : isVideo ? t('projectViewer.album.noVideos') : isAudio ? t('projectViewer.album.noAudios') : t('projectViewer.album.galleryEmpty')}
           description={t('projectViewer.album.emptyDescription', { target })}
-          action={
-            uploadKind ? (
-              <Button variant="tonal" icon="upload" disabled={uploading !== null} onClick={openUploadPicker}>
-                {uploadLabel}
-              </Button>
-            ) : undefined
-          }
         />
       ) : albumItems.length === 0 ? (
         <EmptyState icon="filter_alt_off" className="v2-pane-empty" title={t('projectViewer.album.noFilterMatches')} description={t('projectViewer.album.noFilterMatchesDescription')} />
