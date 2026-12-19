@@ -131,7 +131,7 @@ export function createAutoTagRouter(
     }
 
     try {
-      const project = await prisma.project.findFirst({ where: { id: projectId, userId: user.userId }, select: { type: true } });
+      const project = await prisma.project.findFirst({ where: { id: projectId, userId: user.userId, deletedAt: null }, select: { type: true } });
       if (!project) return c.json({ error: 'Project not found' }, 404);
 
       const items = body.allAlbumItems

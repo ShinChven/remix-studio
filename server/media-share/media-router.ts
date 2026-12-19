@@ -88,7 +88,7 @@ async function parseScope(prisma: PrismaClient, userId: string, value: unknown):
   if (value === null || value === undefined) return null;
   if (!Array.isArray(value) || value.length === 0 || value.length > 500) return 'invalid';
   const ids = Array.from(new Set(value.filter((id): id is string => typeof id === 'string')));
-  const owned = await prisma.project.findMany({ where: { userId, id: { in: ids } }, select: { id: true } });
+  const owned = await prisma.project.findMany({ where: { userId, deletedAt: null, id: { in: ids } }, select: { id: true } });
   return owned.length > 0 ? owned.map((project) => project.id) : 'invalid';
 }
 

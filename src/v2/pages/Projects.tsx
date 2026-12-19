@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { deleteProject, fetchProjects, startProjectBundleExport, updateProject } from '../../api';
+import { deleteProject, fetchProjects, restoreTrashedProjects, startProjectBundleExport, updateProject } from '../../api';
 import { Button } from '../../m3';
 import type { Project } from '../../types';
 import { ProjectCard } from '../components/EntityCards';
@@ -161,12 +161,28 @@ export function Projects() {
         cancelLabel={t('projectViewer.common.cancel', { defaultValue: 'Cancel' })}
         onConfirm={async () => {
           if (!deleteTarget) return;
+          const target = deleteTarget;
+          // Deleting puts the project in the recycle bin; Undo takes it straight back out.
+          const undo = () =>
+            void action.run(
+              async () => {
+                await restoreTrashedProjects([target.id]);
+                await projects.reload(true);
+              },
+              { key: target.id, success: t('v2.projectList.restoreSuccess', { name: target.name }), error: t('v2.projectList.restoreFailed') },
+            );
           await action.run(
             async () => {
-              await deleteProject(deleteTarget.id);
+              await deleteProject(target.id);
               await projects.reload(true);
             },
-            { key: deleteTarget.id, success: t('v2.projectList.deleteSuccess', { name: deleteTarget.name }), error: t('v2.projectList.deleteFailed'), rethrow: true },
+            {
+              key: target.id,
+              success: t('v2.projectList.deleteSuccess', { name: target.name }),
+              successOptions: { action: { label: t('v2.trash.undo'), onClick: undo } },
+              error: t('v2.projectList.deleteFailed'),
+              rethrow: true,
+            },
           );
         }}
         onClose={() => setDeleteTarget(null)}

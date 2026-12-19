@@ -8,7 +8,7 @@ import { formatBytes, uiLocale } from '../../lib/format';
 import { ActionMenu, type ActionMenuItem } from '../../ui/ActionMenu';
 import { kindMeta } from '../../ui/entityMeta';
 import { KindBadge } from '../../ui/KindBadge';
-import { timeAgo, trashBytes, trashKey, trashKind, trashTitle, type TrashGroup } from './trashMeta';
+import { timeAgo, trashBlock, trashBytes, trashKey, trashKind, trashTitle, type TrashGroup } from './trashMeta';
 
 /** How an item leaves the grid: lifted out when restored, dropped when deleted. */
 export type Leaving = 'restore' | 'delete';
@@ -145,7 +145,8 @@ export function TrashGrid({ groups, selectedIds, size, showProject, leaving, men
                 const kind = trashKind(item);
                 const meta = kindMeta(kind);
                 const selected = selectedIds.has(item.id);
-                const orphan = item.projectExists === false;
+                const block = trashBlock(item);
+                const orphan = block === 'gone';
                 const isTrack = track?.id === item.id;
                 const playing = isTrack && track.playing;
                 const poster = broken.has(item.id) ? '' : item.thumbnailUrl || (kind === 'image' ? item.imageUrl : '');
@@ -206,7 +207,7 @@ export function TrashGrid({ groups, selectedIds, size, showProject, leaving, men
                         <Checkbox checked={selected} onChange={() => undefined} tabIndex={-1} aria-label={`${t('libraryEditor.selectItem')} · ${title}`} />
                       </span>
                       <div className="v2-shot__tools">
-                        <IconButton icon="restore" size="xs" className="v2-shot__tool" label={orphan ? t(trashKey(item.source, 'orphanShort')) : t('v2.trash.restore')} tooltip disabled={orphan} onClick={() => onRestore(item)} />
+                        <IconButton icon="restore" size="xs" className="v2-shot__tool" label={orphan ? t(trashKey(item.source, 'orphanShort')) : block === 'binned' ? t('v2.trash.binnedShort') : t('v2.trash.restore')} tooltip disabled={block !== null} onClick={() => onRestore(item)} />
                         <IconButton icon="delete_forever" size="xs" className="v2-shot__tool" label={t('v2.trash.deleteForever')} tooltip onClick={() => onDelete(item)} />
                         <ActionMenu label={t('v2.project.moreActions')} items={menuItems(item)} size="xs" className="v2-shot__tool" />
                       </div>
@@ -225,10 +226,11 @@ export function TrashGrid({ groups, selectedIds, size, showProject, leaving, men
                           type="button"
                           className="v2-shot__name v2-trash-shot__project"
                           data-orphan={orphan ? '' : undefined}
-                          title={orphan ? `${item.projectName} · ${t(trashKey(item.source, 'projectGone'))}` : t('v2.trash.showProject', { name: item.projectName })}
+                          data-binned={block === 'binned' ? '' : undefined}
+                          title={orphan ? `${item.projectName} · ${t(trashKey(item.source, 'projectGone'))}` : block === 'binned' ? `${item.projectName} · ${t('v2.trash.projectBinned')}` : t('v2.trash.showProject', { name: item.projectName })}
                           onClick={() => onProjectClick(item.projectId)}
                         >
-                          <Icon name={item.source === 'library' ? 'photo_library' : orphan ? 'folder_off' : 'folder'} size={16} />
+                          <Icon name={item.source === 'library' ? 'photo_library' : orphan ? 'folder_off' : block === 'binned' ? 'folder_delete' : 'folder'} size={16} />
                           <span className="truncate">{item.projectName}</span>
                         </button>
                       )}

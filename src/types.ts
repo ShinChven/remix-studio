@@ -4200,6 +4200,8 @@ export interface TrashItem extends AlbumItem {
   deletedAt: number;
   /** False once the project itself was deleted; the item can then only be deleted. */
   projectExists?: boolean;
+  /** True while the item's project is in the recycle bin too; the item goes back once the project is restored. */
+  projectInTrash?: boolean;
   /** Where the item was deleted from. For 'library', the project fields hold the library's id and name. */
   source?: 'project' | 'library';
   /** Library items: the kind of library the item came from. */
@@ -4208,6 +4210,28 @@ export interface TrashItem extends AlbumItem {
   title?: string;
   /** Bytes of the Ultra HDR gain maps kept with the item until it is deleted for good. */
   hdrSize?: number;
+}
+
+/** A project waiting in the recycle bin, with everything it holds. */
+export interface TrashedProject {
+  id: string;
+  name: string;
+  type?: ProjectType;
+  status?: ProjectStatus;
+  /** Output format; tells a ComfyUI project's images from its videos. */
+  format?: string;
+  createdAt: number;
+  deletedAt: number;
+  albumCount: number;
+  jobCount: number;
+  /** Album items of this project that were already in the bin when it was deleted. */
+  trashItemCount: number;
+  /** Bytes the project holds: album, its items in the bin, exports and Ultra HDR gain maps. */
+  totalSize: number;
+  /** The project's newest album item. */
+  cover?: { thumbnailUrl?: string; optimizedUrl?: string; imageUrl?: string };
+  /** Civitai projects: whether they make images or videos. */
+  mediaType?: 'image' | 'video';
 }
 
 export interface Project {

@@ -509,7 +509,7 @@
       },
       "deleteProject": {
         "title": "删除项目",
-        "message": "确定要删除“{{name}}”吗？",
+        "message": "“{{name}}”会连同相册一起移入回收站，之后可以在回收站恢复或永久删除。",
         "confirm": "删除项目"
       },
       "deleteJob": {

@@ -326,7 +326,7 @@ export function createOpenApiRouter(deps: OpenApiDependencies) {
   }
 
   async function ownedProject(userId: string, projectId: string) {
-    return prisma.project.findFirst({ where: { id: projectId, userId }, select: { id: true, type: true, name: true, format: true } });
+    return prisma.project.findFirst({ where: { id: projectId, userId, deletedAt: null }, select: { id: true, type: true, name: true, format: true } });
   }
 
   async function quotaProblem(userId: string, bytes: number): Promise<string | null> {
@@ -547,7 +547,7 @@ export function createOpenApiRouter(deps: OpenApiDependencies) {
     const rows = await prisma.project.findMany({
       where: {
         AND: [
-          { userId: c.get('principal').userId },
+          { userId: c.get('principal').userId, deletedAt: null },
           query.type ? { type: query.type } : {},
           query.status ? { status: query.status } : {},
           createdRange(query),
@@ -594,7 +594,7 @@ export function createOpenApiRouter(deps: OpenApiDependencies) {
   router.get('/api/open/albums/:albumId', async (c) => {
     const blocked = guard(c, ['album:read'], 'read');
     if (blocked) return blocked;
-    const row = await prisma.project.findFirst({ where: { id: c.req.param('albumId'), userId: c.get('principal').userId }, select: albumSelect });
+    const row = await prisma.project.findFirst({ where: { id: c.req.param('albumId'), userId: c.get('principal').userId, deletedAt: null }, select: albumSelect });
     if (!row) return apiError(c, 404, 'not_found', 'Album not found.');
     return c.json(serializeAlbum(row));
   });

@@ -73,6 +73,8 @@ import { MediaDeviceAuth } from './media-share/device-auth';
 import { createMediaRouter } from './media-share/media-router';
 import { createWebDavRouter } from './media-share/webdav-router';
 import { createTvAppRouter } from './media-share/tv-app';
+import { guardTrashedProjects } from './routes/trashed-project-guard';
+import { createProjectDeletion } from './services/project-deletion';
 import { DlnaService, dlnaOptionsFromEnv } from './media-share/dlna/dlna-service';
 
 export type AppVariables = { user: JwtPayload };
@@ -261,9 +263,23 @@ export async function createApp(config: AppConfig) {
   });
 
   // Mount routers
+  // A project in the recycle bin answers "not found" on every path of its own.
+  guardTrashedProjects(app, prisma, [
+    { prefix: '/api/projects', param: 'id', notFound: (c) => c.json({ error: 'Project not found' }, 404) },
+    {
+      prefix: '/api/open/albums',
+      param: 'albumId',
+      notFound: (c) => {
+        c.header('Cache-Control', 'no-store');
+        return c.json({ error: { code: 'not_found', message: 'Album not found.' } }, 404);
+      },
+    },
+  ]);
+
   app.route('/', createAuthRouter(userRepository));
   app.route('/', createLibraryRouter(repository, storage, userRepository, exportStorage, exportManager, liveEvents, projectEvents));
-  app.route('/', createProjectRouter(repository, userRepository, storage, exportStorage, queueManager, exportManager, deliveryManager, projectImportManager, prisma, providerRepository, projectEvents, liveEvents));
+  const projectDeletion = createProjectDeletion({ repository, storage, exportManager, queueManager, projectEvents });
+  app.route('/', createProjectRouter(repository, userRepository, storage, exportStorage, queueManager, exportManager, deliveryManager, projectImportManager, prisma, providerRepository, projectDeletion, projectEvents, liveEvents));
   app.route('/', createImageRouter(storage, exportStorage, repository, userRepository));
   app.route('/', createVideoRouter(storage, exportStorage, repository, userRepository));
   app.route('/', createAudioRouter(storage, exportStorage, repository, userRepository));
@@ -271,7 +287,7 @@ export async function createApp(config: AppConfig) {
   app.route('/', createComfyUIRouter());
   app.route('/', createCivitaiRouter(providerRepository));
   app.route('/', createGenerateRouter(providerRepository));
-  app.route('/', createTrashRouter(repository, storage, projectEvents, liveEvents, ultraHdrQueue));
+  app.route('/', createTrashRouter(repository, storage, projectDeletion, projectEvents, liveEvents, ultraHdrQueue));
   app.route('/', createStorageRouter(repository, userRepository, storage, exportStorage));
   app.route('/', createCampaignsRouter(prisma, storage, liveEvents));
   // One queue for batch post creation, shared by the campaign pages and the MCP tools.

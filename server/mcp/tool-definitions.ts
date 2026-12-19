@@ -5111,5 +5111,42 @@ Each entry carries the post's "url", its status and schedule, a short "textPrevi
   tools.push(...createUltraHdrTools(deps));
   tools.push(...createCampaignMediaTools(deps));
 
-  return tools;
+  return tools.map((tool) => withTrashedProjectsHidden(tool, repository));
+}
+
+/** Every project id an input names, at any depth (`project_id`, `projectId`, and those of listed items). */
+export function projectIdsInToolInput(input: unknown): string[] {
+  const ids = new Set<string>();
+  const visit = (value: unknown, depth: number) => {
+    if (depth > 4 || value === null || typeof value !== 'object') return;
+    if (Array.isArray(value)) {
+      for (const entry of value) visit(entry, depth + 1);
+      return;
+    }
+    for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+      if ((key === 'project_id' || key === 'projectId') && typeof entry === 'string' && entry) ids.add(entry);
+      else visit(entry, depth + 1);
+    }
+  };
+  visit(input, 0);
+  return [...ids];
+}
+
+/**
+ * A project in the recycle bin is not found by any tool, the same as one that
+ * does not exist, whichever repository call the tool itself goes on to make.
+ */
+function withTrashedProjectsHidden(tool: AssistantToolDefinition, repository: IRepository): AssistantToolDefinition {
+  const handler = tool.handler;
+  return {
+    ...tool,
+    handler: async (userId, input, context) => {
+      const ids = projectIdsInToolInput(input);
+      if (ids.length > 0) {
+        const [binned] = await repository.getTrashedProjectIds(userId, ids);
+        if (binned) return { text: JSON.stringify({ error: `Project "${binned}" not found.` }), isError: true };
+      }
+      return handler(userId, input, context);
+    },
+  };
 }

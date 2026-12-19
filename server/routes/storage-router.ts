@@ -51,12 +51,13 @@ export function createStorageRouter(repository: IRepository, userRepository: Use
       }
 
       // 1. Fetch all metadata from DB in a single pass
-      const [allItems, trashItems, libraryTrashItems, userRecord, gainMaps] = await Promise.all([
+      const [allItems, trashItems, libraryTrashItems, userRecord, gainMaps, binnedProjectIds] = await Promise.all([
         repository.getAllUserItems(userId),
         repository.getTrashItems(userId),
         repository.getLibraryTrashItems(userId),
         userRepository.findById(userId),
         repository.getHdrGainMapBytes(userId),
+        repository.getTrashedProjectIds(userId),
       ]);
 
       // 2. List all objects in main storage for this user with safety fallback
@@ -76,7 +77,7 @@ export function createStorageRouter(repository: IRepository, userRepository: Use
       let totalCampaignSize = 0;
 
       // Trash: sum size + optimizedSize + thumbnailSize (+ kept gain maps) from DB records (same as Trash page)
-      const totalTrashSize = [...trashItems, ...libraryTrashItems].reduce((sum, item) => {
+      let totalTrashSize = [...trashItems, ...libraryTrashItems].reduce((sum, item) => {
         return sum + (item.size || 0) + (item.optimizedSize || 0) + (item.thumbnailSize || 0) + ((item as { hdrSize?: number }).hdrSize || 0);
       }, 0);
 
@@ -175,6 +176,14 @@ export function createStorageRouter(repository: IRepository, userRepository: Use
         if (!projectBreakdown[projectId]) continue;
         projectBreakdown[projectId].album += size;
         projectBreakdown[projectId].total += size;
+      }
+
+      // Projects in the recycle bin count as the bin's, and their folders are not scanned for orphans.
+      for (const projectId of binnedProjectIds) {
+        const binned = projectBreakdown[projectId];
+        if (!binned) continue;
+        totalTrashSize += binned.total;
+        delete projectBreakdown[projectId];
       }
 
       // 4. Scan S3 objects to find orphans (files in storage not referenced by any DB record)

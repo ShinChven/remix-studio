@@ -1,6 +1,6 @@
 import { LIVE_CLIENT_HEADER, LIVE_CLIENT_ID } from './lib/live';
 import { isHdrDisplaySupported } from './lib/ultra-hdr-compositor';
-import { AlbumItem, AppData, AutoTagRunStatus, AutoTagScope, AutoTagSettings, CivitaiResource, CivitaiSearchResult, InviteCode, Library, LibraryItem, PasskeySummary, Project, ProjectImportTask, Provider, ProviderModelSettings, ProviderType, SecuritySettings, User, UserDetail, UserRole, UserStatus, UserSummary, TrashItem, ExportTask, StorageAnalysis, PaginatedResult, PromptLimitMeta, CustomModelAlias, QueueMonitorStatus, QueueMonitorView } from './types';
+import { AlbumItem, AppData, AutoTagRunStatus, AutoTagScope, AutoTagSettings, CivitaiResource, CivitaiSearchResult, InviteCode, Library, LibraryItem, PasskeySummary, Project, ProjectImportTask, Provider, ProviderModelSettings, ProviderType, SecuritySettings, User, UserDetail, UserRole, UserStatus, UserSummary, TrashItem, TrashedProject, ExportTask, StorageAnalysis, PaginatedResult, PromptLimitMeta, CustomModelAlias, QueueMonitorStatus, QueueMonitorView } from './types';
 
 function getHeaders(isJson = true): HeadersInit {
   const headers: Record<string, string> = {};
@@ -1616,6 +1616,31 @@ export async function emptyTrash(): Promise<void> {
     const errorData = await res.json().catch(() => ({}));
     throw new Error(errorData.error || 'Failed to empty trash');
   }
+}
+
+// ========== Projects in the recycle bin ==========
+
+export async function fetchTrashedProjects(): Promise<TrashedProject[]> {
+  const res = await apiFetch('/api/trash/projects', { headers: getHeaders(false) });
+  return handleResponse<TrashedProject[]>(res, 'Failed to fetch projects in the recycle bin');
+}
+
+export async function restoreTrashedProjects(ids: string[]): Promise<{ count: number; ids: string[] }> {
+  const res = await apiFetch('/api/trash/projects/restore', {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify({ ids }),
+  });
+  return handleResponse<{ count: number; ids: string[] }>(res, 'Failed to restore projects');
+}
+
+export async function deleteTrashedProjects(ids: string[]): Promise<{ count: number }> {
+  const res = await apiFetch('/api/trash/projects/batch', {
+    method: 'DELETE',
+    headers: getHeaders(),
+    body: JSON.stringify({ ids }),
+  });
+  return handleResponse<{ count: number }>(res, 'Failed to delete projects');
 }
 
 export type AlbumExportVersion = 'raw' | 'optimized';

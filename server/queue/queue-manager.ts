@@ -177,6 +177,7 @@ export class QueueManager {
       where: {
         userId,
         status: { in: ['pending', 'processing', 'failed'] },
+        project: { deletedAt: null },
       },
       include: {
         project: {
@@ -1245,6 +1246,24 @@ export class QueueManager {
       civitai,
       uploadCache: createProviderUploadCache(this.prisma, providerRecord.id),
     };
+  }
+
+  /**
+   * Take a project's jobs out of the in-memory provider queues, for a project
+   * going to the recycle bin. Jobs already running are left to finish.
+   */
+  public dropQueuedProjectJobs(userId: string, projectId: string): number {
+    let dropped = 0;
+    for (const queue of this.queues.values()) {
+      for (let index = queue.length - 1; index >= 0; index--) {
+        const queued = queue[index];
+        if (queued.userId !== userId || queued.projectId !== projectId) continue;
+        queue.splice(index, 1);
+        this.queuedJobIds.delete(queued.job.id);
+        dropped++;
+      }
+    }
+    return dropped;
   }
 
   /**

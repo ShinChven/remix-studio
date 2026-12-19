@@ -195,7 +195,7 @@ export function createUltraHdrRouter(
     const projectId = c.req.param('projectId');
     try {
       const project = await prisma.project.findFirst({
-        where: { id: projectId, userId: user.userId },
+        where: { id: projectId, userId: user.userId, deletedAt: null },
         select: {
           id: true,
           name: true,
@@ -250,7 +250,7 @@ export function createUltraHdrRouter(
     const user = c.get('user');
     const projectId = c.req.param('projectId');
     try {
-      const project = await prisma.project.findFirst({ where: { id: projectId, userId: user.userId }, select: { id: true } });
+      const project = await prisma.project.findFirst({ where: { id: projectId, userId: user.userId, deletedAt: null }, select: { id: true } });
       if (!project) return c.json({ error: 'Project not found' }, 404);
       const [total, rows] = await Promise.all([
         prisma.albumItem.count({ where: { projectId, userId: user.userId, ...STUDIO_ITEM_WHERE } }),
@@ -293,7 +293,7 @@ export function createUltraHdrRouter(
     const projectId = c.req.param('projectId');
     try {
       const project = await prisma.project.findFirst({
-        where: { id: projectId, userId: user.userId },
+        where: { id: projectId, userId: user.userId, deletedAt: null },
         select: { id: true, hdrEnabled: true, hdrDefaultParams: true },
       });
       if (!project) return c.json({ error: 'Project not found' }, 404);
@@ -414,7 +414,7 @@ export function createUltraHdrRouter(
     const projectId = c.req.param('projectId');
     try {
       const project = await prisma.project.findFirst({
-        where: { id: projectId, userId: user.userId },
+        where: { id: projectId, userId: user.userId, deletedAt: null },
         select: { id: true },
       });
       if (!project) return c.json({ error: 'Project not found' }, 404);
@@ -567,7 +567,7 @@ export function createUltraHdrRouter(
     const projectId = c.req.param('projectId');
     try {
       const project = await prisma.project.findFirst({
-        where: { id: projectId, userId: user.userId },
+        where: { id: projectId, userId: user.userId, deletedAt: null },
         select: { id: true },
       });
       if (!project) return c.json({ error: 'Project not found' }, 404);
@@ -684,7 +684,7 @@ export function createUltraHdrRouter(
     const projectId = c.req.param('projectId');
     try {
       const project = await prisma.project.findFirst({
-        where: { id: projectId, userId: user.userId },
+        where: { id: projectId, userId: user.userId, deletedAt: null },
         select: { id: true, name: true },
       });
       if (!project) return c.json({ error: 'Project not found' }, 404);

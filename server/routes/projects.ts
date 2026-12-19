@@ -15,6 +15,7 @@ import { QueueManager } from '../queue/queue-manager';
 import { ExportManager } from '../queue/export-manager';
 import { DeliveryManager } from '../queue/delivery-manager';
 import { ProjectImportManager } from '../queue/project-import-manager';
+import type { ProjectDeletion } from '../services/project-deletion';
 import {
   ProjectExportError,
   startProjectAlbumExport,
@@ -494,7 +495,7 @@ function readAlbumDestination(body: any) {
   };
 }
 
-export function createProjectRouter(repository: IRepository, userRepository: UserRepository, storage: S3Storage, exportStorage: S3Storage, queueManager: QueueManager, exportManager: ExportManager, deliveryManager: DeliveryManager, projectImportManager: ProjectImportManager, prisma: PrismaClient, providerRepository: ProviderRepository, projectEvents?: ProjectEventPublisher, liveEvents?: LiveEventPublisher) {
+export function createProjectRouter(repository: IRepository, userRepository: UserRepository, storage: S3Storage, exportStorage: S3Storage, queueManager: QueueManager, exportManager: ExportManager, deliveryManager: DeliveryManager, projectImportManager: ProjectImportManager, prisma: PrismaClient, providerRepository: ProviderRepository, projectDeletion: ProjectDeletion, projectEvents?: ProjectEventPublisher, liveEvents?: LiveEventPublisher) {
   const router = new Hono<{ Variables: Variables }>();
 
   const exportDeps = { repository, userRepository, storage, exportStorage, exportManager };
@@ -1266,76 +1267,20 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
     }
   });
 
-  /**
-   * Delete a project with everything it keeps outside its rows: the files in
-   * its storage folder, its export archives, and any remote task still
-   * running for it.
-   */
-  async function deleteProjectWithFiles(userId: string, projectId: string) {
-    const safeProjectId = projectId.replace(/[^a-zA-Z0-9-_]/g, '_');
-    const projectPrefix = `${userId}/${safeProjectId}/`;
+  /** Delete a project for good, with its files, exports and album items in the bin. */
+  const deleteProjectWithFiles = (userId: string, projectId: string) => projectDeletion.deleteForever(userId, projectId);
 
-    // 1. Cleanup main project storage (original, optimized, thumbnails)
-    try {
-      const objects = await storage.listObjects(projectPrefix);
-      for (const key of objects) {
-        await storage.delete(key);
-      }
-    } catch (s3Err) {
-      console.warn(`[ProjectDelete] Failed to cleanup main storage for project ${projectId}:`, s3Err);
-    }
-
-    // 2. Fetch all associated export tasks for S3 cleanup
-    try {
-      const exports = await repository.getExportTasks(userId, projectId);
-      for (const task of exports) {
-        // Record first, so an export still building sees it gone and stops;
-        // then every file in its folder, finished or not.
-        await repository.deleteExportTask(userId, task.id);
-        try {
-          await exportManager.removeTaskFiles(userId, task.id, task.s3Key);
-        } catch (s3Err) {
-          console.warn(`[ProjectDelete] Failed to delete export files for ${task.id}:`, s3Err);
-        }
-      }
-    } catch (e) {
-      console.warn(`[ProjectDelete] Failed to cleanup exports for project ${projectId}:`, e);
-    }
-
-    // 3. Stop running remote tasks that can be stopped, then delete the
-    //    project and any cascading relations in DB
-    await queueManager.cancelRemoteTasks(userId, projectId).catch((e) => {
-      console.warn(`[ProjectDelete] Failed to cancel remote tasks for project ${projectId}:`, e);
-    });
-    const hdrKeys = await repository.getHdrGainMapKeys(userId, { projectId }).catch((e) => {
-      console.warn(`[ProjectDelete] Failed to list Ultra HDR gain maps for project ${projectId}:`, e);
-      return [] as string[];
-    });
-    await repository.deleteProject(userId, projectId);
-
-    // 4. Ultra HDR gain maps live outside the project folder.
-    for (const key of hdrKeys) {
-      await storage.delete(key).catch((s3Err) => {
-        console.warn(`[ProjectDelete] Failed to delete Ultra HDR gain map ${key}:`, s3Err);
-      });
-    }
-    projectEvents?.notifyProjectChanged({
-      userId,
-      projectId,
-      reason: 'project.deleted',
-    });
-  }
-
+  // Deleting a project puts it in the recycle bin; it is deleted for good from there.
   router.delete('/api/projects/:id', authMiddleware, async (c) => {
     try {
       const user = c.get('user') as JwtPayload;
       const projectId = c.req.param('id');
       if (!projectId) return c.json({ error: 'Project id is required' }, 400);
-      await deleteProjectWithFiles(user.userId, projectId);
-      return c.json({ success: true });
+      if (!(await projectDeletion.moveToTrash(user.userId, projectId))) return c.json({ error: 'Project not found' }, 404);
+      return c.json({ success: true, inTrash: true });
     } catch (e) {
       console.error('[DELETE /api/projects/:id]', e);
-      return c.json({ error: 'Failed to delete project and cleanup storage' }, 500);
+      return c.json({ error: 'Failed to move the project to the recycle bin' }, 500);
     }
   });
 
