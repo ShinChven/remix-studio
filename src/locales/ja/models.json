@@ -343,6 +343,7 @@
     "apimart-gemini-omni-1.2-flash-video": "APIMart 経由の Gemini Omni 1.2 Flash 動画生成 (720p/360p/1080p/4k)。 長さはプロンプトで指定し、duration パラメータは送りません。",
     "apimart-gemini-omni-flash-preview-video": "APIMart 経由の Gemini Omni Flash Preview 動画生成 (720p)。 長さはプロンプトで指定し、duration パラメータは送りません。",
     "apimart-gemini-omni-1.1-flash-ext-video": "APIMart 経由の Gemini Omni 1.1 Flash Ext 動画生成 (4–10s, 720p/360p/1080p/4k)。",
+    "apimart-gemini-omni-1.2-flash-ext-video": "APIMart 経由の Gemini Omni 1.2 Flash Ext 動画生成 (3–15s, 720p/360p/1080p/4k)。参照画像は最大 10 枚、元動画は編集されます。",
     "apimart-happyhorse-1.0-video": "APIMart 経由の happyhorse-1.0 動画生成 (3–15s, 720P/1080P)。",
     "apimart-happyhorse-1.1-video": "APIMart 経由の happyhorse-1.1 動画生成 (3–15s, 720P/1080P)。",
     "apimart-flux-3-video-video": "APIMart 経由の FLUX 3 Video 動画生成 (5–20s, hd/fhd)。",
