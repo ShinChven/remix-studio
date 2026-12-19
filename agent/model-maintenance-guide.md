@@ -453,8 +453,8 @@ text. The REST generators' fallback remains `gemini-3.8-flash`.
 
 Gemini 4 (`gemini-4-carbon`, `gemini-4-argon`, `gemini-4-hydrogen`) is listed
 on both Google AI and Vertex AI with the 3.8 Flash request shape. All three are
-in `MODELS_WITHOUT_SAMPLING_PARAMETERS`, and the thought flags in the REST
-generator and the assistant adapter match `gemini-4` alongside `gemini-3`. The
+in `MODELS_WITHOUT_SAMPLING_PARAMETERS`. The assistant adapter's thought flags
+go through `geminiSupportsThinking`, and the REST text generators send none. The
 `gemini-4-argon` ID is on Google's model docs and Carbon has an official
 launch post; `gemini-4-hydrogen` was confirmed only through gateways
 (OpenRouter, APIMart-style catalogs), so re-check it against ai.google.dev. The
