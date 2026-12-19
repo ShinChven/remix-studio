@@ -85,6 +85,22 @@ async function presignKey(storage: S3Storage, key?: string | null): Promise<stri
   }
 }
 
+/** The original's own file, by a signed link (or the link it already is). */
+async function redirectToPlain(
+  c: { redirect: (location: string, status: 302) => Response },
+  storage: S3Storage,
+  key: string,
+): Promise<Response> {
+  const location = /^https?:\/\//.test(key) ? key : await storage.getPresignedUrl(key);
+  return c.redirect(location, 302);
+}
+
+/** The original's file name with a .jpg extension, safe in a Content-Disposition header. */
+export function ultraHdrFileName(key: string): string {
+  const base = (key.split('/').pop() || 'image').replace(/\.[^.]+$/, '');
+  return `${base.replace(/[^\w.-]/g, '_') || 'image'}.jpg`;
+}
+
 export function createUltraHdrRouter(
   prisma: PrismaClient,
   storage: S3Storage,
@@ -614,6 +630,51 @@ export function createUltraHdrRouter(
     } catch (e) {
       console.error('[GET /api/projects/:projectId/hdr/items/:albumItemId/download]', e);
       return c.json({ error: 'Failed to export Ultra HDR image' }, 500);
+    }
+  });
+
+  // The original to open in a browser tab: with a ready gain map it is sent as an Ultra HDR JPEG,
+  // the stored full-size gain map spliced onto the original, so an HDR screen shows it in HDR.
+  // Anything else gets the plain original file.
+  router.get('/api/projects/:projectId/hdr/items/:albumItemId/original', authMiddleware, async (c) => {
+    const user = c.get('user');
+    const projectId = c.req.param('projectId');
+    const albumItemId = c.req.param('albumItemId');
+    let plainKey: string | null = null;
+    try {
+      const albumItem = await prisma.albumItem.findFirst({
+        where: { id: albumItemId, projectId, userId: user.userId },
+        select: { imageUrl: true, duration: true, hdr: { select: { status: true, gainMapKey: true, gainMapMetadata: true } } },
+      });
+      if (!albumItem?.imageUrl) return c.json({ error: 'Album item not found' }, 404);
+      plainKey = albumItem.imageUrl;
+
+      const hdr = albumItem.hdr;
+      if (albumItem.duration != null || hdr?.status !== 'ready' || !hdr.gainMapKey || !hdr.gainMapMetadata || /^https?:\/\//.test(plainKey)) {
+        return await redirectToPlain(c, storage, plainKey);
+      }
+
+      const [rawBuf, gainMapBuf] = await Promise.all([storage.read(plainKey), storage.read(hdr.gainMapKey)]);
+      const uhdrBuf = await packageUltraHdrBuffer(rawBuf, gainMapBuf, hdr.gainMapMetadata as unknown as UltraHdrGainMapMetadata);
+      return new Response(new Uint8Array(uhdrBuf), {
+        status: 200,
+        headers: {
+          'Content-Type': 'image/jpeg',
+          'Content-Disposition': `inline; filename="${ultraHdrFileName(plainKey)}"`,
+          'Content-Length': String(uhdrBuf.length),
+          'Cache-Control': 'private, no-store',
+        },
+      });
+    } catch (e) {
+      console.error('[GET /api/projects/:projectId/hdr/items/:albumItemId/original]', e);
+      if (plainKey) {
+        try {
+          return await redirectToPlain(c, storage, plainKey);
+        } catch {
+          // Falls through to the error below.
+        }
+      }
+      return c.json({ error: 'Failed to open the original' }, 500);
     }
   });
 

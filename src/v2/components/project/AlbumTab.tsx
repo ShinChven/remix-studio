@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { imageDisplayUrl, startAlbumExport, startAutoTag, uploadAlbumFile, type AlbumExportVersion, type RawPurgeResult } from '../../../api';
+import { albumOriginalUrl, imageDisplayUrl, startAlbumExport, startAutoTag, uploadAlbumFile, type AlbumExportVersion, type RawPurgeResult } from '../../../api';
 import type { ProjectMediaType } from '../../../lib/project-media';
 import { copyText, resourceRef, startResourceChat } from '../../../lib/resource-ref';
 import { Button, Checkbox, Dialog, Icon, IconButton, LoadingIndicator, MenuDivider, MenuGroup, MenuItem, SubMenu, Text } from '../../../m3';
@@ -400,7 +400,7 @@ export function AlbumTab(props: AlbumTabProps) {
       { key: 'reuse', hidden: !onReuseWorkflow, disabled: Boolean(reusingAlbumItemId), label: t('projectViewer.album.reuseWorkflow'), icon: 'history', onSelect: () => onReuseWorkflow?.(item) },
       { key: 'chat', label: t('resourceRef.startChat'), icon: 'chat', onSelect: () => startResourceChat(navigate, resourceRef.albumItem(projectId, item.id)) },
       { key: 'ref', label: t('resourceRef.copy'), icon: 'tag', onSelect: () => void copyReference(item) },
-      { key: 'original', hidden: !opts.media && !opts.original, divider: true, label: item.rawPurgedAt ? t('projectViewer.purgeRaw.openKept') : t('projectViewer.album.openOriginal'), icon: 'open_in_new', href: imageDisplayUrl(item.imageUrl), target: '_blank' },
+      { key: 'original', hidden: !opts.media && !opts.original, divider: true, label: item.rawPurgedAt ? t('projectViewer.purgeRaw.openKept') : t('projectViewer.album.openOriginal'), icon: 'open_in_new', href: albumOriginalUrl(projectId, item), target: '_blank' },
       { key: 'remix', hidden: !opts.media || !canRemix, label: t('v2.remix.action'), icon: 'auto_fix_high', onSelect: () => setRemixItems([item]) },
       { key: 'ultra-hdr', hidden: !opts.media || isVideo, label: t('ultraHdr.openStudio'), icon: 'hdr_on', onSelect: () => navigate(`/project/${projectId}/ultra-hdr?item=${encodeURIComponent(item.id)}`) },
       { key: 'watermark', hidden: !opts.media || isVideo, label: t('projectViewer.album.quickWatermark'), icon: 'approval', href: `/project/${projectId}/album/${item.id}/watermark`, target: '_blank' },

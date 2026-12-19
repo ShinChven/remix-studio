@@ -1,0 +1,126 @@
+import type { PrismaClient } from '@prisma/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { signToken } from '../../../server/auth/auth';
+import type { ExportManager } from '../../../server/queue/export-manager';
+import type { UltraHdrQueue } from '../../../server/queue/ultra-hdr-queue';
+import type { UltraHdrPresetService } from '../../../server/services/ultra-hdr/presets';
+import type { S3Storage } from '../../../server/storage/s3-storage';
+
+const packageUltraHdrBuffer = vi.fn();
+vi.mock('../../../server/services/ultra-hdr/engine', () => ({
+  generateGainMapFromBuffer: vi.fn(),
+  packageUltraHdrBuffer: (...args: unknown[]) => packageUltraHdrBuffer(...args),
+}));
+
+const { createUltraHdrRouter, ultraHdrFileName } = await import('../../../server/routes/ultra-hdr');
+const { albumOriginalUrl } = await import('../../../src/api');
+
+const metadata = { maxContentBoost: 8, minContentBoost: 1, hdrCapacityMax: 5.6, channels: 3 };
+const cookie = { headers: { Cookie: `token=${signToken({ userId: 'user-1', email: 'a@example.test', role: 'user', sessionVersion: 0 })}` } };
+const url = '/api/projects/p1/hdr/items/a1/original';
+
+function setup(item: unknown) {
+  const findFirst = vi.fn(async () => item);
+  const storage = {
+    read: vi.fn(async (key: string) => Buffer.from(`bytes:${key}`)),
+    getPresignedUrl: vi.fn(async (key: string) => `https://files.example.test/${key}?sig=1`),
+  };
+  const router = createUltraHdrRouter(
+    { albumItem: { findFirst } } as unknown as PrismaClient,
+    storage as unknown as S3Storage,
+    {} as UltraHdrQueue,
+    {} as ExportManager,
+    {} as UltraHdrPresetService,
+  );
+  return { router, storage, findFirst };
+}
+
+const readyItem = {
+  imageUrl: 'user-1/p1/album/a1.png',
+  duration: null,
+  hdr: { status: 'ready', gainMapKey: 'user-1/hdr/a1_gm.jpg', gainMapMetadata: metadata },
+};
+
+describe('GET /api/projects/:projectId/hdr/items/:albumItemId/original', () => {
+  beforeEach(() => {
+    packageUltraHdrBuffer.mockReset();
+  });
+
+  it('sends the original with its full-size gain map as an inline Ultra HDR JPEG', async () => {
+    packageUltraHdrBuffer.mockResolvedValue(Buffer.from('uhdr-jpeg'));
+    const { router, storage, findFirst } = setup(readyItem);
+
+    const res = await router.request(url, cookie);
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('image/jpeg');
+    expect(res.headers.get('content-disposition')).toBe('inline; filename="a1.jpg"');
+    expect(Buffer.from(await res.arrayBuffer()).toString()).toBe('uhdr-jpeg');
+    expect(storage.read).toHaveBeenCalledWith('user-1/p1/album/a1.png');
+    expect(storage.read).toHaveBeenCalledWith('user-1/hdr/a1_gm.jpg');
+    expect(packageUltraHdrBuffer).toHaveBeenCalledWith(
+      Buffer.from('bytes:user-1/p1/album/a1.png'),
+      Buffer.from('bytes:user-1/hdr/a1_gm.jpg'),
+      metadata,
+    );
+    expect(findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'a1', projectId: 'p1', userId: 'user-1' } }));
+  });
+
+  it.each([
+    ['no Ultra HDR row', { ...readyItem, hdr: null }],
+    ['a gain map that is not ready', { ...readyItem, hdr: { ...readyItem.hdr, status: 'stale' } }],
+    ['a ready row without its gain map', { ...readyItem, hdr: { ...readyItem.hdr, gainMapKey: null } }],
+    ['a video', { ...readyItem, duration: 8 }],
+  ])('redirects to the plain original for %s', async (_label, item) => {
+    const { router } = setup(item);
+
+    const res = await router.request(url, cookie);
+
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe('https://files.example.test/user-1/p1/album/a1.png?sig=1');
+    expect(packageUltraHdrBuffer).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the plain original when packaging fails', async () => {
+    packageUltraHdrBuffer.mockRejectedValue(new Error('ultrahdr_app failed'));
+    const { router } = setup(readyItem);
+
+    const res = await router.request(url, cookie);
+
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe('https://files.example.test/user-1/p1/album/a1.png?sig=1');
+  });
+
+  it('answers 404 for an item the user does not have, and 401 without a session', async () => {
+    const { router } = setup(null);
+    expect((await router.request(url, cookie)).status).toBe(404);
+    expect((await router.request(url)).status).toBe(401);
+  });
+});
+
+describe('ultraHdrFileName', () => {
+  it('keeps the base name, swaps the extension and drops header-unsafe characters', () => {
+    expect(ultraHdrFileName('u/p/album/shot 1.webp')).toBe('shot_1.jpg');
+    expect(ultraHdrFileName('u/p/album/a"b.png')).toBe('a_b.jpg');
+    expect(ultraHdrFileName('')).toBe('image.jpg');
+  });
+});
+
+describe('albumOriginalUrl', () => {
+  const item = { id: 'a1', imageUrl: 'https://files.example.test/a1.png?sig=1', createdAt: 0, hdr: { status: 'ready' } } as never;
+  const setHdrScreen = (hdr: boolean) =>
+    vi.stubGlobal('window', { matchMedia: (q: string) => ({ matches: hdr && q === '(dynamic-range: high)' }) });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('opens the packaged Ultra HDR original on an HDR screen', () => {
+    setHdrScreen(true);
+    expect(albumOriginalUrl('p 1', item)).toBe('/api/projects/p%201/hdr/items/a1/original');
+  });
+
+  it('opens the file itself on an SDR screen or without a ready gain map', () => {
+    setHdrScreen(false);
+    expect(albumOriginalUrl('p1', item)).toBe('https://files.example.test/a1.png?sig=1');
+    setHdrScreen(true);
+    expect(albumOriginalUrl('p1', { ...(item as object), hdr: { status: 'stale' } } as never)).toBe('https://files.example.test/a1.png?sig=1');
+  });
+});
