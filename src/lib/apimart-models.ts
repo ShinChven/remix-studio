@@ -217,7 +217,7 @@ export const APIMART_VIDEO_MODELS: ModelConfig[] = [
   },
   {
     id: 'apimart-veo3.1-fast-video',
-    name: 'veo3.1-fast',
+    name: 'Veo 3.1 Fast Ext',
     generatorId: 'APIMart',
     modelId: 'veo3.1-fast',
     category: 'video',
@@ -229,7 +229,7 @@ export const APIMART_VIDEO_MODELS: ModelConfig[] = [
   },
   {
     id: 'apimart-veo3.1-quality-video',
-    name: 'veo3.1-quality',
+    name: 'Veo 3.1 Quality Ext',
     generatorId: 'APIMart',
     modelId: 'veo3.1-quality',
     category: 'video',
@@ -241,7 +241,7 @@ export const APIMART_VIDEO_MODELS: ModelConfig[] = [
   },
   {
     id: 'apimart-veo3.1-lite-video',
-    name: 'veo3.1-lite',
+    name: 'Veo 3.1 Lite Ext',
     generatorId: 'APIMart',
     modelId: 'veo3.1-lite',
     category: 'video',
