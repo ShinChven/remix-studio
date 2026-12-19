@@ -39,6 +39,7 @@ const workflow = [
 function createTools() {
   const repository = {
     getProject: vi.fn(async () => project),
+    getTrashedProjectIds: vi.fn(async () => [] as string[]),
     getProjectWorkflowState: vi.fn(async () => ({ items: workflow, workflowHash: 'hash-1' })),
     getLibrarySummary: vi.fn(async (_user: string, id: string) =>
       id === 'lib-poses' ? { id, name: 'Poses', type: 'text', itemCount: 120 } : null),

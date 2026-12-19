@@ -252,6 +252,8 @@ model Project {
   hdrEnabled        Boolean  @default(false)
   hdrDefaultParams  Json?
   createdAt         DateTime @default(now())
+  // Set while the project sits in the recycle bin; its rows and files stay put until it is restored or purged.
+  deletedAt         DateTime?
 
   user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   jobs          Job[]
@@ -263,6 +265,7 @@ model Project {
 
   @@index([userId])
   @@index([userId, status])
+  @@index([userId, deletedAt])
 }
 
 model Job {

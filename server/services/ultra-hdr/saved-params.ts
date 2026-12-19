@@ -15,7 +15,7 @@ export async function savedUltraHdrParams(
   const [customPresets, project, rows] = await Promise.all([
     new UltraHdrPresetService(prisma).list(userId),
     projectId
-      ? prisma.project.findFirst({ where: { id: projectId, userId }, select: { hdrDefaultParams: true } })
+      ? prisma.project.findFirst({ where: { id: projectId, userId, deletedAt: null }, select: { hdrDefaultParams: true } })
       : Promise.resolve(null),
     prisma.albumItemHdr.findMany({ where: { userId, albumItemId: { in: albumItemIds } } }),
   ]);

@@ -183,6 +183,13 @@ export class PrismaRepository implements IRepository {
   deleteTrashPermanently(userId: string, itemId: string) { return this.projects.deleteTrashPermanently(userId, itemId); }
   emptyTrash(userId: string) { return this.projects.emptyTrash(userId); }
 
+  // === Projects in the recycle bin ===
+  moveProjectToTrash(userId: string, projectId: string) { return this.projects.moveProjectToTrash(userId, projectId); }
+  getTrashedProjects(userId: string) { return this.projects.getTrashedProjects(userId); }
+  getTrashedProjectIds(userId: string, projectIds?: string[]) { return this.projects.getTrashedProjectIds(userId, projectIds); }
+  restoreTrashedProjects(userId: string, projectIds: string[]) { return this.projects.restoreTrashedProjects(userId, projectIds); }
+  deleteProjectTrashItems(userId: string, projectId: string) { return this.projects.deleteProjectTrashItems(userId, projectId); }
+
   // === Library Trash ===
   moveLibraryItemsToTrash(userId: string, libraryId: string, itemIds: string[]) { return this.libraries.moveLibraryItemsToTrash(userId, libraryId, itemIds); }
   getLibraryTrashItems(userId: string) { return this.libraries.getLibraryTrashItems(userId); }

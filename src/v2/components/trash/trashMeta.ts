@@ -33,6 +33,16 @@ export function trashKey(source: TrashSource | TrashItem['source'], key: string)
   return library && LIBRARY_KEYS.has(key) ? `v2.trash.library.${key}` : `v2.trash.${key}`;
 }
 
+/**
+ * Why an item cannot go back yet: its project is gone for good, or is in the
+ * bin too and has to be restored first. Null when it can be restored.
+ */
+export function trashBlock(item: TrashItem): 'gone' | 'binned' | null {
+  if (item.projectExists === false) return 'gone';
+  if (item.projectInTrash) return 'binned';
+  return null;
+}
+
 /** Where the item goes back to. */
 export function trashParentHref(item: TrashItem): string {
   return item.source === 'library' ? `/library/${item.projectId}` : `/project/${item.projectId}?tab=album`;

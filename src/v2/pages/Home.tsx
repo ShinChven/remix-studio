@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
-import { deleteProject, fetchAssistantProviders, fetchCampaigns, fetchLibraries, fetchProjects } from '../../api';
+import { deleteProject, fetchAssistantProviders, fetchCampaigns, fetchLibraries, fetchProjects, restoreTrashedProjects } from '../../api';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { filterEnabledAssistantProviders, getCachedAssistantSettings, loadAssistantSettings, normalizeAssistantProviderSelection, rememberAssistantModel, saveAssistantSettings } from '../../lib/assistant-provider-settings';
 import { Button, Icon, IconButton, Shape, Text } from '../../m3';
@@ -13,6 +13,7 @@ import { CampaignCard, LibraryCard, ProjectCard } from '../components/EntityCard
 import { ProjectFormDialog } from '../components/ProjectFormDialog';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { EmptyState, LoadingState, Page } from '../ui/Page';
+import { useToast } from '../ui/useToast';
 
 type CampaignSummary = Parameters<typeof CampaignCard>[0]['campaign'];
 
@@ -37,6 +38,7 @@ function Shelf({ title, icon, to, onAdd, addLabel, children, empty }: { title: s
 export function Home() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const toast = useToast();
   const [projects, setProjects] = useState<Project[]>([]);
   const [libraries, setLibraries] = useState<Library[]>([]);
   const [campaigns, setCampaigns] = useState<CampaignSummary[]>([]);
@@ -246,13 +248,26 @@ export function Home() {
         confirmLabel={t('projectViewer.common.delete', { defaultValue: 'Delete' })}
         onConfirm={async () => {
           if (!deleteTarget) return;
+          const target = deleteTarget;
           try {
-            await deleteProject(deleteTarget.id);
+            await deleteProject(target.id);
             await loadProjects();
           } catch (err) {
             console.error('Failed to delete project:', err);
             throw err;
           }
+          // Deleting puts the project in the recycle bin; Undo takes it straight back out.
+          const undo = async () => {
+            try {
+              await restoreTrashedProjects([target.id]);
+              await loadProjects();
+              toast.success(t('v2.projectList.restoreSuccess', { name: target.name }));
+            } catch (err) {
+              toast.error(t('v2.projectList.restoreFailed'));
+              console.error('Failed to restore project:', err);
+            }
+          };
+          toast.success(t('v2.projectList.deleteSuccess', { name: target.name }), { action: { label: t('v2.trash.undo'), onClick: () => void undo() } });
         }}
         onClose={() => setDeleteTarget(null)}
       />

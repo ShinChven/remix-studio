@@ -220,7 +220,7 @@ export async function listConversationJobBatches(
   limit = 20,
 ): Promise<ConversationJobBatchSummary[]> {
   const batches = await prisma.jobBatch.findMany({
-    where: { userId, conversationId },
+    where: { userId, conversationId, project: { deletedAt: null } },
     orderBy: { createdAt: 'desc' },
     take: limit,
     include: {

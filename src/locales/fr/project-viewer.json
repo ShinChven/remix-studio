@@ -530,7 +530,7 @@
       },
       "deleteProject": {
         "title": "Supprimer le projet",
-        "message": "Voulez-vous vraiment supprimer \"{{name}}\" ?",
+        "message": "« {{name}} » part dans la corbeille avec son album. Vous pourrez l’y restaurer ou le supprimer définitivement.",
         "confirm": "Supprimer le projet"
       },
       "deleteJob": {

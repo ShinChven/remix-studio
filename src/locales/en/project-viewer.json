@@ -530,7 +530,7 @@
       },
       "deleteProject": {
         "title": "Delete Project",
-        "message": "Are you sure you want to delete \"{{name}}\"?",
+        "message": "“{{name}}” moves to the recycle bin with its album. You can restore it from there or delete it forever.",
         "confirm": "Delete Project"
       },
       "deleteJob": {

@@ -32,7 +32,7 @@ Each user has a byte limit (5 GB by default for a newly created database record,
 - **Libraries** — reusable media items.
 - **Campaigns** — post media uploaded to or processed for campaigns.
 - **Archives** — ZIPs in the export bucket.
-- **Recycle bin** — soft-deleted project album media and library items.
+- **Recycle bin** — projects in the bin with their albums, soft-deleted project album media, and library items.
 
 Files an MCP client has staged with `create_upload` but not yet attached also count toward the limit until they expire 24 hours later; `get_storage_usage` lists them under `staging`.
 
@@ -50,9 +50,9 @@ The checks reduce accidental overage but do not make the object store itself enf
 
 ## Recycle Bin and Permanent Deletion
 
-Deleting an album item first creates a trash record containing its metadata and leaves its objects available for restoration. Trash therefore continues to count toward usage.
+Deleting an album item first creates a trash record containing its metadata and leaves its objects available for restoration. Deleting a project marks it as in the bin and leaves its records and objects in place. Trash therefore continues to count toward usage.
 
-Permanent deletion or Empty Trash removes the referenced storage objects and the trash records. Library deletion and project-orphan cleanup do not use this recycle-bin flow.
+Permanent deletion or Empty Trash removes the referenced storage objects and the trash records, and for a project in the bin, the project with every object under its folder. Library deletion and project-orphan cleanup do not use this recycle-bin flow.
 
 See [Recycle Bin](/concepts/trash).
 

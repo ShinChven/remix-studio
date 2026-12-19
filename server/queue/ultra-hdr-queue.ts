@@ -229,11 +229,11 @@ export class UltraHdrQueue {
 
   async getUserQueueStatus(userId: string): Promise<UltraHdrQueueStatus> {
     const [pending, processing, failed, activeRows] = await Promise.all([
-      this.prisma.albumItemHdr.count({ where: { userId, status: 'pending' } }),
-      this.prisma.albumItemHdr.count({ where: { userId, status: 'processing' } }),
-      this.prisma.albumItemHdr.count({ where: { userId, status: 'failed' } }),
+      this.prisma.albumItemHdr.count({ where: { userId, status: 'pending', project: { deletedAt: null } } }),
+      this.prisma.albumItemHdr.count({ where: { userId, status: 'processing', project: { deletedAt: null } } }),
+      this.prisma.albumItemHdr.count({ where: { userId, status: 'failed', project: { deletedAt: null } } }),
       this.prisma.albumItemHdr.findMany({
-        where: { userId, status: { in: ['processing', 'pending', 'failed'] } },
+        where: { userId, status: { in: ['processing', 'pending', 'failed'] }, project: { deletedAt: null } },
         orderBy: [{ status: 'desc' }, { updatedAt: 'asc' }],
         take: 50,
         include: {
@@ -322,8 +322,9 @@ export class UltraHdrQueue {
   private async claimNextFifo(): Promise<{ id: string } | null> {
     // FIFO by updatedAt ASC; atomic conditional update prevents double-claim.
     for (let attempt = 0; attempt < 3; attempt++) {
+      // Items of projects in the recycle bin wait there until the project is restored.
       const candidate = await this.prisma.albumItemHdr.findFirst({
-        where: { status: 'pending' },
+        where: { status: 'pending', project: { deletedAt: null } },
         orderBy: { updatedAt: 'asc' },
         select: { id: true },
       });

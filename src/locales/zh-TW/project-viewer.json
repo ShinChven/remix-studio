@@ -509,7 +509,7 @@
       },
       "deleteProject": {
         "title": "刪除專案",
-        "message": "確定要刪除「{{name}}」嗎？",
+        "message": "「{{name}}」會連同相簿一起移到資源回收筒，之後可以在那裡還原或永久刪除。",
         "confirm": "刪除專案"
       },
       "deleteJob": {

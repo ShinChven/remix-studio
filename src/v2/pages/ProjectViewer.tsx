@@ -6,6 +6,7 @@ import {
   clearFailedQueueJobs,
   createLibraryItem,
   deleteProject as apiDeleteProject,
+  restoreTrashedProjects,
   deleteProjectJobs as apiDeleteProjectJobs,
   fetchAlbumTagCounts,
   fetchLibraries,
@@ -176,12 +177,26 @@ export function ProjectViewerPage() {
 
   const onDelete = async () => {
     if (!id) return;
+    const name = project?.name ?? id;
     try {
       await apiDeleteProject(id);
-      navigate('/');
     } catch (e) {
       console.error(e);
+      toast.error(t('v2.projectList.deleteFailed'));
+      return;
     }
+    navigate('/');
+    // Deleting puts the project in the recycle bin; Undo takes it back out and reopens it.
+    const undo = async () => {
+      try {
+        await restoreTrashedProjects([id]);
+        navigate(`/project/${id}`);
+      } catch (e) {
+        console.error(e);
+        toast.error(t('v2.projectList.restoreFailed'));
+      }
+    };
+    toast.success(t('v2.projectList.deleteSuccess', { name }), { action: { label: t('v2.trash.undo'), onClick: () => void undo() } });
   };
 
   return <ProjectViewer project={project} onUpdate={onUpdate} onDelete={onDelete} />;

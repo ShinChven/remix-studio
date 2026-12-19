@@ -78,7 +78,7 @@ export function createUltraHdrTools(deps: ToolDependencies): AssistantToolDefini
     requiresConfirmation: false,
     handler: async (userId, input) => {
       const project = await prisma.project.findFirst({
-        where: { id: input.projectId, userId },
+        where: { id: input.projectId, userId, deletedAt: null },
         select: { id: true, name: true, hdrEnabled: true, hdrDefaultParams: true },
       });
       if (!project) return { text: JSON.stringify({ error: 'Project not found' }), isError: true };
@@ -126,7 +126,7 @@ export function createUltraHdrTools(deps: ToolDependencies): AssistantToolDefini
     category: 'read',
     handler: async (userId, input) => {
       const project = await prisma.project.findFirst({
-        where: { id: input.projectId, userId },
+        where: { id: input.projectId, userId, deletedAt: null },
         select: { id: true, name: true, hdrEnabled: true, hdrDefaultParams: true },
       });
       if (!project) return { text: JSON.stringify({ error: 'Project not found' }), isError: true };

@@ -203,7 +203,8 @@ export class MediaCatalog {
 
   /** The projects a device may read, narrowed to one status when listing. */
   private projectWhere(userId: string, scope: ProjectScope, status: FolderStatus = 'all'): Prisma.ProjectWhereInput {
-    const where: Prisma.ProjectWhereInput = scope ? { userId, id: { in: scope } } : { userId };
+    // Projects in the recycle bin are left out of every listing.
+    const where: Prisma.ProjectWhereInput = scope ? { userId, deletedAt: null, id: { in: scope } } : { userId, deletedAt: null };
     if (status !== 'all') where.status = status;
     return where;
   }

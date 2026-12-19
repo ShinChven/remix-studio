@@ -8,7 +8,7 @@ import { formatBytes, uiLocale } from '../../lib/format';
 import { kindMeta } from '../../ui/entityMeta';
 import { DetailBlock, ParamTable } from '../project/JobDetails';
 import { formatDuration } from './TrashGrid';
-import { timeAgo, trashFilename, trashKind, trashTitle, trashKey } from './trashMeta';
+import { timeAgo, trashBlock, trashFilename, trashKind, trashTitle, trashKey } from './trashMeta';
 
 export interface TrashItemDialogProps {
   item: TrashItem | null;
@@ -34,7 +34,8 @@ export function TrashItemDialog({ item, items, onNavigate, onClose, onRestore, o
 
   const kind = item ? trashKind(item) : 'image';
   const meta = kindMeta(kind);
-  const orphan = item?.projectExists === false;
+  const block = item ? trashBlock(item) : null;
+  const orphan = block === 'gone';
 
   const facts = item
     ? ([
@@ -106,7 +107,7 @@ export function TrashItemDialog({ item, items, onNavigate, onClose, onRestore, o
             <Button variant="text" icon="delete_forever" className="v2-button-danger" onClick={() => onDelete(item)}>
               {t('v2.trash.deleteForever')}
             </Button>
-            <Button variant="filled" icon="restore" disabled={orphan} onClick={() => onRestore(item)}>
+            <Button variant="filled" icon="restore" disabled={block !== null} onClick={() => onRestore(item)}>
               {t('v2.trash.restore')}
             </Button>
           </>
@@ -121,13 +122,14 @@ export function TrashItemDialog({ item, items, onNavigate, onClose, onRestore, o
               type="button"
               className="v2-trash-dialog__project m3-focus-ring"
               data-orphan={orphan ? '' : undefined}
+              data-binned={block === 'binned' ? '' : undefined}
               title={t('v2.trash.showProject', { name: item.projectName })}
               onClick={() => onProjectClick(item.projectId)}
             >
-              <Icon name={item.source === 'library' ? 'photo_library' : orphan ? 'folder_off' : 'folder'} size={20} filled={!orphan} />
+              <Icon name={item.source === 'library' ? 'photo_library' : orphan ? 'folder_off' : block === 'binned' ? 'folder_delete' : 'folder'} size={20} filled={!block} />
               <span className="v2-trash-dialog__project-text">
                 <Text as="span" variant="label-small" className="v2-trash-dialog__project-label">
-                  {orphan ? t(trashKey(item.source, 'projectGone')) : t('v2.trash.facts.project')}
+                  {orphan ? t(trashKey(item.source, 'projectGone')) : block === 'binned' ? t('v2.trash.projectBinned') : t('v2.trash.facts.project')}
                 </Text>
                 <Text as="span" variant="title-small" emphasized className="truncate">
                   {item.projectName}
@@ -135,9 +137,9 @@ export function TrashItemDialog({ item, items, onNavigate, onClose, onRestore, o
               </span>
               {!orphan && <Icon name="filter_list" size={18} className="v2-trash-dialog__project-go" />}
             </button>
-            {orphan && (
+            {block && (
               <Text as="p" variant="body-small" className="v2-trash-dialog__orphan">
-                {t(trashKey(item.source, 'orphanHint'))}
+                {orphan ? t(trashKey(item.source, 'orphanHint')) : t('v2.trash.binnedHint')}
               </Text>
             )}
             {item.prompt && kind !== 'text' && (

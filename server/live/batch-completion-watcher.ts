@@ -171,6 +171,8 @@ export class BatchCompletionWatcher implements ProjectEventPublisher {
         autoResume: true,
         notifiedAt: null,
         conversationId: { not: null },
+        // A batch whose project went to the recycle bin is not reported as done.
+        project: { deletedAt: null },
       },
       data: { notifiedAt: new Date() },
     });

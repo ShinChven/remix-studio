@@ -88,12 +88,12 @@ A video project uses one of the engines Civitai's own generator offers. The engi
 
 The Projects screen supports search, pagination, and active/archived/all filters. You can:
 
-- Create, edit, and permanently delete projects. Creating and editing open a dialog over the page you are on — full screen on a phone — so you stay on the list or in the project.
+- Create, edit, and delete projects; a deleted project waits in the recycle bin until it is restored or deleted forever. Creating and editing open a dialog over the page you are on — full screen on a phone — so you stay on the list or in the project.
 - Archive a project to remove it from the default active view, then restore it later.
 - Duplicate a project by starting a new project with an existing workflow as the source.
 - Rename project folders from the project list.
 
-Archiving is organizational; it does not delete jobs, media, exports, or storage. Deleting a project removes its workflow records, jobs, album records, project objects, and associated export tasks/files. Move individual album items to the recycle bin when you need a recoverable deletion.
+Archiving is organizational; it does not delete jobs, media, exports, or storage. Deleting a project moves it to the [recycle bin](/concepts/trash) with its workflow, jobs, album and files; its export archives are removed. Deleting it forever from there removes its workflow records, jobs, album records, project objects, and its album items in the bin.
 
 ## Project Workspace Tabs
 

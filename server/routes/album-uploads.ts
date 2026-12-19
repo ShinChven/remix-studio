@@ -62,7 +62,7 @@ export function createAlbumUploadRouter(deps: AlbumUploadDependencies) {
         const user = c.get('user') as JwtPayload;
         const projectId = c.req.param('projectId');
         const project = await prisma.project.findFirst({
-          where: { id: projectId, userId: user.userId },
+          where: { id: projectId, userId: user.userId, deletedAt: null },
           select: { id: true, type: true, format: true },
         });
         if (!project) return c.json({ error: 'Project not found' }, 404);

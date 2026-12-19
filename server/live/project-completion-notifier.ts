@@ -94,7 +94,7 @@ export class ProjectCompletionNotifier implements ProjectEventPublisher {
     if (completed + failed === 0) return;
 
     const project = await this.prisma.project.findFirst({
-      where: { id: run.projectId, userId: run.userId },
+      where: { id: run.projectId, userId: run.userId, deletedAt: null },
       select: { name: true },
     });
     if (!project) return;

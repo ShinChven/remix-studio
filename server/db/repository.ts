@@ -1,4 +1,4 @@
-import { AppData, Library, LibraryItem, LibraryType, Project, ProjectStatus, AlbumItem, TrashItem, Job } from '../../src/types';
+import { AppData, Library, LibraryItem, LibraryType, Project, ProjectStatus, AlbumItem, TrashItem, TrashedProject, Job } from '../../src/types';
 import type { AlbumItemSort } from '../../src/types';
 import type { ProjectMergePlan, ProjectMergeResult } from './project-repository';
 
@@ -180,6 +180,13 @@ export interface IRepository {
   restoreTrashItem(userId: string, itemId: string): Promise<{ hdrQueued: boolean }>;
   deleteTrashPermanently(userId: string, itemId: string): Promise<string[]>; // Returns S3 keys (original, thumb, opt)
   emptyTrash(userId: string): Promise<string[]>; // Returns S3 keys
+
+  // === Projects in the recycle bin ===
+  moveProjectToTrash(userId: string, projectId: string): Promise<boolean>;
+  getTrashedProjects(userId: string): Promise<TrashedProject[]>;
+  getTrashedProjectIds(userId: string, projectIds?: string[]): Promise<string[]>;
+  restoreTrashedProjects(userId: string, projectIds: string[]): Promise<string[]>;
+  deleteProjectTrashItems(userId: string, projectId: string): Promise<string[]>; // Returns S3 keys
 
   // === Library Trash ===
   moveLibraryItemsToTrash(userId: string, libraryId: string, itemIds: string[]): Promise<number>;

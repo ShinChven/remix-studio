@@ -1,6 +1,6 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 import crypto from 'crypto';
-import { Project, ProjectStatus, Job, WorkflowItem, AlbumItem, TrashItem, ComfyBinding, ComfyJobInput, CivitaiGenerationConfig, SourceLibraryItem } from '../../src/types';
+import { Project, ProjectStatus, Job, WorkflowItem, AlbumItem, TrashItem, TrashedProject, ComfyBinding, ComfyJobInput, CivitaiGenerationConfig, SourceLibraryItem } from '../../src/types';
 import { civitaiModelItemValue, sanitizeCivitaiBinding, sanitizeCivitaiConfig } from '../../src/lib/civitai';
 import { stripToKey } from '../utils/storage-keys';
 import { normalizeUltraHdrParams } from '../../src/lib/ultra-hdr-params';
@@ -206,7 +206,7 @@ export class ProjectRepository {
 
   private async assertOwnedProject(userId: string, projectId: string): Promise<void> {
     const project = await this.prisma.project.findFirst({
-      where: { id: projectId, userId },
+      where: { id: projectId, userId, deletedAt: null },
       select: { id: true },
     });
 
@@ -223,7 +223,7 @@ export class ProjectRepository {
   async getUserProjects(userId: string, page: number = 1, limit: number = 50, q?: string, status?: ProjectStatus | 'all', nameOnly: boolean = false, summary: boolean = false): Promise<{ items: Project[], total: number, page: number, pages: number }> {
     const skip = (page - 1) * limit;
 
-    const where: any = { userId };
+    const where: any = { userId, deletedAt: null };
     if (status && status !== 'all') {
       where.status = status;
     }
@@ -352,7 +352,7 @@ export class ProjectRepository {
 
   async getProject(userId: string, projectId: string): Promise<Project | null> {
     const p = await this.prisma.project.findFirst({
-      where: { id: projectId, userId },
+      where: { id: projectId, userId, deletedAt: null },
     });
     if (!p) return null;
 
@@ -814,7 +814,7 @@ export class ProjectRepository {
     if (updates.civitaiConfig !== undefined) data.civitaiConfig = updates.civitaiConfig ?? Prisma.DbNull;
 
     if (Object.keys(data).length > 0) {
-      await this.prisma.project.updateMany({ where: { id: projectId, userId }, data: data as any });
+      await this.prisma.project.updateMany({ where: { id: projectId, userId, deletedAt: null }, data: data as any });
     }
 
     if (updates.jobs !== undefined) await this.saveJobs(userId, projectId, updates.jobs);
@@ -1595,7 +1595,7 @@ export class ProjectRepository {
   }
 
   async moveToTrash(userId: string, projectId: string, itemId: string): Promise<void> {
-    const project = await this.prisma.project.findFirst({ where: { id: projectId, userId } });
+    const project = await this.prisma.project.findFirst({ where: { id: projectId, userId, deletedAt: null } });
     if (!project) throw new Error('Project not found');
 
     const item = await this.prisma.albumItem.findFirst({ where: { id: itemId, projectId, userId }, include: { hdr: true } });
@@ -1644,22 +1644,31 @@ export class ProjectRepository {
       where: { userId },
       orderBy: [{ deletedAt: 'desc' }, { id: 'desc' }],
     });
-    // Items outlive their project; only those whose project is still there can go back.
+    // Items outlive their project; only those whose project is still there can go back,
+    // and those whose project is in the bin too go back once it is restored.
     const projectIds = [...new Set(items.map((item) => item.projectId))];
     const projects = projectIds.length
-      ? await this.prisma.project.findMany({ where: { userId, id: { in: projectIds } }, select: { id: true, name: true } })
+      ? await this.prisma.project.findMany({ where: { userId, id: { in: projectIds } }, select: { id: true, name: true, deletedAt: true } })
       : [];
-    const names = new Map(projects.map((project) => [project.id, project.name]));
+    const byId = new Map(projects.map((project) => [project.id, project]));
     return items.map((item) => {
       const mapped = this.mapTrashItem(item);
-      const name = names.get(item.projectId);
-      return { ...mapped, projectName: name ?? mapped.projectName, projectExists: name !== undefined };
+      const project = byId.get(item.projectId);
+      return {
+        ...mapped,
+        projectName: project?.name ?? mapped.projectName,
+        projectExists: project !== undefined,
+        ...(project?.deletedAt ? { projectInTrash: true } : {}),
+      };
     });
   }
 
   async restoreTrashItem(userId: string, itemId: string): Promise<{ hdrQueued: boolean }> {
     const trashItem = await this.prisma.trashItem.findFirst({ where: { id: itemId, userId } });
     if (!trashItem) throw new Error('Trash item not found');
+    const project = await this.prisma.project.findFirst({ where: { id: trashItem.projectId, userId }, select: { deletedAt: true } });
+    if (!project) throw new Error('Project not found');
+    if (project.deletedAt) throw new Error('Project is in the recycle bin');
 
     await this.prisma.albumItem.create({
       data: {
@@ -1728,6 +1737,105 @@ export class ProjectRepository {
       keys.push(...hdrGainMapKeys(readTrashedHdr(item.hdr)));
     }
     await this.prisma.trashItem.deleteMany({ where: { userId } });
+    return keys;
+  }
+
+  // === Projects in the recycle bin ===
+  // A project in the bin keeps its rows and files where they are, with
+  // `deletedAt` set; every other read of projects leaves it out.
+
+  /**
+   * Put a project in the bin. Its queued jobs go back to drafts, so nothing
+   * starts for it while it is there; jobs already running finish into its
+   * album. False when there is no such project outside the bin.
+   */
+  async moveProjectToTrash(userId: string, projectId: string): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.project.updateMany({ where: { id: projectId, userId, deletedAt: null }, data: { deletedAt: new Date() } });
+      if (count === 0) return false;
+      await tx.job.updateMany({ where: { projectId, userId, status: 'pending' }, data: { status: 'draft' } });
+      return true;
+    });
+  }
+
+  /** Projects in the bin, most recently deleted first, with their size and newest album item. */
+  async getTrashedProjects(userId: string): Promise<TrashedProject[]> {
+    const projects = await this.prisma.project.findMany({
+      where: { userId, deletedAt: { not: null } },
+      select: {
+        id: true,
+        name: true,
+        type: true,
+        status: true,
+        format: true,
+        createdAt: true,
+        deletedAt: true,
+        civitaiConfig: true,
+        _count: { select: { jobs: true, albumItems: true } },
+      },
+      orderBy: [{ deletedAt: 'desc' }, { id: 'desc' }],
+    });
+    if (projects.length === 0) return [];
+    const ids = projects.map((project) => project.id);
+    const [sizes, covers, trashCounts] = await Promise.all([
+      this.getProjectSizes(userId, ids),
+      this.getAlbumCovers(ids),
+      this.prisma.trashItem.groupBy({ by: ['projectId'], where: { userId, projectId: { in: ids } }, _count: { _all: true } }),
+    ]);
+    const binned = new Map(trashCounts.map((row) => [row.projectId, row._count._all]));
+    return projects.map((project) => {
+      const cover = covers.get(project.id);
+      const mediaType = project.type === 'civitai' ? (project.civitaiConfig as CivitaiGenerationConfig | null)?.mediaType : undefined;
+      return {
+        id: project.id,
+        name: project.name,
+        type: (project.type ?? 'image') as TrashedProject['type'],
+        status: (project.status ?? 'active') as ProjectStatus,
+        ...(project.format ? { format: project.format } : {}),
+        createdAt: project.createdAt.getTime(),
+        deletedAt: project.deletedAt!.getTime(),
+        albumCount: project._count.albumItems,
+        jobCount: project._count.jobs,
+        trashItemCount: binned.get(project.id) ?? 0,
+        totalSize: sizes[project.id] || 0,
+        ...(cover ? { cover: { thumbnailUrl: cover.thumbnailUrl ?? undefined, optimizedUrl: cover.optimizedUrl ?? undefined, imageUrl: cover.imageUrl ?? undefined } } : {}),
+        ...(mediaType ? { mediaType } : {}),
+      };
+    });
+  }
+
+  /** Which of these ids are projects of the user's that sit in the bin. */
+  async getTrashedProjectIds(userId: string, projectIds?: string[]): Promise<string[]> {
+    const rows = await this.prisma.project.findMany({
+      where: { userId, deletedAt: { not: null }, ...(projectIds ? { id: { in: projectIds } } : {}) },
+      select: { id: true },
+    });
+    return rows.map((row) => row.id);
+  }
+
+  /** Take projects out of the bin. Returns the ids restored. */
+  async restoreTrashedProjects(userId: string, projectIds: string[]): Promise<string[]> {
+    const ids = await this.getTrashedProjectIds(userId, projectIds);
+    if (ids.length === 0) return [];
+    await this.prisma.project.updateMany({ where: { userId, id: { in: ids }, deletedAt: { not: null } }, data: { deletedAt: null } });
+    return ids;
+  }
+
+  /**
+   * Remove the rows of a project's album items that wait in the bin, for a
+   * project about to be deleted for good. Returns their storage keys, the
+   * Ultra HDR gain maps included, which live outside the project's folder.
+   */
+  async deleteProjectTrashItems(userId: string, projectId: string): Promise<string[]> {
+    const items = await this.prisma.trashItem.findMany({ where: { userId, projectId } });
+    const keys: string[] = [];
+    for (const item of items) {
+      if (item.imageUrl) keys.push(item.imageUrl);
+      if (item.thumbnailUrl) keys.push(item.thumbnailUrl);
+      if (item.optimizedUrl) keys.push(item.optimizedUrl);
+      keys.push(...hdrGainMapKeys(readTrashedHdr(item.hdr)));
+    }
+    await this.prisma.trashItem.deleteMany({ where: { userId, projectId } });
     return keys;
   }
 
@@ -2224,11 +2332,17 @@ export class ProjectRepository {
     trash: number;
     staging: number;
   }> {
-    const [albumAgg, postMediaAgg, libAgg, exportAgg, trashAgg, libTrashAgg, stagedReadyAgg, stagedPendingAgg, gainMaps] = await Promise.all([
+    const [albumAgg, binnedAlbumAgg, binnedProjectIds, postMediaAgg, libAgg, exportAgg, trashAgg, libTrashAgg, stagedReadyAgg, stagedPendingAgg, gainMaps] = await Promise.all([
       this.prisma.albumItem.aggregate({
         where: { userId },
         _sum: { size: true, optimizedSize: true, thumbnailSize: true },
       }),
+      // Albums of projects in the recycle bin count as the bin's.
+      this.prisma.albumItem.aggregate({
+        where: { userId, project: { deletedAt: { not: null } } },
+        _sum: { size: true, optimizedSize: true, thumbnailSize: true },
+      }),
+      this.getTrashedProjectIds(userId),
       this.prisma.postMedia.aggregate({
         where: { post: { userId } },
         _sum: { size: true },
@@ -2274,12 +2388,14 @@ export class ProjectRepository {
       Number(agg._sum.optimizedSize || 0) +
       Number(agg._sum.thumbnailSize || 0);
 
+    const binned = sum3(binnedAlbumAgg) + binnedProjectIds.reduce((sum, id) => sum + (gainMaps.album.get(id) ?? 0), 0);
+
     return {
-      projects: sum3(albumAgg) + total(gainMaps.album),
+      projects: sum3(albumAgg) + total(gainMaps.album) - binned,
       campaigns: Number(postMediaAgg._sum.size || 0),
       libraries: Number(libAgg._sum.size || 0),
       archives: Number(exportAgg._sum.size || 0),
-      trash: sum3(trashAgg) + total(gainMaps.trash) + Number(libTrashAgg._sum.size || 0),
+      trash: sum3(trashAgg) + total(gainMaps.trash) + Number(libTrashAgg._sum.size || 0) + binned,
       staging: Number(stagedReadyAgg._sum.storedSize || 0) + Number(stagedPendingAgg._sum.declaredSize || 0),
     };
   }

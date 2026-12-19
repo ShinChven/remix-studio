@@ -5,7 +5,9 @@ Every capability of `/v2/trash` (`src/v2/pages/Trash.tsx` and
 
 ## Page shell
 - [x] Hero in the tertiary colors: Manage kicker, title, description; item, project and oldest-deletion counts; the space the bin takes, split by kind (images, videos, audio) with a legend; the three most recently deleted items sticking out of a bin, lifting out on hover, with the last deletion time (wide windows). Empty: the bin alone.
-- [x] Restore all (confirmed; items whose project is gone stay) and Empty bin (confirmed with count and size).
+- [x] Restore all (confirmed; projects in the bin first, then items; items whose project is gone stay) and Empty bin (confirmed with count and size, projects in the bin included).
+- [x] Deleted projects row on the projects side: each project in the bin with its newest result (or kind badge), item count, size and deletion time; Restore (toast with Open), Delete forever (confirmed with size), menu (Restore project, Show its items in the bin, Delete forever). Follows the search and project filter; restored ones lift out, deleted ones drop away.
+- [x] Items whose project is in the bin: Restore disabled with "Restore its project first", a Restore project menu item, the project chip and dialog marked in the tertiary colors.
 - [x] Loading, load errors with Retry, empty bin, no matches (Clear filters).
 
 ## Items bar

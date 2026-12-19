@@ -821,7 +821,7 @@ export class UserRepository {
     const [albumItems, libraryItems, trashItems, libraryTrashItems, exportTasks] = await Promise.all([
       this.prisma.albumItem.findMany({
         where: { userId: { in: userIds } },
-        select: { userId: true, size: true, optimizedSize: true, thumbnailSize: true },
+        select: { userId: true, size: true, optimizedSize: true, thumbnailSize: true, project: { select: { deletedAt: true } } },
       }),
       this.prisma.libraryItem.findMany({
         where: { library: { userId: { in: userIds } } },
@@ -851,7 +851,9 @@ export class UserRepository {
     for (const item of albumItems) {
       const entry = ensure(item.userId);
       const size = sumSizeFields(item);
-      entry.projects += size;
+      // Albums of projects in the recycle bin count as the bin's.
+      if (item.project.deletedAt) entry.trash += size;
+      else entry.projects += size;
       entry.total += size;
     }
 
