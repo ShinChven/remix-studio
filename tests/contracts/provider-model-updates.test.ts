@@ -364,6 +364,41 @@ test('APIMart sends Seedance 2.6 with its own resolutions and auto duration', as
   });
 });
 
+test('APIMart sends HappyWan with 4K HDR, auto duration and reference images', async () => {
+  await mockFetch(() => Response.json({ code: 200, data: [{ status: 'submitted', task_id: 'task_1' }] }), async (calls) => {
+    const video = buildVideoGenerator('APIMart', 'key');
+    const result = await video.generate({
+      modelId: 'happywan-prime', prompt: 'A fox', aspectRatio: '16:9', resolution: '4K HDR', duration: -1, sound: 'off', seed: 7,
+    });
+    assert.deepEqual(result, { ok: true, status: 'processing', taskId: 'task_1' });
+    assert.deepEqual(calls[0].body, {
+      model: 'happywan-prime', prompt: 'A fox', aspect_ratio: '16:9', resolution: '4K', dynamic_range: 'hdr', duration: -1, audio: false,
+    });
+    const refs = ['https://media.example/a.png', 'https://media.example/b.png', 'https://media.example/c.png'];
+    assert.equal((await video.generate({ modelId: 'happywan', prompt: 'A fox', resolution: '4K', duration: 45, refImageUrls: refs })).ok, true);
+    assert.equal(calls[1].body.resolution, '720P');
+    assert.equal(calls[1].body.duration, 45);
+    assert.equal(calls[1].body.dynamic_range, undefined);
+    assert.equal(calls[1].body.generation_type, 'reference');
+    assert.equal((await video.generate({ modelId: 'happywan', prompt: 'A fox', refImageUrls: refs.slice(0, 2) })).ok, true);
+    assert.equal(calls[2].body.generation_type, undefined);
+  });
+});
+
+test('APIMart sends Muse Video 2 Ext with generate_audio and no seed', async () => {
+  await mockFetch(() => Response.json({ code: 200, data: [{ status: 'submitted', task_id: 'task_1' }] }), async (calls) => {
+    const video = buildVideoGenerator('APIMart', 'key');
+    assert.equal((await video.generate({
+      modelId: 'muse-video-2-ext', prompt: 'Waves', aspectRatio: '21:9', resolution: '1080p', duration: 30, sound: 'off', seed: 7,
+      refVideoUrls: ['https://media.example/v.mp4'], refAudioUrls: ['https://media.example/a.mp3'],
+    })).ok, true);
+    assert.deepEqual(calls[0].body, {
+      model: 'muse-video-2-ext', prompt: 'Waves', aspect_ratio: '21:9', resolution: '720p', duration: 30, generate_audio: false,
+      video_urls: ['https://media.example/v.mp4'], audio_urls: ['https://media.example/a.mp3'],
+    });
+  });
+});
+
 test('BytePlus sends Seedream 5.5 dimensions and routes Seedance 2.5 Flash', async () => {
   await mockFetch((call) => call.url.includes('/images/generations')
     ? Response.json({ data: [{ b64_json: data }] })
