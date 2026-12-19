@@ -399,6 +399,28 @@ test('APIMart sends Muse Video 2 Ext with generate_audio and no seed', async () 
   });
 });
 
+test('APIMart sends Veo 3.1 Ext frames or references without seed, and rejects extra images', async () => {
+  await mockFetch(() => Response.json({ code: 200, data: [{ status: 'submitted', task_id: 'task_1' }] }), async (calls) => {
+    const video = buildVideoGenerator('APIMart', 'key');
+    const refs = ['https://media.example/a.png', 'https://media.example/b.png', 'https://media.example/c.png'];
+    assert.equal((await video.generate({
+      modelId: 'veo3.1-fast', prompt: 'Lake', aspectRatio: '9:16', resolution: '4k', duration: 8, seed: 7, refImageUrls: refs,
+    })).ok, true);
+    assert.deepEqual(calls[0].body, {
+      model: 'veo3.1-fast', prompt: 'Lake', aspect_ratio: '9:16', resolution: '4k', duration: 8, image_urls: refs, generation_type: 'reference',
+    });
+    assert.equal((await video.generate({
+      modelId: 'veo3.1-quality', prompt: 'Lake', seed: 7, refImageUrls: refs.slice(0, 2),
+    })).ok, true);
+    assert.deepEqual(calls[1].body, {
+      model: 'veo3.1-quality', prompt: 'Lake', aspect_ratio: '16:9', resolution: '720p', duration: 8, image_urls: refs.slice(0, 2),
+    });
+    assert.equal((await video.generate({ modelId: 'veo3.1-quality', prompt: 'x', refImageUrls: refs })).ok, false);
+    assert.equal((await video.generate({ modelId: 'veo3.1-lite', prompt: 'x', refImageUrls: refs.slice(0, 1) })).ok, false);
+    assert.equal(calls.length, 2);
+  });
+});
+
 test('APIMart sends Gemini Omni 1.2 Flash Ext with duration, or as an edit of a source video', async () => {
   await mockFetch(() => Response.json({ code: 200, data: [{ status: 'submitted', task_id: 'task_1' }] }), async (calls) => {
     const video = buildVideoGenerator('APIMart', 'key');

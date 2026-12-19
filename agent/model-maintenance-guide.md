@@ -340,6 +340,19 @@ when moving projects off retired upstream models:
 
 The inventory below records the earlier November catalog and request contracts.
 
+### APIMart Veo 3.1 Ext (verified December 19, 2026)
+
+The Veo 3.1 Ext channel (see the [model page](https://apimart.ai/model/veo-3-1)
+and the [API reference](https://docs.apimart.ai/en/api-reference/videos/veo3/generation))
+is `veo3.1-fast`, `veo3.1-quality` and `veo3.1-lite`. The `-ext` IDs are
+aliases of the same models, so the profiles keep the base IDs and are labelled
+Ext. All three are 8 seconds only, `720p`/`1080p`/`4k`, `16:9` or `9:16`, and
+take no `seed`, which the adapter never sends. Lite is text-only. Quality takes
+one or two `image_urls` as first/last frames. Fast also takes three images,
+sent with `generation_type: "reference"`. More images than that fails before
+submission. `enable_gif`, `official_fallback` and the remix extension are not
+exposed.
+
 ### APIMart Gemini Omni 1.2 Flash Ext (verified December 19, 2026)
 
 Gemini Omni 1.2 Flash Ext (`gemini-omni-1.2-flash-ext`, see the

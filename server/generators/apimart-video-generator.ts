@@ -60,6 +60,13 @@ export class APIMartVideoGenerator extends VideoGenerator {
         if (images[0]) payload.first_frame_image = images[0];
         if (images[1]) payload.last_frame_image = images[1];
       }
+      if (/^veo3\.1-(fast|quality|lite)$/.test(model)) {
+        // Ext channel: Lite is text-only, Quality takes first/last frames, Fast also takes three references.
+        const maxImages = model === 'veo3.1-lite' ? 0 : model === 'veo3.1-quality' ? 2 : 3;
+        if (images.length > maxImages) throw new Error(maxImages ? `${model} accepts at most ${maxImages} images` : `${model} does not accept images`);
+        if (images.length > 2) payload.generation_type = 'reference';
+        delete payload.seed;
+      }
       if (model.includes('motion-control')) {
         if (images.length !== 1 || videos.length !== 1) throw new Error(`${model} requires one image and one reference video`);
         delete payload.image_urls;
