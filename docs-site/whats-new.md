@@ -8,6 +8,28 @@ Please open a ticket on [GitHub Issues](https://github.com/ShinChven/remix-studi
 
 ---
 
+## 2.8.0 — Ultra HDR originals and new models
+
+*Open an original in Ultra HDR, generate with Gemini Helium, Seedance 2.6 and Muse Image 2.0 Ext, and find album upload in the menu.*
+
+**Added**
+
+- **Open the original in Ultra HDR** — On an HDR screen, **Open Original** shows the full-size image with its gain map once it is ready.
+- **Gemini Helium** — For text and chat on Google AI, Vertex AI and OpenRouter.
+- **Seedance 2.6** — Video on APIMart up to 4k and 30 seconds, with image, video and audio references.
+- **Muse Image 2.0 Ext** — Images on APIMart at 1K or 2K with up to nine references.
+
+**Changed**
+
+- **Upload in the album menu** — Album upload is now in the bar's overflow menu, also on an empty album.
+
+**Fixed**
+
+- **Project storage** — Project info shows the project's full storage usage.
+- **Duplicated projects** — Duplicates keep their Ultra HDR settings.
+
+---
+
 ## 2.7.0 — Post tags
 
 *Give a campaign post its own tags, sent to the platforms that have them.*

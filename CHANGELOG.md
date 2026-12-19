@@ -2,6 +2,25 @@
 
 All notable changes to Remix Studio are documented here by version number.
 
+## [2.8.0] - 2026-12-19
+
+### Added
+
+- **Open the Original in Ultra HDR**: On screens that report HDR support, **Open Original** in the album menu and the item detail dialog opens the image as an Ultra HDR JPEG, packaged from the original and its stored full-size gain map. Without a ready gain map, for videos, or if packaging fails, it opens the plain original as before.
+- **Gemini Helium**: Text generation and chat can use Gemini Helium on Google AI, Vertex AI and OpenRouter, with a 1M-token context; temperature is not sent.
+- **Seedance 2.6 on APIMart**: Video projects can use `seedance-2-6` at 720p, 1080p or 4k, 4–30 seconds or auto, adaptive or six aspect ratios, optional sound, and image, video and audio references.
+- **Muse Image 2.0 Ext on APIMart**: Image projects can use `muse-image-2-ext` at 1K or 2K, with up to nine references and a wide range of aspect ratios.
+
+### Changed
+
+- **Album Upload in the Menu**: Upload moved from its own toolbar button and the empty-album placeholder into the album bar's overflow menu, after **Select all**, named for the album's kind (Upload images, videos or audio). The menu shows on an empty album too, and the item is disabled while files go up.
+- **Shorter Ultra HDR Hint**: The auto-generate switch's description is one short line.
+
+### Fixed
+
+- **Project Storage Usage**: Project info shows the project's real storage usage (album, trash, exports and Ultra HDR gain maps) from the server, read afresh each time it opens, instead of summing only the items loaded in the browser.
+- **Duplicated Projects Keep HDR Settings**: Duplicating a project keeps its Ultra HDR auto-generation and default parameters.
+
 ## [2.7.0] - 2026-12-17
 
 ### Added
