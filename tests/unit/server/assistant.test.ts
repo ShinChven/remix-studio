@@ -436,3 +436,106 @@ describe('Gemini tool schema sanitization', () => {
     expect(missingType).toEqual([]);
   });
 });
+
+describe('Gemini Helium chat and utility support', () => {
+  test('resolves Helium IDs, disables sampling parameters, and enables thinking', async () => {
+    const { resolveRealGeminiModelId } = await import('../../../server/assistant/providers/google');
+    const { geminiSupportsSamplingParameters, geminiSupportsThinking } = await import('../../../server/utils/gemini');
+
+    expect(resolveRealGeminiModelId('gemini-helium')).toBe('gemini-helium');
+    expect(resolveRealGeminiModelId('google/gemini-helium')).toBe('gemini-helium');
+    expect(resolveRealGeminiModelId('gemini-4-helium')).toBe('gemini-helium');
+    expect(geminiSupportsSamplingParameters('gemini-helium')).toBe(false);
+    expect(geminiSupportsThinking('gemini-helium')).toBe(true);
+    expect(geminiSupportsThinking('gemini-4-neon')).toBe(true);
+  });
+
+  test('GoogleAIChatProvider omits temperature and enables thoughts for gemini-helium unless disabled', async () => {
+    const { GoogleAIChatProvider } = await import('../../../server/assistant/providers/google');
+    const provider = new GoogleAIChatProvider('test-key') as any;
+    const calls: any[] = [];
+    const streamCalls: any[] = [];
+
+    provider.ai = {
+      models: {
+        generateContent: async (args: any) => {
+          calls.push(args);
+          return {
+            candidates: [{ content: { parts: [{ text: 'ok' }] }, finishReason: 'STOP' }],
+          };
+        },
+        generateContentStream: async function* (args: any) {
+          streamCalls.push(args);
+          yield {
+            candidates: [{
+              content: { parts: [{ text: '**Thinking**\nChecking request.', thought: true }] },
+            }],
+          };
+          yield {
+            candidates: [{
+              content: { parts: [{ text: 'streamed answer' }] },
+              finishReason: 'STOP',
+            }],
+          };
+        },
+      },
+    };
+
+    const thoughts: Array<{ title: string; content: string }> = [];
+    const streamed = await provider.chat({
+      modelId: 'gemini-helium',
+      messages: [{ role: 'user', content: 'hi' }],
+      tools: [],
+      temperature: 0.7,
+      onThought: (event: { title: string; content: string }) => thoughts.push(event),
+    });
+    expect(streamed.text).toContain('streamed answer');
+    expect(streamCalls[0].model).toBe('gemini-helium');
+    expect(streamCalls[0].config.temperature).toBeUndefined();
+    expect(streamCalls[0].config.thinkingConfig).toEqual({ includeThoughts: true });
+    expect(thoughts.length).toBeGreaterThan(0);
+
+    const plain = await provider.chat({
+      modelId: 'gemini-helium',
+      messages: [{ role: 'user', content: 'hi' }],
+      tools: [],
+      temperature: 0.8,
+      includeThoughts: false,
+    });
+    expect(plain.text).toBe('ok');
+    expect(calls[0].model).toBe('gemini-helium');
+    expect(calls[0].config.temperature).toBeUndefined();
+    expect(calls[0].config.thinkingConfig).toBeUndefined();
+  });
+
+  test('OpenRouterChatProvider omits temperature and sanitizes tool schemas for google/gemini-helium', async () => {
+    const { createAssistantToolDefinitions } = await import('../../../server/mcp/tool-definitions');
+    const { OpenRouterChatProvider } = await import('../../../server/assistant/providers/openrouter');
+    const createProviderTool = createAssistantToolDefinitions({} as any).find((t) => t.name === 'create_provider')!;
+    const provider = new OpenRouterChatProvider('test-key') as any;
+
+    const schema = provider.formatToolParameters(createProviderTool, 'google/gemini-helium');
+    expect(schema.additionalProperties).toBeUndefined();
+
+    let capturedBody: any;
+    provider.client = {
+      chat: {
+        completions: {
+          create: async (body: any) => {
+            capturedBody = body;
+            return { choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }] };
+          },
+        },
+      },
+    };
+
+    const res = await provider.chat({
+      modelId: 'google/gemini-helium',
+      messages: [{ role: 'user', content: 'hi' }],
+      tools: [],
+      temperature: 0.7,
+    });
+    expect(res.text).toBe('ok');
+    expect('temperature' in capturedBody).toBe(false);
+  });
+});

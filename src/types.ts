@@ -462,6 +462,20 @@ const NANO_BANANA_3_GOOGLE_OPTIONS: ModelConfig['options'] = {
 export const PROVIDER_MODELS_MAP: Record<ProviderType, ModelConfig[]> = {
   GoogleAI: [
     {
+      id: 'google-gemini-helium-text',
+      name: 'Gemini Helium',
+      generatorId: 'GoogleAI',
+      modelId: 'gemini-helium',
+      category: 'text',
+      promptLimit: { value: 1048576, unit: 'tokens' },
+      options: {
+        // Gemini Helium runs on Google's tuned sampling; temperature is not sent.
+        temperatures: [1.0],
+        maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536],
+        supportsReferenceImages: true,
+      },
+    },
+    {
       id: 'google-gemini-4-neon-text',
       name: 'Gemini 4 Neon',
       generatorId: 'GoogleAI',
@@ -780,6 +794,20 @@ export const PROVIDER_MODELS_MAP: Record<ProviderType, ModelConfig[]> = {
         resolutions: ['720p', '1080p'],
         durations: [4, 6, 8],
         sounds: ['on', 'off'],
+        supportsReferenceImages: true,
+      },
+    },
+    {
+      id: 'vertex-gemini-helium-text',
+      name: 'Gemini Helium',
+      generatorId: 'VertexAI',
+      modelId: 'gemini-helium',
+      category: 'text',
+      promptLimit: { value: 1048576, unit: 'tokens' },
+      options: {
+        // Gemini Helium runs on Google's tuned sampling; temperature is not sent.
+        temperatures: [1.0],
+        maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536],
         supportsReferenceImages: true,
       },
     },
@@ -3551,6 +3579,20 @@ export const PROVIDER_MODELS_MAP: Record<ProviderType, ModelConfig[]> = {
       category: 'text',
       promptLimit: { value: 1000000, unit: 'tokens' },
       options: { temperatures: [1.0], maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072], supportsReferenceImages: true },
+    },
+    {
+      id: 'openrouter-gemini-helium-text',
+      name: 'Gemini Helium',
+      generatorId: 'OpenRouter',
+      modelId: 'google/gemini-helium',
+      category: 'text',
+      promptLimit: { value: 1048576, unit: 'tokens' },
+      options: {
+        // Gemini Helium runs on Google's tuned sampling; temperature is not sent.
+        temperatures: [1.0],
+        maxTokenOptions: [256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536],
+        supportsReferenceImages: true,
+      },
     },
     {
       id: 'openrouter-gemini-4-neon-text',

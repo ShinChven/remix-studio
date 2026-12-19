@@ -1,5 +1,6 @@
 import OpenAI from 'openai';
 import { TextGenerator, TextGenerateRequest, TextGenerateResult } from './text-generator';
+import { geminiSupportsSamplingParameters } from '../utils/gemini';
 import { normalizeOpenRouterBaseUrl, openRouterDefaultHeaders } from './openrouter-generator';
 
 export class OpenRouterTextGenerator extends TextGenerator {
@@ -41,10 +42,11 @@ export class OpenRouterTextGenerator extends TextGenerator {
         messages.push({ role: 'user', content: prompt });
       }
 
+      const supportsSampling = geminiSupportsSamplingParameters(model.replace(/^google\//i, ''));
       const response = await client.chat.completions.create({
         model,
         messages,
-        temperature,
+        ...(supportsSampling ? { temperature } : {}),
         max_tokens: maxTokens,
       });
 

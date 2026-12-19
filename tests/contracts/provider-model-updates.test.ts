@@ -254,6 +254,46 @@ test('Gemini 4 Neon omits unsupported sampling', async () => {
   });
 });
 
+test('Gemini Helium omits unsupported sampling, nests thinkingConfig for Gemma 4, and skips thought parts', async () => {
+  assert.ok(PROVIDER_MODELS_MAP.GoogleAI.some((m) => m.id === 'google-gemini-helium-text' && m.modelId === 'gemini-helium' && m.category === 'text'));
+  assert.ok(PROVIDER_MODELS_MAP.VertexAI.some((m) => m.id === 'vertex-gemini-helium-text' && m.modelId === 'gemini-helium' && m.category === 'text'));
+  assert.ok(PROVIDER_MODELS_MAP.OpenRouter.some((m) => m.id === 'openrouter-gemini-helium-text' && m.modelId === 'google/gemini-helium' && m.category === 'text'));
+
+  await mockFetch((call) => {
+    if (call.url.includes('openrouter.ai')) {
+      return Response.json({ choices: [{ message: { content: 'openrouter reply' }, finish_reason: 'stop' }] });
+    }
+    return Response.json({
+      candidates: [{
+        content: { parts: [{ text: 'internal reasoning', thought: true }, { text: 'final reply' }] },
+        finishReason: 'STOP',
+      }],
+    });
+  }, async (calls) => {
+    for (const type of ['GoogleAI', 'VertexAI'] as const) {
+      const res = await buildTextGenerator(type, 'key').generate({ modelId: 'gemini-helium', prompt: 'hello', temperature: 0.7 });
+      assert.deepEqual(res, { ok: true, text: 'final reply' });
+    }
+    assert.match(calls[0].url, /\/models\/gemini-helium:generateContent/);
+    assert.equal(calls[0].body.generationConfig.temperature, undefined);
+    assert.equal(calls[0].body.thinkingConfig, undefined);
+    assert.equal(calls[0].body.generationConfig.thinkingConfig, undefined);
+
+    assert.match(calls[1].url, /\/models\/gemini-helium:generateContent/);
+    assert.equal(calls[1].body.generationConfig.temperature, undefined);
+
+    const orRes = await buildTextGenerator('OpenRouter', 'key').generate({ modelId: 'google/gemini-helium', prompt: 'hello', temperature: 0.7 });
+    assert.deepEqual(orRes, { ok: true, text: 'openrouter reply' });
+    assert.equal(calls[2].url, 'https://openrouter.ai/api/v1/chat/completions');
+    assert.equal(calls[2].body.model, 'google/gemini-helium');
+    assert.equal('temperature' in calls[2].body, false);
+
+    assert.equal((await buildTextGenerator('GoogleAI', 'key').generate({ modelId: 'gemma-4-31b-it', prompt: 'hello' })).ok, true);
+    assert.equal(calls[3].body.thinkingConfig, undefined);
+    assert.deepEqual(calls[3].body.generationConfig.thinkingConfig, { thinkingLevel: 'HIGH' });
+  });
+});
+
 test('replicate new official models use model-specific prediction endpoints', async () => {
   await mockFetch(() => Response.json({ id: 'prediction', status: 'starting' }), async (calls) => {
     await buildGenerator('Replicate', 'key').generate({ modelId: 'black-forest-labs/flux-3-image', prompt: 'A tree', imageSize: '2k', refImagesBase64: [data] });
