@@ -339,6 +339,25 @@ when moving projects off retired upstream models:
 
 The inventory below records the earlier November catalog and request contracts.
 
+### APIMart HappyWan and Muse Video 2 Ext (verified December 19, 2026)
+
+HappyWan (`happywan`, `happywan-prime`, see the [Prime model page](https://apimart.ai/model/happywan-prime),
+[standard model page](https://apimart.ai/model/happywan) and
+[API reference](https://docs.apimart.ai/en/api-reference/videos/happywan/generation))
+submits to `/v1/videos/generations` with `aspect_ratio` (`adaptive` plus six
+ratios), uppercase resolutions and `audio`. Durations are 2–45 seconds or `-1`.
+Both take 480P, 720P and 1080P; only Prime takes `4K`, and its HDR output is
+`resolution: "4K"` plus `dynamic_range: "hdr"`, which the profile exposes as a
+`4K HDR` resolution. One or two `image_urls` are read as first/last frames
+unless `generation_type` says otherwise, so three or more images go out with
+`generation_type: "reference"`. `seed` is rejected and is never sent.
+
+Muse Video 2 Ext (`muse-video-2-ext`, see the [model page](https://apimart.ai/model/muse-video)
+and [API reference](https://docs.apimart.ai/en/api-reference/videos/muse-video-ext/generation))
+is the successor to `muse-video-ext` on the same endpoint: 720p only, 4–30
+seconds, `aspect_ratio` with eight ratios or `auto`, `generate_audio`, and
+image, video and audio references. `seed` is rejected and is never sent.
+
 ### APIMart Seedance 2.6 (verified December 19, 2026)
 
 Seedance 2.6 (`seedance-2-6`, see the [model page](https://apimart.ai/model/doubao-seedance-2-6)

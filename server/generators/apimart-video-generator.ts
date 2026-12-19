@@ -40,7 +40,7 @@ export class APIMartVideoGenerator extends VideoGenerator {
       if (audios.length) payload.audio_urls = audios;
       if (req.seed !== undefined) payload.seed = req.seed;
       if (req.sound && options?.sounds) {
-        const field = isSeedance || /^veo3\.1-.*official$/.test(model) ? 'generate_audio' : 'audio';
+        const field = isSeedance || model === 'muse-video-2-ext' || /^veo3\.1-.*official$/.test(model) ? 'generate_audio' : 'audio';
         payload[field] = options.sounds.includes(req.sound) ? req.sound === 'on' : options.sounds[0] === 'on';
       }
 
@@ -122,6 +122,13 @@ export class APIMartVideoGenerator extends VideoGenerator {
         delete payload.aspect_ratio;
         delete payload.size;
       }
+      if (/^(happywan(?:-prime)?|muse-video-2-ext)$/.test(model)) delete payload.seed;
+      if (model === 'happywan-prime' && resolution === '4K HDR') {
+        payload.resolution = '4K';
+        payload.dynamic_range = 'hdr';
+      }
+      // HappyWan reads one or two images as first/last frames unless told otherwise.
+      if (/^happywan(?:-prime)?$/.test(model) && images.length > 2) payload.generation_type = 'reference';
       if (model === 'pixverse-v6-max' && images.length > 1) throw new Error(`${model} accepts exactly one image`);
       const json = await client.json('videos/generations', payload);
       const taskId = apimartTaskId(json);
