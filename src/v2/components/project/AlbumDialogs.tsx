@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { fetchAlbumItemInputs, imageDisplayUrl, type AlbumExportVersion, type AlbumItemInputs } from '../../../api';
+import { albumOriginalUrl, fetchAlbumItemInputs, imageDisplayUrl, type AlbumExportVersion, type AlbumItemInputs } from '../../../api';
 import type { ProjectMediaType } from '../../../lib/project-media';
 import { Button, ChipSet, Dialog, FilterChip, Icon, IconButton, InputChip, SuggestionChip, Switch, Text, TextField } from '../../../m3';
 import type { AlbumItem, AlbumTagCount } from '../../../types';
@@ -37,7 +37,7 @@ export function AlbumDetailDialog({ projectId, item, mediaType, rows, selectedTa
     >
       {item && (
         <div className="v2-album-detail__layout" data-split={mediaType !== 'text' && item.imageUrl ? '' : undefined}>
-          {mediaType !== 'text' && item.imageUrl && <AlbumResultPreview key={item.imageUrl} item={item} mediaType={mediaType} />}
+          {mediaType !== 'text' && item.imageUrl && <AlbumResultPreview key={item.imageUrl} projectId={projectId} item={item} mediaType={mediaType} />}
           <div className="v2-album-detail__info">
             <ParamTable label={t('v2.project.details')} rows={rows} />
             {!!item.tags?.length && (
@@ -69,7 +69,7 @@ export function AlbumDetailDialog({ projectId, item, mediaType, rows, selectedTa
   );
 }
 
-function AlbumResultPreview({ item, mediaType }: { item: AlbumItem; mediaType: Exclude<ProjectMediaType, 'text'> }) {
+function AlbumResultPreview({ projectId, item, mediaType }: { projectId: string; item: AlbumItem; mediaType: Exclude<ProjectMediaType, 'text'> }) {
   const { t } = useTranslation();
   const [useOriginal, setUseOriginal] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
@@ -94,7 +94,7 @@ function AlbumResultPreview({ item, mediaType }: { item: AlbumItem; mediaType: E
           <img src={preview} alt={label} referrerPolicy="no-referrer" onError={() => preview === original ? setUnavailable(true) : setUseOriginal(true)} />
         )}
       </div>
-      <Button variant="text" size="sm" icon="open_in_new" href={original} target="_blank" rel="noreferrer">
+      <Button variant="text" size="sm" icon="open_in_new" href={mediaType === 'image' ? albumOriginalUrl(projectId, item) : original} target="_blank" rel="noreferrer">
         {t('projectViewer.album.openOriginal')}
       </Button>
     </section>

@@ -1,4 +1,5 @@
 import { LIVE_CLIENT_HEADER, LIVE_CLIENT_ID } from './lib/live';
+import { isHdrDisplaySupported } from './lib/ultra-hdr-compositor';
 import { AlbumItem, AppData, AutoTagRunStatus, AutoTagScope, AutoTagSettings, CivitaiResource, CivitaiSearchResult, InviteCode, Library, LibraryItem, PasskeySummary, Project, ProjectImportTask, Provider, ProviderModelSettings, ProviderType, SecuritySettings, User, UserDetail, UserRole, UserStatus, UserSummary, TrashItem, ExportTask, StorageAnalysis, PaginatedResult, PromptLimitMeta, CustomModelAlias, QueueMonitorStatus, QueueMonitorView } from './types';
 
 function getHeaders(isJson = true): HeadersInit {
@@ -3991,6 +3992,17 @@ export async function exportUltraHdrZip(
     body: JSON.stringify(payload),
   });
   return handleResponse(res, 'Failed to start Ultra HDR export');
+}
+
+/**
+ * Where "Open Original" goes for an album item. On a screen that can show HDR, an image with a
+ * ready gain map opens as an Ultra HDR JPEG packaged by the server; otherwise it is the file itself.
+ */
+export function albumOriginalUrl(projectId: string, item: AlbumItem): string {
+  if (item.hdr?.status === 'ready' && !item.duration && isHdrDisplaySupported()) {
+    return `/api/projects/${encodeURIComponent(projectId)}/hdr/items/${encodeURIComponent(item.id)}/original`;
+  }
+  return imageDisplayUrl(item.imageUrl);
 }
 
 export async function downloadUltraHdrSingle(projectId: string, albumItemId: string): Promise<void> {
