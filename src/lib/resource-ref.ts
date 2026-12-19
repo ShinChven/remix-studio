@@ -4,10 +4,12 @@
  * A bare item id is not enough to act on: every tool that reads or changes an
  * item also needs the library, project or campaign that holds it. So a
  * reference names each id by its kind, parent first, e.g.
- * `library:<libraryId>/item:<itemId>`. The server-side system prompt and MCP
+ * `library:<libraryId>/item:<itemId>`. A top-level record names only itself,
+ * e.g. `project:<projectId>`. The server-side system prompt and MCP
  * instructions describe the same shapes, so keep the three in step.
  */
 export const resourceRef = {
+  project: (projectId: string) => `project:${projectId}`,
   libraryItem: (libraryId: string, itemId: string) => `library:${libraryId}/item:${itemId}`,
   albumItem: (projectId: string, itemId: string) => `project:${projectId}/album-item:${itemId}`,
   post: (campaignId: string, postId: string) => `campaign:${campaignId}/post:${postId}`,

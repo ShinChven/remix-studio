@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { projectMediaType } from '../../lib/project-media';
+import { copyText, resourceRef } from '../../lib/resource-ref';
 import { AssistChip, Card, CardActionArea, Icon, IconButton, Text } from '../../m3';
 import type { Library, Project } from '../../types';
 import { formatBytes } from '../lib/format';
@@ -9,6 +10,7 @@ import { EntityRow } from '../ui/EntityList';
 import { kindMeta } from '../ui/entityMeta';
 import { KindBadge } from '../ui/KindBadge';
 import { MediaCard } from '../ui/MediaCard';
+import { useToast } from '../ui/useToast';
 
 const ASSET_LABEL: Record<string, string> = {
   text: 'texts',
@@ -49,8 +51,18 @@ export interface ProjectCardProps {
 
 export function ProjectCard({ project, isToggling, isExporting, onStartAssistantChat, onToggleArchive, onDuplicate, onExportBundle, onDelete }: ProjectCardProps) {
   const { t } = useTranslation();
+  const toast = useToast();
   const meta = kindMeta(project.type);
   const isArchived = project.status === 'archived';
+  const reference = resourceRef.project(project.id);
+  const copyReference = async () => {
+    try {
+      await copyText(reference);
+      toast.success(`${t('resourceRef.copied')} · ${reference}`);
+    } catch {
+      toast.error(`${t('resourceRef.copyFailed')} · ${reference}`);
+    }
+  };
   const last = project.album && project.album.length > 0 ? project.album[project.album.length - 1] : null;
   const image = last?.thumbnailUrl || last?.optimizedUrl || (projectMediaType(project) === 'image' ? last?.imageUrl : null);
   const count = (project.albumCount ?? project.album?.length) || 0;
@@ -108,6 +120,7 @@ export function ProjectCard({ project, isToggling, isExporting, onStartAssistant
             className="v2-on-scrim"
             placement="top-end"
             items={[
+              { key: 'ref', icon: 'tag', label: t('resourceRef.copy'), onSelect: () => void copyReference() },
               { key: 'duplicate', icon: 'content_copy', label: t('projectViewer.main.duplicateProject'), onSelect: () => onDuplicate?.(project), hidden: !onDuplicate },
               {
                 key: 'export',

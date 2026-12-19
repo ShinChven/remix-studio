@@ -121,10 +121,11 @@ Models are resolved with the project's Civitai account and reused as they are wh
 
 ### Item references
 
-**Copy ID for AI** in the app copies a reference that names the item and its parent, because every tool that acts on an item needs both:
+**Copy ID for AI** in the app copies a reference that names the item and its parent, because every tool that acts on an item needs both. A project, which has no parent, names only itself:
 
 | Reference | Tools it fills |
 | :--- | :--- |
+| `project:<projectId>` | `get_project`, `update_project`, `draft_jobs`, `start_jobs`, `get_album_items` and every other tool that takes a project id |
 | `library:<libraryId>/item:<itemId>` | `get_library_item`, `update_library_item`, `update_prompt`, `delete_library_items` (`item_ids`) |
 | `project:<projectId>/album-item:<itemId>` | `get_album_item`, `tag_album_items`, `rename_album_items`, `export_project_album` (`item_ids`) |
 | `campaign:<campaignId>/post:<postId>` | `get_post`, `get_post_text`, `update_post`, `update_post_text`, `add_media_to_post`, `schedule_post` |
