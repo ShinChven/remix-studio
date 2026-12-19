@@ -1,8 +1,9 @@
-import { useRef, useState, type DragEvent, type RefObject } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { civitaiModelItems, civitaiVideoEngine, isCivitaiVideo } from '../../../lib/civitai';
 import { Button, Dialog, Icon, IconButton, LoadingIndicator, MenuDivider, MenuItem, Ripple, Text } from '../../../m3';
 import { PROVIDER_MODELS_MAP, resolveCustomModels, type Library, type Project, type Provider, type ProviderType, type WorkflowItem } from '../../../types';
+import { fetchProject } from '../../../api';
 import { formatBytes, uiLocale } from '../../lib/format';
 import { CivitaiModelStep } from './CivitaiModelStep';
 import { CivitaiSettingsPanel } from './CivitaiSettings';
@@ -118,7 +119,17 @@ export function WorkflowPanel(props: WorkflowPanelProps) {
   const disabledCount = items.filter((item) => item.disabled).length;
   // Keep each item's index in the full workflow: drag and drop reorders by index.
   const visible = items.map((item, index) => ({ item, index })).filter(({ item }) => props.showDisabledItems || !item.disabled);
-  const storage = localProject.totalSize ?? [...(localProject.album || []), ...items].reduce((sum, item: { size?: number; optimizedSize?: number; thumbnailSize?: number }) => sum + Number(item.size || 0) + Number(item.optimizedSize || 0) + Number(item.thumbnailSize || 0), 0);
+  // The album, trash and exports grow while the editor is open: read the total afresh each time the dialog opens.
+  const projectId = localProject.id || props.project.id;
+  const [storage, setStorage] = useState<number | undefined>(localProject.totalSize);
+  useEffect(() => {
+    if (!infoOpen || !projectId) return;
+    let cancelled = false;
+    fetchProject(projectId)
+      .then((fresh) => { if (!cancelled && fresh.totalSize !== undefined) setStorage(fresh.totalSize); })
+      .catch(() => { /* keep the last known total */ });
+    return () => { cancelled = true; };
+  }, [infoOpen, projectId]);
 
   const hasCheckpoint = civitaiModelItems(items, 'checkpoint').length > 0;
   const civitaiVideo = isCivitai && isCivitaiVideo(localProject.civitaiConfig);
@@ -462,7 +473,7 @@ export function WorkflowPanel(props: WorkflowPanelProps) {
             { icon: 'title', label: t('v2.projectEditor.main.projectTitle', { defaultValue: 'Title' }), value: localProject.name },
             localProject.description ? { icon: 'notes', label: t('v2.projectEditor.main.projectDescription', { defaultValue: 'Description' }), value: localProject.description } : null,
             { icon: 'tag', label: t('v2.projectEditor.main.id', { defaultValue: 'ID' }), value: localProject.id || props.project.id, mono: true },
-            { icon: 'hard_drive', label: t('v2.projectEditor.main.storageUsage', { defaultValue: 'Storage usage' }), value: formatBytes(storage) },
+            { icon: 'hard_drive', label: t('v2.projectEditor.main.storageUsage', { defaultValue: 'Storage usage' }), value: storage === undefined ? '…' : formatBytes(storage) },
           ]
             .filter(Boolean)
             .map((row) => (

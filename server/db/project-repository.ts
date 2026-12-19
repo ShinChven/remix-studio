@@ -257,28 +257,12 @@ export class ProjectRepository {
     let covers = new Map<string, AlbumCover>();
 
     if (projectIds.length > 0 && !summary) {
-      const where = { userId, projectId: { in: projectIds } };
-      const mediaSum = { size: true, optimizedSize: true, thumbnailSize: true } as const;
-      const [albumSums, trashSums, exportSums, latestItems, gainMaps] = await Promise.all([
-        this.prisma.albumItem.groupBy({ by: ['projectId'], where, _sum: mediaSum }),
-        this.prisma.trashItem.groupBy({ by: ['projectId'], where, _sum: mediaSum }),
-        this.prisma.exportTask.groupBy({ by: ['projectId'], where, _sum: { size: true } }),
+      const [latestItems, sizes] = await Promise.all([
         this.getAlbumCovers(projectIds),
-        this.getHdrGainMapBytes(userId, projectIds),
+        this.getProjectSizes(userId, projectIds),
       ]);
       covers = latestItems;
-
-      const add = (projectId: string | null, ...sizes: (bigint | null)[]) => {
-        if (!projectId) return;
-        const s = sizes.reduce((total, size) => total + Number(size || 0), 0);
-        projectSizes[projectId] = (projectSizes[projectId] || 0) + s;
-      };
-      for (const row of albumSums) add(row.projectId, row._sum.size, row._sum.optimizedSize, row._sum.thumbnailSize);
-      for (const row of trashSums) add(row.projectId, row._sum.size, row._sum.optimizedSize, row._sum.thumbnailSize);
-      for (const row of exportSums) add(row.projectId, row._sum.size);
-      for (const bytes of [gainMaps.album, gainMaps.trash]) {
-        for (const [projectId, size] of bytes) projectSizes[projectId] = (projectSizes[projectId] || 0) + size;
-      }
+      Object.assign(projectSizes, sizes);
     }
 
     const mappedProjects = projects.map((p) => ({
@@ -314,6 +298,36 @@ export class ProjectRepository {
       page,
       pages: Math.max(1, Math.ceil(total / limit)),
     };
+  }
+
+  /**
+   * Bytes each project holds in storage: its album, its trash, its exports
+   * and the Ultra HDR gain maps of album and trash items.
+   */
+  async getProjectSizes(userId: string, projectIds: string[]): Promise<Record<string, number>> {
+    const projectSizes: Record<string, number> = {};
+    if (projectIds.length === 0) return projectSizes;
+    const where = { userId, projectId: { in: projectIds } };
+    const mediaSum = { size: true, optimizedSize: true, thumbnailSize: true } as const;
+    const [albumSums, trashSums, exportSums, gainMaps] = await Promise.all([
+      this.prisma.albumItem.groupBy({ by: ['projectId'], where, _sum: mediaSum }),
+      this.prisma.trashItem.groupBy({ by: ['projectId'], where, _sum: mediaSum }),
+      this.prisma.exportTask.groupBy({ by: ['projectId'], where, _sum: { size: true } }),
+      this.getHdrGainMapBytes(userId, projectIds),
+    ]);
+
+    const add = (projectId: string | null, ...sizes: (bigint | null)[]) => {
+      if (!projectId) return;
+      const s = sizes.reduce((total, size) => total + Number(size || 0), 0);
+      projectSizes[projectId] = (projectSizes[projectId] || 0) + s;
+    };
+    for (const row of albumSums) add(row.projectId, row._sum.size, row._sum.optimizedSize, row._sum.thumbnailSize);
+    for (const row of trashSums) add(row.projectId, row._sum.size, row._sum.optimizedSize, row._sum.thumbnailSize);
+    for (const row of exportSums) add(row.projectId, row._sum.size);
+    for (const bytes of [gainMaps.album, gainMaps.trash]) {
+      for (const [projectId, size] of bytes) projectSizes[projectId] = (projectSizes[projectId] || 0) + size;
+    }
+    return projectSizes;
   }
 
   /**
