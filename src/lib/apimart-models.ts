@@ -749,6 +749,19 @@ export const APIMART_VIDEO_MODELS: ModelConfig[] = [
     },
   },
   {
+    id: 'apimart-gemini-omni-1.2-flash-ext-video',
+    name: 'Gemini Omni 1.2 Flash Ext',
+    generatorId: 'APIMart',
+    modelId: 'gemini-omni-1.2-flash-ext',
+    category: 'video',
+    options: {
+      durations: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+      resolutions: ['720p', '360p', '1080p', '4k'],
+      aspectRatios: ['16:9', '9:16'],
+      supportsReferenceVideo: true,
+    },
+  },
+  {
     id: 'apimart-happyhorse-1.0-video',
     name: 'happyhorse-1.0',
     generatorId: 'APIMart',

@@ -399,6 +399,31 @@ test('APIMart sends Muse Video 2 Ext with generate_audio and no seed', async () 
   });
 });
 
+test('APIMart sends Gemini Omni 1.2 Flash Ext with duration, or as an edit of a source video', async () => {
+  await mockFetch(() => Response.json({ code: 200, data: [{ status: 'submitted', task_id: 'task_1' }] }), async (calls) => {
+    const video = buildVideoGenerator('APIMart', 'key');
+    const refs = ['https://media.example/a.png', 'https://media.example/b.png'];
+    assert.equal((await video.generate({
+      modelId: 'gemini-omni-1.2-flash-ext', prompt: 'Lake', aspectRatio: '1:1', resolution: '4k', duration: 15, seed: 7, refImageUrls: refs,
+    })).ok, true);
+    assert.deepEqual(calls[0].body, {
+      model: 'gemini-omni-1.2-flash-ext', prompt: 'Lake', aspect_ratio: '16:9', resolution: '4k', duration: 15, image_urls: refs,
+    });
+    assert.equal((await video.generate({
+      modelId: 'gemini-omni-1.2-flash-ext', prompt: 'Make it night', aspectRatio: '9:16', duration: 8, refVideoUrls: ['https://media.example/v.mp4'],
+    })).ok, true);
+    assert.deepEqual(calls[1].body, {
+      model: 'gemini-omni-1.2-flash-ext', prompt: 'Make it night', aspect_ratio: '9:16', resolution: '720p',
+      video_urls: ['https://media.example/v.mp4'], omni_reference_task_type: 'edit',
+    });
+    const tooMany = await video.generate({
+      modelId: 'gemini-omni-1.2-flash-ext', prompt: 'x', refVideoUrls: ['https://media.example/v.mp4', 'https://media.example/w.mp4'],
+    });
+    assert.equal(tooMany.ok, false);
+    assert.equal(calls.length, 2);
+  });
+});
+
 test('BytePlus sends Seedream 5.5 dimensions and routes Seedance 2.5 Flash', async () => {
   await mockFetch((call) => call.url.includes('/images/generations')
     ? Response.json({ data: [{ b64_json: data }] })

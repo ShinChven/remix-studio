@@ -97,6 +97,15 @@ export class APIMartVideoGenerator extends VideoGenerator {
         payload.video = { url: videos[0] };
       }
       if (model === 'gemini-omni-1.1-flash-ext' && videos.length) delete payload.duration;
+      if (model === 'gemini-omni-1.2-flash-ext') {
+        if (videos.length > 1 || images.length > 10) throw new Error(`${model} accepts one source video and at most 10 reference images`);
+        delete payload.seed;
+        // A source video needs an explicit task type; edit output follows the source length.
+        if (videos.length) {
+          payload.omni_reference_task_type = 'edit';
+          delete payload.duration;
+        }
+      }
       if (/^(happyhorse-1\.0|flux-3-video)$/.test(model) && videos.length) {
         if (videos.length !== 1) throw new Error(`${model} accepts one reference video`);
         delete payload.video_urls;

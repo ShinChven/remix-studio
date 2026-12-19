@@ -343,6 +343,7 @@
     "apimart-gemini-omni-1.2-flash-video": "Génération vidéo Gemini Omni 1.2 Flash via APIMart (720p/360p/1080p/4k). Décrivez la durée dans le texte ; aucun paramètre de durée n’est envoyé.",
     "apimart-gemini-omni-flash-preview-video": "Génération vidéo Gemini Omni Flash Preview via APIMart (720p). Décrivez la durée dans le texte ; aucun paramètre de durée n’est envoyé.",
     "apimart-gemini-omni-1.1-flash-ext-video": "Génération vidéo Gemini Omni 1.1 Flash Ext via APIMart (4–10s, 720p/360p/1080p/4k).",
+    "apimart-gemini-omni-1.2-flash-ext-video": "Génération vidéo Gemini Omni 1.2 Flash Ext via APIMart (3–15s, 720p/360p/1080p/4k), jusqu’à 10 images de référence ; une vidéo source est éditée.",
     "apimart-happyhorse-1.0-video": "Génération vidéo happyhorse-1.0 via APIMart (3–15s, 720P/1080P).",
     "apimart-happyhorse-1.1-video": "Génération vidéo happyhorse-1.1 via APIMart (3–15s, 720P/1080P).",
     "apimart-flux-3-video-video": "Génération vidéo FLUX 3 Video via APIMart (5–20s, hd/fhd).",

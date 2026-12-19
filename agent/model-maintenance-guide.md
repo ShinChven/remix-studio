@@ -256,7 +256,8 @@ maps per-family field names (`size` / `aspect_ratio`, frame images, motion-contr
 inputs, SkyReels tags and audio fields); models that require source media fail
 before a paid generation submission when it is missing. Hailuo 1080p requires
 its shorter duration. Gemini Omni omits duration unless using the Ext channel;
-Ext editing omits it when a source video is present.
+Ext editing omits it when a source video is present, and 1.2 Flash Ext also
+sends `omni_reference_task_type: "edit"`.
 
 APIMart music submits to `/v1/music/generations` and persists its task ID.
 `DetachedPoller` queries `/v1/music/tasks/{id}` and hands completed audio to the
@@ -338,6 +339,17 @@ when moving projects off retired upstream models:
   share `kling-v4-long-image` and send their own `skill` and reference fields.
 
 The inventory below records the earlier November catalog and request contracts.
+
+### APIMart Gemini Omni 1.2 Flash Ext (verified December 19, 2026)
+
+Gemini Omni 1.2 Flash Ext (`gemini-omni-1.2-flash-ext`, see the
+[API reference](https://docs.apimart.ai/en/api-reference/videos/gemini-omni-1.2-flash-ext/generation))
+submits to `/v1/videos/generations` with integer `duration` 3–15, `resolution`
+`360p`/`720p`/`1080p`/`4k`, and `aspect_ratio` `16:9` or `9:16`. Up to 10
+`image_urls` are reference images. One source video in `video_urls` requires
+`omni_reference_task_type`; the adapter sends `edit` and omits `duration`,
+which the edit mode rejects. More than one video or ten images fails before
+submission. `seed` is not part of the contract and is never sent.
 
 ### APIMart HappyWan and Muse Video 2 Ext (verified December 19, 2026)
 
