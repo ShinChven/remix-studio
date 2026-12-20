@@ -1,8 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { IconButton, MenuDivider, MenuItem } from '../../../m3';
-import { copyText, resourceRef } from '../../../lib/resource-ref';
 import { HoverMenuButton } from '../../ui/HoverMenuButton';
-import { useToast } from '../../ui/useToast';
 
 export interface ProjectMenuProps {
   projectId: string;
@@ -11,9 +9,10 @@ export interface ProjectMenuProps {
   onToggleShowDisabledItems: () => void;
   onImportWorkflow?: () => void;
   onOpenInfo: () => void;
-  onOpenEdit?: () => void;
   /** Shown on image projects; relocated from the Album toolbar into the overflow menu. */
   onOpenUltraHdr?: () => void;
+  onOpenNotes?: () => void;
+  noteCount?: number;
   onNavigateToDuplicate: () => void;
   onNavigateToAssets: () => void;
   onShowMergeProject: () => void;
@@ -25,13 +24,11 @@ export interface ProjectMenuProps {
 
 /** Shared project overflow menu rendered in WorkflowPanel and in the collapsed results bar. */
 export function ProjectMenu({
-  projectId,
   disabledCount,
   showDisabledItems,
   onToggleShowDisabledItems,
   onImportWorkflow,
   onOpenInfo,
-  onOpenEdit,
   onOpenUltraHdr,
   onNavigateToDuplicate,
   onNavigateToAssets,
@@ -42,17 +39,6 @@ export function ProjectMenu({
   onShowDeleteProject,
 }: ProjectMenuProps) {
   const { t } = useTranslation();
-  const toast = useToast();
-
-  const copyReference = async () => {
-    const reference = resourceRef.project(projectId);
-    try {
-      await copyText(reference);
-      toast.success(`${t('resourceRef.copied')} · ${reference}`);
-    } catch {
-      toast.error(`${t('resourceRef.copyFailed')} · ${reference}`);
-    }
-  };
 
   return (
     <HoverMenuButton
@@ -77,14 +63,6 @@ export function ProjectMenu({
       <MenuItem icon="info" trailingText="I" onSelect={onOpenInfo}>
         {t('v2.projectEditor.main.projectInfo', { defaultValue: 'Project info' })}
       </MenuItem>
-      <MenuItem icon="tag" disabled={!projectId} onSelect={() => void copyReference()}>
-        {t('resourceRef.copy')}
-      </MenuItem>
-      {onOpenEdit && (
-        <MenuItem icon="edit" onSelect={onOpenEdit}>
-          {t('v2.project.editProject')}
-        </MenuItem>
-      )}
       <MenuDivider />
       {onOpenUltraHdr && (
         <MenuItem icon="hdr_on" onSelect={onOpenUltraHdr}>

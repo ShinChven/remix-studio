@@ -4296,6 +4296,7 @@ export interface Project {
   modelConfigId?: string;
   prefix?: string; // Project prefix for file naming
   totalSize?: number;
+  noteCount?: number;
   // Text generation settings
   systemPrompt?: string;
   temperature?: number;

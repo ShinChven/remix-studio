@@ -337,6 +337,21 @@ const messages: V2Messages = {
     loadFailed: 'Échec du chargement du groupe.',
     saveFailed: 'Échec de l’enregistrement du groupe.',
   },
+  projectInfo: {
+    projectId: 'ID du projet',
+    aiRef: 'Référence IA',
+    idCopied: 'ID du projet copié',
+    created: 'Créé le {{date}}',
+    advancedTitle: 'Nommage et avancé',
+    saved: 'Informations du projet mises à jour.',
+    discard: 'Ignorer',
+    discardTitle: 'Ignorer les modifications ?',
+    discardMessage: 'Vos modifications n’ont pas encore été enregistrées.',
+    statStorage: 'Stockage',
+    statAlbum: 'Album',
+    statJobs: 'Terminés',
+    statNotes: 'Notes',
+  },
   library: {
     kind: {
       text: 'Bibliothèque de textes',

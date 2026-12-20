@@ -337,6 +337,21 @@ const messages: V2Messages = {
     loadFailed: '載入群組失敗。',
     saveFailed: '儲存群組失敗。',
   },
+  projectInfo: {
+    projectId: '專案 ID',
+    aiRef: 'AI 引用',
+    idCopied: '已複製專案 ID',
+    created: '建立於 {{date}}',
+    advancedTitle: '命名規則與進階',
+    saved: '專案資訊已更新。',
+    discard: '放棄變更',
+    discardTitle: '放棄未儲存的變更？',
+    discardMessage: '你對此專案的修改尚未儲存。',
+    statStorage: '儲存空間',
+    statAlbum: '相簿',
+    statJobs: '已完成任務',
+    statNotes: '筆記',
+  },
   library: {
     kind: {
       text: '文字資源庫',

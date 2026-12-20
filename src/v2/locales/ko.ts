@@ -337,6 +337,21 @@ const messages: V2Messages = {
     loadFailed: '그룹을 불러오지 못했습니다.',
     saveFailed: '그룹을 저장하지 못했습니다.',
   },
+  projectInfo: {
+    projectId: '프로젝트 ID',
+    aiRef: 'AI 참조',
+    idCopied: '프로젝트 ID가 복사되었습니다',
+    created: '생성일 {{date}}',
+    advancedTitle: '이름 규칙 및 고급',
+    saved: '프로젝트 정보가 업데이트되었습니다.',
+    discard: '변경 취소',
+    discardTitle: '저장되지 않은 변경 사항을 버릴까요?',
+    discardMessage: '이 프로젝트의 변경 사항이 아직 저장되지 않았습니다.',
+    statStorage: '저장 공간',
+    statAlbum: '앨범',
+    statJobs: '완료 작업',
+    statNotes: '노트',
+  },
   library: {
     kind: {
       text: '텍스트 라이브러리',
