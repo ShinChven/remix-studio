@@ -1,4 +1,4 @@
-import { AppData, Library, LibraryItem, LibraryType, Project, ProjectGroup, ProjectStatus, AlbumItem, TrashItem, TrashedProject, Job } from '../../src/types';
+import { AppData, Library, LibraryItem, LibraryType, Project, ProjectGroup, ProjectNote, ProjectNoteSource, ProjectStatus, AlbumItem, TrashItem, TrashedProject, Job } from '../../src/types';
 import type { ProjectGroupUpdateInput } from './project-group-repository';
 import type { AlbumItemSort } from '../../src/types';
 import type { ProjectMergePlan, ProjectMergeResult } from './project-repository';
@@ -36,6 +36,16 @@ export interface IRepository {
   createProjectGroup(userId: string, input: { name: string; description?: string | null; projectIds?: string[] }): Promise<ProjectGroup>;
   updateProjectGroup(userId: string, groupId: string, input: ProjectGroupUpdateInput): Promise<{ group: ProjectGroup; affectedProjectIds: string[] }>;
   deleteProjectGroup(userId: string, groupId: string): Promise<{ affectedProjects: number; affectedProjectIds: string[] }>;
+
+  // === Project Note CRUD ===
+  listProjectNotes(userId: string, projectId: string, options?: { q?: string; pinned?: boolean; sort?: 'updated' | 'created'; page?: number; limit?: number }): Promise<{ items: ProjectNote[]; total: number; page: number; pages: number }>;
+  getAllProjectNotes(userId: string, projectId: string): Promise<ProjectNote[]>;
+  getProjectNote(userId: string, projectId: string, noteId: string): Promise<ProjectNote | null>;
+  countProjectNotes(userId: string, projectId: string): Promise<number>;
+  createProjectNote(userId: string, projectId: string, input: { title?: string | null; content: string; pinned?: boolean; source: ProjectNoteSource; updatedBySource?: ProjectNoteSource; createdAt?: number; updatedAt?: number }): Promise<ProjectNote>;
+  updateProjectNote(userId: string, projectId: string, noteId: string, input: { title?: string | null; content?: string; pinned?: boolean; actorSource: ProjectNoteSource }): Promise<ProjectNote>;
+  appendProjectNote(userId: string, projectId: string, noteId: string, input: { content: string; separator?: string; actorSource: ProjectNoteSource }): Promise<ProjectNote>;
+  deleteProjectNote(userId: string, projectId: string, noteId: string): Promise<boolean>;
 
   // === Project CRUD ===
   getUserProjects(userId: string, page?: number, limit?: number, q?: string, status?: ProjectStatus | 'all', nameOnly?: boolean, summary?: boolean, groupId?: string): Promise<{ items: Project[], total: number, page: number, pages: number }>;

@@ -6,6 +6,8 @@ import { IRepository } from './repository';
 import { LibraryRepository } from './library-repository';
 import { ProjectRepository, type ProjectMergePlan } from './project-repository';
 import { ProjectGroupRepository, type ProjectGroupUpdateInput } from './project-group-repository';
+import { ProjectNoteRepository } from './project-note-repository';
+import type { ProjectNoteSource } from '../../src/types';
 import { DataRepository } from './data-repository';
 
 /**
@@ -15,12 +17,14 @@ export class PrismaRepository implements IRepository {
   private libraries: LibraryRepository;
   private projects: ProjectRepository;
   private projectGroups: ProjectGroupRepository;
+  private projectNotes: ProjectNoteRepository;
   private data: DataRepository;
 
   constructor(client: PrismaClient) {
     this.libraries = new LibraryRepository(client);
     this.projects = new ProjectRepository(client);
     this.projectGroups = new ProjectGroupRepository(client, this.projects);
+    this.projectNotes = new ProjectNoteRepository(client);
     this.data = new DataRepository(client);
   }
 
@@ -65,6 +69,32 @@ export class PrismaRepository implements IRepository {
   }
   deleteProjectGroup(userId: string, groupId: string) {
     return this.projectGroups.deleteProjectGroup(userId, groupId);
+  }
+
+  // === Project Note CRUD ===
+  listProjectNotes(userId: string, projectId: string, options?: { q?: string; pinned?: boolean; sort?: 'updated' | 'created'; page?: number; limit?: number }) {
+    return this.projectNotes.listProjectNotes(userId, projectId, options);
+  }
+  getAllProjectNotes(userId: string, projectId: string) {
+    return this.projectNotes.getAllProjectNotes(userId, projectId);
+  }
+  getProjectNote(userId: string, projectId: string, noteId: string) {
+    return this.projectNotes.getProjectNote(userId, projectId, noteId);
+  }
+  countProjectNotes(userId: string, projectId: string) {
+    return this.projectNotes.countProjectNotes(userId, projectId);
+  }
+  createProjectNote(userId: string, projectId: string, input: { title?: string | null; content: string; pinned?: boolean; source: ProjectNoteSource; updatedBySource?: ProjectNoteSource; createdAt?: number; updatedAt?: number }) {
+    return this.projectNotes.createProjectNote(userId, projectId, input);
+  }
+  updateProjectNote(userId: string, projectId: string, noteId: string, input: { title?: string | null; content?: string; pinned?: boolean; actorSource: ProjectNoteSource }) {
+    return this.projectNotes.updateProjectNote(userId, projectId, noteId, input);
+  }
+  appendProjectNote(userId: string, projectId: string, noteId: string, input: { content: string; separator?: string; actorSource: ProjectNoteSource }) {
+    return this.projectNotes.appendProjectNote(userId, projectId, noteId, input);
+  }
+  deleteProjectNote(userId: string, projectId: string, noteId: string) {
+    return this.projectNotes.deleteProjectNote(userId, projectId, noteId);
   }
 
   // === Project CRUD ===

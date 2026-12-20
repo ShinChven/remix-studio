@@ -2136,10 +2136,11 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
         return c.json({ error: `Destination must be a ${sourceType} project` }, 400);
       }
 
-      const [jobs, items, allTrash] = await Promise.all([
+      const [jobs, items, allTrash, notes] = await Promise.all([
         repository.getProjectJobs(user.userId, projectId, { includeWorkflowSnapshot: true }),
         repository.getAllProjectAlbumItems(user.userId, projectId),
         repository.getTrashItems(user.userId),
+        repository.getAllProjectNotes(user.userId, projectId),
       ]);
       const trash = allTrash.filter((item) => item.projectId === projectId);
 
@@ -2168,7 +2169,12 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
       }
 
       const result = await repository.mergeProjectInto(user.userId, projectId, targetProjectId, {
-        plan: { jobIds: jobs.map((job) => job.id), itemIds: items.map((item) => item.id), trashIds: trash.map((item) => item.id) },
+        plan: {
+          jobIds: jobs.map((job) => job.id),
+          itemIds: items.map((item) => item.id),
+          trashIds: trash.map((item) => item.id),
+          noteIds: notes.map((note) => note.id),
+        },
         keyMap,
         bucket,
         destinationName: targetProject.name,
@@ -2193,6 +2199,10 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
       try {
         if (!sourceDeleted) projectEvents?.notifyProjectChanged({ userId: user.userId, projectId, reason: 'album.moved' });
         projectEvents?.notifyProjectChanged({ userId: user.userId, projectId: targetProjectId, reason: 'album.moved' });
+        if (result.mergedNotes > 0) {
+          if (!sourceDeleted) projectEvents?.notifyProjectChanged({ userId: user.userId, projectId, reason: 'notes.changed' });
+          projectEvents?.notifyProjectChanged({ userId: user.userId, projectId: targetProjectId, reason: 'notes.changed' });
+        }
       } catch (notifyError) {
         console.warn('[project merge] Failed to publish merge events:', notifyError);
       }

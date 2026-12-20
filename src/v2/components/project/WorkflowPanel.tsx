@@ -37,6 +37,8 @@ export interface WorkflowPanelProps {
   combinationsCount: number;
   onNavigateToEdit: () => void;
   onNavigateToOrphans: () => void;
+  onOpenNotes?: () => void;
+  noteCount?: number;
   onOpenUltraHdr?: () => void;
   onNavigateToDuplicate: () => void;
   onImportWorkflow?: () => void;
@@ -255,6 +257,8 @@ export function WorkflowPanel(props: WorkflowPanelProps) {
             onToggleShowDisabledItems={props.onToggleShowDisabledItems}
             onImportWorkflow={props.onImportWorkflow}
             onOpenInfo={() => setInfoOpen(true)}
+            onOpenNotes={props.onOpenNotes}
+            noteCount={props.noteCount}
             onOpenUltraHdr={props.onOpenUltraHdr}
             onNavigateToAssets={props.onNavigateToOrphans}
             onNavigateToDuplicate={props.onNavigateToDuplicate}

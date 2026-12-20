@@ -30,6 +30,7 @@ model User {
   libraries               Library[]
   projectGroups           ProjectGroup[]
   projects                Project[]
+  projectNotes            ProjectNote[]
   jobBatches              JobBatch[]
   trashItems              TrashItem[]
   libraryTrashItems       LibraryTrashItem[]
@@ -279,11 +280,32 @@ model Project {
   albumItems    AlbumItem[]
   albumItemHdrs AlbumItemHdr[]
   exportTasks   ExportTask[]
+  notes         ProjectNote[]
 
   @@index([userId])
   @@index([userId, status])
   @@index([userId, deletedAt])
   @@index([userId, groupId])
+}
+
+model ProjectNote {
+  id              String   @id @default(uuid())
+  projectId       String
+  userId          String
+  title           String?
+  content         String   @db.Text
+  pinned          Boolean  @default(false)
+  source          String   @default("manual") // "manual" | "assistant" | "mcp"
+  updatedBySource String?  // "manual" | "assistant" | "mcp"
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, pinned, updatedAt])
+  @@index([projectId, createdAt])
+  @@index([userId])
 }
 
 model Job {

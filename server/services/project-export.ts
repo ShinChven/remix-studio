@@ -131,9 +131,10 @@ export async function startProjectBundleExport(
   if (!project) throw new ProjectExportError(`Project "${projectId}" not found`, 404);
 
   const bucket = storage.getBucketName();
-  const [workflow, albumPage] = await Promise.all([
+  const [workflow, albumPage, notes] = await Promise.all([
     repository.getProjectWorkflow(userId, projectId),
     repository.getProjectAlbum(userId, projectId, { limit: 999999 }),
+    repository.getAllProjectNotes(userId, projectId),
   ]);
 
   // The manifest has to carry bare storage keys to resolve them to files,
@@ -150,6 +151,7 @@ export async function startProjectBundleExport(
       videoContexts: item.videoContexts?.map((v) => stripToKey(v, bucket) || v),
       audioContexts: item.audioContexts?.map((v) => stripToKey(v, bucket) || v),
     })),
+    notes,
   });
 
   // Resolve real sizes for the quota estimate, and drop entries whose file

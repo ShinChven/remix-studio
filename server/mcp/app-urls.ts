@@ -22,6 +22,7 @@ export interface AppUrlBuilder {
   base: string;
   library(libraryId: string): string;
   project(projectId: string): string;
+  projectNotes(projectId: string): string;
   projectsByGroup(groupId: string): string;
   provider(providerId: string): string;
   /**
@@ -44,6 +45,7 @@ export function createAppUrlBuilder(requestOrigin?: string | null): AppUrlBuilde
     base,
     library: (libraryId) => `${base}/library/${seg(libraryId)}`,
     project: (projectId) => `${base}/project/${seg(projectId)}`,
+    projectNotes: (projectId) => `${base}/project/${seg(projectId)}/notes`,
     projectsByGroup: (groupId) => `${base}/projects?group=${seg(groupId)}&status=all`,
     provider: (providerId) => `${base}/provider/${seg(providerId)}`,
     queue: (view) => `${base}/projects/queues${view === 'providers' ? '?view=providers' : ''}`,
