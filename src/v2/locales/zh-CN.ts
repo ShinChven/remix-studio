@@ -337,6 +337,21 @@ const messages: V2Messages = {
     loadFailed: '加载分组失败。',
     saveFailed: '保存分组失败。',
   },
+  projectInfo: {
+    projectId: '项目 ID',
+    aiRef: 'AI 引用',
+    idCopied: '已复制项目 ID',
+    created: '创建于 {{date}}',
+    advancedTitle: '命名规则与高级',
+    saved: '项目信息已更新。',
+    discard: '放弃改动',
+    discardTitle: '放弃未保存的改动？',
+    discardMessage: '你对此项目的修改尚未保存。',
+    statStorage: '存储空间',
+    statAlbum: '相册',
+    statJobs: '已完成任务',
+    statNotes: '笔记',
+  },
   library: {
     kind: {
       text: '文本资源库',

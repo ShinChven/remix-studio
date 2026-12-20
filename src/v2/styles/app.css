@@ -2016,6 +2016,12 @@
 .v2-group-pick-row { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px; border: 0; border-radius: var(--md-sys-shape-corner-large); background: transparent; color: var(--md-sys-color-on-surface); cursor: pointer; overflow: hidden; }
 .v2-group-pick-row:hover { background: var(--md-sys-color-surface-container-high); }
 .v2-group-pick-row[data-selected] { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
+
+/* Enhanced Project Info dialog */
+.v2-info-collapse { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; margin-inline-start: -8px; border: 0; border-radius: var(--md-sys-shape-corner-full); background: transparent; color: var(--md-sys-color-on-surface-variant); cursor: pointer; }
+.v2-info-collapse:hover { background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface); }
+.v2-info-stat { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px; border: 0; border-radius: var(--md-sys-shape-corner-large); background: var(--md-sys-color-surface-container); color: var(--md-sys-color-on-surface); cursor: pointer; text-align: start; transition: background var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard); }
+.v2-info-stat:hover { background: var(--md-sys-color-surface-container-high); }
 .v2-mobile-fab {
   position: fixed;
   inset-inline-end: var(--md-sys-measurement-space200);

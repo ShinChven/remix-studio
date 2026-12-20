@@ -83,6 +83,7 @@ import { ResultsBar, type ProjectSection } from '../components/project/ResultsBa
 import { SectionNav, type SectionNavItem } from '../ui/ListBar';
 import { withStableAlbumUrls } from '../lib/stableAlbumUrls';
 import { pruneLightboxEntries, refreshLightboxHdr } from '../lib/lightboxHdr';
+import { ProjectInfoDialog } from '../components/project/ProjectInfoDialog';
 import { ProjectMenu } from '../components/project/ProjectMenu';
 import { WorkflowPanel } from '../components/project/WorkflowPanel';
 import { usePaginationScroll } from '../lib/usePaginationScroll';
@@ -2399,12 +2400,8 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
         if (tagName === 'input' || tagName === 'textarea' || tagName === 'select' || active.isContentEditable) return;
       }
 
-      // Pressing I while Project Info is open closes it; other modals block all shortcuts.
-      if (key === 'i' && isProjectInfoOpen) {
-        e.preventDefault();
-        setIsProjectInfoOpen(false);
-        return;
-      }
+      // Project Info handles I itself, so unsaved edits are asked about first; other modals block all shortcuts.
+      if (isProjectInfoOpen) return;
 
       // Dialogs, sheets and the lightbox are modal layers; any one of them sits on top.
       if (document.querySelector('[aria-modal="true"], .m3-dialog-root')) return;
@@ -2506,7 +2503,6 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
               onToggleShowDisabledItems={() => void handleToggleShowDisabledItems()}
               onImportWorkflow={isComfyProject ? undefined : () => setIsImportingWorkflow(true)}
               onOpenInfo={() => setIsProjectInfoOpen(true)}
-              onOpenEdit={() => setProjectFormMode('edit')}
               onOpenUltraHdr={openUltraHdr}
               onNavigateToAssets={() => navigate(`/project/${project.id}/orphans`)}
               onNavigateToDuplicate={() => setProjectFormMode('duplicate')}
@@ -2552,6 +2548,30 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
 
   return (
     <div className="v2-project" data-mobile-view={mobileView} data-floating-switch={floatingSwitch ? '' : undefined} data-layout={layoutMode} data-density="compact">
+      <ProjectInfoDialog
+        open={isProjectInfoOpen}
+        project={localProject}
+        providerLabel={getProviderName(selectedProviderId)}
+        modelLabel={getModelName(selectedProviderId, selectedModelId)}
+        albumCount={albumTotal}
+        jobCount={completedTotal}
+        onClose={() => setIsProjectInfoOpen(false)}
+        onSaved={(patch) => {
+          // Merge only metadata fields so concurrent workflow/HDR/ComfyUI updates are preserved.
+          setLocalProject((prev) => ({
+            ...prev,
+            name: patch.name,
+            description: patch.description,
+            groupId: patch.groupId,
+            group: patch.group,
+            prefix: patch.prefix,
+          }));
+        }}
+        onOpenAssets={() => navigate(`/project/${project.id}/orphans`)}
+        onOpenAlbum={() => setActiveTab('album')}
+        onOpenJobs={() => setActiveTab('completed')}
+      />
+
       <ModelSelectorDialog
         open={isModelSelectorOpen}
         onClose={() => setIsModelSelectorOpen(false)}

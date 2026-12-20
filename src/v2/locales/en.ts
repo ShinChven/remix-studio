@@ -336,6 +336,21 @@ const en = {
     loadFailed: 'Failed to load project group.',
     saveFailed: 'Failed to save project group.',
   },
+  projectInfo: {
+    projectId: 'Project ID',
+    aiRef: 'AI reference',
+    idCopied: 'Project ID copied',
+    created: 'Created {{date}}',
+    advancedTitle: 'Naming & advanced',
+    saved: 'Project info updated.',
+    discard: 'Discard',
+    discardTitle: 'Discard unsaved changes?',
+    discardMessage: 'Your edits to this project have not been saved yet.',
+    statStorage: 'Storage',
+    statAlbum: 'Album',
+    statJobs: 'Done jobs',
+    statNotes: 'Notes',
+  },
   library: {
     kind: {
       text: 'Text library',
