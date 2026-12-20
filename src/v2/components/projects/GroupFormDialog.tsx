@@ -39,6 +39,8 @@ export function GroupFormDialog({ groupId, initialProjectIds, onClose, onSaved }
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>(initialProjectIds ?? []);
+  // Members when the dialog loaded: saving sends only the changes, so projects moved in meanwhile stay put.
+  const [loadedMemberIds, setLoadedMemberIds] = useState<string[]>([]);
   const [allProjects, setAllProjects] = useState<Project[] | null>(null);
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
@@ -58,6 +60,7 @@ export function GroupFormDialog({ groupId, initialProjectIds, onClose, onSaved }
           setName(group.name);
           setDescription(group.description ?? '');
           setSelectedIds(group.projectIds ?? []);
+          setLoadedMemberIds(group.projectIds ?? []);
         }
       } catch (error) {
         console.error('Failed to load group dialog:', error);
@@ -98,12 +101,15 @@ export function GroupFormDialog({ groupId, initialProjectIds, onClose, onSaved }
     if (!trimmedName || loading || submitting) return;
     setSubmitting(true);
     try {
+      const addProjectIds = selectedIds.filter((id) => !loadedMemberIds.includes(id));
+      const removeProjectIds = loadedMemberIds.filter((id) => !selectedIds.includes(id));
       const saved = isNew
         ? await createProjectGroup({ name: trimmedName, description: description.trim() || undefined, projectIds: selectedIds })
         : await updateProjectGroup(groupId!, {
             name: trimmedName,
             description: description.trim() || null,
-            setProjectIds: selectedIds,
+            ...(addProjectIds.length > 0 ? { addProjectIds } : {}),
+            ...(removeProjectIds.length > 0 ? { removeProjectIds } : {}),
           });
       toast.success(isNew ? t('v2.projectGroups.created', { name: saved.name }) : t('v2.projectGroups.updated', { name: saved.name }));
       onSaved(saved);
