@@ -93,7 +93,8 @@ export function ProjectNotes() {
       setEditContent('');
       setEditPinned(false);
       setBaseline({ title: '', content: '', pinned: false });
-    } else if (!selectedId) {
+    } else {
+      // Also on Back/Forward: the open editor holds the previous note, and saving it would write into this one.
       setEditing(false);
     }
   }, [isNewMode, selectedId]);
