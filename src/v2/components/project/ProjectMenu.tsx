@@ -29,6 +29,8 @@ export function ProjectMenu({
   onToggleShowDisabledItems,
   onImportWorkflow,
   onOpenInfo,
+  onOpenNotes,
+  noteCount,
   onOpenUltraHdr,
   onNavigateToDuplicate,
   onNavigateToAssets,
@@ -64,6 +66,11 @@ export function ProjectMenu({
         {t('v2.projectEditor.main.projectInfo', { defaultValue: 'Project info' })}
       </MenuItem>
       <MenuDivider />
+      {onOpenNotes && (
+        <MenuItem icon="sticky_note_2" trailingText={noteCount && noteCount > 0 ? String(noteCount) : undefined} onSelect={onOpenNotes}>
+          {t('v2.projectNotes.menuItem')}
+        </MenuItem>
+      )}
       {onOpenUltraHdr && (
         <MenuItem icon="hdr_on" onSelect={onOpenUltraHdr}>
           {t('ultraHdr.openStudio')}

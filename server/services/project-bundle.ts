@@ -12,7 +12,7 @@
  * anything about the exporting installation's bucket layout.
  */
 
-import type { AlbumItem, CivitaiGenerationConfig, ComfyWorkflow, Project, WorkflowItem } from '../../src/types';
+import type { AlbumItem, CivitaiGenerationConfig, ComfyWorkflow, Project, ProjectNote, ProjectNoteSource, WorkflowItem } from '../../src/types';
 import { normalizeComfyAddress, parseComfyWorkflow } from '../../src/lib/comfyWorkflow';
 import { sanitizeCivitaiConfig } from '../../src/lib/civitai';
 
@@ -20,6 +20,20 @@ export const PROJECT_BUNDLE_KIND = 'remix-studio-project';
 export const PROJECT_BUNDLE_VERSION = 1;
 export const PROJECT_BUNDLE_MANIFEST_ENTRY = 'project.json';
 export const PROJECT_BUNDLE_MEDIA_PREFIX = 'media/';
+const MAX_BUNDLE_NOTES = 1000;
+const MAX_BUNDLE_NOTE_TITLE = 200;
+const MAX_BUNDLE_NOTE_CONTENT = 100_000;
+const VALID_NOTE_SOURCES = new Set<ProjectNoteSource>(['manual', 'assistant', 'mcp']);
+
+export interface ProjectBundleNote {
+  title?: string;
+  content: string;
+  pinned?: boolean;
+  source?: ProjectNoteSource;
+  updatedBySource?: ProjectNoteSource;
+  createdAt?: number;
+  updatedAt?: number;
+}
 
 /** Settings copied verbatim onto the imported project. */
 export interface ProjectBundleSettings {
@@ -68,6 +82,8 @@ export interface ProjectBundleManifest {
   workflow: WorkflowItem[];
   /** Media values point at bundle paths, not storage keys. */
   album: AlbumItem[];
+  /** Optional project notes/logs carried across installations (never includes groupId). */
+  notes?: ProjectBundleNote[];
   media: ProjectBundleMediaEntry[];
 }
 
@@ -157,6 +173,7 @@ export function buildProjectBundleManifest(input: {
   project: Project;
   workflow: WorkflowItem[];
   album: AlbumItem[];
+  notes?: ProjectNote[];
 }): ProjectBundleManifest {
   const media = new BundleMediaMap();
   const { project } = input;
@@ -216,6 +233,19 @@ export function buildProjectBundleManifest(input: {
     },
     workflow,
     album,
+    ...(input.notes && input.notes.length > 0
+      ? {
+          notes: input.notes.slice(0, MAX_BUNDLE_NOTES).map((note) => ({
+            title: note.title,
+            content: note.content,
+            pinned: note.pinned,
+            source: note.source,
+            updatedBySource: note.updatedBySource,
+            createdAt: note.createdAt,
+            updatedAt: note.updatedAt,
+          })),
+        }
+      : {}),
     media: media.entries(),
   };
 }
@@ -285,6 +315,28 @@ export function parseProjectBundleManifest(raw: unknown): ProjectBundleManifest 
           size: typeof entry.size === 'number' ? entry.size : undefined,
         }))
     : [];
+  const rawNotes = Array.isArray(manifest.notes) ? manifest.notes : [];
+  if (rawNotes.length > MAX_BUNDLE_NOTES) {
+    throw new ProjectBundleError(`Bundle contains too many notes (max ${MAX_BUNDLE_NOTES})`);
+  }
+  const notes: ProjectBundleNote[] = rawNotes
+    .filter((entry: any) => entry && typeof entry === 'object' && typeof entry.content === 'string' && entry.content.trim().length > 0)
+    .map((entry: any) => {
+      if (entry.content.length > MAX_BUNDLE_NOTE_CONTENT) {
+        throw new ProjectBundleError(`Bundle note content exceeds ${MAX_BUNDLE_NOTE_CONTENT} characters`);
+      }
+      const source: ProjectNoteSource = VALID_NOTE_SOURCES.has(entry.source) ? entry.source : 'manual';
+      const updatedBySource: ProjectNoteSource | undefined = VALID_NOTE_SOURCES.has(entry.updatedBySource) ? entry.updatedBySource : undefined;
+      return {
+        title: typeof entry.title === 'string' && entry.title.trim() ? entry.title.trim().slice(0, MAX_BUNDLE_NOTE_TITLE) : undefined,
+        content: entry.content,
+        pinned: entry.pinned === true,
+        source,
+        updatedBySource,
+        createdAt: typeof entry.createdAt === 'number' && Number.isFinite(entry.createdAt) ? entry.createdAt : undefined,
+        updatedAt: typeof entry.updatedAt === 'number' && Number.isFinite(entry.updatedAt) ? entry.updatedAt : undefined,
+      };
+    });
 
   return {
     kind: PROJECT_BUNDLE_KIND,
@@ -324,6 +376,7 @@ export function parseProjectBundleManifest(raw: unknown): ProjectBundleManifest 
       ...item,
       tags: asStringArray(item.tags),
     })) as AlbumItem[],
+    ...(notes.length > 0 ? { notes } : {}),
     media,
   };
 }

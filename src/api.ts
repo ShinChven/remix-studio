@@ -699,6 +699,64 @@ export async function deleteProjectGroup(id: string): Promise<{ success: boolean
   return handleResponse<{ success: boolean; affectedProjects: number }>(res, 'Failed to delete project group');
 }
 
+// ========== Project Notes CRUD ==========
+
+export async function fetchProjectNotes(
+  projectId: string,
+  options: { q?: string; pinned?: boolean; sort?: 'updated' | 'created'; page?: number; limit?: number } = {},
+): Promise<import('./types').PaginatedResult<import('./types').ProjectNote>> {
+  const params = new URLSearchParams();
+  if (options.q) params.set('q', options.q);
+  if (options.pinned !== undefined) params.set('pinned', String(options.pinned));
+  if (options.sort) params.set('sort', options.sort);
+  if (options.page) params.set('page', String(options.page));
+  if (options.limit) params.set('limit', String(options.limit));
+  const qs = params.toString();
+  const res = await apiFetch(`/api/projects/${encodeURIComponent(projectId)}/notes${qs ? `?${qs}` : ''}`, { headers: getHeaders(false) });
+  return handleResponse<import('./types').PaginatedResult<import('./types').ProjectNote>>(res, 'Failed to load project notes');
+}
+
+export async function fetchProjectNote(projectId: string, noteId: string): Promise<import('./types').ProjectNote> {
+  const res = await apiFetch(`/api/projects/${encodeURIComponent(projectId)}/notes/${encodeURIComponent(noteId)}`, { headers: getHeaders(false) });
+  return handleResponse<import('./types').ProjectNote>(res, 'Failed to load project note');
+}
+
+export async function createProjectNote(
+  projectId: string,
+  payload: { title?: string; content: string; pinned?: boolean },
+): Promise<import('./types').ProjectNote> {
+  const res = await apiFetch(`/api/projects/${encodeURIComponent(projectId)}/notes`, {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify(payload),
+  });
+  return handleResponse<import('./types').ProjectNote>(res, 'Failed to create project note');
+}
+
+export async function updateProjectNote(
+  projectId: string,
+  noteId: string,
+  payload: { title?: string | null; content?: string; pinned?: boolean },
+): Promise<import('./types').ProjectNote> {
+  const res = await apiFetch(`/api/projects/${encodeURIComponent(projectId)}/notes/${encodeURIComponent(noteId)}`, {
+    method: 'PATCH',
+    headers: getHeaders(),
+    body: JSON.stringify(payload),
+  });
+  return handleResponse<import('./types').ProjectNote>(res, 'Failed to update project note');
+}
+
+export async function deleteProjectNote(projectId: string, noteId: string): Promise<void> {
+  const res = await apiFetch(`/api/projects/${encodeURIComponent(projectId)}/notes/${encodeURIComponent(noteId)}`, {
+    method: 'DELETE',
+    headers: getHeaders(false),
+  });
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.error || 'Failed to delete project note');
+  }
+}
+
 // ========== Project CRUD ==========
 
 export async function fetchProjects(

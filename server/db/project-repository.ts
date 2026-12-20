@@ -161,6 +161,7 @@ export interface ProjectMergePlan {
   jobIds: string[];
   itemIds: string[];
   trashIds: string[];
+  noteIds?: string[];
 }
 
 export interface ProjectMergeResult {
@@ -168,6 +169,7 @@ export interface ProjectMergeResult {
   mergedItems: number;
   mergedBatches: number;
   mergedTrash: number;
+  mergedNotes: number;
 }
 
 /** The source still has queued or running jobs, so it cannot be merged yet. */
@@ -369,7 +371,7 @@ export class ProjectRepository {
       where: { id: projectId, userId, deletedAt: null },
       include: {
         group: { select: { id: true, name: true } },
-        _count: { select: { jobs: true, albumItems: true } },
+        _count: { select: { jobs: true, albumItems: true, notes: true } },
       },
     });
     if (!p) return null;
@@ -382,6 +384,7 @@ export class ProjectRepository {
       group: p.group ? { id: p.group.id, name: p.group.name } : null,
       jobCount: p._count.jobs,
       albumCount: p._count.albumItems,
+      noteCount: p._count.notes,
       type: (p as any).type ?? 'image',
       status: ((p as any).status ?? 'active') as ProjectStatus,
       createdAt: p.createdAt.getTime(),
@@ -1381,16 +1384,22 @@ export class ProjectRepository {
     const changed = (before: unknown, after: unknown) => JSON.stringify(before ?? null) !== JSON.stringify(payloadJson(after) ?? null);
 
     return this.prisma.$transaction(async (tx) => {
-      const [jobs, items, trash] = await Promise.all([
+      const [jobs, items, trash, notes] = await Promise.all([
         tx.job.findMany({ where: { projectId: sourceProjectId, userId } }),
         tx.albumItem.findMany({ where: { projectId: sourceProjectId, userId } }),
         tx.trashItem.findMany({ where: { projectId: sourceProjectId, userId } }),
+        tx.projectNote.findMany({ where: { projectId: sourceProjectId, userId }, select: { id: true } }),
       ]);
 
       const pending = jobs.filter((job) => job.status === 'pending').length;
       const processing = jobs.filter((job) => job.status === 'processing').length;
       if (pending > 0 || processing > 0) throw new ProjectMergeBlockedError(pending, processing);
-      if (!sameIdSet(jobs, options.plan.jobIds) || !sameIdSet(items, options.plan.itemIds) || !sameIdSet(trash, options.plan.trashIds)) {
+      if (
+        !sameIdSet(jobs, options.plan.jobIds) ||
+        !sameIdSet(items, options.plan.itemIds) ||
+        !sameIdSet(trash, options.plan.trashIds) ||
+        (options.plan.noteIds !== undefined && !sameIdSet(notes, options.plan.noteIds))
+      ) {
         throw new ProjectMergeConflictError();
       }
 
@@ -1418,6 +1427,10 @@ export class ProjectRepository {
       const movedTrash = await tx.trashItem.updateMany({
         where: { projectId: sourceProjectId, userId },
         data: { projectId: destinationProjectId, projectName: options.destinationName },
+      });
+      const movedNotes = await tx.projectNote.updateMany({
+        where: { projectId: sourceProjectId, userId },
+        data: { projectId: destinationProjectId },
       });
 
       // Storage keys are rewritten only on the rows that reference a copied
@@ -1522,6 +1535,7 @@ export class ProjectRepository {
         mergedItems: movedItems.count,
         mergedBatches: movedBatches.count,
         mergedTrash: movedTrash.count,
+        mergedNotes: movedNotes.count,
       };
     }, { maxWait: 10_000, timeout: 120_000 });
   }

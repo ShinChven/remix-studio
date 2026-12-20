@@ -346,6 +346,20 @@ export class ProjectImportManager {
         await this.repository.addAlbumItem(userId, projectId, item);
       }
 
+      if (manifest.notes && manifest.notes.length > 0) {
+        for (const note of manifest.notes) {
+          await this.repository.createProjectNote(userId, projectId, {
+            title: note.title,
+            content: note.content,
+            pinned: note.pinned,
+            source: note.source ?? 'manual',
+            updatedBySource: note.updatedBySource ?? note.source ?? 'manual',
+            createdAt: note.createdAt,
+            updatedAt: note.updatedAt,
+          });
+        }
+      }
+
       this.projectEvents?.notifyProjectChanged({ userId, projectId, reason: 'project.created' });
 
       await this.updateTask(userId, taskId, {
