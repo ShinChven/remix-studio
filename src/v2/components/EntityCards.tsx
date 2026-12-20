@@ -44,12 +44,14 @@ export interface ProjectCardProps {
   isExporting?: boolean;
   onStartAssistantChat?: (project: Project) => void;
   onToggleArchive?: (project: Project) => void;
+  onMoveToGroup?: (project: Project) => void;
+  onOpenGroup?: (groupId: string) => void;
   onDuplicate?: (project: Project) => void;
   onExportBundle?: (project: Project) => void;
   onDelete?: (project: Project) => void;
 }
 
-export function ProjectCard({ project, isToggling, isExporting, onStartAssistantChat, onToggleArchive, onDuplicate, onExportBundle, onDelete }: ProjectCardProps) {
+export function ProjectCard({ project, isToggling, isExporting, onStartAssistantChat, onToggleArchive, onMoveToGroup, onOpenGroup, onDuplicate, onExportBundle, onDelete }: ProjectCardProps) {
   const { t } = useTranslation();
   const toast = useToast();
   const meta = kindMeta(project.type);
@@ -99,6 +101,24 @@ export function ProjectCard({ project, isToggling, isExporting, onStartAssistant
               <span>{formatBytes(project.totalSize)}</span>
             </>
           )}
+          {project.group && (
+            <>
+              <span className="v2-dot" />
+              <button
+                type="button"
+                className="v2-card-group-link m3-focus-ring"
+                title={project.group.name}
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  onOpenGroup?.(project.group!.id);
+                }}
+              >
+                <Icon name="folder" size={14} />
+                <span className="truncate">{project.group.name}</span>
+              </button>
+            </>
+          )}
         </>
       }
       actions={
@@ -121,6 +141,7 @@ export function ProjectCard({ project, isToggling, isExporting, onStartAssistant
             placement="top-end"
             items={[
               { key: 'ref', icon: 'tag', label: t('resourceRef.copy'), onSelect: () => void copyReference() },
+              { key: 'move-group', icon: 'drive_file_move', label: t('v2.projectGroups.moveAction'), onSelect: () => onMoveToGroup?.(project), hidden: !onMoveToGroup },
               { key: 'duplicate', icon: 'content_copy', label: t('projectViewer.main.duplicateProject'), onSelect: () => onDuplicate?.(project), hidden: !onDuplicate },
               {
                 key: 'export',

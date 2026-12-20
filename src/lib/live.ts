@@ -6,7 +6,7 @@
  * Events only name what changed; pages refetch through the REST API.
  */
 
-export type LiveResource = 'project' | 'library' | 'campaign' | 'post' | 'assistant' | 'generation_batch' | 'hdr_preset';
+export type LiveResource = 'project' | 'project_group' | 'library' | 'campaign' | 'post' | 'assistant' | 'generation_batch' | 'hdr_preset';
 
 export interface LiveResourceEvent {
   type: 'resource.changed';

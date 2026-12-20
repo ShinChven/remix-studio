@@ -588,8 +588,9 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
         rawStatus === 'archived' || rawStatus === 'all' || rawStatus === 'active' ? rawStatus : undefined;
       const nameOnly = c.req.query('nameOnly') === 'true';
       const summary = c.req.query('summary') === 'true';
+      const groupId = c.req.query('groupId') || undefined;
 
-      const result = await repository.getUserProjects(user.userId, page, limit, q, status, nameOnly, summary);
+      const result = await repository.getUserProjects(user.userId, page, limit, q, status, nameOnly, summary, groupId);
       if (summary) return c.json(result);
       const signedItems = await Promise.all(
         result.items.map(async (p) => ({
@@ -601,7 +602,10 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
         ...result,
         items: signedItems,
       });
-    } catch (e) {
+    } catch (e: any) {
+      if (e?.code === 'group_not_found') {
+        return c.json({ error: 'Project group not found', code: 'group_not_found' }, 404);
+      }
       console.error('[GET /api/projects]', e);
       return c.json({ error: 'Failed to list projects' }, 500);
     }
@@ -1089,6 +1093,7 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
         id,
         name,
         description: description || undefined,
+        groupId: typeof body.groupId === 'string' && body.groupId.trim() ? body.groupId.trim() : null,
         type: projectType,
         status: projectStatus,
         createdAt: typeof body.createdAt === 'number' ? body.createdAt : Date.now(),
@@ -1125,7 +1130,10 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
         reason: 'project.created',
       });
       return c.json({ success: true }, 201);
-    } catch (e) {
+    } catch (e: any) {
+      if (e?.code === 'group_not_found') {
+        return c.json({ error: 'Project group not found', code: 'group_not_found' }, 404);
+      }
       console.error('[POST /api/projects]', e);
       return c.json({ error: 'Failed to create project' }, 500);
     }
@@ -1146,6 +1154,11 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
         const description = body.description.trim();
         if (description.length > 2000) return c.json({ error: 'Description too long' }, 400);
         (updates as any).description = description || null;
+      }
+      if (body?.groupId === null || body?.groupId === '') {
+        updates.groupId = null;
+      } else if (typeof body?.groupId === 'string') {
+        updates.groupId = body.groupId.trim() || null;
       }
       if (body?.status === 'active' || body?.status === 'archived') updates.status = body.status;
       if (body?.workflow !== undefined) {
@@ -1253,12 +1266,18 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
         projectId,
         reason,
       });
+      if (updates.groupId !== undefined) {
+        liveEvents?.publishChange(user.userId, { resource: 'project_group', action: 'updated' });
+      }
       return c.json({ success: true, ...(saved.workflowHash ? { workflowHash: saved.workflowHash } : {}) });
     } catch (e: any) {
       if (e instanceof WorkflowConflictError) {
         return c.json({ error: e.message, code: 'workflow_conflict', workflowHash: e.currentHash }, 409);
       }
       if (e instanceof WorkflowWipeError) return c.json({ error: e.message, code: 'workflow_wipe' }, 409);
+      if (e?.code === 'group_not_found') {
+        return c.json({ error: 'Project group not found', code: 'group_not_found' }, 404);
+      }
       if (e?.message === 'Project not found' || e?.message === 'Job not found') {
         return c.json({ error: 'Not found' }, 404);
       }

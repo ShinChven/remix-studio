@@ -7,6 +7,7 @@ import {
   createProject,
   fetchCampaigns,
   fetchLibraries,
+  fetchProjectGroups,
   fetchProjects,
 } from '../../api';
 import { Dialog, Icon, LoadingIndicator, Ripple, Text, TextField } from '../../m3';
@@ -17,6 +18,7 @@ import { useOpenThemeEditor } from './ThemeEditorContext';
 interface PaletteItem {
   value: string;
   label: string;
+  subtitle?: string;
   icon: string;
   keepOpen?: boolean;
 }
@@ -79,6 +81,7 @@ function parseCreate(query: string): CreateMatch | null {
 interface Named {
   id: string;
   name: string;
+  subtitle?: string;
 }
 
 const PaletteContext = createContext<() => void>(() => undefined);
@@ -139,7 +142,8 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
   const [value, setValue] = useState('');
   const [debounced, setDebounced] = useState('');
   const [loading, setLoading] = useState(false);
-  const [results, setResults] = useState<{ projects: Named[]; libraries: Named[]; campaigns: Named[] }>({
+  const [results, setResults] = useState<{ projectGroups: Named[]; projects: Named[]; libraries: Named[]; campaigns: Named[] }>({
+    projectGroups: [],
     projects: [],
     libraries: [],
     campaigns: [],
@@ -163,14 +167,16 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
     const limit = query ? 20 : 10;
     setLoading(true);
     Promise.all([
+      fetchProjectGroups(1, limit, query).catch(() => ({ items: [] })),
       fetchProjects(1, limit, query, undefined, true),
       fetchLibraries(1, limit, query, false, true),
       fetchCampaigns({ page: 1, pageSize: limit, q: query || undefined }),
     ])
-      .then(([projects, libraries, campaigns]) => {
+      .then(([projectGroups, projects, libraries, campaigns]) => {
         if (cancelled) return;
         setResults({
-          projects: (projects.items || []) as Named[],
+          projectGroups: (projectGroups.items || []).map((g) => ({ id: g.id, name: g.name })),
+          projects: (projects.items || []).map((p) => ({ id: p.id, name: p.name, subtitle: p.group?.name })),
           libraries: (libraries.items || []) as Named[],
           campaigns: ((campaigns as Named[]) || []),
         });
@@ -240,8 +246,9 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
     groups.push({ label: t('v2.shell.settings'), suggestions });
   } else {
     const add = (label: string, icon: string, kind: string, items: Named[]) => {
-      if (items.length) groups.push({ label, suggestions: items.map((item) => ({ value: `${kind}:${item.id}`, label: item.name, icon })) });
+      if (items.length) groups.push({ label, suggestions: items.map((item) => ({ value: `${kind}:${item.id}`, label: item.name, subtitle: item.subtitle, icon })) });
     };
+    add(t('v2.projectGroups.tabLabel'), 'folder', 'group', results.projectGroups);
     add(t('v2.shell.projects'), 'play_circle', 'project', results.projects);
     add(t('v2.shell.libraries'), 'folder', 'library', results.libraries);
     add(t('v2.shell.campaigns'), 'send', 'campaign', results.campaigns);
@@ -262,7 +269,8 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
     }
     setValue('');
     onClose();
-    if (kind === 'project') navigate(`/project/${id}`);
+    if (kind === 'group') navigate(`/projects?group=${encodeURIComponent(id)}&status=all`);
+    else if (kind === 'project') navigate(`/project/${id}`);
     else if (kind === 'library') navigate(`/library/${id}`);
     else if (kind === 'campaign') navigate(`/campaigns/${id}`);
     else if (kind === 'setting') {
@@ -329,6 +337,7 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
                   <Ripple />
                   <Icon name={s.icon} size={20} />
                   <span className="min-w-0 flex-1 truncate text-start">{s.label}</span>
+                  {s.subtitle && <span className="text-on-surface-variant m3-typescale-label-small shrink-0 max-w-32 truncate">{s.subtitle}</span>}
                   {i === active && <Icon name="keyboard_return" size={16} className="opacity-60" />}
                 </button>
               );
