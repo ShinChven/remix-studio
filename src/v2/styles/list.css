@@ -23,6 +23,8 @@
 @media (max-width: 599.98px) {
   .v2-list-pane[data-variant="surface"] { border-radius: var(--md-sys-shape-corner-large); }
 }
+/* A wrapper around the bar and rows (e.g. a tab panel) keeps the pane's column layout. */
+.v2-list-pane__panel { display: flex; min-width: 0; flex: 1 0 auto; flex-direction: column; }
 .v2-list-pane__empty { margin: auto; padding-block: var(--md-sys-measurement-space600); }
 .v2-list-pane__notice { margin: 0 var(--md-sys-measurement-space150) var(--md-sys-measurement-space100); }
 .v2-list-pane__footer { margin-top: auto; padding: var(--md-sys-measurement-space150) var(--md-sys-measurement-space200) var(--md-sys-measurement-space200); }

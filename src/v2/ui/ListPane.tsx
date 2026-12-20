@@ -50,6 +50,8 @@ export interface ListPaneProps extends Omit<ListBarProps, 'onSelectAll' | 'selec
   instead?: ReactNode;
   /** Above the bar, inside the pane, e.g. tabs that switch what the whole pane lists. */
   top?: ReactNode;
+  /** Wraps the bar and everything under it, e.g. in the tab panel that tabs in `top` control. */
+  panel?: (content: ReactNode) => ReactNode;
   /** Between the bar and the rows, e.g. an upload strip or a notice. */
   before?: ReactNode;
   /** Under the rows, above the paging. */
@@ -65,7 +67,7 @@ export interface ListPaneProps extends Omit<ListBarProps, 'onSelectAll' | 'selec
  * later loads keep the rows and spin in the bar. A failure never looks like an empty list, and an
  * empty search result is told apart from a list with nothing in it.
  */
-export function ListPane({ label, loading, refreshing, error, onRetry, count, selectableCount = count, empty, filtered = false, onClearFilters, noMatches, selection, selectionActions = [], selectionMenu, allMatching, paging, instead, top, before, after, variant = 'surface', className, children, ...bar }: ListPaneProps) {
+export function ListPane({ label, loading, refreshing, error, onRetry, count, selectableCount = count, empty, filtered = false, onClearFilters, noMatches, selection, selectionActions = [], selectionMenu, allMatching, paging, instead, top, panel, before, after, variant = 'surface', className, children, ...bar }: ListPaneProps) {
   const { t } = useTranslation();
   const message = error ? errorText(error, t('v2.common.loadFailed')) : null;
   const hasRows = count > 0;
@@ -114,14 +116,20 @@ export function ListPane({ label, loading, refreshing, error, onRetry, count, se
     );
   }
 
-  return (
-    <section ref={scrollRef as Ref<HTMLElement>} className={cx('v2-list-pane', className)} data-variant={variant} aria-label={label} aria-busy={loading || refreshing || undefined}>
-      {top}
+  const content = (
+    <>
       <ListBar {...bar} refreshing={refreshing && hasRows} selectableCount={selection ? selectableCount : 0} onSelectAll={selection && selectableCount > 0 ? selection.selectAll : undefined} />
       {before}
       {body}
       {after}
       {paging && hasRows && <PagedFooter className="v2-list-pane__footer" {...paging} />}
+    </>
+  );
+
+  return (
+    <section ref={scrollRef as Ref<HTMLElement>} className={cx('v2-list-pane', className)} data-variant={variant} aria-label={label} aria-busy={loading || refreshing || undefined}>
+      {top}
+      {panel ? panel(content) : content}
       {selection && <SelectionBar selectedCount={selection.count} totalCount={selectableCount} onSelectAll={selection.selectAll} onClear={selection.clear} actions={selectionActions} menuItems={selectionMenu} allMatching={allMatching} />}
     </section>
   );

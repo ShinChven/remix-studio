@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { deleteLibraryTrash, deleteTrashBatch, deleteTrashedProjects, deleteTrashPermanently, emptyLibraryTrash, emptyTrash, fetchLibraryTrash, fetchTrash, fetchTrashedProjects, imageDisplayUrl, moveLibraryItemsToTrash, moveToTrashBatch, restoreLibraryTrash, restoreTrashBatch, restoreTrashedProjects, restoreTrashItem } from '../../api';
-import { Button, IconButton, MenuDivider, MenuGroup, MenuItem, usePrefersReducedMotion } from '../../m3';
+import { Button, IconButton, MenuDivider, MenuGroup, MenuItem, TabGroup, TabPanel, usePrefersReducedMotion } from '../../m3';
 import type { TrashedProject, TrashItem } from '../../types';
 import { Lightbox } from '../components/Lightbox';
 import { TrashGrid, type Leaving } from '../components/trash/TrashGrid';
@@ -502,75 +502,82 @@ export function Trash() {
     <Page className="v2-trash" density="compact">
       <TrashHero items={everyItem} projects={projectBin.data ?? []} />
 
-      <ListPane
-        className="v2-trash-pane"
-        label={t('trash.title')}
-        top={
-          <TrashTabs
-            value={source}
-            onChange={(next) => list.set({ from: next === 'projects' ? null : next, project: null, item: null, kind: null })}
-            counts={{
-              projects: albumBin.data ? albumBin.data.length + (projectBin.data?.length ?? 0) : null,
-              libraries: libraryBin.data ? libraryBin.data.length : null,
-            }}
-            actions={binActions}
-          />
-        }
-        lead={nav}
-        fitKey={view}
-        summary={sorted.length > 0 && `${t('v2.project.itemCount', { count: sorted.length })} · ${formatBytes(shownBytes)}`}
-        tools={tools}
-        below={chips || undefined}
-        menuItems={[{ key: 'refresh', icon: 'refresh', label: t('v2.trash.refresh'), onSelect: reload }]}
-        loading={bin.loading}
-        refreshing={bin.refreshing}
-        error={bin.error ? errorText(bin.error, t('v2.trash.loadFailed')) : null}
-        onRetry={() => void bin.reload()}
-        count={pageItems.length + projectRun.length}
-        selectableCount={pageItems.length}
-        filtered={filtered && (items.length > 0 || hasBinned)}
-        onClearFilters={clearFilters}
-        noMatches={{ title: t('v2.trash.noMatches'), description: t(k('noMatchesHint')) }}
-        empty={{ shape: 'ghostish', icon: 'delete', title: t('v2.trash.emptyTitle'), description: t(k('emptyDescription')) }}
-        selection={selection}
-        selectionActions={[
-          {
-            key: 'restore',
-            icon: 'restore',
-            label: selectedNote ? `${t('v2.trash.restore')} · ${selectedNote}` : t('v2.trash.restore'),
-            disabled: selectedBlocked.length === selectedItems.length,
-            onClick: () => void restore(selectedItems),
-          },
-          { key: 'delete', icon: 'delete_forever', label: t('v2.trash.deleteForever'), danger: true, onClick: () => setPending({ kind: 'delete', items: selectedItems }) },
-        ]}
-        paging={{ page: currentPage, pageSize, total: sorted.length, pages, onPageChange: list.setPage, onPageSizeChange: list.setPageSize }}
-      >
-        <TrashGrid
-          groups={groups}
-          selectedIds={selection.selected}
-          size={tileSize}
-          showProject={sort !== 'project'}
-          leaving={leaving}
-          menuItems={itemMenu}
-          onOpen={open}
-          onToggle={(item, range) => selection.toggle(item.id, range)}
-          onToggleGroup={toggleGroup}
-          onRestore={(item) => void restore([item])}
-          onDelete={(item) => setPending({ kind: 'delete', items: [item] })}
-          onProjectClick={(projectId) => setProject(projectId === project ? null : projectId)}
-          lead={
-            <TrashProjects
-              projects={projectRun}
-              size={tileSize}
-              leaving={projectsLeaving}
-              menuItems={projectMenu}
-              onRestore={(entry) => void restoreProjects([entry])}
-              onDelete={(entry) => setPending({ kind: 'delete-projects', projects: [entry] })}
-              onShowItems={(entry) => setProject(entry.id)}
+      <TabGroup value={source}>
+        <ListPane
+          className="v2-trash-pane"
+          label={t('trash.title')}
+          panel={(content) => (
+            <TabPanel value={source} className="v2-list-pane__panel" tabIndex={-1}>
+              {content}
+            </TabPanel>
+          )}
+          top={
+            <TrashTabs
+              value={source}
+              onChange={(next) => list.set({ from: next === 'projects' ? null : next, project: null, item: null, kind: null })}
+              counts={{
+                projects: albumBin.data ? albumBin.data.length + (projectBin.data?.length ?? 0) : null,
+                libraries: libraryBin.data ? libraryBin.data.length : null,
+              }}
+              actions={binActions}
             />
           }
-        />
-      </ListPane>
+          lead={nav}
+          fitKey={view}
+          summary={sorted.length > 0 && `${t('v2.project.itemCount', { count: sorted.length })} · ${formatBytes(shownBytes)}`}
+          tools={tools}
+          below={chips || undefined}
+          menuItems={[{ key: 'refresh', icon: 'refresh', label: t('v2.trash.refresh'), onSelect: reload }]}
+          loading={bin.loading}
+          refreshing={bin.refreshing}
+          error={bin.error ? errorText(bin.error, t('v2.trash.loadFailed')) : null}
+          onRetry={() => void bin.reload()}
+          count={pageItems.length + projectRun.length}
+          selectableCount={pageItems.length}
+          filtered={filtered && (items.length > 0 || hasBinned)}
+          onClearFilters={clearFilters}
+          noMatches={{ title: t('v2.trash.noMatches'), description: t(k('noMatchesHint')) }}
+          empty={{ shape: 'ghostish', icon: 'delete', title: t('v2.trash.emptyTitle'), description: t(k('emptyDescription')) }}
+          selection={selection}
+          selectionActions={[
+            {
+              key: 'restore',
+              icon: 'restore',
+              label: selectedNote ? `${t('v2.trash.restore')} · ${selectedNote}` : t('v2.trash.restore'),
+              disabled: selectedBlocked.length === selectedItems.length,
+              onClick: () => void restore(selectedItems),
+            },
+            { key: 'delete', icon: 'delete_forever', label: t('v2.trash.deleteForever'), danger: true, onClick: () => setPending({ kind: 'delete', items: selectedItems }) },
+          ]}
+          paging={{ page: currentPage, pageSize, total: sorted.length, pages, onPageChange: list.setPage, onPageSizeChange: list.setPageSize }}
+        >
+          <TrashGrid
+            groups={groups}
+            selectedIds={selection.selected}
+            size={tileSize}
+            showProject={sort !== 'project'}
+            leaving={leaving}
+            menuItems={itemMenu}
+            onOpen={open}
+            onToggle={(item, range) => selection.toggle(item.id, range)}
+            onToggleGroup={toggleGroup}
+            onRestore={(item) => void restore([item])}
+            onDelete={(item) => setPending({ kind: 'delete', items: [item] })}
+            onProjectClick={(projectId) => setProject(projectId === project ? null : projectId)}
+            lead={
+              <TrashProjects
+                projects={projectRun}
+                size={tileSize}
+                leaving={projectsLeaving}
+                menuItems={projectMenu}
+                onRestore={(entry) => void restoreProjects([entry])}
+                onDelete={(entry) => setPending({ kind: 'delete-projects', projects: [entry] })}
+                onShowItems={(entry) => setProject(entry.id)}
+              />
+            }
+          />
+        </ListPane>
+      </TabGroup>
 
       <TrashItemDialog
         item={openItem}
