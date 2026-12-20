@@ -17,7 +17,7 @@ Every capability of `/v2/project/:id` (`src/v2/pages/ProjectViewer.tsx` and
 - [x] Start an assistant chat bound to the project.
 - [x] Show / hide disabled steps (count + `H` hint; disabled when none).
 - [x] Import a workflow from an album result (not for ComfyUI).
-- [x] Sub-page tools in menu: Notes (`/project/:id/notes` with live count), Ultra HDR Studio (`/project/:id/ultra-hdr`, image projects only — relocated from Album toolbar), Project Assets (`/project/:id/assets`, replacing Manage Orphans; `/orphans` redirects).
+- [x] Sub-page tools in menu: Notes (`/project/:id/notes` with live count), Project Assets (`/project/:id/assets`, replacing Manage Orphans; `/orphans` redirects).
 - [x] Duplicate project, Merge project (includes notes), Archive / Unarchive, Delete project (confirmed).
 
 ## Workflow steps (regular, Civitai)
@@ -56,7 +56,7 @@ Every capability of `/v2/project/:id` (`src/v2/pages/ProjectViewer.tsx` and
 - [x] Total size; loading spinner without covering the grid.
 - [x] Search (debounced, IME-safe), aspect-ratio filter with counts, tag filter with counts and all/any match, page size (remembered per project), sort newest/oldest; all in the URL.
 - [x] Click a tag on an item to filter by it; no-match empty state; empty album state.
-- [x] Select (shift ranges, select page), bulk actions scoped to selection, or filter results, or the whole album: Export (zip / watermark export), Tag (add/remove/replace), Auto-tag (image, text) with progress strip, Copy to…, Move to… (selection only), Compare (text, 2+), Delete (confirmed, `D` dismisses).
+- [x] Select (shift ranges, select page), bulk actions scoped to selection, or filter results, or the whole album: Export (zip / watermark export), Tag (add/remove/replace), Auto-tag (image, text) with progress strip, Copy to…, Move to… (selection only), Compare (text, 2+), Ultra HDR Studio (`/project/:id/ultra-hdr`, image albums with items, in the Album overflow menu), Delete (confirmed, `D` dismisses).
 - [x] Per item: open in lightbox (image, with delete/reuse/next scrolling into view) or video dialog, open original, quick watermark (images), rename filename (duplicate check), edit tags, reuse workflow (loading), copy resource reference, view full prompt (+ Civitai params), delete.
 - [x] Item info: index, aspect ratio, date, filename, tags, prompt, provider/model, raw/optimized/thumbnail sizes, resolution/quality, duration, format.
 - [x] Text: detail dialog with paging, image contexts count.
