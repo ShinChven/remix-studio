@@ -2484,8 +2484,6 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
     { value: 'album', label: albumTabLabel, icon: localProject.type === 'text' ? 'article' : localProject.type === 'audio' ? 'library_music' : localProject.type === 'video' ? 'video_library' : 'photo_library', count: albumTotal },
   ];
   const disabledStepCount = (localProject.workflow || []).filter((item) => item.disabled).length;
-  const isImageProject = projectMediaType(localProject) === 'image';
-  const openUltraHdr = isImageProject ? () => navigate(`/project/${project.id}/ultra-hdr`) : undefined;
   const openNotes = () => navigate(`/project/${project.id}/notes`);
   const sectionNav = (
     <div className="v2-project__section-nav">
@@ -2514,7 +2512,6 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
               onOpenInfo={() => setIsProjectInfoOpen(true)}
               onOpenNotes={openNotes}
               noteCount={localProject.noteCount}
-              onOpenUltraHdr={openUltraHdr}
               onNavigateToAssets={() => navigate(`/project/${project.id}/assets`)}
               onNavigateToDuplicate={() => setProjectFormMode('duplicate')}
               onShowMergeProject={() => setShowMergeProject(true)}
@@ -2634,7 +2631,6 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
           onNavigateToOrphans={() => navigate(`/project/${project.id}/assets`)}
           onOpenNotes={openNotes}
           noteCount={localProject.noteCount}
-          onOpenUltraHdr={openUltraHdr}
           onNavigateToDuplicate={() => setProjectFormMode('duplicate')}
           // A ComfyUI workflow's items are bound to its own graph's nodes, so they mean nothing elsewhere.
           onImportWorkflow={isComfyProject ? undefined : () => setIsImportingWorkflow(true)}

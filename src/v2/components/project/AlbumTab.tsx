@@ -184,6 +184,7 @@ export function AlbumTab(props: AlbumTabProps) {
   const [purgeOpen, setPurgeOpen] = useState(false);
   const canRemix = Boolean(props.remix) && mediaType === 'image';
   const canPurgeRaw = mediaType === 'image';
+  const canUltraHdr = mediaType === 'image';
   const audioRefs = useRef<Record<string, HTMLAudioElement | null>>({});
   const uploadInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState<{ done: number; total: number } | null>(null);
@@ -397,6 +398,7 @@ export function AlbumTab(props: AlbumTabProps) {
     { key: 'tag', label: useAllScope ? t('projectViewer.album.tagAll') : t('projectViewer.album.tagResults'), icon: 'sell', onSelect: () => setBatchTagOpen(true) },
     { key: 'autotag', hidden: !canAutoTag, label: useAllScope ? t('projectViewer.album.autoTagAll') : t('projectViewer.album.autoTagResults'), icon: 'wand_stars', onSelect: () => setAutoTagOpen(true) },
     { key: 'copy', label: useAllScope ? t('projectViewer.transfer.copyAllTo') : t('projectViewer.transfer.copyPageTo'), icon: 'content_copy', onSelect: () => setTransferAction('copy') },
+    { key: 'ultra-hdr', hidden: !canUltraHdr, label: t('ultraHdr.openStudio'), icon: 'hdr_on', onSelect: () => navigate(`/project/${projectId}/ultra-hdr`) },
     { key: 'purge-raw', hidden: !canPurgeRaw, divider: true, label: useAllScope ? t('projectViewer.purgeRaw.actionAll') : t('projectViewer.purgeRaw.actionResults'), icon: 'photo_size_select_large', onSelect: () => setPurgeOpen(true) },
   ];
   // Adding files lives in the bar's overflow menu, ahead of the actions on what the album holds.

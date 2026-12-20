@@ -39,7 +39,6 @@ export interface WorkflowPanelProps {
   onNavigateToOrphans: () => void;
   onOpenNotes?: () => void;
   noteCount?: number;
-  onOpenUltraHdr?: () => void;
   onNavigateToDuplicate: () => void;
   onImportWorkflow?: () => void;
   onStartAssistantChat: () => void;
@@ -259,7 +258,6 @@ export function WorkflowPanel(props: WorkflowPanelProps) {
             onOpenInfo={() => setInfoOpen(true)}
             onOpenNotes={props.onOpenNotes}
             noteCount={props.noteCount}
-            onOpenUltraHdr={props.onOpenUltraHdr}
             onNavigateToAssets={props.onNavigateToOrphans}
             onNavigateToDuplicate={props.onNavigateToDuplicate}
             onShowMergeProject={props.onShowMergeProject}

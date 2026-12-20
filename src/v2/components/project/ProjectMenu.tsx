@@ -9,8 +9,6 @@ export interface ProjectMenuProps {
   onToggleShowDisabledItems: () => void;
   onImportWorkflow?: () => void;
   onOpenInfo: () => void;
-  /** Shown on image projects; relocated from the Album toolbar into the overflow menu. */
-  onOpenUltraHdr?: () => void;
   onOpenNotes?: () => void;
   noteCount?: number;
   onNavigateToDuplicate: () => void;
@@ -31,7 +29,6 @@ export function ProjectMenu({
   onOpenInfo,
   onOpenNotes,
   noteCount,
-  onOpenUltraHdr,
   onNavigateToDuplicate,
   onNavigateToAssets,
   onShowMergeProject,
@@ -69,11 +66,6 @@ export function ProjectMenu({
       {onOpenNotes && (
         <MenuItem icon="sticky_note_2" trailingText={noteCount && noteCount > 0 ? String(noteCount) : undefined} onSelect={onOpenNotes}>
           {t('v2.projectNotes.menuItem')}
-        </MenuItem>
-      )}
-      {onOpenUltraHdr && (
-        <MenuItem icon="hdr_on" onSelect={onOpenUltraHdr}>
-          {t('ultraHdr.openStudio')}
         </MenuItem>
       )}
       <MenuItem icon="perm_media" onSelect={onNavigateToAssets}>
