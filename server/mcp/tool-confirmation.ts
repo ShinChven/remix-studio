@@ -120,6 +120,22 @@ export function summarizeToolEffect(
     }
     case 'delete_skill':
       return `Permanently delete assistant skill ${getLabel(objectArgs.skill_id, 'skill')}.`;
+    case 'create_project_group': {
+      const count = Array.isArray(objectArgs.projectIds) ? objectArgs.projectIds.length : 0;
+      return count > 0
+        ? `Create project group "${String(objectArgs.name ?? '')}" and assign ${count} project${count === 1 ? '' : 's'} to it.`
+        : `Create project group "${String(objectArgs.name ?? '')}".`;
+    }
+    case 'update_project_group': {
+      const parts: string[] = [];
+      if (objectArgs.name !== undefined) parts.push(`rename to "${String(objectArgs.name)}"`);
+      if (objectArgs.description !== undefined) parts.push('update description');
+      if (Array.isArray(objectArgs.addProjectIds) && objectArgs.addProjectIds.length > 0) parts.push(`add ${objectArgs.addProjectIds.length} project(s)`);
+      if (Array.isArray(objectArgs.removeProjectIds) && objectArgs.removeProjectIds.length > 0) parts.push(`remove ${objectArgs.removeProjectIds.length} project(s)`);
+      return `Update project group ${getLabel(objectArgs.groupId, 'group')}${parts.length ? ` (${parts.join(', ')})` : ''}.`;
+    }
+    case 'delete_project_group':
+      return `Disband project group ${getLabel(objectArgs.groupId, 'group')}. Projects inside it will NOT be deleted and will become ungrouped.`;
     case 'create_project_with_workflow': {
       const workflowCount = Array.isArray(objectArgs.workflowItems) ? objectArgs.workflowItems.length : 0;
       return `Create a ${String(objectArgs.type ?? 'new')} project named "${String(objectArgs.name ?? '')}" with ${workflowCount} workflow item${workflowCount === 1 ? '' : 's'}.`;

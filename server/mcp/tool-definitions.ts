@@ -10,6 +10,7 @@ import type { QueueManager } from '../queue/queue-manager';
 import type { ExportManager, ExportTask } from '../queue/export-manager';
 import type { UltraHdrQueue } from '../queue/ultra-hdr-queue';
 import { createUltraHdrTools } from './ultra-hdr-tools';
+import { createProjectGroupTools } from './project-group-tools';
 import {
   createCampaignMediaTools,
   mediaSourceSchema,
@@ -798,6 +799,8 @@ export function createAssistantToolDefinitions(deps: ToolDependencies): Assistan
       url: appUrls.project(project.id),
       name: project.name,
       description: project.description ?? null,
+      groupId: project.groupId ?? null,
+      groupName: project.group?.name ?? null,
       type: project.type ?? null,
       status: project.status ?? null,
       modelConfigId: project.modelConfigId ?? null,
@@ -955,6 +958,12 @@ export function createAssistantToolDefinitions(deps: ToolDependencies): Assistan
       default:
         return null;
     }
+  }
+
+  /** Checked before uploads are copied in, so a bad group ID leaves no copied files behind. */
+  async function projectGroupExists(userId: string, groupId: string): Promise<boolean> {
+    const group = await prisma.projectGroup.findFirst({ where: { id: groupId, userId }, select: { id: true } });
+    return group !== null;
   }
 
   async function resolveWorkflowMedia(
@@ -1559,18 +1568,28 @@ export function createAssistantToolDefinitions(deps: ToolDependencies): Assistan
     description: 'List project albums for the authenticated user, with project descriptions, album item count, total album size, and the "projectUrl" that opens each project in Remix Studio. Defaults to active projects only — pass status="archived" or "all" to include archived.',
     inputSchema: {
       status: z.enum(['active', 'archived', 'all']).default('active').describe('Project status filter (default "active")'),
+      groupId: z.string().optional().describe('Optional project group ID filter, or "none" for ungrouped projects'),
       page: z.number().int().min(1).default(1).describe('Page number (default 1)'),
       limit: z.number().int().min(1).max(100).default(20).describe('Items per page (default 20)'),
     },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     category: 'read',
     handler: async (userId, input) => {
-      const { status, page, limit } = input as {
+      const { status, groupId, page, limit } = input as {
         status: 'active' | 'archived' | 'all';
+        groupId?: string;
         page: number;
         limit: number;
       };
-      const projectsResult = await repository.getUserProjects(userId, page, limit, undefined, status);
+      let projectsResult;
+      try {
+        projectsResult = await repository.getUserProjects(userId, page, limit, undefined, status, false, false, groupId);
+      } catch (e: any) {
+        if (e?.code === 'group_not_found') {
+          return { text: JSON.stringify({ error: `Project group "${groupId}" not found.` }), isError: true };
+        }
+        throw e;
+      }
       const projectIds = projectsResult.items.map((p) => p.id);
       const statsByProject = await repository.getAlbumStatsByProject(userId, projectIds);
 
@@ -1581,6 +1600,8 @@ export function createAssistantToolDefinitions(deps: ToolDependencies): Assistan
           projectUrl: appUrls.project(project.id),
           projectName: project.name,
           projectDescription: project.description ?? null,
+          groupId: project.groupId ?? null,
+          groupName: project.group?.name ?? null,
           projectStatus: project.status,
           itemCount: stats.itemCount,
           totalSize: stats.totalSize,
@@ -3277,6 +3298,7 @@ Recommended workflow:
     inputSchema: {
       name: z.string().min(1).max(256).describe('Project display name'),
       description: z.string().max(2000).optional().describe('Optional project description explaining what it does, generates, or how it should be used'),
+      groupId: z.string().optional().describe('Optional project group ID to assign the new project to'),
       type: z.enum(['image', 'text', 'video', 'audio', 'civitai']).describe('Project generation type'),
       providerId: z.string().optional().describe('Saved provider ID (from list_available_models usableModels[].providerId)'),
       modelConfigId: z.string().optional().describe('Model config ID (from list_available_models usableModels[].modelConfigId)'),
@@ -3305,11 +3327,12 @@ Recommended workflow:
     category: 'mutate',
     handler: async (userId, input) => {
       const {
-        name, description, type, providerId, modelConfigId, aspectRatio, quality, format, shuffle, prefix,
+        name, description, groupId, type, providerId, modelConfigId, aspectRatio, quality, format, shuffle, prefix,
         systemPrompt, temperature, maxTokens, duration, resolution, sound, workflowItems, civitaiSettings,
       } = input as {
         name: string;
         description?: string;
+        groupId?: string;
         type: 'image' | 'text' | 'video' | 'audio' | 'civitai';
         civitaiSettings?: CivitaiSettingsInput;
         providerId?: string;
@@ -3433,6 +3456,11 @@ Recommended workflow:
         }
       }
 
+      const trimmedGroupId = groupId?.trim();
+      if (trimmedGroupId && !(await projectGroupExists(userId, trimmedGroupId))) {
+        return { text: JSON.stringify({ error: `Project group "${groupId}" not found.` }), isError: true };
+      }
+
       // ─── Check pinned files and copy uploads in ───
       const projectId = crypto.randomUUID();
       const media = await resolveWorkflowMedia(userId, projectId, workflowItems);
@@ -3515,6 +3543,7 @@ Recommended workflow:
         id: projectId,
         name,
         description: description?.trim() || undefined,
+        groupId: groupId?.trim() || null,
         type,
         status: 'active' as const,
         createdAt: Date.now(),
@@ -3538,8 +3567,16 @@ Recommended workflow:
         civitaiConfig: type === 'civitai' && civitaiSettings ? sanitizeCivitaiConfig(civitaiSettingsToConfig(civitaiSettings)) : undefined,
       };
 
-      await repository.createProject(userId, project);
+      try {
+        await repository.createProject(userId, project);
+      } catch (e: any) {
+        if (e?.code === 'group_not_found') {
+          return { text: JSON.stringify({ error: `Project group "${groupId}" not found.` }), isError: true };
+        }
+        throw e;
+      }
       projectEvents?.notifyProjectChanged({ userId, projectId, reason: 'project.created' });
+      if (project.groupId) publishChange(userId, { resource: 'project_group', action: 'updated', id: project.groupId });
 
       const message = 'Project created successfully. Share the url so the user can open it in Remix Studio to review the workflow and run generation.';
       // The view shows the workflow as saved; the model reads only the summary.
@@ -3576,6 +3613,7 @@ Important workflow behavior:
       projectId: z.string().describe('The ID of the project to update'),
       name: z.string().min(1).max(256).optional().describe('New project display name'),
       description: z.string().max(2000).optional().describe('New project description. Pass an empty string to clear it.'),
+      groupId: z.string().optional().describe('Assign to a project group ID, or pass an empty string to ungroup.'),
       status: z.enum(['active', 'archived']).optional().describe('Update project status'),
       type: z.enum(['image', 'text', 'video', 'audio', 'civitai']).optional().describe('Update project generation type'),
       providerId: z.string().optional().describe('Update saved provider ID'),
@@ -3611,7 +3649,7 @@ Important workflow behavior:
     category: 'mutate',
     handler: async (userId, input) => {
       const {
-        projectId, name, description, status, type, providerId, modelConfigId, aspectRatio, quality, format,
+        projectId, name, description, groupId, status, type, providerId, modelConfigId, aspectRatio, quality, format,
         shuffle, prefix, systemPrompt, temperature, maxTokens, duration, resolution, sound, workflowItems, civitaiSettings,
         workflowHash, clearWorkflow,
       } = input as {
@@ -3620,6 +3658,7 @@ Important workflow behavior:
         projectId: string;
         name?: string;
         description?: string;
+        groupId?: string;
         status?: 'active' | 'archived';
         type?: 'image' | 'text' | 'video' | 'audio' | 'civitai';
         civitaiSettings?: CivitaiSettingsInput;
@@ -3661,6 +3700,13 @@ Important workflow behavior:
       const updates: any = {};
       if (name !== undefined) updates.name = name;
       if (description !== undefined) updates.description = description.trim() || null;
+      if (groupId !== undefined) updates.groupId = groupId && groupId.trim() ? groupId.trim() : null;
+      if (updates.groupId && !(await projectGroupExists(userId, updates.groupId))) {
+        return {
+          text: JSON.stringify({ error: `Project group "${groupId}" not found.`, code: 'group_not_found' }),
+          isError: true,
+        };
+      }
       if (status !== undefined) updates.status = status;
       if (type !== undefined) updates.type = type;
       if (providerId !== undefined) updates.providerId = providerId;
@@ -3900,6 +3946,12 @@ Important workflow behavior:
             isError: true,
           };
         }
+        if ((e as any)?.code === 'group_not_found') {
+          return {
+            text: JSON.stringify({ error: `Project group "${groupId}" not found.`, code: 'group_not_found' }),
+            isError: true,
+          };
+        }
         throw e;
       }
       projectEvents?.notifyProjectChanged({
@@ -3907,6 +3959,9 @@ Important workflow behavior:
         projectId,
         reason: updates.workflow ? 'workflow.updated' : 'project.updated',
       });
+      if (updates.groupId !== undefined) {
+        publishChange(userId, { resource: 'project_group', action: 'updated' });
+      }
       const updatedName = name ?? existingProject.name;
       const updatedFields = Object.keys(updates);
       const message = 'Project updated successfully.';
@@ -5123,6 +5178,7 @@ Each entry carries the post's "url", its status and schedule, a short "textPrevi
 
   tools.push(...createUltraHdrTools(deps));
   tools.push(...createCampaignMediaTools(deps));
+  tools.push(...createProjectGroupTools(deps));
 
   return tools.map((tool) => withTrashedProjectsHidden(tool, repository));
 }

@@ -13,6 +13,7 @@ import { hashPassword, JwtPayload, authMiddleware, configureAuth } from './auth/
 import { createAuthRouter } from './routes/auth';
 import { createLibraryRouter } from './routes/libraries';
 import { createProjectRouter } from './routes/projects';
+import { createProjectGroupsRouter } from './routes/project-groups';
 import { createImageRouter } from './routes/images';
 import { createAlbumUploadRouter } from './routes/album-uploads';
 import { createVideoRouter } from './routes/videos';
@@ -280,6 +281,7 @@ export async function createApp(config: AppConfig) {
   app.route('/', createLibraryRouter(repository, storage, userRepository, exportStorage, exportManager, liveEvents, projectEvents));
   const projectDeletion = createProjectDeletion({ repository, storage, exportManager, queueManager, projectEvents });
   app.route('/', createProjectRouter(repository, userRepository, storage, exportStorage, queueManager, exportManager, deliveryManager, projectImportManager, prisma, providerRepository, projectDeletion, projectEvents, liveEvents));
+  app.route('/', createProjectGroupsRouter(repository, storage, liveEvents, projectEvents));
   app.route('/', createImageRouter(storage, exportStorage, repository, userRepository));
   app.route('/', createVideoRouter(storage, exportStorage, repository, userRepository));
   app.route('/', createAudioRouter(storage, exportStorage, repository, userRepository));

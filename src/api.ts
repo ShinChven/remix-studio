@@ -632,6 +632,73 @@ export async function deleteLibraryItem(libraryId: string, itemId: string): Prom
   }
 }
 
+// ========== Project Group CRUD ==========
+
+export async function fetchProjectGroups(
+  page: number = 1,
+  limit: number = 24,
+  q?: string,
+): Promise<import('./types').PaginatedResult<import('./types').ProjectGroup>> {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (q) params.set('q', q);
+  const res = await apiFetch(`/api/project-groups?${params.toString()}`, { headers: getHeaders(false) });
+  return handleResponse<import('./types').PaginatedResult<import('./types').ProjectGroup>>(res, 'Failed to load project groups');
+}
+
+/** Every group, page by page: pickers must offer all of them, not only the first page. */
+export async function fetchAllProjectGroups(): Promise<import('./types').ProjectGroup[]> {
+  const groups: import('./types').ProjectGroup[] = [];
+  for (let page = 1; ; page++) {
+    const result = await fetchProjectGroups(page, 100);
+    groups.push(...result.items);
+    if (result.items.length === 0 || page >= result.pages) return groups;
+  }
+}
+
+export async function fetchProjectGroup(id: string): Promise<import('./types').ProjectGroup> {
+  const res = await apiFetch(`/api/project-groups/${encodeURIComponent(id)}`, { headers: getHeaders(false) });
+  return handleResponse<import('./types').ProjectGroup>(res, 'Failed to load project group');
+}
+
+export async function createProjectGroup(payload: {
+  name: string;
+  description?: string;
+  projectIds?: string[];
+}): Promise<import('./types').ProjectGroup> {
+  const res = await apiFetch('/api/project-groups', {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify(payload),
+  });
+  return handleResponse<import('./types').ProjectGroup>(res, 'Failed to create project group');
+}
+
+export async function updateProjectGroup(
+  id: string,
+  payload: {
+    name?: string;
+    description?: string | null;
+    addProjectIds?: string[];
+    removeProjectIds?: string[];
+    setProjectIds?: string[];
+  },
+): Promise<import('./types').ProjectGroup> {
+  const res = await apiFetch(`/api/project-groups/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: getHeaders(),
+    body: JSON.stringify(payload),
+  });
+  return handleResponse<import('./types').ProjectGroup>(res, 'Failed to update project group');
+}
+
+export async function deleteProjectGroup(id: string): Promise<{ success: boolean; affectedProjects: number }> {
+  const res = await apiFetch(`/api/project-groups/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: getHeaders(false),
+  });
+  return handleResponse<{ success: boolean; affectedProjects: number }>(res, 'Failed to delete project group');
+}
+
 // ========== Project CRUD ==========
 
 export async function fetchProjects(
@@ -642,6 +709,8 @@ export async function fetchProjects(
   nameOnly: boolean = false,
   /** Leave out each project's cover and storage total. */
   summary: boolean = false,
+  /** Filter by project group id, or "none" for ungrouped projects. */
+  groupId?: string,
 ): Promise<import('./types').PaginatedResult<Project>> {
   const params = new URLSearchParams();
   if (page) params.set('page', page.toString());
@@ -650,6 +719,7 @@ export async function fetchProjects(
   if (status) params.set('status', status);
   if (nameOnly) params.set('nameOnly', 'true');
   if (summary) params.set('summary', 'true');
+  if (groupId) params.set('groupId', groupId);
 
   const res = await apiFetch(`/api/projects?${params.toString()}`, { headers: getHeaders(false) });
   return handleResponse<import('./types').PaginatedResult<Project>>(res, 'Failed to list projects');

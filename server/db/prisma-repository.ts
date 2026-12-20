@@ -5,6 +5,7 @@ import type { AlbumItemSort } from '../../src/types';
 import { IRepository } from './repository';
 import { LibraryRepository } from './library-repository';
 import { ProjectRepository, type ProjectMergePlan } from './project-repository';
+import { ProjectGroupRepository, type ProjectGroupUpdateInput } from './project-group-repository';
 import { DataRepository } from './data-repository';
 
 /**
@@ -13,11 +14,13 @@ import { DataRepository } from './data-repository';
 export class PrismaRepository implements IRepository {
   private libraries: LibraryRepository;
   private projects: ProjectRepository;
+  private projectGroups: ProjectGroupRepository;
   private data: DataRepository;
 
   constructor(client: PrismaClient) {
     this.libraries = new LibraryRepository(client);
     this.projects = new ProjectRepository(client);
+    this.projectGroups = new ProjectGroupRepository(client, this.projects);
     this.data = new DataRepository(client);
   }
 
@@ -47,9 +50,26 @@ export class PrismaRepository implements IRepository {
   updateLibraryItem(userId: string, libraryId: string, itemId: string, updates: Partial<LibraryItem>) { return this.libraries.updateLibraryItem(userId, libraryId, itemId, updates); }
   deleteLibraryItem(userId: string, libraryId: string, itemId: string) { return this.libraries.deleteLibraryItem(userId, libraryId, itemId); }
 
+  // === Project Group CRUD ===
+  listProjectGroups(userId: string, options?: { page?: number; limit?: number; q?: string }) {
+    return this.projectGroups.listProjectGroups(userId, options);
+  }
+  getProjectGroup(userId: string, groupId: string) {
+    return this.projectGroups.getProjectGroup(userId, groupId);
+  }
+  createProjectGroup(userId: string, input: { name: string; description?: string | null; projectIds?: string[] }) {
+    return this.projectGroups.createProjectGroup(userId, input);
+  }
+  updateProjectGroup(userId: string, groupId: string, input: ProjectGroupUpdateInput) {
+    return this.projectGroups.updateProjectGroup(userId, groupId, input);
+  }
+  deleteProjectGroup(userId: string, groupId: string) {
+    return this.projectGroups.deleteProjectGroup(userId, groupId);
+  }
+
   // === Project CRUD ===
-  getUserProjects(userId: string, page?: number, limit?: number, q?: string, status?: ProjectStatus | 'all', nameOnly?: boolean, summary?: boolean) {
-    return this.projects.getUserProjects(userId, page, limit, q, status, nameOnly, summary);
+  getUserProjects(userId: string, page?: number, limit?: number, q?: string, status?: ProjectStatus | 'all', nameOnly?: boolean, summary?: boolean, groupId?: string) {
+    return this.projects.getUserProjects(userId, page, limit, q, status, nameOnly, summary, groupId);
   }
   getProject(userId: string, projectId: string) { return this.projects.getProject(userId, projectId); }
   getProjectWorkflow(userId: string, projectId: string) { return this.projects.getProjectWorkflow(userId, projectId); }

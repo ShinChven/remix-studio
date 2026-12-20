@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { createProject, fetchProject, fetchProjectWorkflow, updateProject } from '../../api';
-import { Button, Dialog, Text, TextField } from '../../m3';
-import type { CivitaiMediaType, Project, ProjectType, WorkflowItem } from '../../types';
+import { createProject, fetchAllProjectGroups, fetchProject, fetchProjectWorkflow, updateProject } from '../../api';
+import { Button, Dialog, Select, Text, TextField } from '../../m3';
+import type { CivitaiMediaType, Project, ProjectGroup, ProjectType, WorkflowItem } from '../../types';
 import { ChoiceTiles } from '../ui/ChoiceTiles';
 import { kindMeta } from '../ui/entityMeta';
 import { LoadingState, Section } from '../ui/Page';
@@ -23,18 +23,22 @@ interface ProjectFormDialogProps {
   projectId?: string;
   /** Seed a new project from this one: its settings and workflow travel across. */
   copyFromId?: string;
+  /** Preselect a project group when creating a new project from inside a group view. */
+  defaultGroupId?: string;
   onClose: () => void;
   onSaved: (saved: SavedProject) => void;
 }
 
 /** Creates, duplicates and edits a project. Full screen on phones, a dialog elsewhere. */
-export function ProjectFormDialog({ projectId, copyFromId, onClose, onSaved }: ProjectFormDialogProps) {
+export function ProjectFormDialog({ projectId, copyFromId, defaultGroupId, onClose, onSaved }: ProjectFormDialogProps) {
   const { t } = useTranslation();
   const toast = useToast();
   const isNew = !projectId;
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [groupId, setGroupId] = useState<string>(defaultGroupId ?? '');
+  const [groups, setGroups] = useState<ProjectGroup[]>([]);
   const [customId, setCustomId] = useState('');
   const [prefix, setPrefix] = useState('');
   const [projectType, setProjectType] = useState<ProjectType>('image');
@@ -54,6 +58,7 @@ export function ProjectFormDialog({ projectId, copyFromId, onClose, onSaved }: P
           if (cancelled) return;
           setName(proj.name);
           setDescription(proj.description || '');
+          setGroupId(proj.groupId || '');
           setPrefix(proj.prefix || '');
           setProjectType(proj.type || 'image');
         } else if (copyFromId) {
@@ -61,6 +66,7 @@ export function ProjectFormDialog({ projectId, copyFromId, onClose, onSaved }: P
           if (cancelled) return;
           setName(proj.name);
           setDescription(proj.description || '');
+          setGroupId(defaultGroupId ?? proj.groupId ?? '');
           setPrefix(proj.prefix || '');
           setProjectType(proj.type || 'image');
           setWorkflowToCopy(workflow.map((item) => ({ ...item, id: crypto.randomUUID() })));
@@ -84,6 +90,16 @@ export function ProjectFormDialog({ projectId, copyFromId, onClose, onSaved }: P
   }, [projectId, copyFromId]);
 
   useEffect(() => {
+    let cancelled = false;
+    fetchAllProjectGroups()
+      .then((items) => !cancelled && setGroups(items))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
     if (isLoading || !window.matchMedia('(min-width: 640px)').matches) return;
     nameRef.current?.focus();
   }, [isLoading]);
@@ -103,6 +119,7 @@ export function ProjectFormDialog({ projectId, copyFromId, onClose, onSaved }: P
           id: targetId,
           name: trimmedName,
           description: trimmedDescription || undefined,
+          groupId: groupId || null,
           type: projectType,
           createdAt: Date.now(),
           workflow: workflowToCopy,
@@ -139,7 +156,7 @@ export function ProjectFormDialog({ projectId, copyFromId, onClose, onSaved }: P
         } as Project);
       } else {
         targetId = projectId!;
-        await updateProject(targetId, { name: trimmedName, description: trimmedDescription, prefix: trimmedPrefix });
+        await updateProject(targetId, { name: trimmedName, description: trimmedDescription, groupId: groupId || null, prefix: trimmedPrefix });
       }
       onSaved({ id: targetId, name: trimmedName, description: trimmedDescription, prefix: trimmedPrefix, isNew });
     } catch (error) {
@@ -260,6 +277,18 @@ export function ProjectFormDialog({ projectId, copyFromId, onClose, onSaved }: P
             rows={4}
             maxRows={10}
             supportingText={t('projectForm.descriptionHelp')}
+            fullWidth
+          />
+
+          <Select
+            variant="outlined"
+            label={t('v2.projectGroups.groupLabel')}
+            value={groupId}
+            onChange={(next) => setGroupId(next)}
+            options={[
+              { value: '', label: t('v2.projectGroups.ungrouped'), icon: 'folder_off' },
+              ...groups.map((g) => ({ value: g.id, label: g.name, icon: 'folder' })),
+            ]}
             fullWidth
           />
 
