@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { createProjectGroup, fetchProject, fetchProjectGroups, updateProject } from '../../../api';
+import { createProjectGroup, fetchAllProjectGroups, fetchProject, updateProject } from '../../../api';
 import { resourceRef } from '../../../lib/resource-ref';
 import { Button, Dialog, Icon, Select, Text, TextField } from '../../../m3';
 import type { Project, ProjectGroup } from '../../../types';
@@ -87,11 +87,11 @@ export function ProjectInfoDialog({
     setLoading(true);
     setConfirmDiscard(false);
     setNewGroupName('');
-    Promise.all([fetchProject(project.id), fetchProjectGroups(1, 100).catch(() => ({ items: [] as ProjectGroup[] }))])
-      .then(([proj, groupRes]) => {
+    Promise.all([fetchProject(project.id), fetchAllProjectGroups().catch(() => [] as ProjectGroup[])])
+      .then(([proj, groupItems]) => {
         if (cancelled) return;
         setFresh(proj);
-        setGroups(groupRes.items);
+        setGroups(groupItems);
         setName(proj.name);
         setDescription(proj.description ?? '');
         setGroupId(proj.groupId ?? '');
