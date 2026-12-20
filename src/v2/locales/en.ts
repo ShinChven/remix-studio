@@ -439,6 +439,8 @@ const en = {
     cantRestoreBinned_other: 'Their projects are in the bin. Restore the projects first.',
     projects: {
       title: 'Deleted projects',
+      count_one: '{{count}} project',
+      count_other: '{{count}} projects',
       items_one: '{{count}} item',
       items_other: '{{count}} items',
       restoreProject: 'Restore project',
@@ -459,8 +461,6 @@ const en = {
       confirmEmptyMessage_other: '{{count}} projects and {{items}} will be deleted forever, freeing {{size}}. This can’t be undone.',
       confirmRestoreAllMessage_one: '{{count}} project comes back.',
       confirmRestoreAllMessage_other: '{{count}} projects come back.',
-      noItemsTitle: 'No other items in the bin',
-      noItemsDescription: 'Only whole projects are here. Album items you delete on their own wait here too.',
     },
     sourcesLabel: 'Deleted from',
     sources: {

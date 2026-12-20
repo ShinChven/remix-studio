@@ -2741,66 +2741,95 @@
 
 /* ---------- Trash ---------- */
 /*
- * The recycle bin: the page header with what the bin holds and the space it takes; then the
- * project page's results bar over runs of frames by day or
- * project. Restoring is the main action and lifts items out; deleting forever is red and drops them.
+ * The recycle bin: the page header with what the whole bin holds and the space it takes; then one
+ * pane with a tab for each bin, the open bin's results bar, and its runs of frames: deleted
+ * projects first, then items by day or project. Restoring lifts things out; deleting forever is
+ * red and drops them.
  */
 .v2-trash { display: flex; flex-direction: column; gap: 8px; }
 .v2-page.v2-trash { padding-top: var(--md-sys-measurement-space200); }
 .v2-trash :is(button, label, a, [role="button"]) { -webkit-tap-highlight-color: transparent; }
 
-/* Deleted projects: whole projects waiting in the bin, above the loose album items. */
-.v2-trash-projects { display: flex; flex-direction: column; gap: 8px; padding: 4px 0 8px; }
-.v2-trash-projects__head { display: flex; min-width: 0; align-items: center; gap: 8px; padding-inline: 4px; color: var(--md-sys-color-on-surface); }
-.v2-trash-projects__head > .m3-icon { flex-shrink: 0; color: var(--md-sys-color-tertiary); }
-.v2-trash-projects__head > h2 { margin: 0; }
-.v2-trash-projects__count {
-  display: inline-flex;
-  min-width: 24px;
-  height: 20px;
-  align-items: center;
-  justify-content: center;
-  padding: 0 6px;
-  border-radius: var(--md-sys-shape-corner-full);
-  background: var(--md-sys-color-tertiary-container);
-  color: var(--md-sys-color-on-tertiary-container);
-  font: var(--md-sys-typescale-label-small);
-  font-variant-numeric: tabular-nums;
-}
-.v2-trash-projects__list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
-.v2-trash-project {
+/* The two bins as primary tabs across the top of the pane; the open bin's actions end the row. */
+.v2-trash-tabs {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 12px;
-  padding: 8px 8px 8px 8px;
-  border-radius: var(--md-sys-shape-corner-large);
-  background: var(--md-sys-color-surface-container-low);
-  transition: border-radius var(--md-sys-motion-spring-fast-effects-duration) var(--md-sys-motion-spring-fast-effects), background-color var(--md-sys-motion-spring-fast-effects-duration) var(--md-sys-motion-spring-fast-effects);
+  gap: var(--md-sys-measurement-space100);
+  padding-inline: var(--md-sys-measurement-space150);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
 }
-.v2-trash-project:is(:hover, :focus-within) { border-radius: var(--md-sys-shape-corner-extra-large); background: var(--md-sys-color-surface-container); }
-.v2-trash-project__cover {
-  display: grid;
-  width: 56px;
-  height: 56px;
-  flex-shrink: 0;
-  place-items: center;
-  overflow: hidden;
-  border-radius: var(--md-sys-shape-corner-medium);
+.v2-trash-tabs__list.m3-tabs { width: auto; min-width: 0; flex: 0 1 auto; border-bottom: none; background: none; }
+.v2-trash-tabs__count {
+  display: inline-flex;
+  min-width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  margin-inline-start: 2px;
+  padding-inline: 6px;
+  border-radius: var(--md-sys-shape-corner-full);
   background: var(--md-sys-color-surface-container-highest);
-  transition: border-radius var(--md-sys-motion-spring-fast-effects-duration) var(--md-sys-motion-spring-fast-effects);
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-label-small);
+  font-variant-numeric: tabular-nums;
+  transition:
+    background-color var(--md-sys-motion-spring-fast-effects-duration) var(--md-sys-motion-spring-fast-effects),
+    color var(--md-sys-motion-spring-fast-effects-duration) var(--md-sys-motion-spring-fast-effects);
 }
-.v2-trash-project:is(:hover, :focus-within) .v2-trash-project__cover { border-radius: var(--md-sys-shape-corner-large); }
-.v2-trash-project__cover img { width: 100%; height: 100%; object-fit: cover; filter: saturate(0.7); }
-.v2-trash-project__text { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 1px; }
-.v2-trash-project__meta { color: var(--md-sys-color-on-surface-variant); font-variant-numeric: tabular-nums; }
-.v2-trash-project__tools { display: flex; flex-shrink: 0; align-items: center; gap: 2px; }
-.v2-trash-project[data-leaving] { pointer-events: none; }
-.v2-trash-project[data-leaving="restore"] { animation: v2-trash-lift var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-emphasized-accelerate) forwards; }
-.v2-trash-project[data-leaving="delete"] { animation: v2-trash-drop var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-emphasized-accelerate) forwards; }
+.m3-tab[aria-selected="true"] .v2-trash-tabs__count { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
+.v2-trash-tabs__actions { display: flex; flex-shrink: 0; align-items: center; gap: var(--md-sys-measurement-space100); margin-inline-start: auto; }
+.v2-trash-tabs__narrow { display: none; }
+/* A narrow pane keeps the actions as icons beside the tabs rather than giving them a row. */
+@container pane (max-width: 640px) {
+  .v2-trash-tabs { padding-inline: var(--md-sys-measurement-space50) var(--md-sys-measurement-space100); }
+  .v2-trash-tabs__actions { gap: var(--md-sys-measurement-space25); }
+  .v2-trash-tabs__wide { display: none; }
+  .v2-trash-tabs__narrow { display: inline-flex; }
+}
+/* A phone's pane: the tabs keep their words and counts, and let go of their icons. */
+@container pane (max-width: 480px) {
+  .v2-trash-tabs .m3-tab__icon { display: none; }
+}
+
+/* Deleted projects lead the runs: each a stack of its album behind its cover, tinted to tell it from a loose item. */
+.v2-trash-folder { position: relative; padding-top: 12px; }
+.v2-trash-folder::before,
+.v2-trash-folder::after {
+  content: "";
+  position: absolute;
+  height: 40px;
+  border-radius: var(--md-sys-shape-corner-large);
+  transition: translate var(--md-sys-motion-spring-fast-spatial-duration) var(--md-sys-motion-spring-fast-spatial);
+}
+.v2-trash-folder::before { top: 0; inset-inline: 20px; background: color-mix(in srgb, var(--md-sys-color-tertiary-container) 70%, var(--md-sys-color-surface-container-highest)); }
+.v2-trash-folder::after { top: 6px; inset-inline: 10px; background: color-mix(in srgb, var(--md-sys-color-tertiary) 35%, var(--md-sys-color-tertiary-container)); }
+.v2-trash-folder > .v2-shot__frame { z-index: 1; }
+.v2-trash-folder:is(:hover, :focus-within)::before { translate: 0 -4px; }
+.v2-trash-folder:is(:hover, :focus-within)::after { translate: 0 -2px; }
+.v2-trash-folder .v2-shot__open { cursor: pointer; }
+.v2-trash-folder .v2-trash-folder__cover { cursor: default; }
+/* A project is known by its name: it gets two lines before it is cut. */
+.v2-trash-folder__name {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--md-sys-color-on-surface);
+  font: var(--md-sys-typescale-label-large);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.v2-trash-folder .v2-shot__index > span { white-space: nowrap; }
+.v2-trash-folder__count-short { display: none; }
+.v2-trash-folder[data-leaving] { pointer-events: none; }
+/* Narrow tiles keep both pills by letting the count's icon stand for its word. */
+@container pane (max-width: 560px) {
+  .v2-trash-folder__count { display: none; }
+  .v2-trash-folder__count-short { display: inline; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .v2-trash-project, .v2-trash-project__cover { transition: none; }
-  .v2-trash-project[data-leaving] { animation: none; }
+  .v2-trash-folder::before, .v2-trash-folder::after, .v2-trash-tabs__count { transition: none; }
 }
 
 /* Items pane: clipped to its corners without becoming a scroller, so the bar can stick. */
@@ -2827,6 +2856,7 @@
 }
 .v2-trash-group__label { display: flex; min-width: 0; align-items: center; gap: 6px; margin: 0; padding-inline-start: 4px; }
 .v2-trash-group__orphan { flex-shrink: 0; color: var(--md-sys-color-error); }
+.v2-trash-group__icon { flex-shrink: 0; color: var(--md-sys-color-tertiary); }
 .v2-trash-group__meta { flex-shrink: 0; margin-inline-start: 10px; color: var(--md-sys-color-on-surface-variant); font: var(--md-sys-typescale-body-small); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .v2-trash-group .v2-shots { padding-top: 10px; }
 
@@ -7181,9 +7211,6 @@ button.v2-model-row__id:is(:hover, :focus-visible) .m3-icon { opacity: 1; }
  * color: text primary, image tertiary, video secondary, audio success, ComfyUI warning.
  */
 .v2-page.v2-projects { padding-top: var(--md-sys-measurement-space200); }
-
-/* Recycle bin: which bin is shown, projects or libraries. */
-.v2-trash__sources { align-self: flex-start; }
 
 /* ---------- Queue monitor ---------- */
 .v2-feed-thumb[data-tone="primary"] { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }

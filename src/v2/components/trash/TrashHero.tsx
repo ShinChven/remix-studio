@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { imageDisplayUrl } from '../../../api';
 import { Icon } from '../../../m3';
@@ -7,7 +7,7 @@ import { formatBytes, uiLocale } from '../../lib/format';
 import { KindBadge } from '../../ui/KindBadge';
 import type { PageHeroStat } from '../../ui/PageHero';
 import { ShowcaseHero } from '../../ui/ShowcaseHero';
-import { timeAgo, trashBytes, trashKey, trashKind, type TrashSource } from './trashMeta';
+import { timeAgo, trashBytes, trashKind } from './trashMeta';
 
 /** One deleted item as a card: its picture, the start of its text, or its kind's badge. */
 function TrashCard({ item }: { item: TrashItem }) {
@@ -35,32 +35,26 @@ function TrashCard({ item }: { item: TrashItem }) {
 }
 
 export interface TrashHeroProps {
-  /** Everything in the bin; null until it has loaded. */
-  items: TrashItem[] | null;
-  /** Which bin is shown; names the parents in the stats. */
-  source: TrashSource;
-  /** Whole projects in the bin, beside the album items. */
-  projects?: TrashedProject[];
-  actions: ReactNode;
+  /** Every item in the bin, from projects and libraries alike. */
+  items: TrashItem[];
+  /** Whole projects in the bin, beside the loose items. */
+  projects: TrashedProject[];
 }
 
-/** The bin's header: what it holds, the space it takes, the page actions, and the last things thrown in. */
-export function TrashHero({ items, source, projects = [], actions }: TrashHeroProps) {
+/** The bin's header: what the whole bin holds, the space emptying it frees, and the last things thrown in. */
+export function TrashHero({ items, projects }: TrashHeroProps) {
   const { t, i18n } = useTranslation();
-  const all = items ?? [];
-  const projectCount = new Set([...all.map((item) => item.projectId), ...projects.map((entry) => entry.id)]).size;
-  const oldest = [...all.map((item) => item.deletedAt), ...projects.map((entry) => entry.deletedAt)].reduce<number | null>((min, at) => (min === null || at < min ? at : min), null);
+  const oldest = [...items.map((item) => item.deletedAt), ...projects.map((entry) => entry.deletedAt)].reduce<number | null>((min, at) => (min === null || at < min ? at : min), null);
   // A binned project's size already counts its own items in the bin.
-  const totalBytes = all.reduce((sum, item) => sum + (item.projectInTrash ? 0 : trashBytes(item)), 0) + projects.reduce((sum, entry) => sum + entry.totalSize, 0);
-  const latest = [...all].sort((a, b) => b.deletedAt - a.deletedAt).slice(0, 3);
+  const totalBytes = items.reduce((sum, item) => sum + (item.projectInTrash ? 0 : trashBytes(item)), 0) + projects.reduce((sum, entry) => sum + entry.totalSize, 0);
+  const latest = [...items].sort((a, b) => b.deletedAt - a.deletedAt).slice(0, 3);
 
+  // The space comes first: it is what emptying the bin is for.
   const stats: PageHeroStat[] = [];
-  if (all.length > 0 || projects.length > 0) {
-    if (all.length > 0) stats.push({ key: 'items', value: all.length.toLocaleString(uiLocale()), label: t('v2.trash.statItems', { count: all.length }) });
-    stats.push({ key: 'projects', icon: source === 'libraries' ? 'photo_library' : 'folder', value: projectCount.toLocaleString(uiLocale()), label: t(trashKey(source, 'statProjects'), { count: projectCount }) });
-    if (totalBytes > 0) stats.push({ key: 'space', icon: 'hard_drive', value: formatBytes(totalBytes), label: t('v2.trash.toFree') });
-    if (oldest !== null) stats.push({ key: 'oldest', icon: 'history', label: t('v2.trash.statOldest', { time: timeAgo(oldest, i18n.language) }), title: new Date(oldest).toLocaleString(uiLocale()) });
-  }
+  if (totalBytes > 0) stats.push({ key: 'space', icon: 'hard_drive', value: formatBytes(totalBytes), label: t('v2.trash.toFree') });
+  if (items.length > 0) stats.push({ key: 'items', value: items.length.toLocaleString(uiLocale()), label: t('v2.trash.statItems', { count: items.length }) });
+  if (projects.length > 0) stats.push({ key: 'projects', icon: 'folder_delete', value: projects.length.toLocaleString(uiLocale()), label: t('v2.trash.statProjects', { count: projects.length }) });
+  if (oldest !== null) stats.push({ key: 'oldest', icon: 'history', label: t('v2.trash.statOldest', { time: timeAgo(oldest, i18n.language) }), title: new Date(oldest).toLocaleString(uiLocale()) });
 
   return (
     <ShowcaseHero
@@ -71,7 +65,6 @@ export function TrashHero({ items, source, projects = [], actions }: TrashHeroPr
       title={t('trash.title')}
       description={t('trash.description')}
       stats={stats}
-      actions={actions}
       fan={latest.map((item) => <TrashCard key={item.id} item={item} />)}
     />
   );

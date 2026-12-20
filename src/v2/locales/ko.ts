@@ -440,6 +440,8 @@ const messages: V2Messages = {
     cantRestoreBinned_other: '프로젝트가 휴지통에 있습니다. 먼저 프로젝트를 복원하세요.',
     projects: {
       title: '삭제한 프로젝트',
+      count_one: '프로젝트 {{count}}개',
+      count_other: '프로젝트 {{count}}개',
       items_one: '{{count}}개 항목',
       items_other: '{{count}}개 항목',
       restoreProject: '프로젝트 복원',
@@ -460,8 +462,6 @@ const messages: V2Messages = {
       confirmEmptyMessage_other: '프로젝트 {{count}}개와 {{items}}이(가) 영구 삭제되고 {{size}}가 확보됩니다. 되돌릴 수 없습니다.',
       confirmRestoreAllMessage_one: '프로젝트 {{count}}개가 돌아옵니다.',
       confirmRestoreAllMessage_other: '프로젝트 {{count}}개가 돌아옵니다.',
-      noItemsTitle: '휴지통에 다른 항목이 없습니다',
-      noItemsDescription: '여기에는 프로젝트만 있습니다. 따로 삭제한 앨범 항목도 여기에 남습니다.',
     },
     sourcesLabel: '삭제된 위치',
     sources: {

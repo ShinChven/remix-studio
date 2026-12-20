@@ -440,6 +440,8 @@ const messages: V2Messages = {
     cantRestoreBinned_other: '所属项目在回收站中，请先恢复项目。',
     projects: {
       title: '已删除的项目',
+      count_one: '{{count}} 个项目',
+      count_other: '{{count}} 个项目',
       items_one: '{{count}} 项',
       items_other: '{{count}} 项',
       restoreProject: '恢复项目',
@@ -460,8 +462,6 @@ const messages: V2Messages = {
       confirmEmptyMessage_other: '{{count}} 个项目和 {{items}}将被永久删除，释放 {{size}}。此操作无法撤销。',
       confirmRestoreAllMessage_one: '{{count}} 个项目将恢复。',
       confirmRestoreAllMessage_other: '{{count}} 个项目将恢复。',
-      noItemsTitle: '回收站里没有其他内容',
-      noItemsDescription: '这里只有整个项目。单独删除的相册内容也会留在这里。',
     },
     sourcesLabel: '删除自',
     sources: {

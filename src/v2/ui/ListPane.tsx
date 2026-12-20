@@ -30,6 +30,8 @@ export interface ListPaneProps extends Omit<ListBarProps, 'onSelectAll' | 'selec
   onRetry?: () => void;
   /** Rows on screen. */
   count: number;
+  /** Rows the selection can take, when some rows on screen cannot be selected. Defaults to `count`. */
+  selectableCount?: number;
   /** Shown when the list holds nothing at all. */
   empty: ListEmpty;
   /** A search or filter is narrowing the list: an empty result then offers to clear it. */
@@ -46,6 +48,8 @@ export interface ListPaneProps extends Omit<ListBarProps, 'onSelectAll' | 'selec
   paging?: Omit<PagedFooterProps, 'className'>;
   /** Shown in place of the rows and the empty state, e.g. suggestions for a section with nothing in it. */
   instead?: ReactNode;
+  /** Above the bar, inside the pane, e.g. tabs that switch what the whole pane lists. */
+  top?: ReactNode;
   /** Between the bar and the rows, e.g. an upload strip or a notice. */
   before?: ReactNode;
   /** Under the rows, above the paging. */
@@ -61,7 +65,7 @@ export interface ListPaneProps extends Omit<ListBarProps, 'onSelectAll' | 'selec
  * later loads keep the rows and spin in the bar. A failure never looks like an empty list, and an
  * empty search result is told apart from a list with nothing in it.
  */
-export function ListPane({ label, loading, refreshing, error, onRetry, count, empty, filtered = false, onClearFilters, noMatches, selection, selectionActions = [], selectionMenu, allMatching, paging, instead, before, after, variant = 'surface', className, children, ...bar }: ListPaneProps) {
+export function ListPane({ label, loading, refreshing, error, onRetry, count, selectableCount = count, empty, filtered = false, onClearFilters, noMatches, selection, selectionActions = [], selectionMenu, allMatching, paging, instead, top, before, after, variant = 'surface', className, children, ...bar }: ListPaneProps) {
   const { t } = useTranslation();
   const message = error ? errorText(error, t('v2.common.loadFailed')) : null;
   const hasRows = count > 0;
@@ -112,12 +116,13 @@ export function ListPane({ label, loading, refreshing, error, onRetry, count, em
 
   return (
     <section ref={scrollRef as Ref<HTMLElement>} className={cx('v2-list-pane', className)} data-variant={variant} aria-label={label} aria-busy={loading || refreshing || undefined}>
-      <ListBar {...bar} refreshing={refreshing && hasRows} selectableCount={selection ? count : 0} onSelectAll={selection && hasRows ? selection.selectAll : undefined} />
+      {top}
+      <ListBar {...bar} refreshing={refreshing && hasRows} selectableCount={selection ? selectableCount : 0} onSelectAll={selection && selectableCount > 0 ? selection.selectAll : undefined} />
       {before}
       {body}
       {after}
       {paging && hasRows && <PagedFooter className="v2-list-pane__footer" {...paging} />}
-      {selection && <SelectionBar selectedCount={selection.count} totalCount={count} onSelectAll={selection.selectAll} onClear={selection.clear} actions={selectionActions} menuItems={selectionMenu} allMatching={allMatching} />}
+      {selection && <SelectionBar selectedCount={selection.count} totalCount={selectableCount} onSelectAll={selection.selectAll} onClear={selection.clear} actions={selectionActions} menuItems={selectionMenu} allMatching={allMatching} />}
     </section>
   );
 }

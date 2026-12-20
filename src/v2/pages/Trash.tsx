@@ -9,7 +9,8 @@ import { TrashGrid, type Leaving } from '../components/trash/TrashGrid';
 import { TrashHero } from '../components/trash/TrashHero';
 import { TrashItemDialog } from '../components/trash/TrashItemDialog';
 import { TrashProjects } from '../components/trash/TrashProjects';
-import { groupItems, sortItems, TRASH_KINDS, TRASH_SORTS, TRASH_SOURCES, trashBlock, trashBytes, trashFilename, trashKey, trashKind, trashParentHref, type TrashGroup, type TrashKind, type TrashSort, type TrashSource } from '../components/trash/trashMeta';
+import { TRASH_SOURCE_ICONS, TrashTabs } from '../components/trash/TrashTabs';
+import { groupItems, sortItems, TRASH_KINDS, TRASH_SORTS, TRASH_SOURCES, trashBlock, trashBytes, trashFilename, trashKey, trashKind, trashParentHref, type TrashGroup, type TrashKind, type TrashSort } from '../components/trash/trashMeta';
 import { errorText } from '../lib/errors';
 import { formatBytes } from '../lib/format';
 import { useAsyncData } from '../lib/useAsyncData';
@@ -24,14 +25,12 @@ import { SectionNav } from '../ui/ListBar';
 import { ListPane } from '../ui/ListPane';
 import { ListSearch } from '../ui/ListSearch';
 import { Page } from '../ui/Page';
-import { Segmented } from '../ui/Toolbar';
 import { FilterChip } from '../ui/ResultFilters';
 import { useToast } from '../ui/useToast';
 
 type View = 'all' | TrashKind;
 const VIEWS: View[] = ['all', ...TRASH_KINDS];
 const VIEW_ICONS: Record<View, string> = { all: 'delete', image: 'image', video: 'movie', audio: 'music_note', text: 'notes' };
-const SOURCE_ICONS: Record<TrashSource, string> = { projects: 'folder', libraries: 'photo_library' };
 /** Long enough for the lift or the drop to read before the item is gone. */
 const LEAVE_MS = 280;
 
@@ -67,12 +66,16 @@ export function Trash() {
   const setProject = (id: string | null) => list.set({ project: id });
   const [tileSize, setTileSize] = useViewPref<TileSize>('v2.trash.tileSize', 'm', TILE_SIZES);
 
-  // Everything in the bin; the page filters and pages it.
-  const bin = useAsyncData(fromLibraries ? fetchLibraryTrash : fetchTrash, [source]);
+  // Both bins load at once: the header sums them and each tab tells what its bin holds.
+  // The open one is filtered and paged here.
+  const albumBin = useAsyncData(fetchTrash, []);
+  const libraryBin = useAsyncData(fetchLibraryTrash, []);
+  const bin = fromLibraries ? libraryBin : albumBin;
   const items = useMemo(() => bin.data ?? [], [bin.data]);
   // Whole projects wait in the projects bin beside the album items.
-  const projectBin = useAsyncData(fetchTrashedProjects, [source], { enabled: !fromLibraries });
+  const projectBin = useAsyncData(fetchTrashedProjects, []);
   const binnedProjects = useMemo(() => (fromLibraries ? [] : (projectBin.data ?? [])), [fromLibraries, projectBin.data]);
+  const everyItem = useMemo(() => [...(albumBin.data ?? []), ...(libraryBin.data ?? [])], [albumBin.data, libraryBin.data]);
   const binnedById = useMemo(() => new Map(binnedProjects.map((entry) => [entry.id, entry])), [binnedProjects]);
   const shownProjects = useMemo(() => {
     const words = q.toLocaleLowerCase().split(/\s+/).filter(Boolean);
@@ -216,7 +219,7 @@ export function Trash() {
     }
     // Their own items in the bin can go back now.
     const restored = new Set(ids);
-    bin.setData((current) => current?.map((item) => (restored.has(item.projectId) ? { ...item, projectInTrash: undefined } : item)));
+    albumBin.setData((current) => current?.map((item) => (restored.has(item.projectId) ? { ...item, projectInTrash: undefined } : item)));
     leaveProjects(ids, 'restore');
     const first = targets[0];
     toast.success(
@@ -236,7 +239,7 @@ export function Trash() {
     }
     // Their items in the bin went with them.
     const gone = new Set(ids);
-    leaveProjects(ids, 'delete', () => bin.setData((current) => current?.filter((item) => !gone.has(item.projectId))));
+    leaveProjects(ids, 'delete', () => albumBin.setData((current) => current?.filter((item) => !gone.has(item.projectId))));
     if (project && gone.has(project)) setProject(null);
     toast.success(t('v2.trash.projects.deleted', { count: ids.length, size: formatBytes(targets.reduce((sum, entry) => sum + entry.totalSize, 0)) }));
   };
@@ -427,7 +430,7 @@ export function Trash() {
         <HoverMenuButton
           placement="bottom-end"
           aria-label={t(k('project'))}
-          trigger={(p) => <IconButton {...p} icon={SOURCE_ICONS[source]} size="sm" variant={project ? 'tonal' : 'standard'} label={t(k('project'))} />}
+          trigger={(p) => <IconButton {...p} icon={TRASH_SOURCE_ICONS[source]} size="sm" variant={project ? 'tonal' : 'standard'} label={t(k('project'))} />}
         >
           <MenuItem type="radio" icon="folder_copy" checked={!project} onSelect={() => setProject(null)} trailingText={String(items.length)}>
             {t(k('allProjects'))}
@@ -479,70 +482,56 @@ export function Trash() {
     { key: 'delete', icon: 'delete_forever', label: t('v2.trash.deleteForever'), danger: true, divider: true, onSelect: () => setPending({ kind: 'delete-projects', projects: [entry] }) },
   ];
 
+  // Deleted projects lead the first page of everything in the projects bin.
+  const projectRun = !fromLibraries && view === 'all' && currentPage === 1 ? shownProjects : [];
+  const canRestoreAll = restorableCount > 0 || hasBinned;
+  const binActions = (items.length > 0 || hasBinned) && (
+    <>
+      <Button className="v2-trash-tabs__wide" variant="tonal" size="sm" icon="restore" disabled={!canRestoreAll} onClick={() => setPending({ kind: 'restore-all' })}>
+        {t('v2.trash.restoreAll')}
+      </Button>
+      <Button className="v2-trash-tabs__wide v2-button-danger" variant="tonal" size="sm" icon="delete_sweep" onClick={() => setPending({ kind: 'empty' })}>
+        {t('v2.trash.emptyBin')}
+      </Button>
+      <IconButton className="v2-trash-tabs__narrow" icon="restore" size="sm" variant="tonal" label={t('v2.trash.restoreAll')} tooltip disabled={!canRestoreAll} onClick={() => setPending({ kind: 'restore-all' })} />
+      <IconButton className="v2-trash-tabs__narrow v2-button-danger" icon="delete_sweep" size="sm" label={t('v2.trash.emptyBin')} tooltip onClick={() => setPending({ kind: 'empty' })} />
+    </>
+  );
+
   return (
     <Page className="v2-trash" density="compact">
-      <TrashHero
-        items={bin.data ?? null}
-        source={source}
-        projects={binnedProjects}
-        actions={
-          (items.length > 0 || hasBinned) && (
-            <>
-              <Button variant="filled" icon="restore" emphasized disabled={restorableCount === 0 && !hasBinned} onClick={() => setPending({ kind: 'restore-all' })}>
-                {t('v2.trash.restoreAll')}
-              </Button>
-              <Button variant="tonal" icon="delete_sweep" className="v2-button-danger" onClick={() => setPending({ kind: 'empty' })}>
-                {t('v2.trash.emptyBin')}
-              </Button>
-            </>
-          )
-        }
-      />
-
-      <Segmented<TrashSource>
-        className="v2-trash__sources"
-        size="sm"
-        aria-label={t('v2.trash.sourcesLabel')}
-        value={source}
-        onChange={(next) => list.set({ from: next === 'projects' ? null : next, project: null, item: null, kind: null })}
-        options={TRASH_SOURCES.map((value) => ({ value, label: t(`v2.trash.sources.${value}`), icon: SOURCE_ICONS[value] }))}
-      />
-
-      {!fromLibraries && (
-        <TrashProjects
-          projects={shownProjects}
-          leaving={projectsLeaving}
-          menuItems={projectMenu}
-          onRestore={(entry) => void restoreProjects([entry])}
-          onDelete={(entry) => setPending({ kind: 'delete-projects', projects: [entry] })}
-        />
-      )}
+      <TrashHero items={everyItem} projects={projectBin.data ?? []} />
 
       <ListPane
+        className="v2-trash-pane"
         label={t('trash.title')}
+        top={
+          <TrashTabs
+            value={source}
+            onChange={(next) => list.set({ from: next === 'projects' ? null : next, project: null, item: null, kind: null })}
+            counts={{
+              projects: albumBin.data ? albumBin.data.length + (projectBin.data?.length ?? 0) : null,
+              libraries: libraryBin.data ? libraryBin.data.length : null,
+            }}
+            actions={binActions}
+          />
+        }
         lead={nav}
         fitKey={view}
         summary={sorted.length > 0 && `${t('v2.project.itemCount', { count: sorted.length })} · ${formatBytes(shownBytes)}`}
         tools={tools}
         below={chips || undefined}
-        menuItems={[
-          { key: 'restore-all', icon: 'restore', label: t('v2.trash.restoreAll'), disabled: restorableCount === 0 && !hasBinned, onSelect: () => setPending({ kind: 'restore-all' }) },
-          { key: 'refresh', icon: 'refresh', label: t('v2.trash.refresh'), onSelect: reload },
-          { key: 'empty', icon: 'delete_sweep', label: t('v2.trash.emptyBin'), danger: true, divider: true, disabled: items.length === 0 && !hasBinned, onSelect: () => setPending({ kind: 'empty' }) },
-        ]}
+        menuItems={[{ key: 'refresh', icon: 'refresh', label: t('v2.trash.refresh'), onSelect: reload }]}
         loading={bin.loading}
         refreshing={bin.refreshing}
         error={bin.error ? errorText(bin.error, t('v2.trash.loadFailed')) : null}
         onRetry={() => void bin.reload()}
-        count={pageItems.length}
-        filtered={filtered && items.length > 0}
+        count={pageItems.length + projectRun.length}
+        selectableCount={pageItems.length}
+        filtered={filtered && (items.length > 0 || hasBinned)}
         onClearFilters={clearFilters}
         noMatches={{ title: t('v2.trash.noMatches'), description: t(k('noMatchesHint')) }}
-        empty={
-          hasBinned
-            ? { shape: 'ghostish', icon: 'delete', title: t('v2.trash.projects.noItemsTitle'), description: t('v2.trash.projects.noItemsDescription') }
-            : { shape: 'ghostish', icon: 'delete', title: t('v2.trash.emptyTitle'), description: t(k('emptyDescription')) }
-        }
+        empty={{ shape: 'ghostish', icon: 'delete', title: t('v2.trash.emptyTitle'), description: t(k('emptyDescription')) }}
         selection={selection}
         selectionActions={[
           {
@@ -569,6 +558,17 @@ export function Trash() {
           onRestore={(item) => void restore([item])}
           onDelete={(item) => setPending({ kind: 'delete', items: [item] })}
           onProjectClick={(projectId) => setProject(projectId === project ? null : projectId)}
+          lead={
+            <TrashProjects
+              projects={projectRun}
+              size={tileSize}
+              leaving={projectsLeaving}
+              menuItems={projectMenu}
+              onRestore={(entry) => void restoreProjects([entry])}
+              onDelete={(entry) => setPending({ kind: 'delete-projects', projects: [entry] })}
+              onShowItems={(entry) => setProject(entry.id)}
+            />
+          }
         />
       </ListPane>
 
