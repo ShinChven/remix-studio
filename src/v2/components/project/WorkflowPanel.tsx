@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState, type DragEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { civitaiModelItems, civitaiVideoEngine, isCivitaiVideo } from '../../../lib/civitai';
-import { Button, Dialog, Icon, IconButton, LoadingIndicator, MenuDivider, MenuItem, Ripple, Text } from '../../../m3';
+import { Button, Icon, IconButton, LoadingIndicator, MenuDivider, MenuItem, Ripple, Text } from '../../../m3';
 import { PROVIDER_MODELS_MAP, resolveCustomModels, type Library, type Project, type Provider, type ProviderType, type WorkflowItem } from '../../../types';
-import { fetchProject } from '../../../api';
-import { formatBytes, uiLocale } from '../../lib/format';
+import { uiLocale } from '../../lib/format';
 import { CivitaiModelStep } from './CivitaiModelStep';
 import { CivitaiSettingsPanel } from './CivitaiSettings';
 import { ComfySettingsPanel, ComfyWorkflowPanel } from './ComfyWorkflowPanel';
@@ -121,17 +120,8 @@ export function WorkflowPanel(props: WorkflowPanelProps) {
   const disabledCount = items.filter((item) => item.disabled).length;
   // Keep each item's index in the full workflow: drag and drop reorders by index.
   const visible = items.map((item, index) => ({ item, index })).filter(({ item }) => props.showDisabledItems || !item.disabled);
-  // The album, trash and exports grow while the editor is open: read the total afresh each time the dialog opens.
+  // The album, trash and exports grow while the editor is open; ProjectInfoDialog fetches afresh when opened.
   const projectId = localProject.id || props.project.id;
-  const [storage, setStorage] = useState<number | undefined>(localProject.totalSize);
-  useEffect(() => {
-    if (!infoOpen || !projectId) return;
-    let cancelled = false;
-    fetchProject(projectId)
-      .then((fresh) => { if (!cancelled && fresh.totalSize !== undefined) setStorage(fresh.totalSize); })
-      .catch(() => { /* keep the last known total */ });
-    return () => { cancelled = true; };
-  }, [infoOpen, projectId]);
 
   const hasCheckpoint = civitaiModelItems(items, 'checkpoint').length > 0;
   const civitaiVideo = isCivitai && isCivitaiVideo(localProject.civitaiConfig);
@@ -265,7 +255,6 @@ export function WorkflowPanel(props: WorkflowPanelProps) {
             onToggleShowDisabledItems={props.onToggleShowDisabledItems}
             onImportWorkflow={props.onImportWorkflow}
             onOpenInfo={() => setInfoOpen(true)}
-            onOpenEdit={props.onNavigateToEdit}
             onOpenUltraHdr={props.onOpenUltraHdr}
             onNavigateToAssets={props.onNavigateToOrphans}
             onNavigateToDuplicate={props.onNavigateToDuplicate}
@@ -448,28 +437,6 @@ export function WorkflowPanel(props: WorkflowPanelProps) {
           )}
         </>
       )}
-
-      <Dialog open={infoOpen} onClose={() => setInfoOpen(false)} icon="info" headline={t('v2.projectEditor.main.projectInfo', { defaultValue: 'Project info' })} maxWidth={520} actions={<Button variant="filled" onClick={() => setInfoOpen(false)}>{t('projectViewer.common.close')}</Button>}>
-        <div className="flex flex-col gap-2">
-          {[
-            { icon: 'title', label: t('v2.projectEditor.main.projectTitle', { defaultValue: 'Title' }), value: localProject.name },
-            localProject.description ? { icon: 'notes', label: t('v2.projectEditor.main.projectDescription', { defaultValue: 'Description' }), value: localProject.description } : null,
-            { icon: 'tag', label: t('v2.projectEditor.main.id', { defaultValue: 'ID' }), value: localProject.id || props.project.id, mono: true },
-            { icon: 'hard_drive', label: t('v2.projectEditor.main.storageUsage', { defaultValue: 'Storage usage' }), value: storage === undefined ? '…' : formatBytes(storage) },
-          ]
-            .filter(Boolean)
-            .map((row) => (
-              <div key={row!.label} className="v2-kv">
-                <Text as="span" variant="label-small" className="flex items-center gap-1 uppercase tracking-widest text-on-surface-variant">
-                  <Icon name={row!.icon} size={14} /> {row!.label}
-                </Text>
-                <Text as="span" variant="body-medium" className={row!.mono ? 'select-all break-all font-mono' : 'whitespace-pre-wrap break-words'}>
-                  {row!.value}
-                </Text>
-              </div>
-            ))}
-        </div>
-      </Dialog>
     </div>
   );
 }

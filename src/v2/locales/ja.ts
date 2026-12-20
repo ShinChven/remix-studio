@@ -337,6 +337,21 @@ const messages: V2Messages = {
     loadFailed: 'グループの読み込みに失敗しました。',
     saveFailed: 'グループの保存に失敗しました。',
   },
+  projectInfo: {
+    projectId: 'プロジェクト ID',
+    aiRef: 'AI 参照',
+    idCopied: 'プロジェクト ID をコピーしました',
+    created: '作成日 {{date}}',
+    advancedTitle: '命名と詳細設定',
+    saved: 'プロジェクト情報を更新しました。',
+    discard: '破棄',
+    discardTitle: '未保存の変更を破棄しますか？',
+    discardMessage: 'このプロジェクトへの変更はまだ保存されていません。',
+    statStorage: 'ストレージ',
+    statAlbum: 'アルバム',
+    statJobs: '完了ジョブ',
+    statNotes: 'ノート',
+  },
   library: {
     kind: {
       text: 'テキストライブラリ',
