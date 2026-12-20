@@ -10,6 +10,7 @@
  */
 export const resourceRef = {
   project: (projectId: string) => `project:${projectId}`,
+  projectNote: (projectId: string, noteId: string) => `project:${projectId}/note:${noteId}`,
   libraryItem: (libraryId: string, itemId: string) => `library:${libraryId}/item:${itemId}`,
   albumItem: (projectId: string, itemId: string) => `project:${projectId}/album-item:${itemId}`,
   post: (campaignId: string, postId: string) => `campaign:${campaignId}/post:${postId}`,

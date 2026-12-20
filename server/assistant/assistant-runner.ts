@@ -328,7 +328,7 @@ export class AssistantRunner {
     toolDeps: ToolDependencies,
   ) {
     this.storage = toolDeps.storage;
-    const shared = createAssistantToolDefinitions(toolDeps);
+    const shared = createAssistantToolDefinitions({ ...toolDeps, actorSource: 'assistant' });
     this.tools = [
       ...shared.filter((tool) => !tool.mcpOnly),
       createAskUserTool(),

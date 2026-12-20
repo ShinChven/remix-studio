@@ -120,6 +120,16 @@ export function summarizeToolEffect(
     }
     case 'delete_skill':
       return `Permanently delete assistant skill ${getLabel(objectArgs.skill_id, 'skill')}.`;
+    case 'create_project_note': {
+      const title = typeof objectArgs.title === 'string' && objectArgs.title.trim() ? `"${objectArgs.title.trim()}"` : 'an untitled note';
+      return `Create note ${title} in project ${getLabel(objectArgs.projectId, 'project')}.`;
+    }
+    case 'update_project_note':
+      return `Update note ${getLabel(objectArgs.noteId, 'note')} in project ${getLabel(objectArgs.projectId, 'project')}.`;
+    case 'append_project_note':
+      return `Append content to note ${getLabel(objectArgs.noteId, 'note')} in project ${getLabel(objectArgs.projectId, 'project')}.`;
+    case 'delete_project_note':
+      return `Permanently delete note ${getLabel(objectArgs.noteId, 'note')} from project ${getLabel(objectArgs.projectId, 'project')}.`;
     case 'create_project_group': {
       const count = Array.isArray(objectArgs.projectIds) ? objectArgs.projectIds.length : 0;
       return count > 0

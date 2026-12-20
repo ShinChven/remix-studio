@@ -81,7 +81,7 @@ function createMcpServerInstance(toolDeps: ToolDependencies, userId: string, app
 
   // appBaseUrl is per-request (the incoming origin), so it is layered on top
   // of the shared dependencies rather than stored with them.
-  const tools = createAssistantToolDefinitions({ ...toolDeps, appBaseUrl });
+  const tools = createAssistantToolDefinitions({ ...toolDeps, appBaseUrl, actorSource: 'mcp' });
   for (const tool of tools) {
     registerToolOnServer(server, tool, userId, toolDeps);
   }

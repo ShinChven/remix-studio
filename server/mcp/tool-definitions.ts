@@ -11,6 +11,7 @@ import type { ExportManager, ExportTask } from '../queue/export-manager';
 import type { UltraHdrQueue } from '../queue/ultra-hdr-queue';
 import { createUltraHdrTools } from './ultra-hdr-tools';
 import { createProjectGroupTools } from './project-group-tools';
+import { createProjectNoteTools } from './project-note-tools';
 import {
   createCampaignMediaTools,
   mediaSourceSchema,
@@ -242,6 +243,8 @@ export interface ToolDependencies {
   userRepository: UserRepository;
   prisma: PrismaClient;
   providerRepository: ProviderRepository;
+  /** Caller surface used to stamp note authorship server-side ('assistant' or 'mcp'). */
+  actorSource?: 'assistant' | 'mcp';
   /** Media bucket, used to mint presigned download URLs for owned storage keys. */
   storage: S3Storage;
   /** Archive bucket: storage-quota checks, and where finished exports land. */
@@ -3251,6 +3254,8 @@ Use this when you already have the item id, such as from a pasted \`library:<lib
         workflowUpdateWarning:
           'update_project replaces the whole workflow when workflowItems is provided. Build the replacement list from THESE freshly fetched workflowItems (not an earlier copy), include every existing item you want to keep, in order, and omit only items the user explicitly asked to remove. Pass this workflowHash with it: the update is refused if the workflow changed since.',
         counts,
+        noteCount: project.noteCount ?? 0,
+        notesUrl: appUrls.projectNotes(project.id),
       };
 
       return {
@@ -5162,6 +5167,7 @@ Each entry carries the post's "url", its status and schedule, a short "textPrevi
   tools.push(...createUltraHdrTools(deps));
   tools.push(...createCampaignMediaTools(deps));
   tools.push(...createProjectGroupTools(deps));
+  tools.push(...createProjectNoteTools(deps));
 
   return tools.map((tool) => withTrashedProjectsHidden(tool, repository));
 }

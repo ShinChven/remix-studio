@@ -61,6 +61,7 @@ const LinkTv = page(() => import('./pages/LinkTv'), 'LinkTv');
 const ProjectImport = page(() => import('./pages/ProjectImport'), 'ProjectImport');
 const QueueMonitor = page(() => import('./pages/QueueMonitor'), 'QueueMonitor');
 const ProjectOrphans = page(() => import('./pages/ProjectOrphans'), 'ProjectOrphans');
+const ProjectNotes = page(() => import('./pages/ProjectNotes'), 'ProjectNotes');
 const ExportWatermark = page(() => import('./pages/ExportWatermark'), 'ExportWatermark');
 const QuickWatermark = page(() => import('./pages/QuickWatermark'), 'QuickWatermark');
 const ExtensionImport = page(() => import('./pages/ExtensionImport'), 'ExtensionImport');
@@ -154,6 +155,7 @@ function AppRoutes() {
           <Route path="library/:id" element={<LibraryEditor />} />
           <Route path="project/:id" element={<ProjectViewer />} />
           <Route path="project/:id/ultra-hdr" element={<UltraHdrStudio />} />
+          <Route path="project/:id/notes" element={<ProjectNotes />} />
           <Route path="campaigns" element={<Campaigns />} />
           <Route path="campaigns/channels" element={<CampaignChannels />} />
           <Route path="campaigns/history" element={<CampaignHistory />} />

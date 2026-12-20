@@ -4250,6 +4250,20 @@ export interface TrashedProject {
 
 import { MODEL_DOCS_MAP } from './lib/model-docs';
 
+export type ProjectNoteSource = 'manual' | 'assistant' | 'mcp';
+
+export interface ProjectNote {
+  id: string;
+  projectId: string;
+  title?: string;
+  content: string;
+  pinned: boolean;
+  source: ProjectNoteSource;
+  updatedBySource?: ProjectNoteSource;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface ProjectGroupCover {
   projectId: string;
   name: string;

@@ -1184,6 +1184,14 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
         try {
           const data = JSON.parse(event.data);
           if (data?.type !== 'project.changed' || data.projectId !== localProject.id) return;
+          if (data.reason === 'notes.changed') {
+            if (data.origin !== LIVE_CLIENT_ID) {
+              fetchProject(localProject.id)
+                .then((fresh) => setLocalProject((prev) => ({ ...prev, noteCount: fresh.noteCount ?? 0 })))
+                .catch(() => {});
+            }
+            return;
+          }
           if (PROJECT_DEFINITION_EVENT_REASONS.has(data.reason)) {
             if (data.origin !== LIVE_CLIENT_ID) scheduleProjectDefinitionRefresh();
             return;
@@ -2479,6 +2487,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
   const disabledStepCount = (localProject.workflow || []).filter((item) => item.disabled).length;
   const isImageProject = projectMediaType(localProject) === 'image';
   const openUltraHdr = isImageProject ? () => navigate(`/project/${project.id}/ultra-hdr`) : undefined;
+  const openNotes = () => navigate(`/project/${project.id}/notes`);
   const sectionNav = (
     <div className="v2-project__section-nav">
       <div className="v2-results-lead v2-hide-compact">
@@ -2504,6 +2513,8 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
               onToggleShowDisabledItems={() => void handleToggleShowDisabledItems()}
               onImportWorkflow={isComfyProject ? undefined : () => setIsImportingWorkflow(true)}
               onOpenInfo={() => setIsProjectInfoOpen(true)}
+              onOpenNotes={openNotes}
+              noteCount={localProject.noteCount}
               onOpenUltraHdr={openUltraHdr}
               onNavigateToAssets={() => navigate(`/project/${project.id}/orphans`)}
               onNavigateToDuplicate={() => setProjectFormMode('duplicate')}
@@ -2556,6 +2567,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
         modelLabel={getModelName(selectedProviderId, selectedModelId)}
         albumCount={albumTotal}
         jobCount={completedTotal}
+        noteCount={localProject.noteCount}
         onClose={() => setIsProjectInfoOpen(false)}
         onSaved={(patch) => {
           // Merge only metadata fields so concurrent workflow/HDR/ComfyUI updates are preserved.
@@ -2571,6 +2583,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
         onOpenAssets={() => navigate(`/project/${project.id}/orphans`)}
         onOpenAlbum={() => setActiveTab('album')}
         onOpenJobs={() => setActiveTab('completed')}
+        onOpenNotes={openNotes}
       />
 
       <ModelSelectorDialog
@@ -2620,6 +2633,8 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
           combinationsCount={combinationsCount}
           onNavigateToEdit={() => setProjectFormMode('edit')}
           onNavigateToOrphans={() => navigate(`/project/${project.id}/orphans`)}
+          onOpenNotes={openNotes}
+          noteCount={localProject.noteCount}
           onOpenUltraHdr={openUltraHdr}
           onNavigateToDuplicate={() => setProjectFormMode('duplicate')}
           // A ComfyUI workflow's items are bound to its own graph's nodes, so they mean nothing elsewhere.

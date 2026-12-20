@@ -30,6 +30,7 @@ export type ProjectLiveEventReason =
   | 'album.restored'
   | 'album.moved'
   | 'album.tagged'
+  | 'notes.changed'
   | 'hdr-started'
   | 'hdr-ready'
   | 'hdr-failed'
