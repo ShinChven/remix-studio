@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createProjectGroup, fetchAllProjectGroups, fetchProject, updateProject } from '../../../api';
 import { resourceRef } from '../../../lib/resource-ref';
@@ -126,6 +126,27 @@ export function ProjectInfoDialog({
     if (isDirty) setConfirmDiscard(true);
     else onClose();
   };
+  const requestCloseRef = useRef(requestClose);
+  requestCloseRef.current = requestClose;
+
+  // I toggles this dialog from the project page; here it closes through the same unsaved-changes check.
+  useEffect(() => {
+    if (!open || confirmDiscard) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'i' || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+      const target = e.target as HTMLElement | null;
+      if (target) {
+        const tagName = target.tagName.toLowerCase();
+        if (tagName === 'input' || tagName === 'textarea' || tagName === 'select' || target.isContentEditable) return;
+        // Pickers use letters to jump between their options.
+        if (target.closest('[role="combobox"], [role="listbox"], [role="menu"]')) return;
+      }
+      e.preventDefault();
+      requestCloseRef.current();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, confirmDiscard]);
 
   const handleSave = async (e?: FormEvent) => {
     e?.preventDefault();

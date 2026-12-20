@@ -2400,12 +2400,8 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
         if (tagName === 'input' || tagName === 'textarea' || tagName === 'select' || active.isContentEditable) return;
       }
 
-      // Pressing I while Project Info is open closes it; other modals block all shortcuts.
-      if (key === 'i' && isProjectInfoOpen) {
-        e.preventDefault();
-        setIsProjectInfoOpen(false);
-        return;
-      }
+      // Project Info handles I itself, so unsaved edits are asked about first; other modals block all shortcuts.
+      if (isProjectInfoOpen) return;
 
       // Dialogs, sheets and the lightbox are modal layers; any one of them sits on top.
       if (document.querySelector('[aria-modal="true"], .m3-dialog-root')) return;
