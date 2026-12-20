@@ -27,6 +27,7 @@ import {
   renameAlbumItems,
 } from '../services/album-rename';
 import { previewRawPurge, purgeRawImages, RawPurgeError, type RawPurgeScope } from '../services/album-raw-purge';
+import { ProjectAssetsService } from '../services/project-assets';
 import { mapWithConcurrency } from '../utils/concurrency';
 import { checkStorageLimit } from '../utils/storage-check';
 import { normalizeWorkflowForStorage, stripToKey } from '../utils/storage-keys';
@@ -2381,10 +2382,72 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
     }
   });
 
+  const assetsService = new ProjectAssetsService(repository, storage, prisma);
+
   /**
-   * GET /api/projects/:id/orphans
+   * GET /api/projects/:id/assets
    *
-   * Find S3 files in the project folder that are not referenced by workflow, jobs, or album.
+   * List all project assets classified into `in_use` (logically grouped with
+   * source badges and variant breakdowns) and `unused` (exact unreferenced S3 keys).
+   */
+  router.get('/api/projects/:id/assets', authMiddleware, async (c) => {
+    try {
+      const user = c.get('user') as JwtPayload;
+      const projectId = c.req.param('id');
+      if (!projectId) return c.json({ error: 'Project id is required' }, 400);
+      const project = await repository.getProject(user.userId, projectId);
+      if (!project) return c.json({ error: 'Project not found' }, 404);
+
+      const rawTab = c.req.query('tab');
+      const tab = rawTab === 'in_use' || rawTab === 'unused' ? rawTab : 'all';
+      const rawSource = c.req.query('source');
+      const source = rawSource === 'workflow' || rawSource === 'album' || rawSource === 'jobs' || rawSource === 'trash' ? rawSource : undefined;
+      const rawKind = c.req.query('kind');
+      const kind = rawKind === 'image' || rawKind === 'video' || rawKind === 'audio' || rawKind === 'other' ? rawKind : undefined;
+      const rawSort = c.req.query('sort');
+      const sort = rawSort === 'newest' || rawSort === 'name' ? rawSort : 'size';
+      const q = c.req.query('q');
+      const page = parseInt(c.req.query('page') || '1', 10) || 1;
+      const limit = parseInt(c.req.query('limit') || '48', 10) || 48;
+      const refresh = c.req.query('refresh') === '1' || c.req.query('refresh') === 'true';
+
+      const result = await assetsService.listAssets(user.userId, projectId, { tab, source, kind, sort, q, page, limit, refresh });
+      return c.json(result);
+    } catch (e) {
+      console.error('[GET /api/projects/:id/assets]', e);
+      return c.json({ error: 'Failed to load project assets' }, 500);
+    }
+  });
+
+  /**
+   * DELETE /api/projects/:id/assets/unused/batch
+   *
+   * Permanently delete selected unreferenced S3 keys after freshly recomputing
+   * referencedKeys on the server.
+   */
+  router.delete('/api/projects/:id/assets/unused/batch', authMiddleware, async (c) => {
+    try {
+      const user = c.get('user') as JwtPayload;
+      const projectId = c.req.param('id');
+      if (!projectId) return c.json({ error: 'Project id is required' }, 400);
+      const project = await repository.getProject(user.userId, projectId);
+      if (!project) return c.json({ error: 'Project not found' }, 404);
+      const { keys } = await c.req.json();
+      if (!Array.isArray(keys)) return c.json({ error: 'Expected an array of keys' }, 400);
+
+      const outcome = await assetsService.deleteUnusedKeys(user.userId, projectId, keys);
+      if (outcome.deletedKeys.length > 0) {
+        projectEvents?.notifyProjectChanged({ userId: user.userId, projectId, reason: 'assets.changed' });
+      }
+      return c.json({ success: true, ...outcome });
+    } catch (e) {
+      console.error('[DELETE /api/projects/:id/assets/unused/batch]', e);
+      return c.json({ error: 'Failed to delete unused assets' }, 500);
+    }
+  });
+
+  /**
+   * GET /api/projects/:id/orphans (legacy alias delegating to ProjectAssetsService)
    */
   router.get('/api/projects/:id/orphans', authMiddleware, async (c) => {
     try {
@@ -2393,80 +2456,16 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
       if (!projectId) return c.json({ error: 'Project id is required' }, 400);
       const project = await repository.getProject(user.userId, projectId);
       if (!project) return c.json({ error: 'Project not found' }, 404);
-      const [workflow, jobs, albumPage] = await Promise.all([
-        repository.getProjectWorkflow(user.userId, projectId),
-        repository.getProjectJobs(user.userId, projectId),
-        repository.getProjectAlbum(user.userId, projectId, { limit: 999999 }),
-      ]);
 
-      const safeProjectId = projectId.replace(/[^a-zA-Z0-9-_]/g, '_');
-      const projectPrefix = `${user.userId}/${safeProjectId}/`;
-      const bucket = storage.getBucketName();
-
-      // 1. List all files in S3 for this project
-      const allS3Keys = await storage.listObjects(projectPrefix);
-
-      // 2. Collect all referenced keys from database
-      const referencedKeys = new Set<string>();
-      const addReferencedKey = (value?: string) => {
-        const key = stripToKey(value, bucket);
-        if (key && !key.startsWith('http') && !key.startsWith('data:')) {
-          referencedKeys.add(key);
-        }
-      };
-      const addReferencedKeys = (values?: string[]) => {
-        (values || []).forEach(addReferencedKey);
-      };
-
-      // From Workflow
-      workflow.forEach(item => {
-        if (item.type === 'image' || item.type === 'video' || item.type === 'audio') {
-          addReferencedKey(item.value);
-          addReferencedKey(item.thumbnailUrl);
-          addReferencedKey(item.optimizedUrl);
-        }
-      });
-
-      // From Jobs
-      jobs.forEach(job => {
-        addReferencedKey(job.imageUrl);
-        addReferencedKey(job.thumbnailUrl);
-        addReferencedKey(job.optimizedUrl);
-        addReferencedKeys(job.imageContexts);
-        addReferencedKeys(job.videoContexts);
-        addReferencedKeys(job.audioContexts);
-      });
-
-      // From Album
-      albumPage.items.forEach(item => {
-        addReferencedKey(item.imageUrl);
-        addReferencedKey(item.thumbnailUrl);
-        addReferencedKey(item.optimizedUrl);
-        addReferencedKeys(item.imageContexts);
-        addReferencedKeys(item.videoContexts);
-        addReferencedKeys(item.audioContexts);
-      });
-
-      // From Trash items belonging to this project
-      const trashItems = await repository.getTrashItems(user.userId);
-      trashItems.forEach(item => {
-        if (item.projectId === projectId) {
-          addReferencedKey(item.imageUrl);
-          addReferencedKey(item.thumbnailUrl);
-          addReferencedKey(item.optimizedUrl);
-        }
-      });
-
-      // 3. Find orphans
-      const orphans = allS3Keys.filter(key => !referencedKeys.has(key));
-
-      // 4. Return orphans with pre-signed URLs and metadata
-      const result = await Promise.all(orphans.map(async (key) => ({
-        key,
-        url: await storage.getPresignedUrl(key),
-        size: await storage.getSize(key)
-      })));
-
+      const snap = await assetsService.getSnapshot(user.userId, projectId, true);
+      const unused = snap.entries.filter((entry) => entry.status === 'unused');
+      const result = await Promise.all(
+        unused.map(async (entry) => ({
+          key: entry.primaryKey,
+          url: await storage.getPresignedUrl(entry.primaryKey),
+          size: entry.totalSize,
+        })),
+      );
       return c.json(result);
     } catch (e) {
       console.error('[GET /api/projects/:id/orphans]', e);
@@ -2475,31 +2474,23 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
   });
 
   /**
-   * DELETE /api/projects/:id/orphans/batch
-   *
-   * Permanently delete selected orphan files from S3.
+   * DELETE /api/projects/:id/orphans/batch (legacy alias, now server-side reference verified)
    */
   router.delete('/api/projects/:id/orphans/batch', authMiddleware, async (c) => {
     try {
       const user = c.get('user') as JwtPayload;
+      const projectId = c.req.param('id');
+      if (!projectId) return c.json({ error: 'Project id is required' }, 400);
+      const project = await repository.getProject(user.userId, projectId);
+      if (!project) return c.json({ error: 'Project not found' }, 404);
       const { keys } = await c.req.json();
       if (!Array.isArray(keys)) return c.json({ error: 'Expected an array of keys' }, 400);
 
-      const projectId = c.req.param('id');
-      if (!projectId) return c.json({ error: 'Project id is required' }, 400);
-      const safeProjectId = projectId.replace(/[^a-zA-Z0-9-_]/g, '_');
-      const projectPrefix = `${user.userId}/${safeProjectId}/`;
-
-      for (const key of keys) {
-        // Security check: ensure the key belongs to this project's folder
-        if (key.startsWith(projectPrefix)) {
-          await storage.delete(key);
-        } else {
-          console.warn(`[Security] Attempt to delete S3 key outside project folder: ${key}`);
-        }
+      const outcome = await assetsService.deleteUnusedKeys(user.userId, projectId, keys);
+      if (outcome.deletedKeys.length > 0) {
+        projectEvents?.notifyProjectChanged({ userId: user.userId, projectId, reason: 'assets.changed' });
       }
-
-      return c.json({ success: true });
+      return c.json({ success: true, ...outcome });
     } catch (e) {
       console.error('[DELETE /api/projects/:id/orphans/batch]', e);
       return c.json({ error: 'Failed to delete orphan files' }, 500);

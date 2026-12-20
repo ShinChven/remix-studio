@@ -4250,6 +4250,63 @@ export interface TrashedProject {
 
 import { MODEL_DOCS_MAP } from './lib/model-docs';
 
+export type ProjectAssetStatus = 'in_use' | 'unused';
+export type ProjectAssetSource = 'workflow' | 'album' | 'jobs' | 'trash';
+export type ProjectAssetKind = 'image' | 'video' | 'audio' | 'other';
+export type ProjectAssetVariantRole = 'original' | 'optimized' | 'thumbnail' | 'hdr_gainmap' | 'other';
+
+export interface ProjectAssetVariant {
+  key: string;
+  role: ProjectAssetVariantRole;
+  size: number;
+}
+
+export interface ProjectAssetEntry {
+  id: string;
+  status: ProjectAssetStatus;
+  sources: ProjectAssetSource[];
+  refCounts: Record<ProjectAssetSource, number>;
+  kind: ProjectAssetKind;
+  name: string;
+  primaryKey: string;
+  previewKey: string;
+  previewUrl?: string;
+  primaryUrl?: string;
+  variantKeys: ProjectAssetVariant[];
+  totalSize: number;
+  lastModified?: number;
+  external?: boolean;
+  links?: {
+    albumItemId?: string;
+    workflowItemId?: string;
+    trashItemId?: string;
+  };
+}
+
+export interface ProjectAssetsSummary {
+  totalAssets: number;
+  inUseCount: number;
+  unusedCount: number;
+  totalBytes: number;
+  inUseBytes: number;
+  unusedBytes: number;
+  bySourceBytes: {
+    album: number;
+    workflowAndJobs: number;
+    trash: number;
+    hdr: number;
+  };
+}
+
+export interface ProjectAssetsResponse {
+  summary: ProjectAssetsSummary;
+  items: ProjectAssetEntry[];
+  total: number;
+  page: number;
+  pages: number;
+  scannedAt: number;
+}
+
 export type ProjectNoteSource = 'manual' | 'assistant' | 'mcp';
 
 export interface ProjectNote {
