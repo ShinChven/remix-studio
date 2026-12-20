@@ -645,6 +645,16 @@ export async function fetchProjectGroups(
   return handleResponse<import('./types').PaginatedResult<import('./types').ProjectGroup>>(res, 'Failed to load project groups');
 }
 
+/** Every group, page by page: pickers must offer all of them, not only the first page. */
+export async function fetchAllProjectGroups(): Promise<import('./types').ProjectGroup[]> {
+  const groups: import('./types').ProjectGroup[] = [];
+  for (let page = 1; ; page++) {
+    const result = await fetchProjectGroups(page, 100);
+    groups.push(...result.items);
+    if (result.items.length === 0 || page >= result.pages) return groups;
+  }
+}
+
 export async function fetchProjectGroup(id: string): Promise<import('./types').ProjectGroup> {
   const res = await apiFetch(`/api/project-groups/${encodeURIComponent(id)}`, { headers: getHeaders(false) });
   return handleResponse<import('./types').ProjectGroup>(res, 'Failed to load project group');

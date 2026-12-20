@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { createProject, fetchProject, fetchProjectGroups, fetchProjectWorkflow, updateProject } from '../../api';
+import { createProject, fetchAllProjectGroups, fetchProject, fetchProjectWorkflow, updateProject } from '../../api';
 import { Button, Dialog, Select, Text, TextField } from '../../m3';
 import type { CivitaiMediaType, Project, ProjectGroup, ProjectType, WorkflowItem } from '../../types';
 import { ChoiceTiles } from '../ui/ChoiceTiles';
@@ -91,8 +91,8 @@ export function ProjectFormDialog({ projectId, copyFromId, defaultGroupId, onClo
 
   useEffect(() => {
     let cancelled = false;
-    fetchProjectGroups(1, 100)
-      .then((res) => !cancelled && setGroups(res.items))
+    fetchAllProjectGroups()
+      .then((items) => !cancelled && setGroups(items))
       .catch(() => {});
     return () => {
       cancelled = true;

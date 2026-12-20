@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { createProjectGroup, fetchProjectGroups, updateProject } from '../../../api';
+import { createProjectGroup, fetchAllProjectGroups, updateProject } from '../../../api';
 import { Button, Dialog, Icon, Ripple, Text, TextField } from '../../../m3';
 import type { Project, ProjectGroup } from '../../../types';
 import { LoadingState } from '../../ui/Page';
@@ -24,8 +24,8 @@ export function MoveToGroupDialog({ project, onClose, onMoved }: MoveToGroupDial
 
   useEffect(() => {
     let cancelled = false;
-    fetchProjectGroups(1, 100)
-      .then((res) => !cancelled && setGroups(res.items))
+    fetchAllProjectGroups()
+      .then((items) => !cancelled && setGroups(items))
       .catch(() => !cancelled && setGroups([]));
     return () => {
       cancelled = true;
