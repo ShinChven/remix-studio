@@ -2515,7 +2515,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
               onOpenNotes={openNotes}
               noteCount={localProject.noteCount}
               onOpenUltraHdr={openUltraHdr}
-              onNavigateToAssets={() => navigate(`/project/${project.id}/orphans`)}
+              onNavigateToAssets={() => navigate(`/project/${project.id}/assets`)}
               onNavigateToDuplicate={() => setProjectFormMode('duplicate')}
               onShowMergeProject={() => setShowMergeProject(true)}
               onToggleArchive={handleToggleArchive}
@@ -2579,7 +2579,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
             prefix: patch.prefix,
           }));
         }}
-        onOpenAssets={() => navigate(`/project/${project.id}/orphans`)}
+        onOpenAssets={() => navigate(`/project/${project.id}/assets`)}
         onOpenAlbum={() => setActiveTab('album')}
         onOpenJobs={() => setActiveTab('completed')}
         onOpenNotes={openNotes}
@@ -2631,7 +2631,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
           draftsProgress={draftsProgress}
           combinationsCount={combinationsCount}
           onNavigateToEdit={() => setProjectFormMode('edit')}
-          onNavigateToOrphans={() => navigate(`/project/${project.id}/orphans`)}
+          onNavigateToOrphans={() => navigate(`/project/${project.id}/assets`)}
           onOpenNotes={openNotes}
           noteCount={localProject.noteCount}
           onOpenUltraHdr={openUltraHdr}

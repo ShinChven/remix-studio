@@ -5,19 +5,20 @@ Every capability of `/v2/project/:id` (`src/v2/pages/ProjectViewer.tsx` and
 
 ## Page shell
 - [x] Two panes: workflow (left) and results (right); results sections Drafts · Queue · Done · Album (Texts / Audios for text and audio projects), each with a live count; section kept in `?tab=`.
-- [x] Workflow full-screen mode (steps in a grid, results hidden); not offered on compact widths.
+- [x] Workflow full-screen mode (`F`, steps in a grid, results hidden) and Workflow collapsed mode (`W`, results full-width via `ResultsBar` leading toggle, preserving compact project name/Info and overflow menu); mutually exclusive, neither offered on compact widths.
 - [x] Compact widths: one pane at a time with a floating toggle between workflow and results; choosing a section shows results.
-- [x] Live refresh from the project event stream (jobs, album, workflow/project edits made elsewhere).
+- [x] Live refresh from the project event stream (jobs, album, workflow/project edits, notes count, assets stale hint).
 - [x] `H` toggles the visibility of disabled steps (ignored while typing, with modifiers, or under a dialog).
 - [x] Paste and drop files onto the workflow to add image/video/audio steps.
 
 ## Project menu and header
-- [x] Project name; opens a Project info dialog (title, description, id, storage usage).
+- [x] Project name (or `I`); opens unified Project Info dialog (type/status/created, copyable Project ID & AI Ref, inline edit of title, description, project group, collapsible prefix, clickable overview stats for Storage/Album/Jobs/Notes, model summary).
 - [x] Archived badge.
 - [x] Start an assistant chat bound to the project.
 - [x] Show / hide disabled steps (count + `H` hint; disabled when none).
 - [x] Import a workflow from an album result (not for ComfyUI).
-- [x] Edit project info, Duplicate project, Manage orphan files, Archive / Unarchive, Delete project (confirmed).
+- [x] Sub-page tools in menu: Notes (`/project/:id/notes` with live count), Ultra HDR Studio (`/project/:id/ultra-hdr`, image projects only — relocated from Album toolbar), Project Assets (`/project/:id/assets`, replacing Manage Orphans; `/orphans` redirects).
+- [x] Duplicate project, Merge project (includes notes), Archive / Unarchive, Delete project (confirmed).
 
 ## Workflow steps (regular, Civitai)
 - [x] Add step: Text, Image (when the model takes reference images), Library; Video / Audio reference (video models that take them); Civitai: Checkpoint (one slot, not for video) and LoRA (not when the video engine has none).

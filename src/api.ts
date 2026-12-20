@@ -699,6 +699,46 @@ export async function deleteProjectGroup(id: string): Promise<{ success: boolean
   return handleResponse<{ success: boolean; affectedProjects: number }>(res, 'Failed to delete project group');
 }
 
+// ========== Project Assets ==========
+
+export async function fetchProjectAssets(
+  projectId: string,
+  options: {
+    tab?: 'all' | 'in_use' | 'unused';
+    source?: import('./types').ProjectAssetSource;
+    kind?: import('./types').ProjectAssetKind;
+    q?: string;
+    sort?: 'size' | 'newest' | 'name';
+    page?: number;
+    limit?: number;
+    refresh?: boolean;
+  } = {},
+): Promise<import('./types').ProjectAssetsResponse> {
+  const params = new URLSearchParams();
+  if (options.tab) params.set('tab', options.tab);
+  if (options.source) params.set('source', options.source);
+  if (options.kind) params.set('kind', options.kind);
+  if (options.q) params.set('q', options.q);
+  if (options.sort) params.set('sort', options.sort);
+  if (options.page) params.set('page', String(options.page));
+  if (options.limit) params.set('limit', String(options.limit));
+  if (options.refresh) params.set('refresh', '1');
+  const res = await apiFetch(`/api/projects/${encodeURIComponent(projectId)}/assets?${params.toString()}`, { headers: getHeaders(false) });
+  return handleResponse<import('./types').ProjectAssetsResponse>(res, 'Failed to load project assets');
+}
+
+export async function deleteUnusedProjectAssets(
+  projectId: string,
+  keys: string[],
+): Promise<{ success: boolean; deletedKeys: string[]; skippedReferencedKeys: string[]; freedBytes: number }> {
+  const res = await apiFetch(`/api/projects/${encodeURIComponent(projectId)}/assets/unused/batch`, {
+    method: 'DELETE',
+    headers: getHeaders(),
+    body: JSON.stringify({ keys }),
+  });
+  return handleResponse<{ success: boolean; deletedKeys: string[]; skippedReferencedKeys: string[]; freedBytes: number }>(res, 'Failed to delete unused assets');
+}
+
 // ========== Project Notes CRUD ==========
 
 export async function fetchProjectNotes(

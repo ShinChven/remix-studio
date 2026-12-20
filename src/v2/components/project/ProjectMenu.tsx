@@ -76,8 +76,8 @@ export function ProjectMenu({
           {t('ultraHdr.openStudio')}
         </MenuItem>
       )}
-      <MenuItem icon="ink_eraser" onSelect={onNavigateToAssets}>
-        {t('v2.project.manageOrphans')}
+      <MenuItem icon="perm_media" onSelect={onNavigateToAssets}>
+        {t('v2.projectAssets.menuItem')}
       </MenuItem>
       <MenuDivider />
       <MenuItem icon="content_copy" onSelect={onNavigateToDuplicate}>

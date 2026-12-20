@@ -60,8 +60,8 @@ const AdminExportOrphans = page(() => import('./pages/AdminExportOrphans'), 'Adm
 const LinkTv = page(() => import('./pages/LinkTv'), 'LinkTv');
 const ProjectImport = page(() => import('./pages/ProjectImport'), 'ProjectImport');
 const QueueMonitor = page(() => import('./pages/QueueMonitor'), 'QueueMonitor');
-const ProjectOrphans = page(() => import('./pages/ProjectOrphans'), 'ProjectOrphans');
 const ProjectNotes = page(() => import('./pages/ProjectNotes'), 'ProjectNotes');
+const ProjectAssets = page(() => import('./pages/ProjectAssets'), 'ProjectAssets');
 const ExportWatermark = page(() => import('./pages/ExportWatermark'), 'ExportWatermark');
 const QuickWatermark = page(() => import('./pages/QuickWatermark'), 'QuickWatermark');
 const ExtensionImport = page(() => import('./pages/ExtensionImport'), 'ExtensionImport');
@@ -81,6 +81,11 @@ function LegacyRedirect({ to }: { to: string }) {
 function ProjectEditRedirect() {
   const { id } = useParams<{ id: string }>();
   return <Navigate to={`/project/${id}`} replace />;
+}
+
+function ProjectOrphansRedirect() {
+  const { id } = useParams<{ id: string }>();
+  return <Navigate to={`/project/${id}/assets?tab=unused`} replace />;
 }
 
 function Protected({ children, adminOnly = false }: { children: ReactNode; adminOnly?: boolean }) {
@@ -156,6 +161,7 @@ function AppRoutes() {
           <Route path="project/:id" element={<ProjectViewer />} />
           <Route path="project/:id/ultra-hdr" element={<UltraHdrStudio />} />
           <Route path="project/:id/notes" element={<ProjectNotes />} />
+          <Route path="project/:id/assets" element={<ProjectAssets />} />
           <Route path="campaigns" element={<Campaigns />} />
           <Route path="campaigns/channels" element={<CampaignChannels />} />
           <Route path="campaigns/history" element={<CampaignHistory />} />
@@ -179,7 +185,7 @@ function AppRoutes() {
           <Route path="projects" element={<Projects />} />
           <Route path="projects/import" element={<ProjectImport />} />
           <Route path="projects/queues" element={<QueueMonitor />} />
-          <Route path="project/:id/orphans" element={<ProjectOrphans />} />
+          <Route path="project/:id/orphans" element={<ProjectOrphansRedirect />} />
           <Route path="project/:id/export-watermark" element={<ExportWatermark />} />
           <Route path="project/:id/album/:itemId/watermark" element={<QuickWatermark source="album" />} />
           <Route path="library/:id/items/:itemId/watermark" element={<QuickWatermark source="library" />} />
