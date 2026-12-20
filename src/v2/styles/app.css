@@ -2041,6 +2041,25 @@
   .v2-notes-layout[data-detail] .v2-notes-list { display: none; }
   .v2-notes-back { display: inline-flex; }
 }
+
+/* Project Assets page */
+.v2-asset-bar { display: flex; flex-direction: column; gap: 8px; }
+.v2-asset-bar__track { display: flex; height: 10px; border-radius: var(--md-sys-shape-corner-full); overflow: hidden; background: var(--md-sys-color-surface-container-highest); gap: 2px; }
+.v2-asset-bar__seg { display: block; height: 100%; }
+.v2-asset-bar__seg[data-seg="album"], .v2-asset-bar__legend i[data-seg="album"] { background: var(--md-sys-color-primary); }
+.v2-asset-bar__seg[data-seg="workflow"], .v2-asset-bar__legend i[data-seg="workflow"] { background: var(--md-sys-color-secondary); }
+.v2-asset-bar__seg[data-seg="hdr"], .v2-asset-bar__legend i[data-seg="hdr"] { background: var(--md-sys-color-tertiary); }
+.v2-asset-bar__seg[data-seg="trash"], .v2-asset-bar__legend i[data-seg="trash"] { background: var(--md-sys-color-error); }
+.v2-asset-bar__seg[data-seg="unused"], .v2-asset-bar__legend i[data-seg="unused"] { background: var(--md-sys-color-warning); }
+.v2-asset-bar__legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.75rem; color: var(--md-sys-color-on-surface-variant); }
+.v2-asset-bar__legend span { display: inline-flex; align-items: center; gap: 6px; }
+.v2-asset-bar__legend i { display: inline-block; width: 8px; height: 8px; border-radius: var(--md-sys-shape-corner-full); }
+.v2-asset-chip { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding-inline: 10px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: var(--md-sys-shape-corner-full); background: transparent; color: var(--md-sys-color-on-surface-variant); font-size: 0.75rem; cursor: pointer; }
+.v2-asset-chip:hover { background: var(--md-sys-color-surface-container-high); }
+.v2-asset-chip[data-active] { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); border-color: transparent; }
+.v2-asset-card__fallback { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: var(--md-sys-color-surface-container-high); }
+.v2-asset-card__badges { position: absolute; inset-block-start: 8px; inset-inline-start: 40px; display: flex; flex-wrap: wrap; gap: 4px; max-width: calc(100% - 84px); pointer-events: none; }
+.v2-asset-card:not([data-unused]) .v2-asset-card__badges { inset-inline-start: 8px; max-width: calc(100% - 52px); }
 .v2-mobile-fab {
   position: fixed;
   inset-inline-end: var(--md-sys-measurement-space200);
