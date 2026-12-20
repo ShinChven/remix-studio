@@ -4,14 +4,13 @@ import { civitaiModelItems, civitaiVideoEngine, isCivitaiVideo } from '../../../
 import { Button, Dialog, Icon, IconButton, LoadingIndicator, MenuDivider, MenuItem, Ripple, Text } from '../../../m3';
 import { PROVIDER_MODELS_MAP, resolveCustomModels, type Library, type Project, type Provider, type ProviderType, type WorkflowItem } from '../../../types';
 import { fetchProject } from '../../../api';
-import { copyText, resourceRef } from '../../../lib/resource-ref';
-import { useToast } from '../../ui/useToast';
 import { formatBytes, uiLocale } from '../../lib/format';
 import { CivitaiModelStep } from './CivitaiModelStep';
 import { CivitaiSettingsPanel } from './CivitaiSettings';
 import { ComfySettingsPanel, ComfyWorkflowPanel } from './ComfyWorkflowPanel';
-import type { DraftsProgress } from './RunDock';
 import { HoverMenuButton } from '../../ui/HoverMenuButton';
+import { ProjectMenu } from './ProjectMenu';
+import type { DraftsProgress } from './RunDock';
 import { SettingsPanel } from './SettingsPanel';
 import { WorkflowStep } from './WorkflowStep';
 import { kindMeta } from '../../ui/entityMeta';
@@ -39,6 +38,7 @@ export interface WorkflowPanelProps {
   combinationsCount: number;
   onNavigateToEdit: () => void;
   onNavigateToOrphans: () => void;
+  onOpenUltraHdr?: () => void;
   onNavigateToDuplicate: () => void;
   onImportWorkflow?: () => void;
   onStartAssistantChat: () => void;
@@ -132,16 +132,6 @@ export function WorkflowPanel(props: WorkflowPanelProps) {
       .catch(() => { /* keep the last known total */ });
     return () => { cancelled = true; };
   }, [infoOpen, projectId]);
-  const toast = useToast();
-  const copyReference = async () => {
-    const reference = resourceRef.project(projectId);
-    try {
-      await copyText(reference);
-      toast.success(`${t('resourceRef.copied')} · ${reference}`);
-    } catch {
-      toast.error(`${t('resourceRef.copyFailed')} · ${reference}`);
-    }
-  };
 
   const hasCheckpoint = civitaiModelItems(items, 'checkpoint').length > 0;
   const civitaiVideo = isCivitai && isCivitaiVideo(localProject.civitaiConfig);
@@ -268,46 +258,23 @@ export function WorkflowPanel(props: WorkflowPanelProps) {
             selected={isExpanded}
             onClick={props.onToggleExpand}
           />
-          <HoverMenuButton
-            placement="bottom-end"
-            aria-label={t('v2.project.projectMenu')}
-            trigger={(p) => <IconButton {...p} icon="more_vert" size="sm" label={t('v2.project.projectMenu')} />}
-          >
-            <MenuItem icon={props.showDisabledItems ? 'visibility_off' : 'visibility'} disabled={disabledCount === 0} trailingText={disabledCount > 0 ? `${disabledCount} · H` : 'H'} onSelect={props.onToggleShowDisabledItems}>
-              {t(props.showDisabledItems ? 'projectViewer.main.hideDisabledItems' : 'projectViewer.main.showDisabledItems')}
-            </MenuItem>
-            {props.onImportWorkflow && (
-              <MenuItem icon="download" onSelect={props.onImportWorkflow}>
-                {t('projectViewer.main.importWorkflow')}
-              </MenuItem>
-            )}
-            <MenuDivider />
-            <MenuItem icon="info" trailingText="I" onSelect={() => setInfoOpen(true)}>
-              {t('v2.projectEditor.main.projectInfo', { defaultValue: 'Project info' })}
-            </MenuItem>
-            <MenuItem icon="tag" disabled={!projectId} onSelect={() => void copyReference()}>
-              {t('resourceRef.copy')}
-            </MenuItem>
-            <MenuItem icon="edit" onSelect={props.onNavigateToEdit}>
-              {t('v2.project.editProject')}
-            </MenuItem>
-            <MenuItem icon="content_copy" onSelect={props.onNavigateToDuplicate}>
-              {t('v2.project.duplicateProject')}
-            </MenuItem>
-            <MenuItem icon="merge" onSelect={props.onShowMergeProject}>
-              {t('v2.project.mergeProject')}
-            </MenuItem>
-            <MenuItem icon="ink_eraser" onSelect={props.onNavigateToOrphans}>
-              {t('v2.project.manageOrphans')}
-            </MenuItem>
-            <MenuItem icon={props.isArchived ? 'unarchive' : 'archive'} trailingText="A" disabled={props.isTogglingArchive} onSelect={() => void props.onToggleArchive()}>
-              {t(props.isArchived ? 'v2.project.unarchiveProject' : 'v2.project.archiveProject')}
-            </MenuItem>
-            <MenuDivider />
-            <MenuItem icon="delete" className="v2-menu-danger" onSelect={props.onShowDeleteProject}>
-              {t('v2.project.deleteProject')}
-            </MenuItem>
-          </HoverMenuButton>
+          <ProjectMenu
+            projectId={projectId}
+            disabledCount={disabledCount}
+            showDisabledItems={props.showDisabledItems}
+            onToggleShowDisabledItems={props.onToggleShowDisabledItems}
+            onImportWorkflow={props.onImportWorkflow}
+            onOpenInfo={() => setInfoOpen(true)}
+            onOpenEdit={props.onNavigateToEdit}
+            onOpenUltraHdr={props.onOpenUltraHdr}
+            onNavigateToAssets={props.onNavigateToOrphans}
+            onNavigateToDuplicate={props.onNavigateToDuplicate}
+            onShowMergeProject={props.onShowMergeProject}
+            onToggleArchive={props.onToggleArchive}
+            isTogglingArchive={props.isTogglingArchive}
+            isArchived={props.isArchived}
+            onShowDeleteProject={props.onShowDeleteProject}
+          />
         </span>
       </header>
 

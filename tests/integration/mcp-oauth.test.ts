@@ -3,7 +3,7 @@
 // what real clients already do and must keep working; the second is what the
 // server refuses.
 import crypto from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { createTestApp, type TestApp, type TestUser } from '../support/test-app';
 
 const REDIRECT_URI = 'http://localhost:33418/callback';
@@ -442,10 +442,15 @@ describe('scopes', () => {
     expect(listed).toMatchObject({ grantedScopes: ['library:read'], lastUsedAt: null, activeTokens: 1 });
 
     expect((await request('/api/open/token', { headers: { Authorization: `Bearer ${token.access_token}` } })).status).toBe(200);
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    const after = await ctx.client(user).get('/api/oauth/clients');
-    const used = after.body.find((c: { clientId: string }) => c.clientId === client.client_id);
-    expect(typeof used.lastUsedAt).toBe('number');
+    // The request records its use without waiting for the write, so look until it lands.
+    await vi.waitFor(
+      async () => {
+        const after = await ctx.client(user).get('/api/oauth/clients');
+        const used = after.body.find((c: { clientId: string }) => c.clientId === client.client_id);
+        expect(typeof used.lastUsedAt).toBe('number');
+      },
+      { timeout: 5000, interval: 50 },
+    );
   });
 
   test('personal access tokens take scopes and validate them', async () => {

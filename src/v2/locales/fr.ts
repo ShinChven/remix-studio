@@ -287,6 +287,8 @@ const messages: V2Messages = {
       merged: 'Fusionné dans « {{name}} » · Album {{items}} · Tâches {{jobs}}',
     },
     manageOrphans: 'Nettoyer les fichiers orphelins',
+    hideWorkflow: 'Masquer le workflow (W)',
+    showWorkflow: 'Afficher le workflow (W)',
     archiveProject: 'Archiver le projet',
     unarchiveProject: 'Restaurer le projet',
     deleteProject: 'Supprimer le projet',

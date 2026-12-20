@@ -287,6 +287,8 @@ const messages: V2Messages = {
       merged: '「{{name}}」に統合しました · アルバム {{items}} · ジョブ {{jobs}}',
     },
     manageOrphans: '孤立ファイルを整理',
+    hideWorkflow: 'ワークフローを隠す (W)',
+    showWorkflow: 'ワークフローを表示 (W)',
     archiveProject: 'プロジェクトをアーカイブ',
     unarchiveProject: 'プロジェクトを復元',
     deleteProject: 'プロジェクトを削除',

@@ -287,6 +287,8 @@ const messages: V2Messages = {
       merged: '“{{name}}”(으)로 병합함 · 앨범 {{items}} · 작업 {{jobs}}',
     },
     manageOrphans: '고아 파일 정리',
+    hideWorkflow: '워크플로 숨기기 (W)',
+    showWorkflow: '워크플로 표시 (W)',
     archiveProject: '프로젝트 보관',
     unarchiveProject: '프로젝트 복원',
     deleteProject: '프로젝트 삭제',

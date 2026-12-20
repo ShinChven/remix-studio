@@ -287,6 +287,8 @@ const messages: V2Messages = {
       merged: '已合并到“{{name}}” · 相册 {{items}} · Job {{jobs}}',
     },
     manageOrphans: '清理孤立文件',
+    hideWorkflow: '隐藏工作流 (W)',
+    showWorkflow: '显示工作流 (W)',
     archiveProject: '归档项目',
     unarchiveProject: '恢复项目',
     deleteProject: '删除项目',
