@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { deleteUnusedProjectAssets, fetchProject, fetchProjectAssets } from '../../api';
@@ -56,6 +56,8 @@ export function ProjectAssets() {
   const size = list.pageSize === 'all' ? 200 : list.pageSize;
 
   const [refreshNonce, setRefreshNonce] = useState(0);
+  // Set for the one load that follows Refresh or a delete; paging and filtering after it reuse the server's scan.
+  const rescanNext = useRef(false);
   const [confirmKeys, setConfirmKeys] = useState<string[] | null>(null);
   const [detailItem, setDetailItem] = useState<ProjectAssetEntry | null>(null);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
@@ -63,8 +65,10 @@ export function ProjectAssets() {
 
   const project = useAsyncData(() => fetchProject(id!), [id], { enabled: Boolean(id) });
   const assets = useAsyncData(
-    () =>
-      fetchProjectAssets(id!, {
+    () => {
+      const refresh = rescanNext.current;
+      rescanNext.current = false;
+      return fetchProjectAssets(id!, {
         tab,
         source: tab === 'unused' ? undefined : source || undefined,
         kind: kind || undefined,
@@ -72,8 +76,9 @@ export function ProjectAssets() {
         sort,
         page: list.page,
         limit: size,
-        refresh: refreshNonce > 0,
-      }),
+        refresh,
+      });
+    },
     [id, tab, source, kind, list.q, sort, list.page, size, refreshNonce],
     { enabled: Boolean(id) },
   );
@@ -91,6 +96,7 @@ export function ProjectAssets() {
 
   const forceRefresh = () => {
     setStaleHint(false);
+    rescanNext.current = true;
     setRefreshNonce((n) => n + 1);
   };
 
@@ -104,6 +110,7 @@ export function ProjectAssets() {
         const res = await deleteUnusedProjectAssets(id, confirmKeys);
         selection.clear();
         setStaleHint(false);
+        rescanNext.current = true;
         setRefreshNonce((n) => n + 1);
         if (res.skippedReferencedKeys.length > 0) {
           toast.info(
