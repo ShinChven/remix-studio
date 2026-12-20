@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import type { TileSize } from '../../lib/viewPrefs';
 import { useTranslation } from 'react-i18next';
 import { imageDisplayUrl } from '../../../api';
@@ -27,6 +27,8 @@ export interface TrashGridProps {
   onRestore: (item: TrashItem) => void;
   onDelete: (item: TrashItem) => void;
   onProjectClick: (projectId: string) => void;
+  /** A run before the items, e.g. the deleted projects. */
+  lead?: ReactNode;
 }
 
 /** Pointer rest before a video starts its silent preview. */
@@ -52,7 +54,7 @@ function TrackProgress({ audio, label }: { audio: HTMLAudioElement | null; label
 }
 
 /** The bin's items in runs (by day or project), as frames: pictures, video posters, playable audio and text. */
-export function TrashGrid({ groups, selectedIds, size, showProject, leaving, menuItems, onOpen, onToggle, onToggleGroup, onRestore, onDelete, onProjectClick }: TrashGridProps) {
+export function TrashGrid({ groups, selectedIds, size, showProject, leaving, menuItems, onOpen, onToggle, onToggleGroup, onRestore, onDelete, onProjectClick, lead }: TrashGridProps) {
   const { t, i18n } = useTranslation();
   const canHover = useMediaQuery('(hover: hover) and (pointer: fine)');
   const selecting = selectedIds.size > 0;
@@ -116,6 +118,7 @@ export function TrashGrid({ groups, selectedIds, size, showProject, leaving, men
 
   return (
     <div className="v2-trash-groups" data-selecting={selecting ? '' : undefined}>
+      {lead}
       {groups.map((group) => {
         const chosen = group.items.filter((item) => selectedIds.has(item.id)).length;
         return (

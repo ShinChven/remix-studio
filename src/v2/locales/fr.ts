@@ -440,6 +440,8 @@ const messages: V2Messages = {
     cantRestoreBinned_other: 'Leurs projets sont dans la corbeille. Restaurez d’abord les projets.',
     projects: {
       title: 'Projets supprimés',
+      count_one: '{{count}} projet',
+      count_other: '{{count}} projets',
       items_one: '{{count}} élément',
       items_other: '{{count}} éléments',
       restoreProject: 'Restaurer le projet',
@@ -460,8 +462,6 @@ const messages: V2Messages = {
       confirmEmptyMessage_other: '{{count}} projets et {{items}} seront supprimés définitivement, ce qui libère {{size}}. Action irréversible.',
       confirmRestoreAllMessage_one: '{{count}} projet revient.',
       confirmRestoreAllMessage_other: '{{count}} projets reviennent.',
-      noItemsTitle: 'Rien d’autre dans la corbeille',
-      noItemsDescription: 'Seuls des projets entiers sont ici. Les éléments d’album supprimés un par un attendent ici aussi.',
     },
     sourcesLabel: 'Supprimés depuis',
     sources: {

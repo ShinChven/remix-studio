@@ -1,6 +1,6 @@
 # Recycle Bin (Trash)
 
-Trash provides recoverable deletion for whole projects, project album results and library items. It is user-scoped and preserves enough metadata and storage references to restore an item to its original project or library. A **Projects** / **Libraries** switch at the top of the recycle bin chooses which kind you are looking at; each side is restored, deleted and emptied on its own.
+Trash provides recoverable deletion for whole projects, project album results and library items. It is user-scoped and preserves enough metadata and storage references to restore an item to its original project or library. The page header totals the whole bin: the space emptying it would free, its items, its projects and how long the oldest has waited. Under it, a **Projects** tab and a **Libraries** tab, each with what it holds, choose which side you are looking at; each side is restored, deleted and emptied on its own, with **Restore all** and **Empty bin** beside the tabs acting on the open one.
 
 ## What Uses Trash
 
@@ -24,7 +24,7 @@ Deleting a project, from the project list, the home page or the project itself, 
 - Its export archives are removed; they can be built again after a restore.
 - Its album items in the bin show **Restore its project first** and cannot be restored on their own.
 
-The **Deleted projects** row at the top of the projects side lists each one with its newest result, item count, size and deletion time. **Restore** brings the project back as it was, with its queued jobs left as drafts; **Delete forever** removes the project with all its files and its album items in the bin.
+**Deleted projects** lead the projects tab, before the loose items: each is a stacked tile with its newest result, item count, size and deletion time, and clicking one that has album items in the bin shows just those. **Restore** brings the project back as it was, with its queued jobs left as drafts; **Delete forever** removes the project with all its files and its album items in the bin.
 
 ## Library Items
 

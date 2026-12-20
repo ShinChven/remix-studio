@@ -440,6 +440,8 @@ const messages: V2Messages = {
     cantRestoreBinned_other: '所屬專案在資源回收筒中，請先還原專案。',
     projects: {
       title: '已刪除的專案',
+      count_one: '{{count}} 個專案',
+      count_other: '{{count}} 個專案',
       items_one: '{{count}} 項',
       items_other: '{{count}} 項',
       restoreProject: '還原專案',
@@ -460,8 +462,6 @@ const messages: V2Messages = {
       confirmEmptyMessage_other: '{{count}} 個專案和 {{items}}將被永久刪除，釋放 {{size}}。此動作無法復原。',
       confirmRestoreAllMessage_one: '{{count}} 個專案將還原。',
       confirmRestoreAllMessage_other: '{{count}} 個專案將還原。',
-      noItemsTitle: '資源回收筒裡沒有其他內容',
-      noItemsDescription: '這裡只有整個專案。單獨刪除的相簿內容也會留在這裡。',
     },
     sourcesLabel: '刪除自',
     sources: {

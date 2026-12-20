@@ -440,6 +440,8 @@ const messages: V2Messages = {
     cantRestoreBinned_other: 'プロジェクトがごみ箱にあります。先にプロジェクトを復元してください。',
     projects: {
       title: '削除したプロジェクト',
+      count_one: '{{count}} 件のプロジェクト',
+      count_other: '{{count}} 件のプロジェクト',
       items_one: '{{count}} 件',
       items_other: '{{count}} 件',
       restoreProject: 'プロジェクトを復元',
@@ -460,8 +462,6 @@ const messages: V2Messages = {
       confirmEmptyMessage_other: '{{count}} 件のプロジェクトと {{items}}が完全に削除され、{{size}} が解放されます。元に戻せません。',
       confirmRestoreAllMessage_one: '{{count}} 件のプロジェクトが戻ります。',
       confirmRestoreAllMessage_other: '{{count}} 件のプロジェクトが戻ります。',
-      noItemsTitle: 'ごみ箱にほかの項目はありません',
-      noItemsDescription: 'ここにあるのはプロジェクトだけです。個別に削除したアルバムの項目もここに残ります。',
     },
     sourcesLabel: '削除元',
     sources: {
