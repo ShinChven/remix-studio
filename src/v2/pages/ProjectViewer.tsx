@@ -38,7 +38,7 @@ import {
   type DraftProblem,
   type LibraryTagFilter,
 } from '../../api';
-import { IconButton, Ripple, Text } from '../../m3';
+import { IconButton, Ripple, Text, useMediaQuery } from '../../m3';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useAlbumParams } from '../components/project/useAlbumParams';
 import { civitaiModelItems, civitaiResourceLabel, civitaiVideoEngineLabel, isCivitaiVideo, parseCivitaiAir } from '../../lib/civitai';
@@ -381,6 +381,9 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
   });
   const isWorkflowExpanded = layoutMode === 'workflow-full';
   const isWorkflowCollapsed = layoutMode === 'results-full';
+  // The pane is only hidden side by side; on narrower windows it stays on screen and must stay usable.
+  const isSideBySide = useMediaQuery('(min-width: 1200px)');
+  const isWorkflowPaneHidden = isWorkflowCollapsed && isSideBySide;
   const toggleWorkflowCollapsed = useCallback(() => {
     setLayoutMode((prev) => {
       const next = prev === 'results-full' ? 'split' : 'results-full';
@@ -2569,7 +2572,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
       {/* The same segmented switch as desktop, with Workflow first and icons only in the phone app bar. */}
       <TopBarActions fallback={mobileSectionNav}>{mobileSectionNav}</TopBarActions>
 
-      <aside className="v2-project__workflow" aria-hidden={isWorkflowCollapsed || undefined} inert={isWorkflowCollapsed || undefined}>
+      <aside className="v2-project__workflow" aria-hidden={isWorkflowPaneHidden || undefined} inert={isWorkflowPaneHidden || undefined}>
         <WorkflowPanel
           isLoading={isLoadingWorkflow}
           // Whether a Civitai project is past switching between images and videos; counted as yes until its first load is in.
