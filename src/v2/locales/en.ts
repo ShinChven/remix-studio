@@ -286,6 +286,8 @@ const en = {
       merged: 'Merged into “{{name}}” · Album {{items}} · Jobs {{jobs}}',
     },
     manageOrphans: 'Clean up orphan files',
+    hideWorkflow: 'Hide workflow (W)',
+    showWorkflow: 'Show workflow (W)',
     archiveProject: 'Archive project',
     unarchiveProject: 'Restore project',
     deleteProject: 'Delete project',

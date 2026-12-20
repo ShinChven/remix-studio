@@ -505,9 +505,6 @@ export function AlbumTab(props: AlbumTabProps) {
           </MenuItem>
         </MenuGroup>
       </HoverMenuButton>
-      {!isText && !isVideo && !isAudio && total > 0 && (
-        <IconButton icon="hdr_on" size="sm" label={t('ultraHdr.openStudio')} tooltip onClick={() => navigate(`/project/${projectId}/ultra-hdr`)} />
-      )}
     </>
   );
 

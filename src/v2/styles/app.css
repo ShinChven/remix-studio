@@ -4022,18 +4022,30 @@
       opacity var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-emphasized) 100ms,
       visibility 0s;
   }
-  .v2-project[data-expanded] { gap: 0; }
-  .v2-project[data-expanded] .v2-project__workflow { flex-basis: 100%; }
-  .v2-project[data-expanded] .v2-project__results {
+  .v2-project[data-layout="workflow-full"] { gap: 0; }
+  .v2-project[data-layout="workflow-full"] .v2-project__workflow { flex-basis: 100%; }
+  .v2-project[data-layout="workflow-full"] .v2-project__results {
     opacity: 0;
     visibility: hidden;
     transition:
       opacity var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-emphasized),
       visibility 0s var(--md-sys-motion-duration-medium4);
   }
+  .v2-project[data-layout="results-full"] { gap: 0; }
+  .v2-project[data-layout="results-full"] .v2-project__workflow {
+    flex-basis: 0;
+    min-width: 0;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      flex-basis var(--md-sys-motion-duration-medium4) var(--md-sys-motion-easing-emphasized),
+      min-width var(--md-sys-motion-duration-medium4) var(--md-sys-motion-easing-emphasized),
+      opacity var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-emphasized),
+      visibility 0s var(--md-sys-motion-duration-medium4);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .v2-project, .v2-project__results { transition: none !important; }
+  .v2-project, .v2-project__workflow, .v2-project__results { transition: none !important; }
 }
 .v2-project__workflow,
 .v2-project__results {
@@ -4052,6 +4064,11 @@
 .v2-project .v2-section-nav { background: var(--md-sys-color-surface-container-high); }
 .v2-project__scroll { position: relative; display: flex; min-height: 0; flex: 1; flex-direction: column; overflow-y: auto; }
 .v2-project__section-nav { display: contents; }
+.v2-results-lead { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
+.v2-results-lead__divider { width: 1px; height: 20px; margin-inline: 4px; background: var(--md-sys-color-outline-variant); flex: none; }
+.v2-results-project { position: relative; display: inline-flex; align-items: center; max-width: 180px; min-width: 0; height: 32px; padding-inline: 10px; border: 0; border-radius: var(--md-sys-shape-corner-full); background: transparent; color: var(--md-sys-color-on-surface); cursor: pointer; overflow: hidden; }
+.v2-results-project:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent); }
+.v2-list-bar:is([data-fit="3"], [data-fit="4"], [data-fit="5"]) .v2-results-project { display: none; }
 .v2-project__mobile-sections { border-radius: var(--md-sys-shape-corner-full); }
 .v2-project__mobile-toggle {
   position: absolute;
@@ -4068,7 +4085,7 @@
   .v2-project__mobile-toggle { display: inline-flex; }
   .v2-project__section-nav { display: none; }
   .v2-project[data-mobile-view="workflow"] .v2-project__results,
-  .v2-project[data-expanded] .v2-project__results { display: none; }
+  .v2-project[data-layout="workflow-full"] .v2-project__results { display: none; }
   .v2-project[data-mobile-view="jobs"] .v2-project__workflow { display: none; }
   /* Room under the run dock for the floating switch, so it never covers Add to drafts. */
   .v2-project[data-floating-switch][data-mobile-view="workflow"] .v2-run-dock { bottom: 84px; max-height: calc(100% - 172px); }

@@ -38,6 +38,7 @@ import {
   type DraftProblem,
   type LibraryTagFilter,
 } from '../../api';
+import { IconButton, Ripple, Text } from '../../m3';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useAlbumParams } from '../components/project/useAlbumParams';
 import { civitaiModelItems, civitaiResourceLabel, civitaiVideoEngineLabel, isCivitaiVideo, parseCivitaiAir } from '../../lib/civitai';
@@ -82,6 +83,7 @@ import { ResultsBar, type ProjectSection } from '../components/project/ResultsBa
 import { SectionNav, type SectionNavItem } from '../ui/ListBar';
 import { withStableAlbumUrls } from '../lib/stableAlbumUrls';
 import { pruneLightboxEntries, refreshLightboxHdr } from '../lib/lightboxHdr';
+import { ProjectMenu } from '../components/project/ProjectMenu';
 import { WorkflowPanel } from '../components/project/WorkflowPanel';
 import { usePaginationScroll } from '../lib/usePaginationScroll';
 import { TopBarActions, TopBarSlotContext } from '../shell/TopBarActions';
@@ -370,7 +372,27 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
   const [lightboxData, setLightboxData] = useState<LightboxData | null>(null);
   const [isModelSelectorOpen, setIsModelSelectorOpen] = useState(false);
   const [mobileView, setMobileView] = useState<'workflow' | 'jobs'>('workflow');
-  const [isWorkflowExpanded, setIsWorkflowExpanded] = useState(false);
+  const [layoutMode, setLayoutMode] = useState<'split' | 'workflow-full' | 'results-full'>(() => {
+    try {
+      return localStorage.getItem(`v2.project.workflowCollapsed:${project.id}`) === 'true' ? 'results-full' : 'split';
+    } catch {
+      return 'split';
+    }
+  });
+  const isWorkflowExpanded = layoutMode === 'workflow-full';
+  const isWorkflowCollapsed = layoutMode === 'results-full';
+  const toggleWorkflowCollapsed = useCallback(() => {
+    setLayoutMode((prev) => {
+      const next = prev === 'results-full' ? 'split' : 'results-full';
+      try {
+        if (next === 'results-full') localStorage.setItem(`v2.project.workflowCollapsed:${localProject.id}`, 'true');
+        else localStorage.removeItem(`v2.project.workflowCollapsed:${localProject.id}`);
+      } catch {
+        // Storage may be blocked in private windows.
+      }
+      return next;
+    });
+  }, [localProject.id]);
   const [isProjectInfoOpen, setIsProjectInfoOpen] = useState(false);
   const [showDeleteAlbumModal, setShowDeleteAlbumModal] = useState(false);
   const [showDeleteCompletedSelectedModal, setShowDeleteCompletedSelectedModal] = useState(false);
@@ -424,6 +446,13 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
   const [isLoadingJobs, setIsLoadingJobs] = useState(true);
   const [isLoadingAlbum, setIsLoadingAlbum] = useState(true);
   const [isLoadingCompleted, setIsLoadingCompleted] = useState(true);
+  const hasProjectHistory = isLoadingJobs || localJobs.length > 0 || completedTotal > 0 || albumTotal > 0 || albumPreviewItems.length > 0;
+  // Never leave a brand-new empty project stuck with its workflow hidden.
+  useEffect(() => {
+    if (!isLoadingWorkflow && !isLoadingJobs && (localProject.workflow || []).length === 0 && !hasProjectHistory && layoutMode === 'results-full') {
+      setLayoutMode('split');
+    }
+  }, [isLoadingWorkflow, isLoadingJobs, localProject.workflow, hasProjectHistory, layoutMode]);
 
   const tabContentRef = useRef<HTMLDivElement | null>(null);
   usePaginationScroll({ page: albumPage, pageSize: albumPageSize, containerRef: tabContentRef, enabled: activeTab === 'album' });
@@ -1834,7 +1863,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
     setActiveTab('draft');
     // Reveal the drafts we just created: mobile swaps to the jobs view, desktop
     // leaves full screen (which keeps the jobs pane hidden).
-    setIsWorkflowExpanded(false);
+    setLayoutMode((prev) => (prev === 'workflow-full' ? 'split' : prev));
     if (typeof window !== 'undefined' && window.innerWidth < 1200) {
       setMobileView('jobs');
     }
@@ -2353,12 +2382,12 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
   }, [showDisabledItems, localProject.id, t]);
 
   // Keyboard shortcuts: H toggles disabled steps, F toggles workflow full-screen,
-  // A toggles archive status, and I toggles the Project Info dialog.
+  // W hides/shows the workflow pane, A toggles archive status, and I toggles the Project Info dialog.
   // Ignored while typing, while a modifier is held, and while another modal/lightbox is open.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase();
-      if (key !== 'h' && key !== 'f' && key !== 'a' && key !== 'i') return;
+      if (key !== 'h' && key !== 'f' && key !== 'w' && key !== 'a' && key !== 'i') return;
       if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
 
       const active = (e.target as HTMLElement | null) ?? (document.activeElement as HTMLElement | null);
@@ -2380,7 +2409,14 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
       if (key === 'f') {
         if (window.innerWidth < 1200) return;
         e.preventDefault();
-        setIsWorkflowExpanded((prev) => !prev);
+        setLayoutMode((prev) => (prev === 'workflow-full' ? 'split' : 'workflow-full'));
+        return;
+      }
+
+      if (key === 'w') {
+        if (window.innerWidth < 1200) return;
+        e.preventDefault();
+        toggleWorkflowCollapsed();
         return;
       }
 
@@ -2406,7 +2442,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [localProject.workflow, handleToggleShowDisabledItems, handleToggleArchive, isTogglingArchive, isProjectInfoOpen]);
+  }, [localProject.workflow, handleToggleShowDisabledItems, handleToggleArchive, isTogglingArchive, isProjectInfoOpen, toggleWorkflowCollapsed]);
 
   const handleToggleItemDisable = (id: string) => {
     const updated = {
@@ -2439,8 +2475,48 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
     { value: 'completed', label: t('projectViewer.tabs.done'), icon: 'task_alt', count: completedTotal },
     { value: 'album', label: albumTabLabel, icon: localProject.type === 'text' ? 'article' : localProject.type === 'audio' ? 'library_music' : localProject.type === 'video' ? 'video_library' : 'photo_library', count: albumTotal },
   ];
+  const disabledStepCount = (localProject.workflow || []).filter((item) => item.disabled).length;
+  const isImageProject = projectMediaType(localProject) === 'image';
+  const openUltraHdr = isImageProject ? () => navigate(`/project/${project.id}/ultra-hdr`) : undefined;
   const sectionNav = (
     <div className="v2-project__section-nav">
+      <div className="v2-results-lead v2-hide-compact">
+        <IconButton
+          icon={isWorkflowCollapsed ? 'left_panel_open' : 'left_panel_close'}
+          size="sm"
+          label={isWorkflowCollapsed ? t('v2.project.showWorkflow') : t('v2.project.hideWorkflow')}
+          tooltip
+          onClick={toggleWorkflowCollapsed}
+        />
+        {isWorkflowCollapsed && (
+          <>
+            <button type="button" className="v2-results-project m3-focus-ring" onClick={() => setIsProjectInfoOpen(true)} title={localProject.name}>
+              <Ripple />
+              <Text as="span" variant="label-large" emphasized className="truncate">
+                {localProject.name}
+              </Text>
+            </button>
+            <ProjectMenu
+              projectId={localProject.id || project.id}
+              disabledCount={disabledStepCount}
+              showDisabledItems={showDisabledItems}
+              onToggleShowDisabledItems={() => void handleToggleShowDisabledItems()}
+              onImportWorkflow={isComfyProject ? undefined : () => setIsImportingWorkflow(true)}
+              onOpenInfo={() => setIsProjectInfoOpen(true)}
+              onOpenEdit={() => setProjectFormMode('edit')}
+              onOpenUltraHdr={openUltraHdr}
+              onNavigateToAssets={() => navigate(`/project/${project.id}/orphans`)}
+              onNavigateToDuplicate={() => setProjectFormMode('duplicate')}
+              onShowMergeProject={() => setShowMergeProject(true)}
+              onToggleArchive={handleToggleArchive}
+              isTogglingArchive={isTogglingArchive}
+              isArchived={isArchived}
+              onShowDeleteProject={() => setShowDeleteProjectModal(true)}
+            />
+          </>
+        )}
+        <span className="v2-results-lead__divider" aria-hidden />
+      </div>
       <SectionNav<ProjectSection> scope="project" label={t('v2.projectEditor.tabs.ariaLabel', { defaultValue: 'Project sections' })} value={activeTab} onChange={setActiveTab} items={sectionItems} />
     </div>
   );
@@ -2463,7 +2539,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
         onChange={(section) => {
           if (section === 'workflow') setMobileView('workflow');
           else {
-            setIsWorkflowExpanded(false);
+            setLayoutMode((prev) => (prev === 'workflow-full' ? 'split' : prev));
             setActiveTab(section);
           }
         }}
@@ -2472,7 +2548,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
   );
 
   return (
-    <div className="v2-project" data-mobile-view={mobileView} data-floating-switch={floatingSwitch ? '' : undefined} data-expanded={isWorkflowExpanded ? '' : undefined} data-density="compact">
+    <div className="v2-project" data-mobile-view={mobileView} data-floating-switch={floatingSwitch ? '' : undefined} data-layout={layoutMode} data-density="compact">
       <ModelSelectorDialog
         open={isModelSelectorOpen}
         onClose={() => setIsModelSelectorOpen(false)}
@@ -2493,11 +2569,11 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
       {/* The same segmented switch as desktop, with Workflow first and icons only in the phone app bar. */}
       <TopBarActions fallback={mobileSectionNav}>{mobileSectionNav}</TopBarActions>
 
-      <aside className="v2-project__workflow">
+      <aside className="v2-project__workflow" aria-hidden={isWorkflowCollapsed || undefined} inert={isWorkflowCollapsed || undefined}>
         <WorkflowPanel
           isLoading={isLoadingWorkflow}
           // Whether a Civitai project is past switching between images and videos; counted as yes until its first load is in.
-          hasHistory={isLoadingJobs || localJobs.length > 0 || completedTotal > 0 || albumTotal > 0 || albumPreviewItems.length > 0}
+          hasHistory={hasProjectHistory}
           project={project}
           localProject={localProject}
           libraries={liveLibraries}
@@ -2509,7 +2585,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
           selectedModelId={selectedModelId}
           isSettingsCollapsed={isSettingsCollapsed}
           isExpanded={isWorkflowExpanded}
-          onToggleExpand={() => setIsWorkflowExpanded((prev) => !prev)}
+          onToggleExpand={() => setLayoutMode((prev) => (prev === 'workflow-full' ? 'split' : 'workflow-full'))}
           infoOpen={isProjectInfoOpen}
           onInfoOpenChange={setIsProjectInfoOpen}
           queueCount={queueCount}
@@ -2520,6 +2596,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
           combinationsCount={combinationsCount}
           onNavigateToEdit={() => setProjectFormMode('edit')}
           onNavigateToOrphans={() => navigate(`/project/${project.id}/orphans`)}
+          onOpenUltraHdr={openUltraHdr}
           onNavigateToDuplicate={() => setProjectFormMode('duplicate')}
           // A ComfyUI workflow's items are bound to its own graph's nodes, so they mean nothing elsewhere.
           onImportWorkflow={isComfyProject ? undefined : () => setIsImportingWorkflow(true)}
@@ -2565,7 +2642,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
         />
       </aside>
 
-      <section className="v2-project__results v2-pane">
+      <section className="v2-project__results v2-pane" aria-hidden={isWorkflowExpanded || undefined} inert={isWorkflowExpanded || undefined}>
         <div ref={tabContentRef} className="v2-project__scroll">
           {(activeTab === 'draft' || activeTab === 'queue') && isLoadingJobs && (
             <section className="v2-results-section">
