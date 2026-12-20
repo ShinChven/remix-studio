@@ -148,6 +148,8 @@ export class ProjectAssetsService {
       variants: Map<string, ProjectAssetVariantRole>;
       links: { albumItemId?: string; workflowItemId?: string; trashItemId?: string };
     }>();
+    // Every key any entry lists as a variant, so a key's membership is one lookup.
+    const allVariantKeys = new Set<string>();
 
     const recordEntity = (
       entityId: string,
@@ -173,6 +175,7 @@ export class ProjectAssetsService {
         if (!entry.variants.has(ref.key) || ref.role === 'original') {
           entry.variants.set(ref.key, ref.role);
         }
+        allVariantKeys.add(ref.key);
       }
       if (links.albumItemId && !entry.links.albumItemId) entry.links.albumItemId = links.albumItemId;
       if (links.workflowItemId && !entry.links.workflowItemId) entry.links.workflowItemId = links.workflowItemId;
@@ -309,16 +312,8 @@ export class ProjectAssetsService {
       if (!key.startsWith(projectPrefix)) continue;
       if (!objectSizes.has(key)) continue;
       if (entityByPrimaryKey.has(key)) continue;
-      let alreadyIncluded = false;
-      for (const entry of logicalMap.values()) {
-        if (entry.variants.has(key)) {
-          alreadyIncluded = true;
-          break;
-        }
-      }
-      if (!alreadyIncluded) {
-        recordEntity(`ref:${key}`, key, key, [{ source: 'jobs', role: 'other', key }], {});
-      }
+      if (allVariantKeys.has(key)) continue;
+      recordEntity(`ref:${key}`, key, key, [{ source: 'jobs', role: 'other', key }], {});
     }
 
     const entries: ProjectAssetEntry[] = [];
