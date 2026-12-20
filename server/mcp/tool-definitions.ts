@@ -960,6 +960,12 @@ export function createAssistantToolDefinitions(deps: ToolDependencies): Assistan
     }
   }
 
+  /** Checked before uploads are copied in, so a bad group ID leaves no copied files behind. */
+  async function projectGroupExists(userId: string, groupId: string): Promise<boolean> {
+    const group = await prisma.projectGroup.findFirst({ where: { id: groupId, userId }, select: { id: true } });
+    return group !== null;
+  }
+
   async function resolveWorkflowMedia(
     userId: string,
     projectId: string,
@@ -3450,6 +3456,11 @@ Recommended workflow:
         }
       }
 
+      const trimmedGroupId = groupId?.trim();
+      if (trimmedGroupId && !(await projectGroupExists(userId, trimmedGroupId))) {
+        return { text: JSON.stringify({ error: `Project group "${groupId}" not found.` }), isError: true };
+      }
+
       // ─── Check pinned files and copy uploads in ───
       const projectId = crypto.randomUUID();
       const media = await resolveWorkflowMedia(userId, projectId, workflowItems);
@@ -3690,6 +3701,12 @@ Important workflow behavior:
       if (name !== undefined) updates.name = name;
       if (description !== undefined) updates.description = description.trim() || null;
       if (groupId !== undefined) updates.groupId = groupId && groupId.trim() ? groupId.trim() : null;
+      if (updates.groupId && !(await projectGroupExists(userId, updates.groupId))) {
+        return {
+          text: JSON.stringify({ error: `Project group "${groupId}" not found.`, code: 'group_not_found' }),
+          isError: true,
+        };
+      }
       if (status !== undefined) updates.status = status;
       if (type !== undefined) updates.type = type;
       if (providerId !== undefined) updates.providerId = providerId;
