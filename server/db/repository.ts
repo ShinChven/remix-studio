@@ -1,4 +1,5 @@
-import { AppData, Library, LibraryItem, LibraryType, Project, ProjectStatus, AlbumItem, TrashItem, TrashedProject, Job } from '../../src/types';
+import { AppData, Library, LibraryItem, LibraryType, Project, ProjectGroup, ProjectStatus, AlbumItem, TrashItem, TrashedProject, Job } from '../../src/types';
+import type { ProjectGroupUpdateInput } from './project-group-repository';
 import type { AlbumItemSort } from '../../src/types';
 import type { ProjectMergePlan, ProjectMergeResult } from './project-repository';
 
@@ -29,8 +30,15 @@ export interface IRepository {
   // === Library Search ===
   searchLibraryItems(userId: string, query?: string, options?: { libraryId?: string; tags?: string[]; page?: number; limit?: number }): Promise<{ items: (LibraryItem & { libraryId: string; libraryName: string; libraryDescription?: string })[]; total: number; page: number; pages: number }>;
 
+  // === Project Group CRUD ===
+  listProjectGroups(userId: string, options?: { page?: number; limit?: number; q?: string }): Promise<{ items: ProjectGroup[]; total: number; page: number; pages: number }>;
+  getProjectGroup(userId: string, groupId: string): Promise<ProjectGroup | null>;
+  createProjectGroup(userId: string, input: { name: string; description?: string | null; projectIds?: string[] }): Promise<ProjectGroup>;
+  updateProjectGroup(userId: string, groupId: string, input: ProjectGroupUpdateInput): Promise<{ group: ProjectGroup; affectedProjectIds: string[] }>;
+  deleteProjectGroup(userId: string, groupId: string): Promise<{ affectedProjects: number; affectedProjectIds: string[] }>;
+
   // === Project CRUD ===
-  getUserProjects(userId: string, page?: number, limit?: number, q?: string, status?: ProjectStatus | 'all', nameOnly?: boolean, summary?: boolean): Promise<{ items: Project[], total: number, page: number, pages: number }>;
+  getUserProjects(userId: string, page?: number, limit?: number, q?: string, status?: ProjectStatus | 'all', nameOnly?: boolean, summary?: boolean, groupId?: string): Promise<{ items: Project[], total: number, page: number, pages: number }>;
   getProject(userId: string, projectId: string): Promise<Project | null>;
   getProjectWorkflow(userId: string, projectId: string): Promise<import('../../src/types').WorkflowItem[]>;
   getProjectWorkflowState(userId: string, projectId: string): Promise<{ items: import('../../src/types').WorkflowItem[]; workflowHash: string }>;

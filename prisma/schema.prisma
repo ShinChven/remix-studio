@@ -28,6 +28,7 @@ model User {
 
   providers               Provider[]
   libraries               Library[]
+  projectGroups           ProjectGroup[]
   projects                Project[]
   jobBatches              JobBatch[]
   trashItems              TrashItem[]
@@ -217,9 +218,24 @@ model LibraryItem {
   @@index([libraryId, createdAt])
 }
 
+model ProjectGroup {
+  id          String   @id @default(uuid())
+  userId      String
+  name        String
+  description String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projects Project[]
+
+  @@index([userId])
+}
+
 model Project {
   id                String   @id @default(uuid())
   userId            String
+  groupId           String?
   name              String
   description       String?  @db.Text
   type              String   @default("image") // "image", "text", "video", "audio", "comfyui" or "civitai"
@@ -256,6 +272,7 @@ model Project {
   deletedAt         DateTime?
 
   user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group         ProjectGroup?  @relation(fields: [groupId], references: [id], onDelete: SetNull)
   jobs          Job[]
   jobBatches    JobBatch[]
   workflowItems WorkflowItem[]
@@ -266,6 +283,7 @@ model Project {
   @@index([userId])
   @@index([userId, status])
   @@index([userId, deletedAt])
+  @@index([userId, groupId])
 }
 
 model Job {

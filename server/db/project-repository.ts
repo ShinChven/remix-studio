@@ -220,10 +220,21 @@ export class ProjectRepository {
    * plain list of names and album counts has no use for and which cost a scan
    * of every album, trash and export row the listed projects own.
    */
-  async getUserProjects(userId: string, page: number = 1, limit: number = 50, q?: string, status?: ProjectStatus | 'all', nameOnly: boolean = false, summary: boolean = false): Promise<{ items: Project[], total: number, page: number, pages: number }> {
+  async getUserProjects(userId: string, page: number = 1, limit: number = 50, q?: string, status?: ProjectStatus | 'all', nameOnly: boolean = false, summary: boolean = false, groupId?: string): Promise<{ items: Project[], total: number, page: number, pages: number }> {
     const skip = (page - 1) * limit;
 
     const where: any = { userId, deletedAt: null };
+    if (groupId === 'none') {
+      where.groupId = null;
+    } else if (groupId) {
+      const groupExists = await this.prisma.projectGroup.findFirst({ where: { id: groupId, userId }, select: { id: true } });
+      if (!groupExists) {
+        const err = new Error('Project group not found.');
+        (err as any).code = 'group_not_found';
+        throw err;
+      }
+      where.groupId = groupId;
+    }
     if (status && status !== 'all') {
       where.status = status;
     }
@@ -246,6 +257,7 @@ export class ProjectRepository {
         skip,
         take: limit,
         include: {
+          group: { select: { id: true, name: true } },
           _count: { select: { jobs: true, albumItems: true } },
         },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -269,6 +281,8 @@ export class ProjectRepository {
       id: p.id,
       name: p.name,
       description: (p as any).description ?? undefined,
+      groupId: p.groupId ?? null,
+      group: p.group ? { id: p.group.id, name: p.group.name } : null,
       type: (p as any).type ?? 'image',
       status: ((p as any).status ?? 'active') as ProjectStatus,
       createdAt: p.createdAt.getTime(),
@@ -335,7 +349,7 @@ export class ProjectRepository {
    * include would do this too, but Prisma pages nested relations in memory:
    * it reads every album item of every listed project to keep one each.
    */
-  private async getAlbumCovers(projectIds: string[]): Promise<Map<string, AlbumCover>> {
+  async getAlbumCovers(projectIds: string[]): Promise<Map<string, AlbumCover>> {
     const rows = await this.prisma.$queryRaw<Array<AlbumCover & { projectId: string }>>`
       SELECT p.id AS "projectId", a."id", a."thumbnailUrl", a."optimizedUrl", a."imageUrl"
       FROM unnest(${projectIds}::text[]) AS p(id)
@@ -353,6 +367,10 @@ export class ProjectRepository {
   async getProject(userId: string, projectId: string): Promise<Project | null> {
     const p = await this.prisma.project.findFirst({
       where: { id: projectId, userId, deletedAt: null },
+      include: {
+        group: { select: { id: true, name: true } },
+        _count: { select: { jobs: true, albumItems: true } },
+      },
     });
     if (!p) return null;
 
@@ -360,6 +378,10 @@ export class ProjectRepository {
       id: p.id,
       name: p.name,
       description: (p as any).description ?? undefined,
+      groupId: p.groupId ?? null,
+      group: p.group ? { id: p.group.id, name: p.group.name } : null,
+      jobCount: p._count.jobs,
+      albumCount: p._count.albumItems,
       type: (p as any).type ?? 'image',
       status: ((p as any).status ?? 'active') as ProjectStatus,
       createdAt: p.createdAt.getTime(),
@@ -738,11 +760,24 @@ export class ProjectRepository {
     return items.map((a) => this.mapAlbumItem(a));
   }
 
+  private async assertOwnedGroup(userId: string, groupId: string): Promise<void> {
+    const group = await this.prisma.projectGroup.findFirst({ where: { id: groupId, userId }, select: { id: true } });
+    if (!group) {
+      const err = new Error('Project group not found.');
+      (err as any).code = 'group_not_found';
+      throw err;
+    }
+  }
+
   async createProject(userId: string, project: Project): Promise<void> {
+    if (project.groupId) {
+      await this.assertOwnedGroup(userId, project.groupId);
+    }
     await this.prisma.project.create({
       data: {
         id: project.id,
         userId,
+        groupId: project.groupId ?? null,
         name: project.name,
         description: project.description ?? null,
         type: project.type ?? 'image',
@@ -787,6 +822,10 @@ export class ProjectRepository {
     const data: any = {};
     if (updates.name !== undefined) data.name = updates.name;
     if (updates.description !== undefined) data.description = updates.description ?? null;
+    if (updates.groupId !== undefined) {
+      if (updates.groupId) await this.assertOwnedGroup(userId, updates.groupId);
+      data.groupId = updates.groupId ?? null;
+    }
     if (updates.status !== undefined) data.status = updates.status;
     if (updates.providerId !== undefined) data.providerId = updates.providerId ?? null;
     if (updates.aspectRatio !== undefined) data.aspectRatio = updates.aspectRatio ?? null;

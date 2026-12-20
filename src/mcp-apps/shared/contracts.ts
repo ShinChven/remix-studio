@@ -68,6 +68,8 @@ export interface ProjectViewResult {
   url: string;
   name: string;
   description?: string | null;
+  groupId?: string | null;
+  groupName?: string | null;
   type?: string | null;
   status?: string | null;
   modelConfigId?: string | null;

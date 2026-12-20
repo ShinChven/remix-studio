@@ -4250,10 +4250,35 @@ export interface TrashedProject {
 
 import { MODEL_DOCS_MAP } from './lib/model-docs';
 
+export interface ProjectGroupCover {
+  projectId: string;
+  name: string;
+  type: ProjectType;
+  mediaType?: CivitaiMediaType;
+  coverUrl?: string | null;
+}
+
+export interface ProjectGroup {
+  id: string;
+  name: string;
+  description?: string;
+  projectCount: number;
+  activeProjectCount: number;
+  archivedProjectCount: number;
+  typeCounts: Partial<Record<ProjectType, number>>;
+  totalSize: number;
+  covers: ProjectGroupCover[];
+  projectIds?: string[];
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface Project {
   id: string;
   name: string;
   description?: string;
+  groupId?: string | null;
+  group?: { id: string; name: string } | null;
   type?: ProjectType; // 'image' (default), 'text', 'video', or 'audio'
   status?: ProjectStatus; // 'active' (default) or 'archived'
   createdAt: number;
