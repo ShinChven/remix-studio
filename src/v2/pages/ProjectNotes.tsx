@@ -71,7 +71,34 @@ export function ProjectNotes() {
   );
 
   const items = notes.data?.items ?? [];
-  const activeNote = selectedId ? items.find((n) => n.id === selectedId) ?? null : null;
+  const listedNote = selectedId ? items.find((n) => n.id === selectedId) ?? null : null;
+
+  // A note the loaded list leaves out (filtered by the search, or past its first page) is fetched by itself.
+  const [directNote, setDirectNote] = useState<ProjectNote | null>(null);
+  const [directMissingId, setDirectMissingId] = useState<string | null>(null);
+  const listSettled = notes.data !== undefined || notes.error !== null;
+  const needsDirect = Boolean(id && selectedId && !isNewMode && listSettled && !listedNote);
+  useEffect(() => {
+    if (!needsDirect || !id || !selectedId) return;
+    let cancelled = false;
+    fetchProjectNote(id, selectedId)
+      .then((note) => {
+        if (cancelled) return;
+        setDirectNote(note);
+        setDirectMissingId(null);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setDirectNote(null);
+        setDirectMissingId(selectedId);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [needsDirect, id, selectedId, notes.data]);
+
+  const activeNote = listedNote ?? (directNote && directNote.id === selectedId ? directNote : null);
+  const activeNoteLoading = Boolean(selectedId) && !activeNote && directMissingId !== selectedId;
 
   const isDirty = editing && (editTitle !== baseline.title || editContent !== baseline.content || editPinned !== baseline.pinned);
 
@@ -423,6 +450,8 @@ export function ProjectNotes() {
               </div>
               <Markdown>{activeNote.content}</Markdown>
             </div>
+          ) : activeNoteLoading ? (
+            <LoadingState minHeight={180} />
           ) : (
             <EmptyState
               size="inline"
