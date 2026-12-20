@@ -47,6 +47,23 @@ interface AssetSnapshot {
 }
 
 const snapshotCache = new Map<string, AssetSnapshot>();
+/** Snapshots hold every object key of a project, so only a few recent ones are kept. */
+const MAX_CACHED_SNAPSHOTS = 20;
+
+function cacheSnapshot(key: string, snap: AssetSnapshot): void {
+  const now = Date.now();
+  for (const [cachedKey, cached] of snapshotCache) {
+    if (now - cached.scannedAt >= CACHE_TTL_MS) snapshotCache.delete(cachedKey);
+  }
+  // Re-inserting moves the key to the end, so the oldest scans are dropped first.
+  snapshotCache.delete(key);
+  snapshotCache.set(key, snap);
+  while (snapshotCache.size > MAX_CACHED_SNAPSHOTS) {
+    const oldest = snapshotCache.keys().next().value;
+    if (oldest === undefined) break;
+    snapshotCache.delete(oldest);
+  }
+}
 const inflightScans = new Map<string, Promise<AssetSnapshot>>();
 
 function cacheKey(userId: string, projectId: string): string {
@@ -424,7 +441,7 @@ export class ProjectAssetsService {
 
     const promise = this.computeSnapshot(userId, projectId)
       .then((snap) => {
-        snapshotCache.set(key, snap);
+        cacheSnapshot(key, snap);
         return snap;
       })
       .finally(() => {
