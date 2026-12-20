@@ -173,6 +173,9 @@ describe('MCP provider setup & search tools', () => {
     const searchJson = JSON.parse(searchRes.text);
     expect(searchJson.usableModels).toHaveLength(1);
     expect(searchJson.usableModels[0].modelId).toBe('my-sora-deployment');
+    expect(searchJson.usableModels[0].docsUrl).toBe(
+      'https://learn.microsoft.com/en-us/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure#video-generation-models',
+    );
   });
 
   it('blocks apiUrl changes on keyed providers while allowing modelSettings merge and keyless apiUrl edits', async () => {

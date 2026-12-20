@@ -2454,6 +2454,8 @@ Staged files are kept for 24 hours and count toward the storage quota until then
       modelName: string;
       modelId: string;
       category: string;
+      docsUrl?: string;
+      modelPageUrl?: string;
       promptLimit?: unknown;
       options?: unknown;
     }> = [];
@@ -2462,6 +2464,8 @@ Staged files are kept for 24 hours and count toward the storage quota until then
       modelConfigId: string;
       modelName: string;
       category: string;
+      docsUrl?: string;
+      modelPageUrl?: string;
       reason: string;
     }> = [];
 
@@ -2475,6 +2479,8 @@ Staged files are kept for 24 hours and count toward the storage quota until then
           modelName: m.name,
           modelId: m.modelId,
           category: m.category,
+          ...(m.docsUrl ? { docsUrl: m.docsUrl } : {}),
+          ...(m.modelPageUrl ? { modelPageUrl: m.modelPageUrl } : {}),
           promptLimit: m.promptLimit,
           options: m.options,
         });
@@ -2491,6 +2497,8 @@ Staged files are kept for 24 hours and count toward the storage quota until then
               modelConfigId: m.id,
               modelName: m.name,
               category: m.category,
+              ...(m.docsUrl ? { docsUrl: m.docsUrl } : {}),
+              ...(m.modelPageUrl ? { modelPageUrl: m.modelPageUrl } : {}),
               reason: `No saved ${providerType} provider. Add one under Settings before using this model.`,
             });
           }
@@ -2504,6 +2512,8 @@ Staged files are kept for 24 hours and count toward the storage quota until then
               modelConfigId: m.id,
               modelName: m.name,
               category: m.category,
+              ...(m.docsUrl ? { docsUrl: m.docsUrl } : {}),
+              ...(m.modelPageUrl ? { modelPageUrl: m.modelPageUrl } : {}),
               reason: `Disabled on configured ${providerType} provider(s). Enable it in Provider settings before using.`,
             });
           }
@@ -2610,7 +2620,7 @@ Staged files are kept for 24 hours and count toward the storage quota until then
   tools.push({
     name: 'search_available_models',
     title: 'Search Available Models',
-    description: 'Search across ALL enabled AI models on the user’s configured providers by name, model ID, deployment ID, provider name/type, or category (multi-word, punctuation-tolerant, ranked). ALWAYS use this when looking for a specific model or family instead of paging through list_available_models.',
+    description: 'Search across ALL enabled AI models on the user’s configured providers by name, model ID, deployment ID, provider name/type, or category (multi-word, punctuation-tolerant, ranked), returning each model’s docsUrl (and modelPageUrl when available). ALWAYS use this when looking for a specific model or family instead of paging through list_available_models.',
     inputSchema: {
       query: z.string().min(1).describe('Search keywords (e.g. "sora", "mai image", "azure claude", "flux 2 pro", "seedream", "tts"). Multi-word queries match across provider and model fields.'),
       category: z.enum(MODEL_CATEGORY_VALUES).optional().describe('Optional exact model category filter (text, image, video, audio)'),
@@ -2647,7 +2657,7 @@ Staged files are kept for 24 hours and count toward the storage quota until then
   tools.push({
     name: 'list_available_models',
     title: 'List Available Models',
-    description: 'List AI models the user can actually invoke, as pre-joined (providerId, modelConfigId) tuples, plus a summary of all configured providers. Supports search, filtering, and pagination to keep responses bounded. When looking for a specific model, pass query (or call search_available_models) — do NOT assume a model is missing if usableHasMore is true.',
+    description: 'List AI models the user can actually invoke, as pre-joined (providerId, modelConfigId) tuples with each model’s docsUrl (and modelPageUrl when available), plus a summary of all configured providers. Supports search, filtering, and pagination to keep responses bounded. When looking for a specific model, pass query (or call search_available_models) — do NOT assume a model is missing if usableHasMore is true.',
     inputSchema: {
       query: z.string().min(1).optional().describe('Optional multi-word text search across provider name/type, model name/id, category, and config id'),
       providerType: z.enum(PROVIDER_TYPE_VALUES).optional().describe('Optional exact provider type filter'),
@@ -3186,7 +3196,7 @@ Use this when you already have the item id, such as from a pasted \`library:<lib
   tools.push({
     name: 'get_project',
     title: 'Get Project',
-    description: 'Read one project, including its current workflow and the "url" that opens it in Remix Studio (show that url when presenting the project). Always call this to fetch the latest workflow immediately before update_project when changing workflowItems — even if you read the project earlier in the conversation — so unchanged workflow items can be carried forward from the current state and not from a stale copy.',
+    description: 'Read one project, including its current workflow, the "url" that opens it in Remix Studio (show that url when presenting the project), and its active model’s modelDocsUrl / modelPageUrl when available. Always call this to fetch the latest workflow immediately before update_project when changing workflowItems — even if you read the project earlier in the conversation — so unchanged workflow items can be carried forward from the current state and not from a stale copy.',
     inputSchema: {
       projectId: z.string().describe('The project ID to inspect'),
     },
@@ -3206,10 +3216,13 @@ Use this when you already have the item id, such as from a pasted \`library:<lib
         readProjectWorkflowSteps(userId, projectId),
         readProjectCounts(userId, projectId),
       ]);
+      const projectModel = project.modelConfigId ? findCatalogModel(project.modelConfigId) : undefined;
       const response: ProjectViewResult & Record<string, unknown> = {
         action: 'read',
         ...projectViewFields(project),
         providerId: project.providerId ?? null,
+        modelDocsUrl: projectModel?.docsUrl ?? null,
+        modelPageUrl: projectModel?.modelPageUrl ?? null,
         shuffle: project.shuffle ?? null,
         prefix: project.prefix ?? null,
         systemPrompt: project.systemPrompt ?? null,
