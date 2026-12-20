@@ -8,6 +8,31 @@ Please open a ticket on [GitHub Issues](https://github.com/ShinChven/remix-studi
 
 ---
 
+## 2.9.0 — Projects in the recycle bin and new video models
+
+*Restore deleted projects from a redesigned recycle bin, copy a project's ID for AI, compare results by resolution and model, and generate with HappyWan, Muse Video 2 Ext and Gemini Omni 1.2 Flash Ext.*
+
+**Added**
+
+- **Deleted projects go to the recycle bin** — Deleting a project can be undone, and it waits in the bin until you restore it or delete it forever.
+- **Copy a project's ID for AI** — From a project's menu, to point the assistant or an MCP client at it.
+- **Model documentation links** — MCP model tools return each model's official docs and model page.
+- **Resolution and model on album cards** — Grid cards show each result's resolution and model, so results are easy to compare.
+- **HappyWan and HappyWan Prime** — Video on APIMart up to 45 seconds, with 4K and 4K HDR on Prime.
+- **Muse Video 2 Ext** — Video on APIMart at 720p, up to 30 seconds, with audio.
+- **Gemini Omni 1.2 Flash Ext** — Video on APIMart up to 4k, from reference images or a source video to edit.
+
+**Changed**
+
+- **Recycle bin redesign** — Projects and Libraries tabs with counts, a header that totals the whole bin, and deleted projects as stacked tiles.
+- **Veo 3.1 Ext names** — The APIMart Veo 3.1 Fast, Quality and Lite models are named for their Ext channel.
+
+**Fixed**
+
+- **Veo 3.1 Ext requests** — Requests follow the channel's rules on seeds and images.
+
+---
+
 ## 2.8.0 — Ultra HDR originals and new models
 
 *Open an original in Ultra HDR, generate with Gemini Helium, Seedance 2.6 and Muse Image 2.0 Ext, and find album upload in the menu.*

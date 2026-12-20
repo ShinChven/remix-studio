@@ -2,6 +2,27 @@
 
 All notable changes to Remix Studio are documented here by version number.
 
+## [2.9.0] - 2026-12-20
+
+### Added
+
+- **Deleted Projects Go to the Recycle Bin**: Deleting a project from the project list, home or the project itself moves it to the recycle bin, with an Undo snackbar, instead of removing it. Its workflow, jobs, album and files stay until it is restored or deleted forever. While it is in the bin, the app, the Open API, MCP and the assistant treat it as not found; its queued jobs go back to drafts, its exports are removed, and its album items in the bin can only be restored with it. Merging with "delete source" still removes the source project outright. Adds the `Project.deletedAt` migration.
+- **Copy a Project's ID for AI**: A project card's menu and the project page's menu copy `project:<projectId>`, like library items, album items and posts. The assistant's system prompt and the MCP server's instructions describe the reference.
+- **Model Documentation Links**: Bundled models carry their official documentation and model page URLs. MCP's `search_available_models` and `list_available_models` return `docsUrl` and `modelPageUrl`, and `get_project` returns the active model's `modelDocsUrl` and `modelPageUrl`.
+- **Resolution and Model on Album Cards**: Grid cards show a resolution or quality badge (and clip length for video) beside the aspect ratio, and the model name on its own line, with provider and model in its tooltip. Text and audio lines add the resolution to their meta line.
+- **HappyWan and HappyWan Prime on APIMart**: Video projects can use `happywan-prime` at 2–45 seconds or auto, 480P to 4K and 4K HDR, adaptive or six aspect ratios, optional sound, and image, video and audio references, and `happywan`, the same without 4K or HDR.
+- **Muse Video 2 Ext on APIMart**: Video projects can use `muse-video-2-ext` at 720p, 4–30 seconds, eight aspect ratios or auto, with generated audio and image, video and audio references.
+- **Gemini Omni 1.2 Flash Ext on APIMart**: Video projects can use `gemini-omni-1.2-flash-ext` at 3–15 seconds, 360p to 4k, 16:9 or 9:16, with up to ten reference images or one source video to edit.
+
+### Changed
+
+- **Recycle Bin Redesign**: The header totals the whole bin and leads with the space that emptying it frees. Projects and Libraries are tabs with counts, and Restore all and Empty bin sit beside them, acting on the open tab. Deleted projects lead the Projects tab as stacked tiles; clicking one shows its album items in the bin.
+- **Veo 3.1 Ext Names**: The APIMart `veo3.1-fast`, `veo3.1-quality` and `veo3.1-lite` profiles are named Veo 3.1 Fast Ext, Veo 3.1 Quality Ext and Veo 3.1 Lite Ext, after the channel they use.
+
+### Fixed
+
+- **Veo 3.1 Ext Requests**: `seed` is no longer sent, Lite is text-only, Quality takes one or two first/last frames, and Fast also takes three reference images; more images fail before submission.
+
 ## [2.8.0] - 2026-12-19
 
 ### Added
