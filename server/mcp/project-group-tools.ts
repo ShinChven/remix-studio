@@ -99,7 +99,7 @@ export function createProjectGroupTools(deps: ToolDependencies): AssistantToolDe
       inputSchema: {
         groupId: z.string().min(1).describe('The project group ID to update'),
         name: z.string().min(1).max(80).optional().describe('New unique group name'),
-        description: z.string().max(2000).nullable().optional().describe('New description, or null/empty string to clear'),
+        description: z.string().max(2000).optional().describe('New description, or pass an empty string to clear.'),
         addProjectIds: z.array(z.string().min(1)).optional().describe('Project IDs to assign to this group'),
         removeProjectIds: z.array(z.string().min(1)).optional().describe('Project IDs to remove from this group (they become ungrouped, never deleted)'),
       },
@@ -109,7 +109,7 @@ export function createProjectGroupTools(deps: ToolDependencies): AssistantToolDe
         const { groupId, name, description, addProjectIds, removeProjectIds } = input as {
           groupId: string;
           name?: string;
-          description?: string | null;
+          description?: string;
           addProjectIds?: string[];
           removeProjectIds?: string[];
         };

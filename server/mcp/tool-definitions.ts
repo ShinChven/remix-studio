@@ -3607,7 +3607,7 @@ Important workflow behavior:
       projectId: z.string().describe('The ID of the project to update'),
       name: z.string().min(1).max(256).optional().describe('New project display name'),
       description: z.string().max(2000).optional().describe('New project description. Pass an empty string to clear it.'),
-      groupId: z.string().nullable().optional().describe('Assign to a project group ID, or pass null / empty string to ungroup.'),
+      groupId: z.string().optional().describe('Assign to a project group ID, or pass an empty string to ungroup.'),
       status: z.enum(['active', 'archived']).optional().describe('Update project status'),
       type: z.enum(['image', 'text', 'video', 'audio', 'civitai']).optional().describe('Update project generation type'),
       providerId: z.string().optional().describe('Update saved provider ID'),
@@ -3652,7 +3652,7 @@ Important workflow behavior:
         projectId: string;
         name?: string;
         description?: string;
-        groupId?: string | null;
+        groupId?: string;
         status?: 'active' | 'archived';
         type?: 'image' | 'text' | 'video' | 'audio' | 'civitai';
         civitaiSettings?: CivitaiSettingsInput;

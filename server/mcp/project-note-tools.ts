@@ -137,7 +137,7 @@ export function createProjectNoteTools(deps: ToolDependencies): AssistantToolDef
       inputSchema: {
         projectId: z.string().min(1).describe('The project ID'),
         noteId: z.string().min(1).describe('The note ID'),
-        title: z.string().max(200).nullable().optional().describe('New title, or null / empty string to clear'),
+        title: z.string().max(200).optional().describe('New title, or pass an empty string to clear.'),
         content: z.string().min(1).max(100_000).optional().describe('Replacement Markdown content'),
         pinned: z.boolean().optional().describe('Pin or unpin the note'),
       },
@@ -147,7 +147,7 @@ export function createProjectNoteTools(deps: ToolDependencies): AssistantToolDef
         const { projectId, noteId, title, content, pinned } = input as {
           projectId: string;
           noteId: string;
-          title?: string | null;
+          title?: string;
           content?: string;
           pinned?: boolean;
         };
