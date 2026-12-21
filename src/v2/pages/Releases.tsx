@@ -7,7 +7,7 @@ import { Button, Icon, Text } from '../../m3';
 import { platformMeta } from '../components/exports/releaseMeta';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { EmptyState, ErrorState, LoadingState, Page, PageHeader, Section } from '../ui/Page';
-import { Row, RowList } from '../ui/Rows';
+import { Row, RowList, RowTitle } from '../ui/Rows';
 import { StatusPill } from '../ui/Stat';
 import { useToast } from '../ui/useToast';
 import { errorText } from '../lib/errors';
@@ -91,12 +91,15 @@ export function Releases() {
                 />
               }
               title={
-                <span className="flex flex-wrap items-center gap-2">
+                <RowTitle
+                  status={
+                    <StatusPill tone={expired ? 'warning' : 'success'} icon={expired ? 'warning' : 'check_circle'}>
+                      {c.status}
+                    </StatusPill>
+                  }
+                >
                   {displayName(c)}
-                  <StatusPill tone={expired ? 'warning' : 'success'} icon={expired ? 'warning' : 'check_circle'}>
-                    {c.status}
-                  </StatusPill>
-                </span>
+                </RowTitle>
               }
               meta={
                 <>
@@ -104,16 +107,28 @@ export function Releases() {
                     <Icon name={meta.icon} size={14} />
                     {providerLabel(c.platform)}
                   </span>
-                  {c.email && <span>{c.email}</span>}
+                  {c.email && <span className="max-sm:w-full">{c.email}</span>}
                 </>
               }
+              phoneActions="strip"
               actions={
                 <>
-                  {c.kind === 'store' && (
-                    <Button variant="text" size="xs" icon="open_in_new" href={`/api/stores/${c.platform}/connect`}>
-                      {t('releases.reconnect')}
-                    </Button>
-                  )}
+                  {(c.kind === 'store' || expired) && (() => {
+                    const configured = c.kind === 'store' || (providers.find((p) => p.id === c.platform)?.configured ?? false);
+                    const href = c.kind === 'store' ? `/api/stores/${c.platform}/connect` : `/api/releases/drives/${c.platform}/connect`;
+                    return (
+                      <Button
+                        variant="text"
+                        size="xs"
+                        icon="open_in_new"
+                        href={configured ? href : undefined}
+                        disabled={!configured}
+                        title={!configured ? t('releases.notConfiguredHint') : undefined}
+                      >
+                        {t('releases.reconnect')}
+                      </Button>
+                    );
+                  })()}
                   <Button variant="tonal" size="xs" icon="link_off" className="v2-button-danger" loading={disconnectingId === c.id} onClick={() => setDeleteTarget(c)}>
                     {t('releases.disconnect')}
                   </Button>
@@ -159,7 +174,12 @@ export function Releases() {
                   meta={
                     <span>
                       {t(`releases.providerHint.${p.id}`)}
-                      {count > 0 ? ` · ${t('releases.connectedCount', { count })}` : ''}
+                      {count > 0 && (
+                        <span className="max-sm:block">
+                          <span className="v2-meta-dot"> · </span>
+                          {t('releases.connectedCount', { count })}
+                        </span>
+                      )}
                     </span>
                   }
                   actions={

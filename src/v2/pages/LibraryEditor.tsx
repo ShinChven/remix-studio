@@ -56,6 +56,7 @@ import { FilterChip, TagLine } from '../ui/ResultFilters';
 import { Row, RowList } from '../ui/Rows';
 import { useToast } from '../ui/useToast';
 import { readFileAsDataUrl } from '../lib/files';
+import { useGoBackTo } from '../lib/returnAddress';
 
 /** What "All" asks the server for. */
 const ALL_LIMIT = 999999;
@@ -135,6 +136,7 @@ export function LibraryEditorPage() {
 function LibraryEditor({ library, onChanged }: { library: Library; onChanged: () => Promise<void> }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const goBackTo = useGoBackTo();
   const toast = useToast();
   const action = useAction();
   const copyText = useCopy();
@@ -690,7 +692,7 @@ function LibraryEditor({ library, onChanged }: { library: Library; onChanged: ()
         onConfirm={async () => {
           try {
             await deleteLibrary(library.id);
-            navigate('/libraries');
+            goBackTo('/libraries');
           } catch (e) {
             console.error(e);
           }

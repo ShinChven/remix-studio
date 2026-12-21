@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import {
   deleteProvider,
   fetchOpenRouterCatalog,
@@ -11,7 +11,7 @@ import {
   type AzureFoundrySyncResult,
   type OpenRouterCatalogItem,
 } from '../../api';
-import { Button, Icon, IconButton, LoadingIndicator, Text, TextField } from '../../m3';
+import { Button, Icon, IconButton, LoadingIndicator, Text, TextField, useWindowSizeClass } from '../../m3';
 import {
   getAllProviderRecordModels,
   isDeploymentIdRequiredProvider,
@@ -25,7 +25,7 @@ import { ListBar, SectionNav } from '../ui/ListBar';
 import { ParallelStepper } from '../components/providers/ProviderItem';
 import { ModelRows, useModelEntries, type ModelEntry } from '../components/providers/ModelRows';
 import { ProviderHero } from '../components/providers/ProviderHero';
-import { activeJobCount, PROVIDER_KINDS, projectCount, providerHasCredentials, urlHost, type ProviderKind } from '../components/providers/providerMeta';
+import { activeJobCount, PROVIDER_KINDS, projectCount, providerHasCredentials, serviceMeta, urlHost, type ProviderKind } from '../components/providers/providerMeta';
 import { clampParallel, useParallelSaver } from '../components/providers/useParallelSaver';
 import { relativeTime } from '../components/users/userMeta';
 import { formatDateTime, uiLocale } from '../lib/format';
@@ -39,6 +39,7 @@ import { useToast } from '../ui/useToast';
 import { errorText } from '../lib/errors';
 import { useCopy } from '../lib/useCopy';
 import { usePolling } from '../lib/usePolling';
+import { useGoBackTo } from '../lib/returnAddress';
 
 /** Providers whose model list is built in rather than fetched with credentials. */
 const STATIC_MODELS = new Set(['RunningHub', 'KlingAI', 'BytePlus', 'Replicate', 'BlackForestLabs', 'MiniMax', 'Civitai', 'APIMart', 'AzureFoundry', 'OpenRouter']);
@@ -50,11 +51,35 @@ type View = 'all' | ProviderKind;
 const VIEWS: View[] = ['all', ...PROVIDER_KINDS];
 const VIEW_ICONS: Record<View, string> = { all: 'model_training', text: 'notes', image: 'image', video: 'movie', audio: 'music_note' };
 
+/** Extracts a readable message from JSON error payloads (e.g. `HTTP 404: {"error":{"message":"..."}}`). */
+function formatModelsError(raw: string): { summary: string; detail?: string } {
+  const match = raw.match(/^(HTTP\s+\d+)\s*:\s*(\{[\s\S]*\})$/);
+  const prefix = match ? match[1] : null;
+  const jsonText = match ? match[2] : raw.trim().startsWith('{') ? raw.trim() : null;
+  if (!jsonText) return { summary: raw };
+  try {
+    const parsed = JSON.parse(jsonText) as { error?: { message?: unknown } | string; message?: unknown };
+    const message =
+      typeof parsed?.error === 'string'
+        ? parsed.error
+        : typeof parsed?.error?.message === 'string'
+          ? parsed.error.message
+          : typeof parsed?.message === 'string'
+            ? parsed.message
+            : null;
+    if (message) return { summary: prefix ? `${prefix} — ${message}` : message, detail: raw };
+  } catch {
+    // Not valid JSON; keep the original string.
+  }
+  return { summary: raw };
+}
+
 export function ProviderProfile() {
   const { t, i18n } = useTranslation();
+  const compact = useWindowSizeClass() === 'compact';
   const toast = useToast();
   const copyText = useCopy();
-  const navigate = useNavigate();
+  const goBackTo = useGoBackTo();
   const { id } = useParams<{ id: string }>();
   const [params, setParams] = useSearchParams();
   const view = (VIEWS as string[]).includes(params.get('kind') ?? '') ? (params.get('kind') as View) : 'all';
@@ -352,6 +377,17 @@ export function ProviderProfile() {
       <ProviderHero
         type={provider.type}
         backLink={{ to: '/providers', label: t('providers.title') }}
+        kicker={
+          compact ? (
+            <>
+              {serviceMeta(provider.type).label}
+              <span className="v2-provider-hero__since" title={formatDateTime(provider.createdAt)}>
+                {' · '}
+                {t('v2.providers.added')} {relativeTime(provider.createdAt, i18n.language)}
+              </span>
+            </>
+          ) : undefined
+        }
         title={provider.name}
         subtitle={
           provider.apiUrl && (
@@ -401,7 +437,7 @@ export function ProviderProfile() {
         }
         stats={
           <ul className="v2-provider-hero__stats">
-            <li className="v2-provider-hero__stat">
+            <li className="v2-provider-hero__stat v2-provider-hero__stat--parallel">
               <span className="v2-provider-hero__stat-label">{t('v2.providers.parallel')}</span>
               <ParallelStepper
                 value={provider.concurrency || 1}
@@ -434,10 +470,12 @@ export function ProviderProfile() {
                     : entries.length.toLocaleString(uiLocale())}
               </strong>
             </li>
-            <li className="v2-provider-hero__stat" title={formatDateTime(provider.createdAt)}>
-              <span className="v2-provider-hero__stat-label">{t('v2.providers.added')}</span>
-              <strong className="v2-provider-hero__stat-text">{relativeTime(provider.createdAt, i18n.language)}</strong>
-            </li>
+            {!compact && (
+              <li className="v2-provider-hero__stat" title={formatDateTime(provider.createdAt)}>
+                <span className="v2-provider-hero__stat-label">{t('v2.providers.added')}</span>
+                <strong className="v2-provider-hero__stat-text">{relativeTime(provider.createdAt, i18n.language)}</strong>
+              </li>
+            )}
           </ul>
         }
       />
@@ -547,15 +585,26 @@ export function ProviderProfile() {
                               {item.supportsVision ? '  ·  Vision' : ''}
                             </span>
                           </span>
-                          <Button
-                            variant={alreadyEnabled ? 'tonal' : 'filled'}
-                            size="xs"
-                            icon={alreadyEnabled ? 'check' : 'add'}
-                            disabled={togglingKey === item.modelConfigId}
-                            onClick={() => handleToggleOpenRouterItem(item, !alreadyEnabled)}
-                          >
-                            {alreadyEnabled ? t('v2.providers.models.openRouterAdded') : t('v2.providers.models.openRouterAdd')}
-                          </Button>
+                          {compact ? (
+                            <IconButton
+                              icon={alreadyEnabled ? 'check' : 'add'}
+                              variant={alreadyEnabled ? 'tonal' : 'filled'}
+                              size="xs"
+                              label={`${alreadyEnabled ? t('v2.providers.models.openRouterAdded') : t('v2.providers.models.openRouterAdd')}: ${item.name}`}
+                              disabled={togglingKey === item.modelConfigId}
+                              onClick={() => handleToggleOpenRouterItem(item, !alreadyEnabled)}
+                            />
+                          ) : (
+                            <Button
+                              variant={alreadyEnabled ? 'tonal' : 'filled'}
+                              size="xs"
+                              icon={alreadyEnabled ? 'check' : 'add'}
+                              disabled={togglingKey === item.modelConfigId}
+                              onClick={() => handleToggleOpenRouterItem(item, !alreadyEnabled)}
+                            >
+                              {alreadyEnabled ? t('v2.providers.models.openRouterAdded') : t('v2.providers.models.openRouterAdd')}
+                            </Button>
+                          )}
                         </li>
                       );
                     })}
@@ -621,11 +670,30 @@ export function ProviderProfile() {
             </Button>
           </div>
         )}
-        {modelsError && (
-          <div className="v2-pane-inset">
-            <ErrorState message={modelsError} onRetry={() => void checkModels()} retryLabel={t('v2.providers.retry')} />
-          </div>
-        )}
+        {modelsError && (() => {
+          const parsed = formatModelsError(modelsError);
+          return (
+            <div className="v2-pane-inset">
+              <ErrorState
+                message={
+                  parsed.detail ? (
+                    <>
+                      <span>{parsed.summary}</span>
+                      <details className="v2-error-details">
+                        <summary>{t('v2.providers.models.errorDetails')}</summary>
+                        <pre className="v2-code-block font-mono">{parsed.detail}</pre>
+                      </details>
+                    </>
+                  ) : (
+                    parsed.summary
+                  )
+                }
+                onRetry={() => void checkModels()}
+                retryLabel={t('v2.providers.retry')}
+              />
+            </div>
+          );
+        })()}
 
         {entries.length === 0 ? (
           <div className="v2-notice v2-provider-models__notice">
@@ -675,7 +743,7 @@ export function ProviderProfile() {
           try {
             await deleteProvider(provider.id);
             toast.success(t('v2.providers.deleted', { name: provider.name }));
-            navigate('/providers');
+            goBackTo('/providers');
           } catch (err) {
             toast.error(errorText(err, t('providers.errors.delete')));
           }

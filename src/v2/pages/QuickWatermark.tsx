@@ -125,7 +125,7 @@ export function QuickWatermark({ source }: { source: 'album' | 'library' }) {
         }
       />
       <div className="flex flex-col gap-5">
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+        <div className="v2-watermark-top">
           <Section variant="tonal" icon={<Icon name="download" />} title={t('v2.watermark.downloadAs')}>
             <Text variant="label-large" emphasized className="truncate font-mono" title={image.downloadName}>
               {image.downloadName}
@@ -156,6 +156,7 @@ export function QuickWatermark({ source }: { source: 'album' | 'library' }) {
           statusText={t('v2.watermark.quickStatus')}
           savingText={t('v2.watermark.quickSaving')}
           showEnabledToggle={false}
+          previewFirst
         />
       </div>
     </Page>

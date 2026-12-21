@@ -58,6 +58,7 @@ export function TrashHero({ items, projects }: TrashHeroProps) {
 
   return (
     <ShowcaseHero
+      className="v2-trash-hero"
       tone="tertiary"
       icon="delete"
       shape="arch"

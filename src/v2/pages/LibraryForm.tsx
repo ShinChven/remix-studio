@@ -7,6 +7,7 @@ import type { LibraryType } from '../../types';
 import { ChoiceTiles } from '../ui/ChoiceTiles';
 import { kindMeta } from '../ui/entityMeta';
 import { Page, PageHeader, Section } from '../ui/Page';
+import { useGoBackTo } from '../lib/returnAddress';
 
 const TYPES: LibraryType[] = ['text', 'image', 'video', 'audio'];
 const typeLabelKey = (type: LibraryType) =>
@@ -16,6 +17,7 @@ export function LibraryForm() {
   const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const goBackTo = useGoBackTo();
   const isNew = !id;
   const [searchParams] = useSearchParams();
   const [name, setName] = useState('');
@@ -31,8 +33,8 @@ export function LibraryForm() {
         setDescription(lib.description || '');
         setType(lib.type);
       })
-      .catch(() => navigate('/libraries'));
-  }, [id, navigate]);
+      .catch(() => goBackTo('/libraries'));
+  }, [id, goBackTo]);
 
   const submit = async (e?: FormEvent) => {
     e?.preventDefault();
@@ -48,7 +50,7 @@ export function LibraryForm() {
         targetId = id!;
         await updateLibrary(targetId, { name: name.trim(), description: trimmedDescription, type });
       }
-      navigate(`/library/${targetId}`);
+      goBackTo(`/library/${targetId}`);
     } catch (error) {
       console.error('Failed to save library:', error);
     } finally {

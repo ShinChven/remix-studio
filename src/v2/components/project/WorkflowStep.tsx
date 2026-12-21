@@ -1,9 +1,9 @@
 import { useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { imageDisplayUrl } from '../../../api';
-import { Icon, IconButton, LoadingIndicator, Ripple, Text } from '../../../m3';
+import { Icon, IconButton, LoadingIndicator, Ripple, Text, useMediaQuery } from '../../../m3';
 import type { Library, WorkflowItem } from '../../../types';
-import type { ActionMenuItem } from '../../ui/ActionMenu';
+import { ActionMenu, type ActionMenuItem } from '../../ui/ActionMenu';
 import { FilePickButton, StepCard, type StepDragProps } from './StepCard';
 import { kindMeta } from '../../ui/entityMeta';
 
@@ -33,6 +33,7 @@ const ICONS: Record<string, string> = { text: kindMeta('text').icon, image: kind
 export function WorkflowStep(props: WorkflowStepProps) {
   const { item, uploadingItemIds, libraries, onLightbox } = props;
   const { t } = useTranslation();
+  const compact = useMediaQuery('(max-width: 599.98px)');
   const fileRef = useRef<HTMLInputElement>(null);
   const busy = uploadingItemIds.has(item.id);
   const library = item.type === 'library' ? libraries.find((l) => l.id === item.value) : null;
@@ -53,7 +54,26 @@ export function WorkflowStep(props: WorkflowStepProps) {
     { key: 'delete', divider: true, danger: true, label: t('projectViewer.common.delete', { defaultValue: 'Delete' }), icon: 'delete', onSelect: () => props.onRemove(item.id) },
   ];
 
-  const actions = (
+  const visibleMenu = menu.filter((action) => !action.hidden);
+  const primaryMenuAction = visibleMenu.find((action) => action.key !== 'delete');
+  const overflowMenu = primaryMenuAction ? menu.filter((action) => action.key !== primaryMenuAction.key) : menu;
+  const actions = compact ? (
+    <>
+      {primaryMenuAction && (
+        <IconButton icon={primaryMenuAction.icon!} size="xs" label={String(primaryMenuAction.label)} tooltip disabled={primaryMenuAction.disabled} onClick={primaryMenuAction.onSelect} />
+      )}
+      {props.onToggleDisable && (
+        <IconButton
+          icon={item.disabled ? 'visibility_off' : 'visibility'}
+          size="xs"
+          label={item.disabled ? t('v2.projectEditor.workflow.enableItem', { defaultValue: 'Enable' }) : t('v2.projectEditor.workflow.disableItem', { defaultValue: 'Disable' })}
+          tooltip
+          onClick={() => props.onToggleDisable!(item.id)}
+        />
+      )}
+      <ActionMenu label={t('v2.project.moreActions')} items={overflowMenu} size="xs" />
+    </>
+  ) : (
     <>
       {menu
         .filter((action) => !action.hidden && action.key !== 'delete')

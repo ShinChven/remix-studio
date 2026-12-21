@@ -7,6 +7,8 @@ interface PaginationScrollOptions {
   /** A separate results pane, such as the album or a picker grid. */
   containerRef?: RefObject<HTMLElement | null>;
   enabled?: boolean;
+  /** Jump instead of gliding. A virtual list measures its rows on the way up, which stops a smooth scroll. */
+  instant?: boolean;
 }
 
 /**
@@ -14,7 +16,7 @@ interface PaginationScrollOptions {
  * changed it. Without a separate pane, attach the returned ref to the page.
  * Initial renders, refreshes, and changes in inactive tabs keep their position.
  */
-export function usePaginationScroll({ page, pageSize, containerRef, enabled = true }: PaginationScrollOptions) {
+export function usePaginationScroll({ page, pageSize, containerRef, enabled = true, instant = false }: PaginationScrollOptions) {
   const pageRef = useRef<HTMLDivElement>(null);
   const previous = useRef({ page, pageSize });
 
@@ -23,9 +25,9 @@ export function usePaginationScroll({ page, pageSize, containerRef, enabled = tr
     previous.current = { page, pageSize };
     if (!enabled || !changed) return;
 
-    if (containerRef) scrollElementToTop(containerRef.current);
+    if (containerRef) scrollElementToTop(containerRef.current, instant);
     else if (pageRef.current) scrollListToTop(pageRef.current);
-  }, [page, pageSize, containerRef, enabled]);
+  }, [page, pageSize, containerRef, enabled, instant]);
 
   return pageRef;
 }

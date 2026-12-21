@@ -74,6 +74,9 @@ export function LinkTv() {
   return (
     <div className="v2-standalone">
       <div className="v2-standalone__panel">
+        <Button variant="text" size="xs" icon="arrow_back" href="/" className="self-start sm:hidden">
+          {t('v2.share.home')}
+        </Button>
         <div className="flex items-center gap-3">
           <span className="v2-kind-badge bg-primary-container text-on-primary-container">
             <Icon name="tv" />

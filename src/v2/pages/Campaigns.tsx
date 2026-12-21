@@ -9,6 +9,7 @@ import { Button, Icon, IconButton, LinearProgress, Text } from '../../m3';
 import { AccountAvatar } from '../components/campaigns/AccountAvatar';
 import { PostingTrendChart, lastNDaysRange } from '../components/campaigns/PostingTrendChart';
 import { fallbackExternalUrl } from '../lib/platform';
+import { isPostPublished } from '../lib/posts';
 import { useAction } from '../lib/useAction';
 import { useAsyncData } from '../lib/useAsyncData';
 import { CARD_PAGE_SIZES, useListParams } from '../lib/useListParams';
@@ -143,6 +144,7 @@ export function Campaigns() {
       <div className="v2-campaigns">
         <ListPane
           variant="flush"
+          className="min-w-0"
           label={t('allCampaigns')}
           lead={<ListTitle title={t('allCampaigns')} icon="campaign" count={total} />}
           tools={
@@ -215,6 +217,7 @@ export function Campaigns() {
                 {items.map((c) => {
                   const done = Math.min(c.postedPosts, c.totalPosts);
                   const active = c.status === 'Active';
+                  const datesLabel = c.startDate === c.endDate ? dateOf(c.startDate) : `${dateOf(c.startDate)} – ${dateOf(c.endDate)}`;
                   return (
                     <EntityRow
                       key={c.id}
@@ -239,9 +242,12 @@ export function Campaigns() {
                           narrow: 'below',
                           children: (
                             <span className="v2-campaign-progress">
-                              <Text as="span" variant="label-medium">
-                                {postsLabel(c)}
-                              </Text>
+                              <span className="v2-campaign-progress__line">
+                                <Text as="span" variant="label-medium">
+                                  {postsLabel(c)}
+                                </Text>
+                                <span className="v2-campaign-progress__dates">{datesLabel}</span>
+                              </span>
                               {c.totalPosts > 0 && <LinearProgress value={done / c.totalPosts} max={1} aria-label={postsLabel(c)} />}
                             </span>
                           ),
@@ -250,11 +256,10 @@ export function Campaigns() {
                           key: 'dates',
                           width: '200px',
                           shrink: true,
-                          narrow: 'below',
                           children: (
                             <span className="v2-erow__value">
                               <Icon name="event" size={16} aria-hidden />
-                              <span className="truncate">{c.startDate === c.endDate ? dateOf(c.startDate) : `${dateOf(c.startDate)} – ${dateOf(c.endDate)}`}</span>
+                              <span className="truncate">{datesLabel}</span>
                             </span>
                           ),
                         },
@@ -271,7 +276,7 @@ export function Campaigns() {
           )}
         </ListPane>
 
-        <aside className="v2-campaigns__aside" data-density="compact">
+        <aside className="v2-campaigns__aside min-w-0" data-density="compact">
           <Section variant="card" icon="trending_up" title={t('postingTrend.title')}>
             <PostingTrendChart from={trendRange.from} to={trendRange.to} />
           </Section>
@@ -283,7 +288,7 @@ export function Campaigns() {
             actions={
               recentPosts.length > 0 && (
                 <Button variant="text" size="xs" trailingIcon="arrow_forward" href="/campaigns/history">
-                  {t('viewAllHistory')}
+                  <span className="max-sm:sr-only">{t('viewAllHistory')}</span>
                 </Button>
               )
             }
@@ -301,23 +306,26 @@ export function Campaigns() {
                 const account = execution?.socialAccount;
                 const externalUrl = execution?.externalUrl || fallbackExternalUrl(account?.platform, execution?.externalId);
                 const postLink = `/campaigns/${campaignIdOf(post)}/posts/edit/${post.id}`;
+                const ok = isPostPublished(post.status);
                 return (
                   <div key={post.id} className="v2-feed-row">
                     <Link to={postLink}>
                       <AccountAvatar account={account} seed={post.id} size={36} />
                     </Link>
-                    <div className="flex min-w-0 flex-1 flex-col">
-                      <span className="flex min-w-0 items-center gap-2">
-                        <Link to={postLink} className="v2-link truncate">
+                    <div className="v2-feed-row__text flex min-w-0 flex-1 flex-col max-sm:contents">
+                      <span className="flex min-w-0 items-center justify-between gap-2 sm:justify-start">
+                        <Link to={postLink} className="v2-link min-w-0 truncate">
                           {account?.profileName || t('v2.campaigns.unknownAccount')}
                         </Link>
-                        <StatusPill tone={post.status === 'completed' ? 'success' : 'error'}>{post.status === 'completed' ? t('v2.campaigns.published') : t('v2.campaigns.failed')}</StatusPill>
+                        <StatusPill tone={ok ? 'success' : 'error'}>{ok ? t('v2.campaigns.published') : t('v2.campaigns.failed')}</StatusPill>
                       </span>
-                      <Text as="span" variant="label-small" className="flex min-w-0 items-center gap-1 text-on-surface-variant">
-                        <Link to={`/campaigns/${campaignIdOf(post)}`} className="truncate hover:underline">
+                      <Text as="span" variant="label-small" className="v2-feed-row__line text-on-surface-variant">
+                        <Link to={`/campaigns/${campaignIdOf(post)}`} className="min-w-0 truncate hover:underline">
                           {post.campaign?.name}
                         </Link>
-                        · <Icon name="schedule" size={12} /> {formatTimeOrDate(new Date(post.updatedAt))}
+                        <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
+                          <span className="v2-meta-dot">·</span> <Icon name="schedule" size={12} /> {formatTimeOrDate(new Date(post.updatedAt))}
+                        </span>
                       </Text>
                     </div>
                     {externalUrl && <IconButton icon="open_in_new" size="xs" label={t('v2.campaigns.viewLivePost')} tooltip href={externalUrl} target="_blank" rel="noopener noreferrer" />}
@@ -332,12 +340,17 @@ export function Campaigns() {
             icon="event"
             title={
               <>
-                {t('scheduledPosts')} {scheduledTotal > 0 && <span className="v2-count">{scheduledTotal}</span>}
+                {t('scheduledPosts')} {scheduledTotal > 0 && <span className="v2-count max-sm:hidden">{scheduledTotal}</span>}
               </>
             }
             actions={
               <Button variant="text" size="xs" trailingIcon="arrow_forward" href="/campaigns/scheduled">
-                {scheduledPosts.length > 0 ? t('viewAllScheduled') : t('openCalendar')}
+                {scheduledTotal > 0 && (
+                  <span className="sm:hidden" aria-hidden="true">
+                    {scheduledTotal}
+                  </span>
+                )}
+                <span className="max-sm:sr-only">{scheduledPosts.length > 0 ? t('viewAllScheduled') : t('openCalendar')}</span>
               </Button>
             }
           >
@@ -352,14 +365,14 @@ export function Campaigns() {
                   <Link key={post.id} to={link} className="v2-feed-row m3-focus-ring">
                     <span className="v2-feed-thumb">{post.media?.[0]?.thumbnailUrl ? <img src={post.media[0].thumbnailUrl} alt="" /> : <Icon name="event" />}</span>
                     <span className="flex min-w-0 flex-1 flex-col">
-                      <Text as="span" variant="body-small" className="line-clamp-1">
+                      <Text as="span" variant="body-small" className="line-clamp-2 sm:line-clamp-1">
                         {post.textContent || <em className="text-on-surface-variant">{t('v2.campaigns.noTextContent')}</em>}
                       </Text>
                       <Text as="span" variant="label-small" className="truncate text-on-surface-variant">
                         {formatShortDate(new Date(post.scheduledAt))} · {post.campaign?.name}
                       </Text>
                     </span>
-                    <Icon name="arrow_forward" size={18} className="text-on-surface-variant" />
+                    <Icon name="arrow_forward" size={18} className="hidden text-on-surface-variant sm:inline-flex" />
                   </Link>
                 );
               })

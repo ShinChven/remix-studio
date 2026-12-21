@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchReleaseHistory } from '../../api';
-import { Button, Dialog, Icon, IconButton, Text } from '../../m3';
+import { Button, Dialog, Icon, IconButton, Text, useWindowSizeClass } from '../../m3';
 import { platformMeta } from '../components/exports/releaseMeta';
 import { errorText } from '../lib/errors';
 import { formatDateTime } from '../lib/format';
@@ -12,8 +12,17 @@ import { ListPane } from '../ui/ListPane';
 import { Page, PageHeader } from '../ui/Page';
 import { StatusPill } from '../ui/Stat';
 
+function shortUrl(url: string) {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return url;
+  }
+}
+
 export function ReleaseHistory() {
   const { t } = useTranslation();
+  const isCompact = useWindowSizeClass() === 'compact';
   const list = useListParams({ pageSize: 25, pageSizes: PAGE_SIZES });
   const pageSize = list.pageSize === 'all' ? 500 : list.pageSize;
   const history = useAsyncData(() => fetchReleaseHistory(list.page, pageSize), [list.page, pageSize]);
@@ -41,15 +50,21 @@ export function ReleaseHistory() {
             const meta = platformMeta(item.platform);
             const account = item.store?.profileName || item.driveConnection?.displayName || item.driveConnection?.email;
             const url = item.targetUrl || item.product?.gumroadShortUrl || null;
+            const statusPill = (
+              <StatusPill tone={ok ? 'success' : 'error'} icon={ok ? 'check_circle' : 'cancel'}>
+                {ok ? t('releases.history.status.success') : t('releases.history.status.failed')}
+              </StatusPill>
+            );
             const title = item.title || item.product?.title || t('releases.history.untitled');
             return (
               <div key={item.id} className="v2-task" data-failed={ok ? undefined : ''}>
                 <div className="v2-task__body">
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-start">
                     <StatusPill tone={meta.tone} icon={meta.icon}>
                       {meta.label}
                     </StatusPill>
-                    <Text as="span" variant="title-small" emphasized className="truncate">
+                    {isCompact && statusPill}
+                    <Text as="span" variant="title-small" emphasized className="line-clamp-2 w-full [overflow-wrap:anywhere] sm:block sm:w-auto sm:truncate">
                       {title}
                     </Text>
                   </div>
@@ -64,10 +79,16 @@ export function ReleaseHistory() {
                         {account}
                       </span>
                     )}
-                    {url && (
+                    {url && !isCompact && (
                       <a href={url} target="_blank" rel="noopener noreferrer" className="v2-link inline-flex min-w-0 max-w-[min(100%,280px)] items-center gap-1" title={url}>
                         <Icon name="open_in_new" size={14} />
                         <span className="truncate">{url}</span>
+                      </a>
+                    )}
+                    {url && isCompact && (
+                      <a href={url} target="_blank" rel="noopener noreferrer" className="v2-link inline-flex min-w-0 max-w-full items-center gap-1" title={url}>
+                        <Icon name="open_in_new" size={14} />
+                        <span className="truncate">{shortUrl(url)}</span>
                       </a>
                     )}
                   </div>
@@ -77,12 +98,12 @@ export function ReleaseHistory() {
                     </button>
                   )}
                 </div>
-                <div className="v2-task__actions">
-                  <StatusPill tone={ok ? 'success' : 'error'} icon={ok ? 'check_circle' : 'cancel'}>
-                    {ok ? t('releases.history.status.success') : t('releases.history.status.failed')}
-                  </StatusPill>
-                  {url && <IconButton icon="open_in_new" label={t('releases.history.openTarget')} tooltip size="xs" href={url} target="_blank" rel="noopener noreferrer" />}
-                </div>
+                {!isCompact && (
+                  <div className="v2-task__actions">
+                    {statusPill}
+                    {url && <IconButton icon="open_in_new" label={t('releases.history.openTarget')} tooltip size="xs" href={url} target="_blank" rel="noopener noreferrer" />}
+                  </div>
+                )}
               </div>
             );
           })}

@@ -1,5 +1,5 @@
 import { uiLocale } from '../lib/format';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { createLibraryItem, fetchLibrary, updateLibraryItem } from '../../api';
@@ -9,12 +9,14 @@ import { TagDialog } from '../components/TagDialog';
 import { LoadingState } from '../ui/Page';
 import { Markdown } from '../ui/Markdown';
 import { Segmented } from '../ui/Toolbar';
+import { useGoBackTo } from '../lib/returnAddress';
 
 /** Full-page editor for one text item of a library, with a Markdown preview. */
 export function PromptEditor() {
   const { t } = useTranslation();
   const { id, index } = useParams<{ id: string; index: string }>();
   const navigate = useNavigate();
+  const goBackTo = useGoBackTo();
   const isNew = index === 'new';
   const token = index || '';
   const [library, setLibrary] = useState<Library | null>(null);
@@ -27,6 +29,24 @@ export function PromptEditor() {
   const [tagsOpen, setTagsOpen] = useState(false);
   const [itemId, setItemId] = useState<string | null>(null);
   const [ordinal, setOrdinal] = useState<number | null>(null);
+  const titleRef = useRef<HTMLTextAreaElement>(null);
+
+  useLayoutEffect(() => {
+    const el = titleRef.current;
+    if (!el) return;
+    let width = -1;
+    // Only a new width changes how the title wraps; reacting to the height set here would loop.
+    const fit = () => {
+      if (el.clientWidth === width) return;
+      width = el.clientWidth;
+      el.style.height = 'auto';
+      el.style.height = `${el.scrollHeight}px`;
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [title, library]);
 
   useEffect(() => {
     if (!id) return;
@@ -41,7 +61,7 @@ export function PromptEditor() {
         const idx = /^\d+$/.test(token) ? Number.parseInt(token, 10) : lib.items.findIndex((item) => item.id === token);
         const item = idx >= 0 ? lib.items[idx] : undefined;
         if (!item) {
-          navigate(`/library/${id}`);
+          goBackTo(`/library/${id}`);
           return;
         }
         setItemId(item.id);
@@ -50,8 +70,8 @@ export function PromptEditor() {
         setTitle(item.title || '');
         setTags(item.tags || []);
       })
-      .catch(() => navigate('/libraries'));
-  }, [id, isNew, token, navigate]);
+      .catch(() => goBackTo('/libraries'));
+  }, [id, isNew, token, goBackTo]);
 
   const save = async () => {
     if (!library || !id) return;
@@ -60,7 +80,9 @@ export function PromptEditor() {
       if (isNew) await createLibraryItem(id, { id: crypto.randomUUID(), content, title: title.trim(), tags });
       else if (itemId) await updateLibraryItem(id, itemId, { content, title: title.trim(), tags });
       else return;
-      navigate(`/library/${id}`);
+      // A new prompt opens the library afresh, so no old page or filter hides it.
+      if (isNew) navigate(`/library/${id}`);
+      else goBackTo(`/library/${id}`);
     } catch (error) {
       console.error('Failed to save library prompt:', error);
     } finally {
@@ -74,12 +96,23 @@ export function PromptEditor() {
   return (
     <div className={cx('v2-editor', fullScreen && 'v2-editor--fullscreen')} data-density="compact">
       <header className="v2-editor__bar">
-        <IconButton icon="arrow_back" label={t('promptEditor.backToLibrary')} tooltip onClick={() => navigate(`/library/${id}`)} className="m3-mirror-rtl" />
+        <IconButton icon="arrow_back" label={t('promptEditor.backToLibrary')} tooltip onClick={() => goBackTo(`/library/${id}`)} className="m3-mirror-rtl" />
         <span className="v2-kind-badge hidden bg-primary-container text-on-primary-container sm:inline-flex">
           <Icon name="sticky_note_2" />
         </span>
         <div className="v2-editor__title-col flex flex-1 flex-col">
-          <input className="v2-editor__title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={isNew ? t('promptEditor.titlePlaceholder') : t('promptEditor.itemTitlePlaceholder')} aria-label={t('promptEditor.titlePlaceholder')} />
+          <textarea
+            ref={titleRef}
+            rows={1}
+            className="v2-editor__title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value.replace(/\r?\n/g, ' '))}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.preventDefault();
+            }}
+            placeholder={isNew ? t('promptEditor.titlePlaceholder') : t('promptEditor.itemTitlePlaceholder')}
+            aria-label={t('promptEditor.titlePlaceholder')}
+          />
           <div className="flex items-center gap-2">
             <Text as="span" variant="label-small" className="truncate uppercase tracking-widest text-on-surface-variant">
               {library.name} {isNew || ordinal === null ? '' : `• #${ordinal}`}
@@ -111,7 +144,7 @@ export function PromptEditor() {
             {mode === 'edit' ? t('promptEditor.sourceContent') : t('promptEditor.dynamicPreview')}
           </Text>
           {mode === 'edit' && (
-            <Text as="span" variant="label-small" className="ms-auto uppercase tracking-widest text-on-surface-variant">
+            <Text as="span" variant="label-small" className="v2-editor__markdown-hint ms-auto uppercase tracking-widest text-on-surface-variant">
               {t('promptEditor.markdownSupport')}
             </Text>
           )}

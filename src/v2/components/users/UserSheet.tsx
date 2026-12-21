@@ -145,6 +145,7 @@ export function UserSheet({ user, isSelf, onToggleStatus, onToggleRole, onResetP
             {t('adminUsers.detail.limit')}
           </Text>
           <ChoiceChips<StorageTierKey | 'custom'>
+            className="v2-user-sheet__chips"
             aria-label={t('adminUsers.detail.limit')}
             value={tier}
             onChange={(next) => {

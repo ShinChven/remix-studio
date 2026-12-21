@@ -15,8 +15,9 @@ export function AccountAvatar({ account, seed, size = 40, className, refreshOn =
   const platform = account?.platform || '';
   const name = account?.profileName || (account as { accountId?: string } | null | undefined)?.accountId || account?.platform || 'Unknown Account';
   const avatarSeed = account?.id || seed || name;
+  const compact = size <= 28;
   return (
-    <span className={cx('v2-account-avatar', className)} style={{ width: size, height: size }}>
+    <span className={cx('v2-account-avatar', className)} data-compact={compact ? '' : undefined} style={{ width: size, height: size }}>
       <img
         src={account?.avatarUrl || defaultAvatar(avatarSeed, name)}
         alt={name}
@@ -29,7 +30,7 @@ export function AccountAvatar({ account, seed, size = 40, className, refreshOn =
       />
       {platform && (
         <span className="v2-account-avatar__badge">
-          <PlatformIcon platform={platform} size={Math.max(10, Math.round(size / 3.4))} />
+          <PlatformIcon platform={platform} size={compact ? 9 : Math.max(10, Math.round(size / 3.4))} />
         </span>
       )}
     </span>

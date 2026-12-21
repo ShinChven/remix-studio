@@ -203,7 +203,7 @@ export function Home() {
         <div className="flex flex-col gap-8">
           <Shelf title={t('dashboard.recentProjects')} icon="schedule" to="/projects" onAdd={() => setProjectForm({})} addLabel={t('dashboard.newProject')} empty={t('dashboard.noProjects')}>
             {projects.map((project) => (
-              <div key={project.id} className="v2-shelf__item">
+              <div key={project.id} className="v2-shelf__item min-w-0">
                 <ProjectCard
                   project={project}
                   onStartAssistantChat={(p) => startChat({ id: p.id, name: p.name, type: 'project', subType: p.type || 'image' })}
@@ -215,14 +215,14 @@ export function Home() {
           </Shelf>
           <Shelf title={t('dashboard.libraries')} icon="grid_view" to="/libraries" onAdd={() => navigate('/library/new')} addLabel={t('dashboard.newLibrary')} empty={t('dashboard.noLibraries')}>
             {libraries.map((library) => (
-              <div key={library.id} className="v2-shelf__item">
+              <div key={library.id} className="v2-shelf__item min-w-0">
                 <LibraryCard library={library} onStartAssistantChat={(l) => startChat({ id: l.id, name: l.name, type: 'library', subType: l.type || 'text' })} />
               </div>
             ))}
           </Shelf>
           <Shelf title={t('sidebar.campaigns', 'Campaigns')} icon="campaign" to="/campaigns" onAdd={() => navigate('/campaigns/new')} addLabel={t('v2.campaigns.newCampaign', 'New Campaign')} empty={t('v2.campaigns.noCampaigns', 'No campaigns yet.')}>
             {campaigns.map((campaign) => (
-              <div key={campaign.id} className="v2-shelf__item">
+              <div key={campaign.id} className="v2-shelf__item min-w-0">
                 <CampaignCard campaign={campaign} />
               </div>
             ))}

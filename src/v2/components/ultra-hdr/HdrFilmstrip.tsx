@@ -14,14 +14,6 @@ export function matchesFilter(item: UltraHdrStudioItem, filter: FilterMode): boo
   return status !== 'ready' && status !== 'unset';
 }
 
-function cssAspectRatio(value?: string) {
-  const match = value?.trim().match(/^(\d+(?:\.\d+)?)\s*[:x]\s*(\d+(?:\.\d+)?)$/i);
-  if (!match) return '1 / 1';
-  const w = Number(match[1]);
-  const h = Number(match[2]);
-  return w && h ? `${w} / ${h}` : '1 / 1';
-}
-
 export interface HdrFilmstripProps {
   allItems: UltraHdrStudioItem[];
   items: UltraHdrStudioItem[];
@@ -107,7 +99,6 @@ export function HdrFilmstrip(props: HdrFilmstripProps) {
                 className={cx('v2-hdr-thumb', selecting && 'is-selecting')}
                 data-active={active ? '' : undefined}
                 data-selected={selected ? '' : undefined}
-                style={{ aspectRatio: cssAspectRatio(item.aspectRatio) }}
               >
                 <button
                   type="button"

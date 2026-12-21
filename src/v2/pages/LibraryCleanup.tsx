@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { deleteLibrary, fetchLibrary, fetchLibraryReferences, removeLibraryReferences } from '../../api';
 import { Button, Icon, Text } from '../../m3';
 import type { Library } from '../../types';
@@ -9,6 +9,7 @@ import { EmptyState, ErrorState, LoadingState, Page, PageHeader } from '../ui/Pa
 import { Row, RowList } from '../ui/Rows';
 import { useAsyncData } from '../lib/useAsyncData';
 import { errorText } from '../lib/errors';
+import { useGoBackTo } from '../lib/returnAddress';
 
 interface ProjectRef {
   id: string;
@@ -19,7 +20,7 @@ interface ProjectRef {
 export function LibraryCleanup() {
   const { t } = useTranslation();
   const { id } = useParams();
-  const navigate = useNavigate();
+  const goBackTo = useGoBackTo();
   const data = useAsyncData(async () => {
     const [library, refs] = await Promise.all([fetchLibrary(id!), fetchLibraryReferences(id!)]);
     return { library, refs };
@@ -53,7 +54,7 @@ export function LibraryCleanup() {
     setCleaning(true);
     try {
       await deleteLibrary(id);
-      navigate('/libraries');
+      goBackTo('/libraries');
     } catch (e) {
       console.error('Failed to delete:', e);
       setCleaning(false);
@@ -93,7 +94,8 @@ export function LibraryCleanup() {
                 key={project.id}
                 to={`/project/${project.id}`}
                 lead={<Icon name="play_circle" className="text-primary" />}
-                title={project.name}
+                title={<span className="line-clamp-2 whitespace-normal break-words">{project.name}</span>}
+                phoneActions="strip"
                 actions={
                   <Button variant="tonal" size="xs" icon="link_off" className="v2-button-danger" loading={removing.has(project.id)} disabled={cleaning} onClick={() => void removeOne(project.id)}>
                     {t('libraryCleanup.remove')}
@@ -128,7 +130,7 @@ export function LibraryCleanup() {
           try {
             await removeLibraryReferences(id);
             await deleteLibrary(id);
-            navigate('/libraries');
+            goBackTo('/libraries');
           } catch (e) {
             console.error('Failed to clean and delete:', e);
             setCleaning(false);

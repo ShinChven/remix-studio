@@ -55,7 +55,7 @@ export interface EntityRowProps {
   onOpen?: () => void;
   /** Names the row for screen readers. */
   ariaLabel: string;
-  /** The row's menu; `actions` replaces it with buttons that stay in view. */
+  /** The row's menu; `actions` are buttons that stay in view, on their own or beside the menu. */
   menuLabel?: string;
   menuItems?: ActionMenuItem[];
   actions?: ReactNode;
@@ -125,7 +125,7 @@ export function EntityRow({ lead, title, badges, subtitle, detail, cells = [], s
           <Text as="span" variant="title-small" emphasized className="v2-erow__title">
             {title}
           </Text>
-          {badges}
+          {badges && <span className="v2-erow__badges">{badges}</span>}
         </span>
         {subtitle && (
           <Text as="span" variant="body-small" className="v2-erow__sub">
@@ -154,16 +154,15 @@ export function EntityRow({ lead, title, badges, subtitle, detail, cells = [], s
         </span>
       ))}
 
-      {actions ? (
+      {actions && (
         <span className="v2-erow__actions" onClick={keepInside} onKeyDown={keepInside}>
           {actions}
         </span>
-      ) : (
-        menuItems && (
-          <span className="v2-erow__menu" onClick={keepInside} onKeyDown={keepInside}>
-            <ActionMenu label={menuLabel ?? ''} items={menuItems} openOnHover />
-          </span>
-        )
+      )}
+      {menuItems && (
+        <span className="v2-erow__menu" onClick={keepInside} onKeyDown={keepInside}>
+          <ActionMenu label={menuLabel ?? ''} items={menuItems} openOnHover />
+        </span>
       )}
     </li>
   );

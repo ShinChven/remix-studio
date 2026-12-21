@@ -97,13 +97,15 @@ export function PostActions({ post, schedule, active, sending, onSend, size = 'x
   if (schedule.editing) {
     return (
       <div className="v2-post-schedule">
-        <TextField variant="outlined" type="datetime-local" aria-label={t('v2.campaigns.post.scheduleTime')} value={schedule.value} onValueChange={schedule.setValue} className="v2-post-schedule__field" />
-        <Button variant="filled" size={size} loading={schedule.saving} onClick={() => void schedule.save()}>
-          {t('v2.campaigns.post.save')}
-        </Button>
-        <Button variant="text" size={size} disabled={schedule.saving} onClick={schedule.close}>
-          {t('confirmModal.cancel', 'Cancel')}
-        </Button>
+        <TextField variant="outlined" type="datetime-local" aria-label={t('v2.campaigns.post.scheduleTime')} value={schedule.value} onValueChange={schedule.setValue} className="v2-post-schedule__field" fullWidth />
+        <div className="v2-post-schedule__actions">
+          <Button variant="filled" size={size} loading={schedule.saving} onClick={() => void schedule.save()}>
+            {t('v2.campaigns.post.save')}
+          </Button>
+          <Button variant="text" size={size} disabled={schedule.saving} onClick={schedule.close}>
+            {t('confirmModal.cancel', 'Cancel')}
+          </Button>
+        </div>
       </div>
     );
   }

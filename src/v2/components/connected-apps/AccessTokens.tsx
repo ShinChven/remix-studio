@@ -115,7 +115,11 @@ export function AccessTokens() {
     }
   };
 
-  const metaChip = (text: string) => <span className="v2-info-chip">{text}</span>;
+  const metaChip = (text: string, tone?: 'error') => (
+    <span className="v2-info-chip" data-tone={tone}>
+      {text}
+    </span>
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -131,9 +135,11 @@ export function AccessTokens() {
         title={t('mcpConnections.tokens.title')}
         description={t('v2.connectedApps.tokens.description')}
         actions={
-          <Button variant="tonal" size="sm" icon="add" onClick={() => { setShowCreate(true); setNewToken(null); }}>
-            {t('mcpConnections.tokens.newToken')}
-          </Button>
+          !showCreate ? (
+            <Button variant="tonal" size="sm" icon="add" onClick={() => { setShowCreate(true); setNewToken(null); }}>
+              {t('mcpConnections.tokens.newToken')}
+            </Button>
+          ) : undefined
         }
       >
         <div className="flex flex-col gap-3">
@@ -223,7 +229,9 @@ export function AccessTokens() {
                       <code className="font-mono">{token.tokenPrefix}...</code>
                       {metaChip(t('mcpConnections.tokens.card.created', { date: formatDate(token.createdAt) }))}
                       {metaChip(token.lastUsedAt ? t('mcpConnections.tokens.card.used', { date: formatRelative(token.lastUsedAt) }) : t('v2.connectedApps.apps.notUsed'))}
-                      {token.expiresAt ? metaChip(token.expired ? t('mcpConnections.tokens.card.expired') : t('mcpConnections.tokens.card.expires', { date: formatDate(token.expiresAt) })) : metaChip(t('mcpConnections.tokens.card.noExpiration'))}
+                      {token.expiresAt && token.expired
+                        ? metaChip(t('mcpConnections.tokens.card.expired'), 'error')
+                        : metaChip(token.expiresAt ? t('mcpConnections.tokens.card.expires', { date: formatDate(token.expiresAt) }) : t('mcpConnections.tokens.card.noExpiration'))}
                     </>
                   }
                   actions={<IconButton icon="delete" size="xs" className="v2-button-danger" label={t('mcpConnections.tokens.card.revokeTitle')} tooltip onClick={() => setRevokeTarget({ id: token.id, name: token.name })} />}

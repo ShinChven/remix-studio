@@ -3,7 +3,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { deletePost, fetchPost, sendPostNow } from '../../api';
 import { resourceRef, startResourceChat } from '../../lib/resource-ref';
-import { Button, Icon, Text } from '../../m3';
+import { Button, Icon, Text, useWindowSizeClass } from '../../m3';
 import { AccountAvatar } from '../components/campaigns/AccountAvatar';
 import { BatchAiGenerateDialog } from '../components/campaigns/BatchAiGenerateDialog';
 import { formatPostTime, PostActions, usePostSchedule } from '../components/campaigns/PostCard';
@@ -18,6 +18,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { EmptyState, LoadingState, Page, PageHeader, Section } from '../ui/Page';
 import { StatusPill } from '../ui/Stat';
 import { useToast } from '../ui/useToast';
+import { useGoBackTo } from '../lib/returnAddress';
 
 interface SocialAccount {
   id: string;
@@ -44,7 +45,9 @@ const displayAccountName = (account: SocialAccount) => account.profileName || ac
 /** One campaign post: its text and media, where it was published, and send, schedule and AI text. */
 export function CampaignPostDetail() {
   const { campaignId, postId } = useParams<{ campaignId: string; postId: string }>();
+  const isCompact = useWindowSizeClass() === 'compact';
   const navigate = useNavigate();
+  const goBackTo = useGoBackTo();
   const toast = useToast();
   const { t } = useTranslation();
   const action = useAction();
@@ -94,6 +97,8 @@ export function CampaignPostDetail() {
   const reference = resourceRef.post(post.campaignId, post.id);
   const text = post.textContent?.trim();
   const executions = post.executions || [];
+  // On phones the article separates the status from the channels, so a failed post gives its reasons beside the status.
+  const failures = isCompact && post.status === 'failed' ? executions.filter((e) => e.errorMsg) : [];
   const delivered = new Set(executions.map((e) => e.socialAccount?.id).filter(Boolean));
   const pending = accounts.filter((a) => !delivered.has(a.id));
 
@@ -132,8 +137,8 @@ export function CampaignPostDetail() {
           </>
         }
       />
-      <div className="v2-split v2-split--end">
-        <article className="v2-post-detail">
+      <div className="v2-split v2-split--end v2-post-split">
+        <article className="v2-post-detail v2-post-split__article">
           {text ? (
             <Text variant="body-large" className="v2-post-detail__text">
               {post.textContent}
@@ -176,8 +181,8 @@ export function CampaignPostDetail() {
             </div>
           )}
         </article>
-        <div className="v2-split__rail flex flex-col gap-4">
-          <Section variant="card">
+        <div className="v2-split__rail v2-post-split__rail">
+          <Section variant="card" className="v2-post-split__status">
             <div className="flex flex-col gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <StatusPill tone={postStatusTone(post.status)} icon={post.status === 'processing' ? 'progress_activity' : undefined}>
@@ -192,6 +197,22 @@ export function CampaignPostDetail() {
               <Text variant="title-large" emphasized className="tabular-nums">
                 {formatPostTime(post.scheduledAt)}
               </Text>
+              {failures.length > 0 && (
+                <div className="flex flex-col gap-1">
+                  {failures.map((execution) => (
+                    <div key={execution.id} className="rounded-lg bg-error-container px-3 py-2 text-on-error-container [overflow-wrap:anywhere]">
+                      {execution.socialAccount && (
+                        <Text as="p" variant="label-medium" emphasized>
+                          {displayAccountName(execution.socialAccount)}
+                        </Text>
+                      )}
+                      <Text as="p" variant="body-small">
+                        {execution.errorMsg}
+                      </Text>
+                    </div>
+                  ))}
+                </div>
+              )}
               {!active && (
                 <Text variant="body-small" className="text-on-surface-variant">
                   {t('v2.campaigns.postPage.pausedHint')}
@@ -207,7 +228,7 @@ export function CampaignPostDetail() {
               </div>
             </div>
           </Section>
-          <Section variant="card" icon="share" title={t('channels')}>
+          <Section variant="card" icon="share" title={t('channels')} className="v2-post-split__channels">
             {executions.length === 0 && accounts.length === 0 ? (
               <Text variant="body-small" className="text-on-surface-variant">
                 {t('v2.campaigns.postPage.noChannels')}
@@ -215,13 +236,13 @@ export function CampaignPostDetail() {
             ) : (
               <ul className="v2-delivery">
                 {executions.map((execution) => (
-                  <li key={execution.id}>
+                  <li key={execution.id} className="v2-delivery__item">
                     {execution.socialAccount ? <AccountAvatar account={execution.socialAccount} size={32} refreshOn={['twitter', 'x', 'threads', 'instagram', 'deviantart']} /> : <Icon name="public" />}
                     <span className="flex min-w-0 flex-1 flex-col">
                       <Text as="span" variant="label-large" className="truncate">
                         {execution.socialAccount ? displayAccountName(execution.socialAccount) : t('v2.campaigns.postPage.channel')}
                       </Text>
-                      {execution.errorMsg && (
+                      {execution.errorMsg && failures.length === 0 && (
                         <Text as="span" variant="body-small" className="text-error [overflow-wrap:anywhere]">
                           {execution.errorMsg}
                         </Text>
@@ -293,7 +314,7 @@ export function CampaignPostDetail() {
           await action.run(
             async () => {
               await deletePost(post.id);
-              navigate(`/campaigns/${backCampaignId}`);
+              goBackTo(`/campaigns/${backCampaignId}`);
             },
             { key: 'delete', success: t('v2.campaigns.postDeleted'), error: t('v2.campaigns.deletePostFailed'), rethrow: true },
           );

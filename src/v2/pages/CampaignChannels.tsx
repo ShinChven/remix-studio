@@ -10,7 +10,7 @@ import { AccountAvatar } from '../components/campaigns/AccountAvatar';
 import { platformConnectUrl, platformLabel } from '../lib/platform';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { EmptyState, ErrorState, LoadingState, Page, PageHeader, Section } from '../ui/Page';
-import { Row, RowList } from '../ui/Rows';
+import { Row, RowList, RowTitle } from '../ui/Rows';
 import { StatusPill } from '../ui/Stat';
 import { useToast } from '../ui/useToast';
 import { useAsyncData } from '../lib/useAsyncData';
@@ -98,37 +98,44 @@ export function CampaignChannels() {
           <EmptyState icon="share" shape="flower" title={t('v2.campaigns.channelsPage.none')} description={t('v2.campaigns.channelsPage.noneHint')} action={<ConnectButtons align="center" />} />
         ) : (
           <RowList>
-            {accounts.map((account) => (
-              <Row
-                key={account.id}
-                lead={<AccountAvatar account={account} size={44} refreshOn={['twitter', 'x', 'threads', 'instagram', 'deviantart']} />}
-                title={
-                  <span className="flex items-center gap-2">
-                    {displayName(account)}
-                    <StatusPill tone="success" icon="check_circle">
-                      {account.status || 'active'}
-                    </StatusPill>
-                  </span>
-                }
-                meta={
-                  <>
-                    <span>{platformLabel(account.platform)}</span>
-                    <span>·</span>
-                    <span className="font-mono">{t('v2.campaigns.channelsPage.accountId', { id: account.accountId })}</span>
-                  </>
-                }
-                actions={
-                  <>
-                    <Button variant="tonal" size="xs" icon="open_in_new" href={platformConnectUrl(account.platform)}>
-                      {t('v2.campaigns.channelsPage.reconnect')}
-                    </Button>
-                    <Button variant="text" size="xs" icon="link_off" className="v2-button-danger" onClick={() => setDisconnectTarget(account)}>
-                      {t('v2.campaigns.channelsPage.disconnect')}
-                    </Button>
-                  </>
-                }
-              />
-            ))}
+            {accounts.map((account) => {
+              const isActive = !account.status || account.status === 'active';
+              return (
+                <Row
+                  key={account.id}
+                  lead={<AccountAvatar account={account} size={44} refreshOn={['twitter', 'x', 'threads', 'instagram', 'deviantart']} />}
+                  title={
+                    <RowTitle
+                      status={
+                        <StatusPill tone={isActive ? 'success' : 'warning'} icon={isActive ? 'check_circle' : 'warning'}>
+                          {account.status || 'active'}
+                        </StatusPill>
+                      }
+                    >
+                      {displayName(account)}
+                    </RowTitle>
+                  }
+                  meta={
+                    <>
+                      <span>{platformLabel(account.platform)}</span>
+                      <span className="v2-meta-dot">·</span>
+                      <span className="font-mono [overflow-wrap:anywhere] max-sm:w-full">{t('v2.campaigns.channelsPage.accountId', { id: account.accountId })}</span>
+                    </>
+                  }
+                  phoneActions="strip"
+                  actions={
+                    <>
+                      <Button variant="tonal" size="xs" icon="open_in_new" href={platformConnectUrl(account.platform)}>
+                        {t('v2.campaigns.channelsPage.reconnect')}
+                      </Button>
+                      <Button variant="text" size="xs" icon="link_off" className="v2-button-danger" onClick={() => setDisconnectTarget(account)}>
+                        {t('v2.campaigns.channelsPage.disconnect')}
+                      </Button>
+                    </>
+                  }
+                />
+              );
+            })}
           </RowList>
         )}
       </Section>

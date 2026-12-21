@@ -744,7 +744,7 @@ export function Account() {
             >
               <div className="flex flex-col gap-3 md:flex-row md:items-center">
                 <TextField variant="outlined" label={t('account.security.placeholder')} value={passkeyName} onValueChange={setPasskeyName} className="flex-1" fullWidth />
-                <Button variant="filled" icon="fingerprint" loading={savingPasskey} onClick={() => void registerPasskey()} size="md">
+                <Button variant="filled" icon="fingerprint" loading={savingPasskey} onClick={() => void registerPasskey()} size="md" className="self-start md:self-auto">
                   {t('account.security.addPasskey')}
                 </Button>
               </div>
@@ -837,6 +837,7 @@ export function Account() {
           </Section>
 
           <Section
+            className="v2-theme-section"
             variant="card"
             icon={<Icon name="palette" />}
             title={t('account.preferences.theme')}

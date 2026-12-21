@@ -1,6 +1,6 @@
 import type { MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Checkbox, IconButton, Text } from '../../../m3';
+import { Checkbox, IconButton, Text, useMediaQuery } from '../../../m3';
 import type { LibraryItem } from '../../../types';
 import { ActionMenu, type ActionMenuItem } from '../../ui/ActionMenu';
 import { TagLine } from '../../ui/ResultFilters';
@@ -25,6 +25,7 @@ export interface LibraryTextItemsProps {
 /** Text items as cards that show the start of each text, or as one-line rows. */
 export function LibraryTextItems({ view, items, selectedIds, firstIndex, menuItems, editHref, onOpen, onToggle, onCopy, onTagClick }: LibraryTextItemsProps) {
   const { t } = useTranslation();
+  const compact = useMediaQuery('(max-width: 599.98px)');
   const selecting = selectedIds.size > 0;
 
   const open = (item: LibraryItem, index: number, e: MouseEvent) => {
@@ -49,6 +50,20 @@ export function LibraryTextItems({ view, items, selectedIds, firstIndex, menuIte
       <ActionMenu label={t('v2.project.moreActions')} items={menuItems(item)} size="xs" />
     </>
   );
+  const listTools = (item: LibraryItem) =>
+    compact ? (
+      <ActionMenu
+        label={t('v2.project.moreActions')}
+        size="xs"
+        items={[
+          { key: 'copy', label: t('libraryEditor.copyContent'), icon: 'content_copy', onSelect: () => onCopy(item) },
+          { key: 'edit', label: t('libraryEditor.refineInFullEditor'), icon: 'edit_note', href: editHref(item) },
+          ...menuItems(item),
+        ]}
+      />
+    ) : (
+      tools(item)
+    );
 
   if (view === 'list') {
     return (
@@ -68,7 +83,7 @@ export function LibraryTextItems({ view, items, selectedIds, firstIndex, menuIte
             <span className="v2-line__tags">
               <TagLine tags={item.tags} onTagClick={onTagClick} limit={3} />
             </span>
-            <span className="v2-line__actions">{tools(item)}</span>
+            <span className="v2-line__actions">{listTools(item)}</span>
           </div>
         ))}
       </div>

@@ -3,18 +3,19 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { fetchCampaignHistory } from '../../api';
-import { ChipSet, FilterChip, IconButton, Text, TextField } from '../../m3';
+import { ChipSet, FilterChip, IconButton, Text, TextField, useWindowSizeClass } from '../../m3';
 import { AccountAvatar } from '../components/campaigns/AccountAvatar';
 import { PostingTrendChart, lastNDaysRange } from '../components/campaigns/PostingTrendChart';
 import { errorText } from '../lib/errors';
 import { fallbackExternalUrl } from '../lib/platform';
+import { isPostPublished } from '../lib/posts';
 import { useAsyncData } from '../lib/useAsyncData';
 import { PAGE_SIZES, useListParams } from '../lib/useListParams';
 import { ListTitle } from '../ui/ListBar';
 import { ListPane } from '../ui/ListPane';
 import { ListSearch } from '../ui/ListSearch';
 import { Page, PageHeader, Section } from '../ui/Page';
-import { Row, RowList } from '../ui/Rows';
+import { Row, RowList, RowTitle } from '../ui/Rows';
 import { StatusPill } from '../ui/Stat';
 import { Segmented } from '../ui/Toolbar';
 
@@ -57,6 +58,7 @@ function parseDateInput(value: string) {
 /** Every published or failed post over a time range, as a list or as the posting-trend chart. */
 export function CampaignHistory() {
   const { t } = useTranslation();
+  const isCompact = useWindowSizeClass() === 'compact';
   const list = useListParams({ pageSize: 25, pageSizes: PAGE_SIZES, defaults: { range: DEFAULT_PRESET, view: 'list' } });
   const { page } = list;
   const pageSize = list.pageSize === 'all' ? 500 : list.pageSize;
@@ -156,7 +158,7 @@ export function CampaignHistory() {
 
 
   const rangeChips = (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
           <ChipSet scroll>
             {RANGE_PRESETS.map(({ id }) => (
               <span key={id} ref={activeRangeId === id ? (activeChipRef as React.RefObject<HTMLSpanElement>) : undefined}>
@@ -168,9 +170,9 @@ export function CampaignHistory() {
             </span>
           </ChipSet>
           {isCustomRange && (
-            <span className="flex items-center gap-2">
+            <span className="v2-history-dates">
               <TextField variant="outlined" type="date" aria-label={t('postingTrend.rangeStart')} value={startDateParam} max={endDateParam || undefined} onValueChange={(v) => setCustomBound('start', v)} />
-              <Text as="span" variant="label-small" className="text-on-surface-variant">
+              <Text as="span" variant="label-small" className="v2-history-dates__sep text-on-surface-variant">
                 {t('v2.campaigns.history.to')}
               </Text>
               <TextField variant="outlined" type="date" aria-label={t('postingTrend.rangeEnd')} value={endDateParam} min={startDateParam || undefined} onValueChange={(v) => setCustomBound('end', v)} />
@@ -227,39 +229,48 @@ export function CampaignHistory() {
               const platform = account?.platform || '';
               const externalUrl = execution?.externalUrl || fallbackExternalUrl(platform, execution?.externalId);
               const updated = new Date(post.updatedAt);
+              const ok = isPostPublished(post.status);
               return (
                 <Row
                   key={post.id}
                   lead={<AccountAvatar account={account} seed={post.id} size={36} refreshOn={['twitter', 'x', 'threads', 'instagram', 'deviantart']} />}
                   title={
-                    <span className="flex flex-wrap items-center gap-2">
+                    <RowTitle status={<StatusPill tone={ok ? 'success' : 'error'}>{ok ? t('v2.campaigns.published') : t('v2.campaigns.failed')}</StatusPill>}>
                       {account?.profileName || t('v2.campaigns.unknownAccount')}
-                      <StatusPill tone={post.status === 'completed' ? 'success' : 'error'}>{post.status === 'completed' ? t('v2.campaigns.published') : t('v2.campaigns.failed')}</StatusPill>
-                    </span>
+                    </RowTitle>
                   }
                   meta={
                     <>
-                      <span className="uppercase">{platform}</span>
-                      <span>·</span>
-                      <Link to={`/campaigns/${post.campaign?.id}`} className="v2-link">
+                      {platform && (
+                        <>
+                          <span className="uppercase">{platform}</span>
+                          <span className="v2-meta-dot">·</span>
+                        </>
+                      )}
+                      <Link to={`/campaigns/${post.campaign?.id}`} className="v2-link v2-history-campaign min-w-0 max-w-full truncate">
                         {post.campaign?.name || t('v2.campaigns.history.unknownCampaign')}
                       </Link>
-                      <span>·</span>
-                      <span className="tabular-nums">
+                      <span className="v2-meta-dot">·</span>
+                      <span className="tabular-nums whitespace-nowrap">
                         {updated.toLocaleDateString(uiLocale(), { month: 'short', day: 'numeric', year: 'numeric' })} {updated.toLocaleTimeString(uiLocale(), { hour: '2-digit', minute: '2-digit' })}
                       </span>
                       {post.status === 'failed' && execution?.errorMsg && (
-                        <span className="w-full truncate text-error" title={execution.errorMsg}>
+                        <span className="line-clamp-3 w-full text-error [overflow-wrap:anywhere] sm:block sm:truncate" title={execution.errorMsg}>
                           {execution.errorMsg}
                         </span>
                       )}
                     </>
                   }
+                  // On a phone the row itself opens the post, so only the link to the live one stays.
+                  to={isCompact ? `/campaigns/${post.campaign?.id}/posts/edit/${post.id}` : undefined}
+                  phoneActions="end"
                   actions={
-                    <>
-                      {externalUrl && <IconButton icon="open_in_new" size="xs" label={t('v2.campaigns.viewLivePost')} tooltip href={externalUrl} target="_blank" rel="noopener noreferrer" />}
-                      <IconButton icon="arrow_forward" size="xs" label={t('v2.campaigns.history.manage')} tooltip href={`/campaigns/${post.campaign?.id}/posts/edit/${post.id}`} />
-                    </>
+                    (externalUrl || !isCompact) && (
+                      <>
+                        {externalUrl && <IconButton icon="open_in_new" size="xs" label={t('v2.campaigns.viewLivePost')} tooltip href={externalUrl} target="_blank" rel="noopener noreferrer" />}
+                        {!isCompact && <IconButton icon="arrow_forward" size="xs" label={t('v2.campaigns.history.manage')} tooltip href={`/campaigns/${post.campaign?.id}/posts/edit/${post.id}`} />}
+                      </>
+                    )
                   }
                 />
               );

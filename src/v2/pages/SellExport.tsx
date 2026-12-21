@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import {
   addExportToProduct,
   createProduct,
@@ -17,7 +17,7 @@ import {
   type ProductCoverItem,
   type StoreProductListing,
 } from '../../api';
-import { Button, Checkbox, ChipSet, AssistChip, Icon, IconButton, LinearProgress, Select, Switch, Text, TextField } from '../../m3';
+import { Button, Checkbox, ChipSet, AssistChip, Icon, IconButton, LinearProgress, Select, Switch, Text, TextField, useWindowSizeClass } from '../../m3';
 import type { AlbumItem, ExportTask, Project } from '../../types';
 import { MediaPicker, type UniversalPickedItem } from '../components/MediaPicker';
 import { ChoiceTiles } from '../ui/ChoiceTiles';
@@ -25,6 +25,7 @@ import { DEFAULT_WATERMARK_SETTINGS, WatermarkSettingsPanel } from '../component
 import { EmptyState, LoadingState, Page, PageHeader, Section } from '../ui/Page';
 import { useToast } from '../ui/useToast';
 import { errorText } from '../lib/errors';
+import { useGoBackTo } from '../lib/returnAddress';
 
 const MAX_COVERS = 8;
 const stripZip = (name?: string | null) => (name ? name.replace(/\.zip$/i, '').trim() : '');
@@ -36,8 +37,9 @@ type SellMode = 'new' | 'existing';
 
 export function SellExport() {
   const { exportId } = useParams<{ exportId: string }>();
-  const navigate = useNavigate();
+  const goBackTo = useGoBackTo();
   const { t } = useTranslation();
+  const isCompact = useWindowSizeClass() === 'compact';
   const toast = useToast();
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -181,7 +183,7 @@ export function SellExport() {
     try {
       await addExportToProduct({ storeId, exportTaskId: exportTask.id, gumroadProductId: existingProductId });
       toast.success(t('sell.attachQueued'));
-      navigate('/exports');
+      goBackTo('/exports');
     } catch (err) {
       toast.error(errorText(err, t('sell.attachFailed')));
     } finally {
@@ -212,7 +214,7 @@ export function SellExport() {
       };
       await createProduct(input);
       toast.success(t('sell.queued'));
-      navigate('/exports');
+      goBackTo('/exports');
     } catch (err) {
       toast.error(errorText(err, t('sell.failed')));
     } finally {
@@ -232,14 +234,16 @@ export function SellExport() {
         description={t('sell.description')}
         backLink={{ to: '/exports', label: t('releases.backToExports') }}
         actions={
-          <>
-            <Button variant="text" onClick={() => navigate('/exports')}>
-              {t('sell.cancel')}
-            </Button>
-            <Button variant="filled" icon={mode === 'existing' ? 'library_add' : 'package_2'} loading={submitting} disabled={!canSubmit} onClick={() => void submit()} emphasized>
-              {mode === 'existing' ? t('sell.confirmAttach') : t('sell.confirm')}
-            </Button>
-          </>
+          !isCompact ? (
+            <>
+              <Button variant="text" onClick={() => goBackTo('/exports')}>
+                {t('sell.cancel')}
+              </Button>
+              <Button variant="filled" icon={mode === 'existing' ? 'library_add' : 'package_2'} loading={submitting} disabled={!canSubmit} onClick={() => void submit()} emphasized>
+                {mode === 'existing' ? t('sell.confirmAttach') : t('sell.confirm')}
+              </Button>
+            </>
+          ) : undefined
         }
       />
       <div className="flex flex-col gap-5">
@@ -267,6 +271,7 @@ export function SellExport() {
           />
           <ChoiceTiles<SellMode>
             aria-label={t('sell.mode.label')}
+            columns={isCompact ? 1 : 2}
             size="compact"
             value={mode}
             onChange={setMode}
@@ -468,6 +473,17 @@ export function SellExport() {
           </>
         )}
       </div>
+
+      {isCompact && (
+        <div className="v2-sticky-bar">
+          <Button variant="text" onClick={() => goBackTo('/exports')} disabled={submitting}>
+            {t('sell.cancel')}
+          </Button>
+          <Button variant="filled" icon={mode === 'existing' ? 'library_add' : 'package_2'} loading={submitting} disabled={!canSubmit} onClick={() => void submit()} className="flex-1" emphasized>
+            {mode === 'existing' ? t('sell.confirmAttach') : t('sell.confirm')}
+          </Button>
+        </div>
+      )}
 
       {pickerOpen && (
         <MediaPicker

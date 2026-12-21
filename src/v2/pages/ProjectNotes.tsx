@@ -245,8 +245,8 @@ export function ProjectNotes() {
       />
 
       <div className="v2-notes-layout" data-detail={showDetail ? '' : undefined}>
-        <aside className="v2-notes-list">
-          <div className="v2-notes-list__bar">
+        <aside className="v2-notes-list min-w-0">
+          <div className="v2-notes-list__bar min-w-0">
             <ListSearch value={query} onChange={setQuery} label={t('v2.projectNotes.searchPlaceholder')} />
             <Segmented
               value={sort}
@@ -257,7 +257,7 @@ export function ProjectNotes() {
               ]}
             />
           </div>
-          <div className="v2-notes-list__items">
+          <div className="v2-notes-list__items min-w-0">
             {notes.loading && items.length === 0 ? (
               <LoadingState minHeight={180} />
             ) : items.length === 0 ? (
@@ -274,7 +274,7 @@ export function ProjectNotes() {
                   <button
                     key={note.id}
                     type="button"
-                    className="v2-note-row m3-focus-ring"
+                    className="v2-note-row min-w-0 m3-focus-ring"
                     data-selected={selected ? '' : undefined}
                     onClick={() => selectNote(note.id)}
                   >
@@ -319,14 +319,14 @@ export function ProjectNotes() {
             />
           ) : editing ? (
             <div className="flex flex-col gap-4 h-full min-h-0">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <IconButton icon="arrow_back" size="sm" className="v2-notes-back" label={t('v2.projectNotes.backToList')} onClick={backToList} />
-                  <Text as="h2" variant="title-medium" emphasized>
+              <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <IconButton icon="arrow_back" size="sm" className="v2-notes-back shrink-0" label={t('v2.projectNotes.backToList')} onClick={backToList} />
+                  <Text as="h2" variant="title-medium" emphasized className="truncate">
                     {isNewMode ? t('v2.projectNotes.newNote') : t('v2.projectNotes.editNote')}
                   </Text>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Segmented
                     value={editorMode}
                     onChange={(next) => setEditorMode(next as 'write' | 'preview')}
@@ -396,29 +396,27 @@ export function ProjectNotes() {
             </div>
           ) : activeNote ? (
             <div className="flex flex-col gap-4">
-              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-outline-variant/50 pb-3">
-                <div className="flex min-w-0 flex-1 items-start gap-2">
-                  <IconButton icon="arrow_back" size="sm" className="v2-notes-back shrink-0" label={t('v2.projectNotes.backToList')} onClick={backToList} />
-                  <div className="min-w-0">
-                    <Text as="h2" variant="headline-small" emphasized className="break-words">
-                      {displayTitle(activeNote, t('v2.projectNotes.untitled'))}
-                    </Text>
-                    <div className="mt-1 flex flex-wrap items-center gap-2 text-on-surface-variant">
-                      <StatusPill icon={sourceIcon(activeNote.source)}>
-                        {t(`v2.projectNotes.source.${activeNote.source}`)}
+              <div className="v2-notes-detail__head border-b border-outline-variant/50 pb-3">
+                <IconButton icon="arrow_back" size="sm" className="v2-notes-back shrink-0" label={t('v2.projectNotes.backToList')} onClick={backToList} />
+                <div className="v2-notes-detail__heading">
+                  <Text as="h2" variant="headline-small" emphasized className="break-words">
+                    {displayTitle(activeNote, t('v2.projectNotes.untitled'))}
+                  </Text>
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-on-surface-variant">
+                    <StatusPill icon={sourceIcon(activeNote.source)}>
+                      {t(`v2.projectNotes.source.${activeNote.source}`)}
+                    </StatusPill>
+                    {activeNote.updatedBySource && activeNote.updatedBySource !== activeNote.source && (
+                      <StatusPill icon={sourceIcon(activeNote.updatedBySource)}>
+                        {t('v2.projectNotes.updatedBy', { source: t(`v2.projectNotes.source.${activeNote.updatedBySource}`) })}
                       </StatusPill>
-                      {activeNote.updatedBySource && activeNote.updatedBySource !== activeNote.source && (
-                        <StatusPill icon={sourceIcon(activeNote.updatedBySource)}>
-                          {t('v2.projectNotes.updatedBy', { source: t(`v2.projectNotes.source.${activeNote.updatedBySource}`) })}
-                        </StatusPill>
-                      )}
-                      <Text as="span" variant="label-small">
-                        {new Date(activeNote.updatedAt).toLocaleString(uiLocale())}
-                      </Text>
-                    </div>
+                    )}
+                    <Text as="span" variant="label-small">
+                      {new Date(activeNote.updatedAt).toLocaleString(uiLocale())}
+                    </Text>
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-1">
+                <div className="v2-notes-detail__actions">
                   <IconButton
                     icon="push_pin"
                     size="sm"

@@ -86,7 +86,9 @@ import { pruneLightboxEntries, refreshLightboxHdr } from '../lib/lightboxHdr';
 import { ProjectInfoDialog } from '../components/project/ProjectInfoDialog';
 import { ProjectMenu } from '../components/project/ProjectMenu';
 import { WorkflowPanel } from '../components/project/WorkflowPanel';
+import { PAGE_SIZES, useListParams, type ListParamsOptions } from '../lib/useListParams';
 import { usePaginationScroll } from '../lib/usePaginationScroll';
+import { useScrollMemory } from '../lib/useScrollMemory';
 import { TopBarActions, TopBarSlotContext } from '../shell/TopBarActions';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { MergeProjectDialog } from '../components/project/MergeProjectDialog';
@@ -300,6 +302,16 @@ function workflowLibraryFilters(workflow: WorkflowItemType[]): KeyedLibraryFilte
   return Array.from(filters.values());
 }
 
+const COMPLETED_SORTS = ['newest', 'oldest'] as const;
+/** The completed list is kept in the address beside the album's own keys. */
+const COMPLETED_PARAMS: ListParamsOptions = {
+  pageSize: 500,
+  pageSizes: PAGE_SIZES,
+  keys: { q: 'completedSearch', page: 'completedPage', size: 'completedSize' },
+  defaults: { completedSort: 'newest' },
+  aliases: {},
+};
+
 function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -333,9 +345,9 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
   const [completedJobs, setCompletedJobs] = useState<Job[]>([]);
   const [completedTotal, setCompletedTotal] = useState<number>(0);
   const [completedPages, setCompletedPages] = useState<number>(1);
-  const [completedPage, setCompletedPage] = useState<number>(1);
-  const [completedPageSize, setCompletedPageSize] = useState<number | 'all'>(500);
-  const [completedSort, setCompletedSort] = useState<'newest' | 'oldest'>('newest');
+  const completedParams = useListParams(COMPLETED_PARAMS);
+  const { page: completedPage, pageSize: completedPageSize, set: setCompletedParams } = completedParams;
+  const completedSort = completedParams.oneOf('completedSort', COMPLETED_SORTS);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
@@ -460,7 +472,8 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
 
   const tabContentRef = useRef<HTMLDivElement | null>(null);
   usePaginationScroll({ page: albumPage, pageSize: albumPageSize, containerRef: tabContentRef, enabled: activeTab === 'album' });
-  usePaginationScroll({ page: completedPage, pageSize: completedPageSize, containerRef: tabContentRef, enabled: activeTab === 'completed' });
+  usePaginationScroll({ page: completedPage, pageSize: completedPageSize, containerRef: tabContentRef, enabled: activeTab === 'completed', instant: true });
+  useScrollMemory(tabContentRef, 'project', 'top');
   const albumFetchTokenRef = useRef(0);
   const workflowFetchTokenRef = useRef(0);
   const workflowLoadedRef = useRef(false);
@@ -521,6 +534,9 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
         next.delete('albumRatios');
         next.delete('albumTags');
         next.delete('albumTagMatch');
+        next.delete('completedPage');
+        next.delete('completedSize');
+        next.delete('completedSort');
         return next;
       }, { replace: true });
     }
@@ -528,7 +544,6 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
     setCompletedJobs([]);
     setCompletedTotal(0);
     setCompletedPages(1);
-    setCompletedPage(1);
     Promise.all([
       fetchProjectWorkflowState(project.id).then(({ items: w, workflowHash }) => {
         if (workflowFetchTokenRef.current !== workflowFetchToken) return;
@@ -662,16 +677,14 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
   const handleAlbumTagMatchChange = useCallback((tagMatch: AlbumTagMatch) => updateAlbumParams({ tagMatch }), [updateAlbumParams]);
 
   const handleCompletedPageChange = useCallback((p: number) => {
-    setCompletedPage(p);
-  }, []);
+    setCompletedParams({ completedPage: p });
+  }, [setCompletedParams]);
   const handleCompletedPageSizeChange = useCallback((size: number | 'all') => {
-    setCompletedPageSize(size);
-    setCompletedPage(1);
-  }, []);
+    setCompletedParams({ completedSize: size });
+  }, [setCompletedParams]);
   const handleCompletedSortChange = useCallback((sort: 'newest' | 'oldest') => {
-    setCompletedSort(sort);
-    setCompletedPage(1);
-  }, []);
+    setCompletedParams({ completedSort: sort });
+  }, [setCompletedParams]);
 
   /** Load a job's or album item's configuration, then ask for confirmation before applying it. */
   const loadReuseConfiguration = async (
@@ -2077,7 +2090,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
           limit: completedPageSize === 'all' ? 999999 : completedPageSize,
           sort: completedSort,
         });
-        setCompletedPage(completedResult.pages);
+        setCompletedParams({ completedPage: completedResult.pages }, { replace: true });
       }
       setCompletedJobs(completedResult.items);
       setCompletedTotal(completedResult.total);
@@ -2544,8 +2557,15 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
         scope="project-mobile"
         iconOnly
         onChange={(section) => {
-          if (section === 'workflow') setMobileView('workflow');
-          else {
+          if (section === 'workflow') {
+            setMobileView('workflow');
+            // Without a tab in the address, coming back to the project opens the workflow again.
+            setSearchParams((prev) => {
+              const next = new URLSearchParams(prev);
+              next.delete('tab');
+              return next;
+            }, { replace: true });
+          } else {
             setLayoutMode((prev) => (prev === 'workflow-full' ? 'split' : prev));
             setActiveTab(section);
           }

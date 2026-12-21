@@ -29,6 +29,7 @@ export function UsersHero({ overview, actions }: { overview: UsersOverview | nul
 
   return (
     <ShowcaseHero
+      className="v2-users-hero"
       icon="shield_person"
       shape="cookie-9"
       backdrop="clover-8"

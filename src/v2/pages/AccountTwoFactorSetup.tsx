@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { enableTwoFactor, fetchCurrentUser, setupTwoFactor } from '../../api';
 import { Button, Icon, Text, TextField, useTheme } from '../../m3';
 import type { User } from '../../types';
+import { CopyField } from '../ui/CopyField';
 import { LoadingState, Page, PageHeader, Section } from '../ui/Page';
 import { StatusPill } from '../ui/Stat';
 
@@ -150,7 +151,7 @@ export function AccountTwoFactorSetup() {
                     {qrCode ? <img src={qrCode} alt={t('accountTwoFactorSetup.qrAlt')} width={220} height={220} /> : <div className="v2-qr__empty">{t('accountTwoFactorSetup.qrUnavailable')}</div>}
                   </div>
                   <div className="flex min-w-0 flex-col gap-3">
-                    <code className="v2-secret">{pending.secret}</code>
+                    <CopyField label={t('accountTwoFactorSetup.secretKey')} value={pending.secret} copiedMessage={t('accountTwoFactorSetup.secretCopied')} />
                     <Text variant="body-small" className="text-on-surface-variant">
                       {t('accountTwoFactorSetup.expiresAt', { time: new Date(pending.expiresAt).toLocaleTimeString(uiLocale()) })}
                     </Text>

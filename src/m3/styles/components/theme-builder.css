@@ -57,6 +57,11 @@
   max-width: 420px;
 }
 @container (max-width: 380px) {
+  .m3-theme-builder__control > .m3-button-group .m3-button {
+    --_padding: 8px;
+    --_padding-icon: 8px;
+    --_gap: 4px;
+  }
   .m3-theme-builder__control > .m3-button-group .m3-button__icon {
     display: none;
   }
@@ -142,7 +147,7 @@
   justify-content: flex-end;
   margin-top: 8px;
 }
-@media (max-width: 599px) {
+@media (max-width: 599.98px) {
   .m3-theme-builder[data-variant="card"] {
     padding: 16px 16px 8px;
   }

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { createProvider, fetchProvider, updateProvider } from '../../api';
-import { Button, Icon, IconButton, Ripple, Shape, Text, TextField } from '../../m3';
+import { Button, Icon, IconButton, Ripple, Shape, Text, TextField, useWindowSizeClass } from '../../m3';
 import { isManualModelActivationProvider, PROVIDER_MODELS_MAP, type ProviderType } from '../../types';
 import { ModelRows, useModelEntries } from '../components/providers/ModelRows';
 import { ProviderHero } from '../components/providers/ProviderHero';
@@ -14,6 +14,7 @@ import { NumberField } from '../ui/NumberField';
 import { ErrorState, LoadingState, Page } from '../ui/Page';
 import { useToast } from '../ui/useToast';
 import { useCopy } from '../lib/useCopy';
+import { useGoBackTo } from '../lib/returnAddress';
 
 /** A secret field that never offers itself to password managers: masked text, not a password. */
 function SecretField({ label, value, onChange, placeholder, supporting }: { label: string; value: string; onChange: (v: string) => void; placeholder: string; supporting?: string }) {
@@ -68,6 +69,7 @@ function StepHead({ number, title, hint }: { number?: number; title: string; hin
 function ServiceOption({ type, selected, onSelect }: { type: ProviderType; selected: boolean; onSelect: () => void }) {
   const { t } = useTranslation();
   const [hover, setHover] = useState(false);
+  const compact = useWindowSizeClass() === 'compact';
   return (
     <button
       type="button"
@@ -85,7 +87,7 @@ function ServiceOption({ type, selected, onSelect }: { type: ProviderType; selec
         <span className="v2-service-option__name">{serviceMeta(type).label}</span>
         <span className="v2-service-option__kinds">
           {serviceKinds(type).map((kind) => (
-            <KindBadge key={kind} kind={kind} size={20} label={t(`v2.providers.kind.${kind}`)} />
+            <KindBadge key={kind} kind={kind} size={compact ? 18 : 20} label={t(`v2.providers.kind.${kind}`)} />
           ))}
         </span>
       </span>
@@ -101,6 +103,7 @@ export function ProviderForm() {
   const { id } = useParams<{ id: string }>();
   const isEditing = !!id;
   const navigate = useNavigate();
+  const goBackTo = useGoBackTo();
   const [searchParams] = useSearchParams();
   const requestedType = searchParams.get('type') as ProviderType | null;
   const initialType = requestedType && SERVICE_TYPES.includes(requestedType) ? requestedType : 'GoogleAI';
@@ -133,15 +136,15 @@ export function ProviderForm() {
         setHasExistingKey(p.hasKey);
         setHasExistingSecret(Boolean(p.hasSecret));
       } catch {
-        navigate(id ? `/provider/${id}` : '/providers');
+        goBackTo(id ? `/provider/${id}` : '/providers');
       } finally {
         setIsLoading(false);
       }
     })();
-  }, [id, isEditing, navigate]);
+  }, [id, isEditing, goBackTo]);
 
   const service = serviceMeta(type);
-  const leave = () => navigate(isEditing ? `/provider/${id}` : '/providers');
+  const leave = () => goBackTo(isEditing ? `/provider/${id}` : '/providers');
 
   const chooseType = (next: ProviderType) => {
     setType(next);
@@ -167,7 +170,7 @@ export function ProviderForm() {
       if (isEditing) {
         await updateProvider(id!, payload);
         toast.success(t('v2.providers.form.saved'));
-        navigate(`/provider/${id}`);
+        goBackTo(`/provider/${id}`);
       } else {
         const createdId = await createProvider(payload as never);
         if (isManualModelActivationProvider(type)) {

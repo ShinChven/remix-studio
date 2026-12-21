@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+/** The Matrix effect: the half-width katakana are what make the scramble read as digital rain, so plain ASCII is not a substitute. */
 const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_+ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ';
 
 /** Cycles through `texts`, resolving each one from scrambled glyphs left to right. */

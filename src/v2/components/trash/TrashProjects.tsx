@@ -22,15 +22,19 @@ export interface TrashProjectsProps {
   onShowItems: (project: TrashedProject) => void;
 }
 
+const projectKind = (project: TrashedProject) => projectMediaType({ type: project.type, format: project.format, civitaiConfig: project.mediaType ? { mediaType: project.mediaType } : null });
+
+/** The still a project shows, or nothing when only its kind can stand for it. */
+const projectPoster = (project: TrashedProject) => project.cover?.thumbnailUrl || (projectKind(project) === 'image' ? project.cover?.optimizedUrl || project.cover?.imageUrl : undefined);
+
 function ProjectCover({ project }: { project: TrashedProject }) {
   const [broken, setBroken] = useState(false);
-  const kind = projectMediaType({ type: project.type, format: project.format, civitaiConfig: project.mediaType ? { mediaType: project.mediaType } : null });
-  const poster = broken ? '' : project.cover?.thumbnailUrl || (kind === 'image' ? project.cover?.optimizedUrl || project.cover?.imageUrl : '');
+  const poster = broken ? undefined : projectPoster(project);
   return poster ? (
     <img src={imageDisplayUrl(poster)} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async" onError={() => setBroken(true)} />
   ) : (
     <span className="v2-trash-shot__missing">
-      <KindBadge kind={kind} size={56} />
+      <KindBadge kind={projectKind(project)} size={56} />
     </span>
   );
 }
@@ -61,7 +65,7 @@ export function TrashProjects({ projects, size, leaving, menuItems, onRestore, o
           const showable = project.trashItemCount > 0;
           const cover = <ProjectCover project={project} />;
           return (
-            <article key={project.id} className="v2-shot v2-lib-shot v2-trash-shot v2-trash-folder" data-leaving={leaving.get(project.id)}>
+            <article key={project.id} className="v2-shot v2-lib-shot v2-trash-shot v2-trash-folder" data-empty-cover={projectPoster(project) ? undefined : ''} data-leaving={leaving.get(project.id)}>
               <div className="v2-shot__frame">
                 {showable ? (
                   <button type="button" className="v2-shot__open" onClick={() => onShowItems(project)} aria-label={`${project.name} · ${t('v2.trash.projects.showItems', { count: project.trashItemCount })}`} title={t('v2.trash.projects.showItems', { count: project.trashItemCount })}>

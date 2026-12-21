@@ -262,6 +262,7 @@ export function AuthorizedApps() {
               {owned.map((client) => (
                 <Row
                   key={client.id}
+                  className="v2-connection-row v2-connection-row--nested"
                   lead={<Icon name="code" className="text-primary" />}
                   title={client.clientName || client.clientId}
                   meta={

@@ -174,6 +174,8 @@
     "qrUnavailable": "QR Code 無法使用",
     "expiresAt": "將於 {{time}} 到期。",
     "openOtpauth": "開啟 otpauth URI",
+    "secretKey": "設定金鑰",
+    "secretCopied": "已複製設定金鑰",
     "verificationCode": "驗證碼",
     "enable": "啟用 2FA",
     "step1": {

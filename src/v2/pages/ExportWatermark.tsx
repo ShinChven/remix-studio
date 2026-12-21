@@ -13,6 +13,7 @@ import { Segmented } from '../ui/Toolbar';
 import { useToast } from '../ui/useToast';
 import { errorText } from '../lib/errors';
 import { formatBytes } from '../lib/format';
+import { useGoBackTo } from '../lib/returnAddress';
 
 type LocationState = { itemIds?: string[]; packageName?: string; exportVersion?: AlbumExportVersion };
 
@@ -40,6 +41,7 @@ export function ExportWatermark() {
   const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const goBackTo = useGoBackTo();
   const toast = useToast();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -53,7 +55,7 @@ export function ExportWatermark() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [savingWatermark, setSavingWatermark] = useState(false);
-  const back = id ? `/project/${id}` : '/projects';
+  const back = id ? `/project/${id}?tab=album` : '/projects';
 
   useEffect(() => {
     if (!id) return;
@@ -78,7 +80,7 @@ export function ExportWatermark() {
       } catch (error) {
         if (!cancelled) {
           toast.error(errorText(error, t('v2.watermark.exportLoadFailed')));
-          navigate(back);
+          goBackTo(back);
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -88,7 +90,7 @@ export function ExportWatermark() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, navigate]);
+  }, [id, goBackTo]);
 
   const items = useMemo(() => {
     if (!scoped) return albumItems;
@@ -137,7 +139,7 @@ export function ExportWatermark() {
         backLink={{ to: back, label: t('v2.watermark.backToProject') }}
         actions={
           <>
-            <Button variant="text" disabled={submitting} onClick={() => navigate(back)}>
+            <Button variant="text" disabled={submitting} onClick={() => goBackTo(back)}>
               {t('projectViewer.common.cancel')}
             </Button>
             <Button variant="filled" icon="download" loading={submitting} disabled={!canExport} onClick={() => void start()} emphasized>

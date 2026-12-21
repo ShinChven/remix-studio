@@ -306,9 +306,15 @@ textarea.m3-field__input {
 }
 .m3-field__body > .m3-field__label {
   inset-inline-start: var(--_padding);
+  /* Its start is inset, so it is that much narrower: a long label ends inside the outline. */
+  max-width: calc(100% - var(--_padding));
 }
 .m3-field[data-leading] .m3-field__body > .m3-field__label {
   inset-inline-start: 16px;
+  max-width: calc(100% - 16px);
+}
+.m3-field:not([data-trailing]) .m3-field__body > .m3-field__label {
+  max-width: calc(100% - 28px);
 }
 .m3-field__label:dir(rtl) {
   transform-origin: right top;

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { deleteExportOrphans, fetchExportOrphans, getUsers, type OrphanArchive, type OrphanKind } from '../../api';
-import { Icon, IconButton, TextField } from '../../m3';
+import { Icon, IconButton, isAtLeast, TextField, useWindowSizeClass } from '../../m3';
 import { formatBytes, formatDateTime } from '../lib/format';
 import { useAction } from '../lib/useAction';
 import { useAsyncData } from '../lib/useAsyncData';
@@ -147,6 +147,7 @@ export function AdminExportOrphans() {
   const action = useAction();
   const [confirm, setConfirm] = useState<OrphanArchive[] | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
+  const isCompact = !isAtLeast(useWindowSizeClass(), 'medium');
 
   // Each visit, and each change of account, compares the bucket with the database afresh.
   const scan = useAsyncData(() => fetchExportOrphans(account?.id), [account?.id]);
@@ -163,18 +164,31 @@ export function AdminExportOrphans() {
       <PageHeader
         size="large"
         title={t('v2.exportOrphans.title')}
-        description={t('v2.exportOrphans.description')}
+        description={
+          isCompact ? (
+            <details className="v2-orphan-details">
+              <summary>
+                <span>{t('v2.exportOrphans.descriptionShort')}</span>
+                <Icon name="expand_more" size={16} aria-hidden />
+              </summary>
+              <p>{t('v2.exportOrphans.description')}</p>
+            </details>
+          ) : (
+            t('v2.exportOrphans.description')
+          )
+        }
         backLink={{ to: '/admin/users', label: t('adminUsers.title') }}
       />
-      <div className="v2-stat-grid mb-6">
+      <div className="v2-stat-grid v2-orphan-stats mb-4 md:mb-6">
         <StatTile icon="folder_zip" label={t('v2.exportOrphans.files')} value={scan.loading ? '—' : orphans.length} tone="primary" />
         <StatTile icon="hard_drive" label={t('v2.exportOrphans.size')} value={scan.loading ? '—' : formatBytes(totalSize)} tone="tertiary" />
         <StatTile icon="group" label={t('v2.exportOrphans.accounts')} value={scan.loading ? '—' : accounts} />
       </div>
 
       <ListPane
+        className="v2-orphan-list"
         label={t('v2.exportOrphans.files')}
-        lead={<ListTitle title={t('v2.exportOrphans.files')} icon="folder_zip" count={orphans.length} />}
+        lead={isCompact ? undefined : <ListTitle title={t('v2.exportOrphans.files')} icon="folder_zip" count={orphans.length} />}
         tools={
           <>
             <AccountFilter value={account} onChange={setAccount} />
@@ -205,6 +219,7 @@ export function AdminExportOrphans() {
           {orphans.map((file) => (
             <EntityRow
               key={file.id}
+              className="v2-orphan-row"
               lead={() => (
                 <span className="v2-erow-thumb v2-erow-thumb--empty">
                   <Icon name="folder_zip" size={22} aria-hidden />

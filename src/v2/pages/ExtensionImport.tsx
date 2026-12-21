@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { createLibrary, createLibraryItem, createProject, fetchLibraries, fetchProjects, fetchProjectWorkflowState, saveImage, updateProject } from '../../api';
 import { consumePwaShareHandoff } from '../../lib/pwa-share';
-import { Button, Dialog, Icon, Select, Text, TextField } from '../../m3';
+import { Button, Dialog, Icon, Select, Text, TextField, useMediaQuery } from '../../m3';
 import type { Library, Project } from '../../types';
 import { EmptyState, LoadingState, Page, PageHeader, Section } from '../ui/Page';
 import { Segmented } from '../ui/Toolbar';
@@ -17,6 +17,7 @@ type Destination = 'library' | 'project';
 function CreateDestinationDialog({ kind, open, type, onClose, onCreated }: { kind: Destination; open: boolean; type: 'image' | 'text'; onClose: () => void; onCreated: (id: string, name: string) => void }) {
   const { t } = useTranslation();
   const toast = useToast();
+  const autoFocusName = useMediaQuery('(min-width: 600px) and (hover: hover)');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [prefix, setPrefix] = useState('');
@@ -68,7 +69,7 @@ function CreateDestinationDialog({ kind, open, type, onClose, onCreated }: { kin
       }
     >
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
-        <TextField variant="outlined" label={t('v2.importer.name')} required value={name} onValueChange={setName} placeholder={kind === 'library' ? t('v2.importer.libraryNameHint') : t('v2.importer.projectNameHint')} autoFocus fullWidth />
+        <TextField variant="outlined" label={t('v2.importer.name')} required value={name} onValueChange={setName} placeholder={kind === 'library' ? t('v2.importer.libraryNameHint') : t('v2.importer.projectNameHint')} autoFocus={autoFocusName} fullWidth />
         <TextField variant="outlined" label={t('v2.importer.description')} value={description} onValueChange={setDescription} placeholder={kind === 'library' ? t('v2.importer.libraryDescriptionHint') : undefined} multiline rows={kind === 'library' ? 3 : 2} fullWidth />
         {kind === 'project' && <TextField variant="outlined" label={t('v2.importer.prefix')} value={prefix} onValueChange={setPrefix} placeholder="img_" fullWidth />}
         <button type="submit" hidden />
@@ -82,6 +83,7 @@ export function ExtensionImport() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const toast = useToast();
+  const autoFocusName = useMediaQuery('(min-width: 600px) and (hover: hover)');
   const [searchParams] = useSearchParams();
   const destinationParam = searchParams.get('destination');
   const requested: Destination | null = destinationParam === 'project' || destinationParam === 'library' ? destinationParam : null;
@@ -224,7 +226,7 @@ export function ExtensionImport() {
       <PageHeader title={t(importData.type === 'image' ? 'v2.importer.titleImage' : 'v2.importer.titleText')} description={t('v2.importer.descriptionText')} backLink={{ label: t('projectViewer.common.cancel'), onClick: () => navigate(-1) }} />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <Section variant="card">
-          <TextField variant="outlined" label={t('v2.importer.name')} leadingIcon="title" value={itemName} onValueChange={setItemName} placeholder={t(importData.type === 'image' ? 'v2.importer.nameImage' : 'v2.importer.nameText')} autoFocus fullWidth />
+          <TextField variant="outlined" label={t('v2.importer.name')} leadingIcon="title" value={itemName} onValueChange={setItemName} placeholder={t(importData.type === 'image' ? 'v2.importer.nameImage' : 'v2.importer.nameText')} autoFocus={autoFocusName} fullWidth />
           <Text variant="label-large" className="text-on-surface-variant">
             {t('projectViewer.common.preview')}
           </Text>

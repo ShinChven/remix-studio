@@ -142,31 +142,38 @@ export function ProjectAssets() {
 
   const filterRow = (
     <div className="flex flex-wrap items-center gap-2 pt-1">
-      {tab !== 'unused' &&
-        SOURCES.map((s) => (
+      {tab !== 'unused' && (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            {SOURCES.map((s) => (
+              <button
+                key={s}
+                type="button"
+                className="v2-asset-chip m3-focus-ring"
+                data-active={source === s ? '' : undefined}
+                onClick={() => list.set({ source: source === s ? undefined : s })}
+              >
+                {t(`v2.projectAssets.sources.${s}`)}
+              </button>
+            ))}
+          </div>
+          <span className="v2-asset-divider w-px h-4 bg-outline-variant/60 mx-1" aria-hidden />
+        </>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {KINDS.map((k) => (
           <button
-            key={s}
+            key={k}
             type="button"
             className="v2-asset-chip m3-focus-ring"
-            data-active={source === s ? '' : undefined}
-            onClick={() => list.set({ source: source === s ? undefined : s })}
+            data-active={kind === k ? '' : undefined}
+            onClick={() => list.set({ kind: kind === k ? undefined : k })}
           >
-            {t(`v2.projectAssets.sources.${s}`)}
+            <Icon name={kindIcon(k)} size={14} />
+            {t(`v2.projectAssets.kinds.${k}`)}
           </button>
         ))}
-      <span className="w-px h-4 bg-outline-variant/60 mx-1" aria-hidden />
-      {KINDS.map((k) => (
-        <button
-          key={k}
-          type="button"
-          className="v2-asset-chip m3-focus-ring"
-          data-active={kind === k ? '' : undefined}
-          onClick={() => list.set({ kind: kind === k ? undefined : k })}
-        >
-          <Icon name={kindIcon(k)} size={14} />
-          {t(`v2.projectAssets.kinds.${k}`)}
-        </button>
-      ))}
+      </div>
     </div>
   );
 
@@ -183,7 +190,7 @@ export function ProjectAssets() {
         <StatTile icon="perm_media" label={t('v2.projectAssets.totalAssets')} value={(summary?.totalAssets ?? 0).toLocaleString(uiLocale())} tone="secondary" />
         <button
           type="button"
-          className="text-start border-0 bg-transparent p-0 cursor-pointer"
+          className="v2-stat-grid__span-mobile text-start border-0 bg-transparent p-0 cursor-pointer"
           onClick={() => list.set({ tab: 'unused', source: undefined })}
         >
           <StatTile

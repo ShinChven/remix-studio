@@ -378,10 +378,12 @@ export function AssistantSettings() {
                 return (
                   <Row
                     key={provider.id}
+                    className="v2-row--wrap-title"
+                    phoneActions="strip"
                     lead={<ProviderLogo type={provider.type} size={28} />}
                     title={
-                      <span className="flex flex-wrap items-center gap-2">
-                        {provider.name}
+                      <span className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+                        <span className="min-w-0 max-w-full break-words">{provider.name}</span>
                         <span className="v2-info-chip">{provider.type}</span>
                         <StatusPill tone={enabled ? 'success' : 'neutral'}>{enabled ? t('v2.assistant.providerEnabled', { defaultValue: 'Enabled' }) : t('v2.assistant.providerDisabled', { defaultValue: 'Disabled' })}</StatusPill>
                       </span>
@@ -394,10 +396,10 @@ export function AssistantSettings() {
                     }
                   >
                     {models.length > 0 && (
-                      <span className="mt-1 flex flex-wrap gap-1">
+                      <span className="mt-1 flex min-w-0 max-w-full flex-wrap gap-1">
                         {models.map((m) => (
-                          <span key={m.id} className="v2-info-chip">
-                            {m.name}
+                          <span key={m.id} className="v2-info-chip" title={m.name}>
+                            <span className="truncate">{m.name}</span>
                           </span>
                         ))}
                       </span>
@@ -411,7 +413,7 @@ export function AssistantSettings() {
       </TabPanel>
 
       <TabPanel value="multi-agent">
-        <>
+        <div className="flex flex-col gap-6">
           <Section
             variant="plain"
             title={t('v2.assistant.multiAgent.settingsTitle', { defaultValue: 'Multi-agent defaults' })}
@@ -419,6 +421,7 @@ export function AssistantSettings() {
           >
             <RowList>
               <Row
+                className="v2-row--wrap-title"
                 lead={<Icon name="hub" size={24} />}
                 title={t('v2.assistant.multiAgent.defaultEnabled', { defaultValue: 'Enable Multi-agent mode by default' })}
                 meta={t('v2.assistant.multiAgent.defaultEnabledDesc', { defaultValue: 'Allow the Coordinator to spawn parallel specialist workers in new chats.' })}
@@ -440,6 +443,7 @@ export function AssistantSettings() {
                 }
               />
               <Row
+                phoneActions="strip"
                 lead={<Icon name="bolt" size={24} />}
                 title={t('v2.assistant.multiAgent.workerModel', { defaultValue: 'Worker model' })}
                 meta={t('v2.assistant.multiAgent.workerModelDesc', { defaultValue: 'Pair a frontier Coordinator model with a fast worker model for parallel shards.' })}
@@ -520,7 +524,7 @@ export function AssistantSettings() {
                   key={preset.id}
                   lead={<Icon name="auto_awesome" size={22} />}
                   title={
-                    <span className="flex items-center gap-2">
+                    <span className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
                       {preset.name}
                       <span className="v2-info-chip">{t('v2.assistant.multiAgent.builtIn', { defaultValue: 'Built-in' })}</span>
                     </span>
@@ -615,7 +619,7 @@ export function AssistantSettings() {
             }}
             onClose={() => setDeletePresetTarget(null)}
           />
-        </>
+        </div>
       </TabPanel>
 
       <TabPanel value="skills">
@@ -648,6 +652,7 @@ export function AssistantSettings() {
                       <span className="w-full">{summarizeSkillContent(item.content)}</span>
                     </>
                   }
+                  phoneActions="strip"
                   actions={
                     <>
                       <Button variant="text" size="xs" icon="edit" onClick={() => openSkillEditor('edit', item)}>

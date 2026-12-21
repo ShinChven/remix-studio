@@ -11,6 +11,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { LoadingState, Page, PageHeader, Section } from '../ui/Page';
 import { useToast } from '../ui/useToast';
 import { readFileAsDataUrl } from '../lib/files';
+import { useGoBackTo } from '../lib/returnAddress';
 
 /** Longest caption Instagram takes; see server/services/social/instagram-channel.ts. */
 const INSTAGRAM_CAPTION_MAX = 2200;
@@ -65,6 +66,7 @@ export function PostForm() {
   const toast = useToast();
   const { campaignId, postId } = useParams<{ campaignId: string; postId: string }>();
   const navigate = useNavigate();
+  const goBackTo = useGoBackTo();
   const isEditing = Boolean(postId);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [campaign, setCampaign] = useState<any>(null);
@@ -101,7 +103,7 @@ export function PostForm() {
       }
     } catch (error) {
       toast.error(errorText(error, t('v2.campaigns.postForm.loadFailed')));
-      navigate(`/campaigns/${campaignId}`);
+      goBackTo(`/campaigns/${campaignId}`);
     } finally {
       setIsLoading(false);
     }
@@ -261,7 +263,9 @@ export function PostForm() {
       }
 
       toast.success(isEditing ? t('v2.campaigns.postForm.updated') : t('v2.campaigns.postForm.created'));
-      navigate(`/campaigns/${campaignId}`);
+      // A new post opens the campaign afresh, so no old page or filter hides it.
+      if (isEditing) goBackTo(`/campaigns/${campaignId}`);
+      else navigate(`/campaigns/${campaignId}`);
     } catch (error) {
       toast.error(errorText(error, t('v2.campaigns.postForm.saveFailed')));
     } finally {
@@ -403,7 +407,7 @@ export function PostForm() {
             />
           </div>
         </Section>
-        <div className="v2-split__rail flex flex-col gap-4">
+        <div className="v2-split__rail">
           <Section variant="card" icon="event" title={t('v2.campaigns.schedule')} description={scheduledAt ? t('v2.campaigns.postForm.publishesAt') : t('v2.campaigns.postForm.savedAsDraft')}>
             <div className="flex items-start gap-2">
               <TextField variant="outlined" type="datetime-local" aria-label={t('v2.campaigns.post.scheduleTime')} value={scheduledAt} onValueChange={setScheduledAt} className="min-w-0 flex-1" fullWidth />
@@ -435,7 +439,7 @@ export function PostForm() {
             <Button variant="filled" size="md" icon={scheduledAt ? 'schedule_send' : 'save'} loading={isSaving} fullWidth emphasized onClick={() => void handleSave()}>
               {scheduledAt ? (isEditing ? t('v2.campaigns.postForm.saveAndSchedule') : t('v2.campaigns.postForm.schedulePost')) : isEditing ? t('v2.campaigns.postForm.saveDraft') : t('v2.campaigns.postForm.createDraft')}
             </Button>
-            <Button variant="text" fullWidth disabled={isSaving} onClick={() => navigate(`/campaigns/${campaignId}`)}>
+            <Button variant="text" fullWidth disabled={isSaving} onClick={() => goBackTo(`/campaigns/${campaignId}`)}>
               {t('confirmModal.cancel', 'Cancel')}
             </Button>
           </div>

@@ -75,13 +75,18 @@ export function ProviderItem({ provider, selected, selecting, onToggleSelect, on
   return (
     <EntityRow
       lead={(active) => <ProviderMark type={provider.type} size={44} active={active} />}
-      title={provider.name}
+      title={
+        <span className="v2-provider__title-wrap">
+          <span className="v2-provider__name">{provider.name}</span>
+          {ready && (
+            <span className="v2-provider__ready" title={provider.type === 'KlingAI' ? t('providers.providerCard.credentialsStored') : t('providers.providerCard.keyStored')}>
+              <Icon name="verified" size={16} filled aria-label={t('providers.providerCard.keyStored')} />
+            </span>
+          )}
+        </span>
+      }
       badges={
-        ready ? (
-          <span className="v2-provider__ready" title={provider.type === 'KlingAI' ? t('providers.providerCard.credentialsStored') : t('providers.providerCard.keyStored')}>
-            <Icon name="verified" size={16} filled aria-label={t('providers.providerCard.keyStored')} />
-          </span>
-        ) : (
+        ready ? undefined : (
           <StatusPill tone="warning" icon="key_off">
             {keyMissing}
           </StatusPill>

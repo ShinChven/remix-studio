@@ -1,7 +1,7 @@
 import { uiLocale } from '../lib/format';
 import { useTranslation } from 'react-i18next';
 import { searchAssistantConversations } from '../../api';
-import { Icon } from '../../m3';
+import { Icon, useMediaQuery } from '../../m3';
 import { useAsyncData } from '../lib/useAsyncData';
 import { PAGE_SIZES, useListParams } from '../lib/useListParams';
 import { ListTitle } from '../ui/ListBar';
@@ -13,6 +13,7 @@ import { Row, RowList } from '../ui/Rows';
 /** Searches past assistant conversations by title and message content. */
 export function ChatHistory() {
   const { t } = useTranslation();
+  const isCompact = useMediaQuery('(max-width: 599.98px)');
   const list = useListParams({ pageSize: 25, pageSizes: PAGE_SIZES });
   const pageSize = list.pageSize === 'all' ? 500 : list.pageSize;
   const chats = useAsyncData(() => searchAssistantConversations(list.q, list.page, pageSize), [list.q, list.page, pageSize]);
@@ -27,8 +28,10 @@ export function ChatHistory() {
         backLink={{ to: '/assistant', label: t('v2.chatHistory.backToAssistant', { defaultValue: 'Back to Assistant' }) }}
       />
       <ListPane
+        className="v2-chat-history-pane"
         label={t('v2.chatHistory.title', { defaultValue: 'Chat History' })}
-        lead={<ListTitle title={t('v2.chatHistory.title', { defaultValue: 'Chat History' })} icon="forum" count={total} />}
+        lead={isCompact ? undefined : <ListTitle title={t('v2.chatHistory.title', { defaultValue: 'Chat History' })} icon="forum" count={total} />}
+        fitKey={isCompact ? 'compact' : 'wide'}
         tools={<ListSearch value={list.q} onChange={list.setQuery} label={t('v2.chatHistory.searchPlaceholder', { defaultValue: 'Search by title or message content...' })} />}
         loading={chats.loading}
         refreshing={chats.refreshing}
