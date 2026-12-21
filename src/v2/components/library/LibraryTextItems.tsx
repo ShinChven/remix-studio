@@ -90,9 +90,15 @@ export function LibraryTextItems({ view, items, selectedIds, firstIndex, menuIte
             </button>
             <div className="v2-note__tools">{tools(item)}</div>
             <div className="v2-note__foot">
-              {selectBox(item, index, 'v2-note__check')}
-              <TagLine tags={item.tags} onTagClick={onTagClick} limit={4} />
-              {date && <span className="v2-note__date">{date}</span>}
+              {item.tags && item.tags.length > 0 && (
+                <div className="v2-note__tags">
+                  <TagLine tags={item.tags} onTagClick={onTagClick} limit={4} />
+                </div>
+              )}
+              <div className="v2-note__meta">
+                {selectBox(item, index, 'v2-note__check')}
+                {date && <span className="v2-note__date">{date}</span>}
+              </div>
             </div>
           </article>
         );

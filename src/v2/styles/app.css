@@ -6828,8 +6828,10 @@
 }
 .v2-note__text[data-lead] { color: var(--md-sys-color-on-surface); font: var(--md-sys-typescale-body-large); -webkit-line-clamp: 5; }
 .v2-note[data-selected] :is(.v2-note__title, .v2-note__text) { color: inherit; }
-.v2-note__foot { display: flex; min-width: 0; min-height: 40px; align-items: center; gap: 8px; padding: 0 14px 8px 18px; }
-.v2-note__foot .v2-tag-line { min-width: 0; flex: 1; row-gap: 2px; overflow: hidden; }
+.v2-note__foot { display: flex; min-width: 0; flex-direction: column; gap: 2px; padding: 0 14px 8px 18px; }
+.v2-note__tags { min-width: 0; padding-inline-end: 4px; }
+.v2-note__tags .v2-tag-line { row-gap: 2px; overflow: hidden; }
+.v2-note__meta { display: flex; min-width: 0; min-height: 32px; align-items: center; gap: 8px; }
 .v2-note__date { flex-shrink: 0; margin-inline-start: auto; color: var(--md-sys-color-on-surface-variant); font: var(--md-sys-typescale-label-small); font-variant-numeric: tabular-nums; }
 .v2-note[data-selected] .v2-note__date { color: inherit; opacity: 0.8; }
 .v2-note__check {
