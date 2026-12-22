@@ -181,7 +181,7 @@ function TextItem({ item, isSelectionMode, onSelect }: { item: LibraryItem; isSe
               )}
             </span>
           )}
-          <Text as="span" variant="body-medium" className={expanded ? 'whitespace-pre-wrap' : 'line-clamp-1'}>
+          <Text as="span" variant="body-medium" className={expanded ? 'whitespace-pre-wrap' : 'line-clamp-2 sm:line-clamp-1'}>
             {item.content}
           </Text>
         </span>

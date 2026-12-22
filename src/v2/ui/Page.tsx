@@ -1,5 +1,6 @@
 import type { HTMLAttributes, ReactNode, Ref } from 'react';
 import { Button, cx, Icon, LoadingIndicator, Shape, Text, type MaterialShapeName } from '../../m3';
+import { useBackLink } from '../lib/returnAddress';
 
 export interface PageProps extends HTMLAttributes<HTMLDivElement> {
   ref?: Ref<HTMLDivElement>;
@@ -19,6 +20,7 @@ export function Page({ width = 'wide', density, className, children, ...rest }: 
 }
 
 export interface BackLink {
+  /** The page above this one; it opens the way it was left. */
   to?: string;
   label: string;
   onClick?: () => void;
@@ -39,6 +41,7 @@ export interface PageHeaderProps {
 
 /** Title block of a page: back link, emphasized headline, description and actions. */
 export function PageHeader({ title, description, actions, backLink, size = 'default', children, className }: PageHeaderProps) {
+  const backTo = useBackLink();
   return (
     <header className={cx('v2-page-header', className)} data-size={size}>
       {backLink && (
@@ -47,9 +50,9 @@ export function PageHeader({ title, description, actions, backLink, size = 'defa
             variant="text"
             size="xs"
             icon="arrow_back"
-            {...(backLink.to !== undefined ? { href: backLink.to } : { onClick: backLink.onClick })}
+            {...(backLink.to !== undefined ? backTo(backLink.to) : { onClick: backLink.onClick })}
           >
-            {backLink.label}
+            <span className="v2-page-header__back-label">{backLink.label}</span>
           </Button>
         </div>
       )}

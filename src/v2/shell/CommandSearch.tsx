@@ -10,7 +10,7 @@ import {
   fetchProjectGroups,
   fetchProjects,
 } from '../../api';
-import { Dialog, Icon, LoadingIndicator, Ripple, Text, TextField } from '../../m3';
+import { Dialog, Icon, IconButton, LoadingIndicator, Ripple, Text, TextField, useMediaQuery } from '../../m3';
 import { useAuth } from '../app/auth';
 import { useToast } from '../ui/useToast';
 import { useOpenThemeEditor } from './ThemeEditorContext';
@@ -92,13 +92,19 @@ export function useOpenCommandPalette() {
 }
 
 /** Holds the search palette and opens it on Cmd/Ctrl+K. */
-export function CommandPaletteProvider({ children }: { children: ReactNode }) {
+export function CommandPaletteProvider({ children, onBeforeOpen }: { children: ReactNode; onBeforeOpen?: () => void }) {
   const [open, setOpen] = useState(false);
-  const show = useCallback(() => setOpen(true), []);
+  const onBeforeOpenRef = useRef(onBeforeOpen);
+  onBeforeOpenRef.current = onBeforeOpen;
+  const show = useCallback(() => {
+    onBeforeOpenRef.current?.();
+    setOpen(true);
+  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        onBeforeOpenRef.current?.();
         setOpen(true);
       }
     };
@@ -139,6 +145,10 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
   const openTheme = useOpenThemeEditor();
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
+  const isCompact = useMediaQuery('(max-width: 599.98px)');
+  const placeholder = isCompact
+    ? t('v2.shell.searchPlaceholderCompact', { defaultValue: 'Search, > or @' })
+    : t('v2.shell.searchPlaceholder');
   const [value, setValue] = useState('');
   const [debounced, setDebounced] = useState('');
   const [loading, setLoading] = useState(false);
@@ -293,31 +303,39 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
   let index = -1;
   return (
     <Dialog open={open} onClose={onClose} maxWidth={640} className="v2-palette" aria-label={t('v2.shell.searchPlaceholder')}>
-      <TextField
-        ref={inputRef}
-        variant="filled"
-        leadingIcon="search"
-        aria-label={t('v2.shell.searchPlaceholder')}
-        placeholder={t('v2.shell.searchPlaceholder')}
-        value={value}
-        onValueChange={setValue}
-        data-autofocus
-        fullWidth
-        trailingIcon={loading ? <LoadingIndicator size={24} aria-hidden /> : undefined}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowDown') {
-            e.preventDefault();
-            setActive((a) => Math.min(flat.length - 1, a + 1));
-          } else if (e.key === 'ArrowUp') {
-            e.preventDefault();
-            setActive((a) => Math.max(0, a - 1));
-          } else if (e.key === 'Enter') {
-            e.preventDefault();
-            if (flat[active]) onSelect(flat[active]);
-            else if (createMatch) void runCreate(createMatch).then(onClose);
-          }
-        }}
-      />
+      <div className="v2-palette__head">
+        <TextField
+          ref={inputRef}
+          variant="filled"
+          leadingIcon="search"
+          aria-label={t('v2.shell.searchPlaceholder')}
+          placeholder={placeholder}
+          value={value}
+          onValueChange={setValue}
+          data-autofocus
+          fullWidth
+          trailingIcon={loading ? <LoadingIndicator size={24} aria-hidden /> : undefined}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown') {
+              e.preventDefault();
+              setActive((a) => Math.min(flat.length - 1, a + 1));
+            } else if (e.key === 'ArrowUp') {
+              e.preventDefault();
+              setActive((a) => Math.max(0, a - 1));
+            } else if (e.key === 'Enter') {
+              e.preventDefault();
+              if (flat[active]) onSelect(flat[active]);
+              else if (createMatch) void runCreate(createMatch).then(onClose);
+            }
+          }}
+        />
+        <IconButton
+          icon="close"
+          label={t('v2.shell.close', { defaultValue: 'Close' })}
+          className="v2-palette__close"
+          onClick={onClose}
+        />
+      </div>
       <div className="v2-palette__results" role="listbox" aria-label={t('v2.shell.searchPlaceholder')}>
         {flat.length === 0 && !loading && (
           <Text variant="body-medium" className="py-8 text-center text-on-surface-variant">
@@ -336,9 +354,15 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
                 <button key={s.value} id={`v2-palette-${i}`} type="button" role="option" aria-selected={i === active} className="v2-palette__item" data-active={i === active ? '' : undefined} onMouseEnter={() => setActive(i)} onClick={() => onSelect(s)}>
                   <Ripple />
                   <Icon name={s.icon} size={20} />
-                  <span className="min-w-0 flex-1 truncate text-start">{s.label}</span>
-                  {s.subtitle && <span className="text-on-surface-variant m3-typescale-label-small shrink-0 max-w-32 truncate">{s.subtitle}</span>}
-                  {i === active && <Icon name="keyboard_return" size={16} className="opacity-60" />}
+                  <span className="v2-palette__item-text">
+                    <span className={isCompact ? 'line-clamp-2 max-w-full break-words' : 'min-w-0 flex-1 truncate'}>{s.label}</span>
+                    {s.subtitle && (
+                      <span className={`v2-palette__subtitle text-on-surface-variant m3-typescale-label-small truncate ${isCompact ? 'max-w-full' : 'shrink-0 max-w-32'}`}>
+                        {s.subtitle}
+                      </span>
+                    )}
+                  </span>
+                  {i === active && <Icon name="keyboard_return" size={16} className="v2-palette__enter opacity-60" />}
                 </button>
               );
             })}
@@ -346,7 +370,8 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
         ))}
       </div>
       <Text as="div" variant="label-small" className="v2-palette__hint">
-        ↑↓ · ↵ · Esc · <code>&gt;</code> {t('v2.shell.commands')} · <code>{SETTINGS_PREFIX}</code> {t('v2.shell.settings')}
+        <span className="v2-palette__hint-keys">↑↓ · ↵ · Esc · </span>
+        <code>&gt;</code> {t('v2.shell.commands')} · <code>{SETTINGS_PREFIX}</code> {t('v2.shell.settings')}
       </Text>
     </Dialog>
   );

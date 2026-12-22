@@ -244,8 +244,10 @@ export function ProviderCustomModels() {
                         <Icon name="content_copy" size={14} aria-hidden />
                       </button>
                       <Text as="span" variant="body-small" className="v2-variant__base">
-                        <Icon name="subdirectory_arrow_right" size={14} aria-hidden />
-                        {t('v2.providers.variants.basedOn', { model: base?.name ?? alias.baseModelId })}
+                        <span className="inline-flex min-w-0 max-w-full items-start gap-1">
+                          <Icon name="subdirectory_arrow_right" size={14} aria-hidden className="mt-0.5 shrink-0" />
+                          <span className="min-w-0">{t('v2.providers.variants.basedOn', { model: base?.name ?? alias.baseModelId })}</span>
+                        </span>
                         {base && modelTraits(base).length > 0 && <span className="v2-model-row__traits">{modelTraits(base).join('  ·  ')}</span>}
                       </Text>
                     </span>

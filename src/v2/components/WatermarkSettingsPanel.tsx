@@ -82,7 +82,7 @@ export function WatermarkPreview({ settings, sampleUrl }: { settings: PostWaterm
   }, [aspectRatio]);
 
   return (
-    <div className="flex min-w-0 flex-col gap-2">
+    <div className="v2-watermark-preview flex min-w-0 flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         <Text variant="label-large" emphasized>
           {t('projectViewer.common.preview')}
@@ -131,6 +131,8 @@ interface WatermarkSettingsPanelProps {
   showEnabledToggle?: boolean;
   /** One column, for a narrow side rail. */
   stacked?: boolean;
+  /** Place the live preview above controls when stacked on narrow screens. */
+  previewFirst?: boolean;
 }
 
 /** Text watermark settings with a live preview. */
@@ -145,6 +147,7 @@ export function WatermarkSettingsPanel({
   savingText,
   showEnabledToggle = true,
   stacked = false,
+  previewFirst = false,
 }: WatermarkSettingsPanelProps) {
   const { t } = useTranslation();
   const set = <K extends keyof PostWatermarkSettings>(key: K, value: PostWatermarkSettings[K]) => onChange({ ...settings, [key]: value });
@@ -158,15 +161,15 @@ export function WatermarkSettingsPanel({
       actions={showEnabledToggle ? <Switch label={t('v2.watermark.enabled')} checked={settings.enabled} onChange={(e) => set('enabled', e.target.checked)} /> : undefined}
     >
       {settings.enabled && (
-        <div className={cx('grid gap-5', !stacked && 'lg:grid-cols-[minmax(0,1fr)_320px]')} data-density="compact">
-          <div className="flex flex-col gap-4">
+        <div className={cx('v2-watermark-grid', stacked && 'v2-watermark-grid--stacked', previewFirst && 'v2-watermark-grid--preview-first')} data-density="compact">
+          <div className="flex min-w-0 flex-col gap-4">
             <TextField variant="outlined" label={t('v2.watermark.text')} placeholder={t('v2.watermark.textPlaceholder')} maxLength={200} showCounter={false} value={settings.text} onValueChange={(v) => set('text', v)} fullWidth />
-            <div className={cx('grid gap-4', stacked ? 'grid-cols-2 [&>:first-child]:col-span-2' : 'sm:grid-cols-3')}>
+            <div className={cx('v2-watermark-fields', stacked && 'v2-watermark-fields--stacked')}>
               <Select variant="outlined" label={t('v2.watermark.position')} value={settings.position} onChange={(v) => set('position', v as PostWatermarkPosition)} options={POSITIONS.map((value) => ({ value, label: t(`v2.watermark.positions.${value}`) }))} fullWidth />
               <NumberField label={t('v2.watermark.padding')} min={0} max={512} integer value={settings.padding} onValueChange={(v) => set('padding', v)} fullWidth />
               <NumberField label={t('v2.watermark.fontSize')} min={8} max={256} integer value={settings.fontSize} onValueChange={(v) => set('fontSize', v)} fullWidth />
             </div>
-            <div className="grid items-center gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <div className="v2-watermark-opacity">
               <div className="flex flex-col gap-1">
                 <Text variant="label-medium" className="text-on-surface-variant">
                   {t('v2.watermark.opacity')} · {Math.round(settings.opacity * 100)}%

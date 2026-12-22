@@ -203,16 +203,17 @@ export function ScheduledPosts() {
                     title={post.textContent || <em className="text-on-surface-variant">{t('v2.campaigns.noTextContent')}</em>}
                     meta={
                       <>
-                        <Link to={`/campaigns/${cid}`} className="v2-link">
+                        <Link to={`/campaigns/${cid}`} className="v2-link min-w-0 max-w-full truncate">
                           {post.campaign?.name || t('v2.campaigns.history.unknownCampaign')}
                         </Link>
-                        <span>·</span>
-                        <span className="tabular-nums">
+                        <span className="v2-meta-dot">·</span>
+                        <span className="tabular-nums whitespace-nowrap">
                           {when.toLocaleDateString(uiLocale(), { month: 'short', day: 'numeric' })} {when.toLocaleTimeString(uiLocale(), { hour: '2-digit', minute: '2-digit' })}
                         </span>
                         {post.media && post.media.length > 1 && <span className="v2-info-chip">{t('v2.campaigns.scheduled.mediaCount', { count: post.media.length })}</span>}
                       </>
                     }
+                    phoneActions="none"
                     actions={<IconButton icon="arrow_forward" size="xs" label={t('v2.campaigns.scheduled.open')} href={`/campaigns/${cid}/posts/edit/${post.id}`} />}
                   />
                 );

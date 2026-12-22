@@ -648,7 +648,7 @@ export function MediaPicker({
             </div>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            <SearchField shape="field" value={itemQuery} onChange={setItemQuery} placeholder={t('v2.picker.searchItems')} className="min-w-[8rem] flex-1" />
+            <SearchField shape="field" value={itemQuery} onChange={setItemQuery} placeholder={t('v2.picker.searchItems')} className="v2-picker__search" />
             {showVersion && (
               <Segmented<'raw' | 'optimized'>
                 aria-label={t('projectViewer.copyToLibrary.versionToCopy')}

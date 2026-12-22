@@ -106,7 +106,7 @@ export function ToolCatalog({ surface }: { surface: AssistantToolSurface }) {
     <div className="flex flex-col gap-3">
       <div className="v2-tool-toolbar">
         <ListSearch value={search} onChange={setSearch} label={t('v2.assistant.searchTools')} />
-        <ChipSet>
+        <ChipSet className="v2-tool-chips">
           {(
             [
               ['all', t('v2.assistant.toolsAll'), counts.all],
@@ -157,7 +157,7 @@ export function ToolCatalog({ surface }: { surface: AssistantToolSurface }) {
                       <Icon name="verified_user" size={18} />
                     </span>
                   )}
-                  <Icon name="chevron_right" size={20} className="text-on-surface-variant" />
+                  <Icon name="chevron_right" size={20} className="hidden text-on-surface-variant sm:inline-flex" />
                 </>
               }
               onClick={() => setInspected(tool)}

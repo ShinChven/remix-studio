@@ -6,6 +6,7 @@ import type { Library, LibraryItem } from '../../../types';
 import { formatBytes, formatDate, uiLocale } from '../../lib/format';
 import { kindMeta } from '../../ui/entityMeta';
 import { KindBadge } from '../../ui/KindBadge';
+import { useBackLink } from '../../lib/returnAddress';
 
 /** One card of the cover stack: a picture, the start of a text, or a track's name. */
 interface Cover {
@@ -43,6 +44,7 @@ export interface LibraryHeroProps {
 /** The library's header: its kind shape, name and numbers, the actions, and a stack of its newest items. */
 export function LibraryHero({ library, itemCount, primary, actions }: LibraryHeroProps) {
   const { t } = useTranslation();
+  const backTo = useBackLink();
   const type = library.type || 'text';
   const meta = kindMeta(type);
   const stack = covers(library);
@@ -54,7 +56,7 @@ export function LibraryHero({ library, itemCount, primary, actions }: LibraryHer
     <header className="v2-lib-hero" data-kind-host data-covers={stack.length > 0 ? '' : undefined}>
       <Shape name={meta.shape} size={320} morph={false} className="v2-lib-hero__backdrop" />
       <div className="v2-lib-hero__main">
-        <Button variant="text" size="xs" icon="arrow_back" href="/libraries" className="v2-lib-hero__back">
+        <Button variant="text" size="xs" icon="arrow_back" {...backTo('/libraries')} className="v2-lib-hero__back">
           {t('v2.shell.libraries', 'Libraries')}
         </Button>
         <div className="v2-lib-hero__heading">

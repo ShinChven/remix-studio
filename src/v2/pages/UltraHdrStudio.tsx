@@ -46,6 +46,7 @@ import { HdrFilmstrip, matchesFilter, type FilterMode } from '../components/ultr
 import { hdrStatusOf } from '../components/ultra-hdr/status';
 import { useHdrPresets } from '../components/ultra-hdr/useHdrPresets';
 import { ManageHdrPresetsDialog, SaveHdrPresetDialog } from '../components/ultra-hdr/HdrPresetDialogs';
+import { useGoBackTo } from '../lib/returnAddress';
 
 const QUAD_PRESETS: UltraHdrBuiltInPresetId[] = ['cinema_natural', 'cinema_dramatic', 'high_impact'];
 const MODE_KEY = 'v2.ultraHdr.mode';
@@ -148,7 +149,9 @@ async function whenDecoded(url: string): Promise<void> {
 export function UltraHdrStudio() {
   const { id: projectId } = useParams<{ id: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
+  /** The album's own address (page, filters) when the studio was opened from it. */
   const navigate = useNavigate();
+  const goBackTo = useGoBackTo();
   const { t } = useTranslation();
   const toast = useToast();
 
@@ -676,7 +679,7 @@ export function UltraHdrStudio() {
     });
   };
 
-  const backHref = `/project/${projectId}${activeId ? `?albumItem=${encodeURIComponent(activeId)}` : ''}`;
+  const backHref = `/project/${projectId}?tab=album`;
 
   // The root stays mounted through loading so its width is measured from the first frame.
   if (loading || !data) {
@@ -702,7 +705,7 @@ export function UltraHdrStudio() {
 
   const header = (
     <header className="v2-hdr__top">
-      <IconButton icon="arrow_back" label={t('ultraHdr.backToAlbum')} tooltip onClick={() => navigate(backHref)} />
+      <IconButton icon="arrow_back" label={t('ultraHdr.backToAlbum')} tooltip onClick={() => goBackTo(backHref)} />
       <div className="v2-hdr__title">
         <Text as="h1" variant="title-medium" emphasized className="v2-hdr__name">
           {data.project.name}
@@ -748,7 +751,7 @@ export function UltraHdrStudio() {
       <div ref={rootRef} className="v2-hdr">
         <div className="v2-hdr__frame" data-empty="">
           {header}
-          <EmptyState icon="hdr_on" shape="sunny" title={t('ultraHdr.emptyAlbum')} description={t('ultraHdr.emptyAlbumHint')} action={<Button variant="tonal" icon="arrow_back" onClick={() => navigate(backHref)}>{t('ultraHdr.backToAlbum')}</Button>} />
+          <EmptyState icon="hdr_on" shape="sunny" title={t('ultraHdr.emptyAlbum')} description={t('ultraHdr.emptyAlbumHint')} action={<Button variant="tonal" icon="arrow_back" onClick={() => goBackTo(backHref)}>{t('ultraHdr.backToAlbum')}</Button>} />
         </div>
       </div>
     );
@@ -865,6 +868,7 @@ export function UltraHdrStudio() {
           </div>
 
           <HdrInspector
+            compact={compact}
             status={status}
             error={activeItem?.hdr?.error}
             rawPurged={Boolean(activeItem?.rawPurgedAt)}

@@ -14,7 +14,7 @@ import {
   type ReleaseHistoryItem,
   type ReleaseProvider,
 } from '../../api';
-import { Button, Dialog, Icon, IconButton, LinearProgress, Text } from '../../m3';
+import { Button, Dialog, Icon, IconButton, LinearProgress, Text, useWindowSizeClass } from '../../m3';
 import type { DeliveryStatus, ExportTask } from '../../types';
 import { ExportReleaseHistoryDialog } from '../components/exports/ExportReleaseHistoryDialog';
 import { ExportsHero } from '../components/exports/ExportsHero';
@@ -27,6 +27,7 @@ import { useAsyncData } from '../lib/useAsyncData';
 import { PAGE_SIZES, useListParams } from '../lib/useListParams';
 import { usePolling } from '../lib/usePolling';
 import { useSelection } from '../lib/useSelection';
+import { ActionMenu, type ActionMenuItem } from '../ui/ActionMenu';
 import { ChoiceTiles } from '../ui/ChoiceTiles';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { EntityList, EntityRow } from '../ui/EntityList';
@@ -44,6 +45,7 @@ const POLL_MS = 3000;
 
 export function Exports() {
   const { t } = useTranslation();
+  const isCompact = useWindowSizeClass() === 'compact';
   const toast = useToast();
   const action = useAction();
   const list = useListParams({ pageSize: 25, pageSizes: PAGE_SIZES });
@@ -278,6 +280,41 @@ export function Exports() {
                 const gumroadBusy = gumroad && (gumroad.status === 'pending' || gumroad.status === 'processing');
                 const gumroadProgress = gumroad?.totalBytes ? Math.round((gumroad.bytesTransferred / gumroad.totalBytes) * 100) : 0;
                 const name = task.packageName || `Archive #${task.id.slice(0, 8)}`;
+                const completed = task.status === 'completed';
+                const actions: Array<ActionMenuItem & { label: string; icon: string }> = [
+                  {
+                    key: 'drive',
+                    label: driveBusy ? t('releases.drive.uploading') : t('releases.drive.releaseToDrive'),
+                    icon: driveBusy ? 'progress_activity' : 'cloud_upload',
+                    hidden: !completed || drives.length === 0,
+                    disabled: !!driveBusy,
+                    onSelect: () => {
+                      if (pendingDrive[task.id] || drives.length === 0) return;
+                      setDriveId(drives.length === 1 ? drives[0].id : null);
+                      setDriveTask(task);
+                    },
+                  },
+                  {
+                    key: 'sell',
+                    label: gumroadBusy ? t('sell.publishing') : t('sell.sell'),
+                    icon: gumroadBusy ? 'progress_activity' : 'sell',
+                    hidden: !completed || !hasStores,
+                    disabled: !!gumroadBusy,
+                    href: `/exports/${task.id}/sell`,
+                  },
+                  {
+                    key: 'history',
+                    label: t('releases.history.exportDialog.open'),
+                    icon: 'history',
+                    hidden: !completed || (drives.length === 0 && !hasStores),
+                    onSelect: () => {
+                      setHistoryError(null);
+                      setHistoryTask(task);
+                    },
+                  },
+                  { key: 'rename', label: t('exports.card.rename'), icon: 'edit', hidden: !completed, onSelect: () => setToRename(task) },
+                  { key: 'delete', label: t('exports.card.delete'), icon: 'delete', danger: true, divider: completed, onSelect: () => setToDelete([task.id]) },
+                ];
                 return (
                   <EntityRow
                     key={task.id}
@@ -290,9 +327,10 @@ export function Exports() {
                     badges={task.sourceType === 'project-bundle' ? <StatusPill tone="tertiary">{t('projectImports.bundleBadge')}</StatusPill> : undefined}
                     detail={
                       <span className="v2-task__meta">
-                        <Link to={to.to} className="v2-link inline-flex items-center gap-1">
+                        {/* The padding holds the arrow's place, so it never wraps to a line of its own. */}
+                        <Link to={to.to} className="v2-link pe-[18px] [overflow-wrap:anywhere]">
                           {to.label}: {task.projectName}
-                          <Icon name="arrow_forward" size={14} className="m3-mirror-rtl" />
+                          <Icon name="arrow_forward" size={14} className="m3-mirror-rtl absolute ms-1 mt-px" />
                         </Link>
                         <span>
                           <Icon name="schedule" size={14} />
@@ -332,55 +370,23 @@ export function Exports() {
                     }
                     actions={
                       <>
-                        {task.status === 'completed' && <StatusPill tone="success" icon="check_circle">{t('exports.status.ready')}</StatusPill>}
+                        {completed && <StatusPill tone="success" icon="check_circle">{t('exports.status.ready')}</StatusPill>}
                         {task.status === 'processing' && <StatusPill tone="primary" busy>{t('exports.status.archiving')}</StatusPill>}
                         {task.status === 'pending' && <StatusPill icon="hourglass_top">{t('exports.status.queued')}</StatusPill>}
                         {task.status === 'failed' && <StatusPill tone="error" icon="cancel">{t('exports.status.failed')}</StatusPill>}
-                        {task.status === 'completed' && task.downloadUrl && (
-                          <IconButton icon="download" label={t('exports.card.download')} tooltip size="xs" variant="tonal" href={task.downloadUrl} download />
+                        {completed && task.downloadUrl && (
+                          <IconButton icon="download" label={t('exports.card.download')} tooltip size={isCompact ? 'sm' : 'xs'} variant="tonal" href={task.downloadUrl} download />
                         )}
-                        {task.status === 'completed' && drives.length > 0 && (
-                          <IconButton
-                            icon={driveBusy ? 'progress_activity' : 'cloud_upload'}
-                            label={driveBusy ? t('releases.drive.uploading') : t('releases.drive.releaseToDrive')}
-                            tooltip
-                            size="xs"
-                            disabled={!!driveBusy}
-                            onClick={() => {
-                              if (pendingDrive[task.id] || drives.length === 0) return;
-                              setDriveId(drives.length === 1 ? drives[0].id : null);
-                              setDriveTask(task);
-                            }}
-                          />
-                        )}
-                        {task.status === 'completed' && hasStores && (
-                          <IconButton
-                            icon={gumroadBusy ? 'progress_activity' : 'sell'}
-                            label={gumroadBusy ? t('sell.publishing') : t('sell.sell')}
-                            tooltip
-                            size="xs"
-                            disabled={!!gumroadBusy}
-                            href={`/exports/${task.id}/sell`}
-                          />
-                        )}
-                        {task.status === 'completed' && (drives.length > 0 || hasStores) && (
-                          <IconButton
-                            icon="history"
-                            label={t('releases.history.exportDialog.open')}
-                            tooltip
-                            size="xs"
-                            onClick={() => {
-                              setHistoryError(null);
-                              setHistoryTask(task);
-                            }}
-                          />
-                        )}
-                        {task.status === 'completed' && (
-                          <IconButton icon="edit" label={t('exports.card.rename')} tooltip size="xs" onClick={() => setToRename(task)} />
-                        )}
-                        <IconButton icon="delete" label={t('exports.card.delete')} tooltip size="xs" className="v2-button-danger" onClick={() => setToDelete([task.id])} />
+                        {!isCompact &&
+                          actions
+                            .filter((item) => !item.hidden)
+                            .map((item) => (
+                              <IconButton key={item.key} icon={item.icon} label={item.label} tooltip size="xs" className={item.danger ? 'v2-button-danger' : undefined} disabled={item.disabled} href={item.href} onClick={item.onSelect} />
+                            ))}
                       </>
                     }
+                    menuLabel={t('v2.common.more')}
+                    menuItems={isCompact ? actions : undefined}
                     selected={isSelected}
                     selecting={selection.selecting}
                     onToggleSelect={(range) => selection.toggle(task.id, range)}
@@ -447,7 +453,25 @@ export function Exports() {
             size="compact"
             value={driveId ?? ''}
             onChange={setDriveId}
-            options={drives.map((drive) => ({ value: drive.id, icon: driveIcon(drive.platform), label: driveName(drive), supportingText: driveLabel(drive.platform) }))}
+            options={drives.map((drive) => {
+              const expired = drive.status !== 'active';
+              return {
+                value: drive.id,
+                icon: driveIcon(drive.platform),
+                label: (
+                  <span className="flex min-w-0 flex-wrap items-center gap-2">
+                    <span className="min-w-0 truncate">{driveName(drive)}</span>
+                    {expired && (
+                      <StatusPill tone="warning" icon="warning">
+                        {drive.status}
+                      </StatusPill>
+                    )}
+                  </span>
+                ),
+                supportingText: driveLabel(drive.platform),
+                tone: expired ? 'bg-error-container text-on-error-container' : undefined,
+              };
+            })}
           />
         </div>
       </Dialog>

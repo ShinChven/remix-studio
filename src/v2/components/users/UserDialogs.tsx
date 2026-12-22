@@ -119,6 +119,7 @@ export function CreateUserDialog({ open, onClose, onCreate, onCopy }: CreateUser
             {t('v2.users.create.access')}
           </Text>
           <ChoiceTiles<UserStatus>
+            className="v2-user-status-tiles"
             aria-label={t('v2.users.create.access')}
             columns={2}
             size="compact"

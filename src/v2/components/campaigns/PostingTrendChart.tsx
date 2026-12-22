@@ -317,7 +317,7 @@ export function PostingTrendChart({ from, to, className, height }: PostingTrendC
           <Text as="span" variant="label-small" className="uppercase tracking-widest text-on-surface-variant">
             {t('postingTrend.label')}
           </Text>
-          <span className="flex items-baseline gap-2">
+          <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <Text as="span" variant="display-small" emphasized className="tabular-nums">
               {isLoading ? '—' : totals.posted}
             </Text>

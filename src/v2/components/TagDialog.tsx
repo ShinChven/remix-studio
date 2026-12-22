@@ -88,7 +88,8 @@ export function TagDialog({ open, onClose, onSave, initialTags = [], title, desc
         <div className="flex items-start gap-2">
           <TextField
             variant="outlined"
-            label={t('tagModal.placeholder')}
+            label={t('tagModal.label', { defaultValue: 'Add tags' })}
+            placeholder={t('tagModal.placeholder')}
             value={input}
             onValueChange={setInput}
             onKeyDown={(e) => {

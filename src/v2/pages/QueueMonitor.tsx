@@ -55,7 +55,7 @@ function JobRow({ job, showProject, showProvider }: { job: QueueMonitorJob; show
           <Icon name={STATE_ICONS[job.queueState]} className={job.queueState === 'running' ? 'v2-queue-row__spin' : undefined} />
         </span>
       }
-      title={expanded ? <span className="whitespace-pre-wrap break-words">{job.prompt}</span> : <span className="block truncate" title={job.prompt}>{job.prompt}</span>}
+      title={expanded ? <span className="whitespace-pre-wrap break-words">{job.prompt}</span> : <span className="line-clamp-2 sm:block sm:truncate" title={job.prompt}>{job.prompt}</span>}
       meta={
         <>
           <span className="v2-queue-row__state" data-tone={tone}>
@@ -63,7 +63,7 @@ function JobRow({ job, showProject, showProvider }: { job: QueueMonitorJob; show
           </span>
           {showProject && (
             <>
-              <span>·</span>
+              <span className="v2-meta-dot">·</span>
               <Link to={`/project/${job.projectId}`} className="v2-link">
                 {job.projectName}
               </Link>
@@ -71,17 +71,17 @@ function JobRow({ job, showProject, showProvider }: { job: QueueMonitorJob; show
           )}
           {showProvider && job.providerName && (
             <>
-              <span>·</span>
+              <span className="v2-meta-dot">·</span>
               <span>{job.providerName}</span>
             </>
           )}
           {job.modelName && (
             <>
-              <span>·</span>
+              <span className="v2-meta-dot">·</span>
               <span>{job.modelName}</span>
             </>
           )}
-          <span>·</span>
+          <span className="v2-meta-dot">·</span>
           <span className="tabular-nums">{formatTime(job.createdAt, t)}</span>
           {job.taskId && (
             <span className="v2-info-chip" title={job.taskId}>
@@ -89,7 +89,7 @@ function JobRow({ job, showProject, showProvider }: { job: QueueMonitorJob; show
             </span>
           )}
           {job.error && !expanded && (
-            <span className="w-full truncate text-error" title={job.error}>
+            <span className="line-clamp-2 w-full text-error [overflow-wrap:anywhere] sm:block sm:truncate" title={job.error}>
               {job.error}
             </span>
           )}
@@ -246,6 +246,7 @@ function IdleProviders({ providers }: { providers: QueueMonitorProvider[] }) {
                 {provider.activeSlots} / {provider.concurrency} {t('queueMonitor.metrics.slots')}
               </span>
             }
+            phoneActions="none"
             actions={<Icon name="arrow_forward" size={18} className="m3-mirror-rtl text-on-surface-variant" />}
           />
         ))}
@@ -326,7 +327,7 @@ export function QueueMonitor() {
           <StatTile icon="hourglass_top" label={t('queueMonitor.metrics.queued')} value={totals.queuedJobs + totals.waitingJobs} />
           <StatTile icon="pending" label={t('queueMonitor.metrics.pending')} value={totals.pendingJobs} />
           <StatTile icon="error" label={t('queueMonitor.metrics.failed')} value={totals.failedJobs} tone={totals.failedJobs > 0 ? 'error' : 'neutral'} />
-          <StatTile icon="memory" label={t('queueMonitor.metrics.slots')} value={<span className="tabular-nums">{totals.activeSlots} / {totals.concurrency}</span>} />
+          <StatTile className="v2-stat-grid__span-mobile" icon="memory" label={t('queueMonitor.metrics.slots')} value={<span className="tabular-nums">{totals.activeSlots} / {totals.concurrency}</span>} />
         </div>
       )}
       {hdrStatus && (hdrStatus.pending > 0 || hdrStatus.processing > 0 || hdrStatus.failed > 0) && (
@@ -398,11 +399,11 @@ export function QueueMonitor() {
                             ? t('ultraHdr.statusFailed')
                             : t('ultraHdr.statusPending')}
                       </span>
-                      <span>·</span>
+                      <span className="v2-meta-dot">·</span>
                       <span className="tabular-nums">{formatTime(item.updatedAt, t)}</span>
                       {item.error && (
                         <>
-                          <span>·</span>
+                          <span className="v2-meta-dot">·</span>
                           <span className="text-error truncate max-w-md">{item.error}</span>
                         </>
                       )}

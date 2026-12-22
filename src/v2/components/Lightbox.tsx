@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useWakeLock } from '../../hooks/useWakeLock';
-import { Button, CircularProgress, IconButton, ThemeScope } from '../../m3';
+import { Button, CircularProgress, IconButton, ThemeScope, useMediaQuery } from '../../m3';
 import { NumberField } from '../ui/NumberField';
 import type { AlbumItemHdrInfo } from '../../types';
 import { composeUltraHdrUrl } from '../../lib/ultra-hdr-compositor';
@@ -96,6 +96,7 @@ function store(key: string, value: string) {
  */
 export function Lightbox({ images, hdrItems, startIndex, onClose, onDelete, onReuse, onIndexChange, reuseAction, deleteAction }: LightboxProps) {
   const { t } = useTranslation();
+  const compact = useMediaQuery('(max-width: 599.98px)');
   const [index, setIndex] = useState(() => clampIndex(startIndex, images.length));
   const [forceSdr, setForceSdr] = useState(false);
   // A composite is tied to the base image it was spliced from, so it is never shown over another.
@@ -542,7 +543,7 @@ export function Lightbox({ images, hdrItems, startIndex, onClose, onDelete, onRe
           <IconButton icon="close" label={`${t('projectViewer.imageLightbox.close')} (Esc)`} tooltip variant="filled" onClick={onClose} />
         </div>
 
-        {images.length > 1 && (
+        {images.length > 1 && !compact && (
           <IconButton
             icon="chevron_left"
             label={`${t('projectViewer.imageLightbox.previous')} (←)`}
@@ -584,7 +585,7 @@ export function Lightbox({ images, hdrItems, startIndex, onClose, onDelete, onRe
         )}
         {swapping && <CircularProgress size={40} aria-hidden className="v2-lightbox__loading" />}
 
-        {images.length > 1 && (
+        {images.length > 1 && !compact && (
           <IconButton
             icon="chevron_right"
             label={`${t('projectViewer.imageLightbox.next')} (→)`}
@@ -598,9 +599,29 @@ export function Lightbox({ images, hdrItems, startIndex, onClose, onDelete, onRe
 
         {images.length > 1 && (
           <div className="v2-lightbox__bottom v2-lightbox__chrome" onClick={stop}>
+            {compact && (
+              <IconButton
+                icon="chevron_left"
+                label={`${t('projectViewer.imageLightbox.previous')} (←)`}
+                variant="tonal"
+                size="sm"
+                onClick={prev}
+                className="m3-mirror-rtl"
+              />
+            )}
             <span className="v2-lightbox__counter">
               {bounded + 1} / {images.length}
             </span>
+            {compact && (
+              <IconButton
+                icon="chevron_right"
+                label={`${t('projectViewer.imageLightbox.next')} (→)`}
+                variant="tonal"
+                size="sm"
+                onClick={next}
+                className="m3-mirror-rtl"
+              />
+            )}
           </div>
         )}
       </div>

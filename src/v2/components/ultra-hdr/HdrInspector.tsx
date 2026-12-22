@@ -29,6 +29,7 @@ export function formatHdrParam(key: UltraHdrParamKey, value: number, mono: strin
 }
 
 export interface HdrInspectorProps {
+  compact?: boolean;
   status: HdrItemStatus;
   error?: string;
   rawPurged: boolean;
@@ -201,7 +202,8 @@ export function HdrInspector(props: HdrInspectorProps) {
         <Button
           variant="filled"
           icon="auto_awesome"
-          fullWidth
+          fullWidth={!props.compact}
+          className="v2-hdr-inspector__generate"
           loading={props.saving}
           disabled={!canGenerate || (inFlight && !dirty)}
           onClick={props.onGenerate}

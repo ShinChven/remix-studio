@@ -32,6 +32,9 @@
 .v2-list-pane[data-variant="flush"] > :is(.v2-list-pane__footer, .v2-list-pane__notice, .v2-list-pane__grid) { margin-inline: 0; padding-inline: 0; }
 /* Room for the floating toolbar, so it never covers the last row or the pager. */
 .v2-list-pane:has(> .v2-float-bar) { padding-bottom: var(--md-sys-measurement-space900); }
+@media (max-width: 599.98px) {
+  .v2-list-pane:has(> .v2-float-bar) { padding-bottom: 104px; }
+}
 
 /* ---------- Bar ---------- */
 .v2-list-head {
@@ -42,10 +45,11 @@
      would re-rasterize on every scrolled frame. */
   background: var(--md-sys-color-surface-container-lowest);
 }
-.v2-list-pane[data-variant="surface"] > .v2-list-head {
+.v2-list-pane[data-variant="surface"] > .v2-list-head,
+.v2-list-pane[data-variant="surface"] > .v2-list-pane__panel > .v2-list-head {
   border-radius: var(--md-sys-shape-corner-extra-large) var(--md-sys-shape-corner-extra-large) 0 0;
 }
-.v2-list-pane[data-variant="flush"] > .v2-list-head {
+.v2-list-pane[data-variant="flush"] .v2-list-head {
   position: static;
   background: none;
 }
@@ -60,6 +64,8 @@
   padding: 9px var(--md-sys-measurement-space150);
 }
 .v2-list-pane[data-variant="flush"] .v2-list-bar { padding-inline: 0; }
+/* With no padding to spill into, a hit target wider than its button would count as overflow. */
+.v2-list-pane[data-variant="flush"] .v2-list-bar .m3-icon-button::before { width: 100%; }
 /* Everything holds its width so the row overflows, which is what the fit level measures. */
 .v2-list-bar > * { flex-shrink: 0; }
 .v2-list-bar__spacer { flex: 1 1 0; min-width: 0; }
@@ -98,11 +104,16 @@
 /* The account filter on the orphaned-archives page: a list search wide enough for an email. */
 .v2-orphan-account-filter { display: inline-flex; min-width: 0; flex: 0 1 auto; }
 .v2-orphan-account-filter > .v2-list-search.m3-field { width: 260px; max-width: 100%; flex: 0 1 auto; }
+@media (max-width: 599.98px) {
+  .v2-orphan-list .v2-list-bar[data-fit="5"] .v2-list-bar__tools { flex-wrap: nowrap; width: 100%; margin-inline-start: 0; }
+  .v2-orphan-list .v2-orphan-account-filter { flex: 1 1 0; min-width: 0; }
+  .v2-orphan-list .v2-orphan-account-filter > .v2-list-search.m3-field { width: 100%; margin-inline-end: 0; }
+}
 .v2-list-search-wrap .v2-list-search__toggle { display: none; }
 .v2-list-search.m3-field,
 .v2-list-search { flex: 0 0 auto; width: 200px; min-width: 0; margin-inline-end: var(--md-sys-measurement-space50); }
 /* Outside a bar (a page header, a dialog) it takes the room it is given. */
-:not(.v2-list-bar__tools) > .v2-list-search-wrap > .v2-list-search { flex: 1 1 200px; width: auto; max-width: 320px; }
+:not(.v2-list-bar__tools) > .v2-list-search-wrap > .v2-list-search { flex: 1 1 auto; width: auto; min-width: min(200px, 100%); max-width: 320px; }
 
 /* What the bar gives up, in order, as it runs out of room. */
 .v2-list-bar:not([data-fit="0"]) .v2-list-bar__summary { display: none; }

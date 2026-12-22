@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { deleteCampaign, deletePost, fetchCampaign, fetchCampaignPosts, sendPostNow, updateCampaign } from '../../api';
 import { formatShortDate } from '../../lib/date';
 import type { LiveResourceEvent } from '../../lib/live';
@@ -25,6 +25,7 @@ import { SortMenu } from '../ui/SortMenu';
 import { StatusPill } from '../ui/Stat';
 import { MobileFab } from '../ui/Toolbar';
 import { useToast } from '../ui/useToast';
+import { useGoBackTo } from '../lib/returnAddress';
 
 export type PostStatusFilter = 'all' | 'draft' | 'scheduled' | 'queued' | 'completed' | 'failed';
 export type PostSortKey = 'scheduled_asc' | 'scheduled_desc' | 'created_desc' | 'created_asc';
@@ -65,7 +66,7 @@ function formatSchedule(start: Date | null, end: Date | null) {
 export function CampaignDetail() {
   const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
+  const goBackTo = useGoBackTo();
   const toast = useToast();
   const action = useAction();
   const list = useListParams({ pageSize: 25, pageSizes: PAGE_SIZES, defaults: { status: 'all', sort: 'scheduled_asc' } });
@@ -224,7 +225,7 @@ export function CampaignDetail() {
               <dt>{t('v2.campaigns.schedule')}</dt>
               <dd>
                 <Icon name="event" size={18} />
-                {schedule || t('v2.campaigns.nothingScheduled')}
+                <span className="min-w-0 flex-1">{schedule || t('v2.campaigns.nothingScheduled')}</span>
               </dd>
             </div>
           )}
@@ -237,7 +238,7 @@ export function CampaignDetail() {
               </dd>
             </div>
           )}
-          <div>
+          <div className="v2-campaign-summary__channels">
             <dt>{t('channels')}</dt>
             <dd>
               {accounts.map((account) => (
@@ -364,7 +365,7 @@ export function CampaignDetail() {
           await action.run(
             async () => {
               await deleteCampaign(id);
-              navigate('/campaigns');
+              goBackTo('/campaigns');
             },
             { key: 'delete', success: t('v2.campaigns.deleted'), error: t('v2.campaigns.deleteFailed'), rethrow: true },
           );

@@ -2355,7 +2355,7 @@ function parseBatchCompletedNotice(content: string): {
         width={docked ? 304 : undefined}
         headline={docked ? undefined : t('v2.assistant.agentPanel.title', 'Agent panel')}
         aria-label={t('v2.assistant.agentPanel.title', 'Agent panel')}
-        className="v2-chat__sheet"
+        className="v2-chat__sheet v2-agent-sheet"
       >
         <AgentSidePanel
           conversationId={activeConversationId}

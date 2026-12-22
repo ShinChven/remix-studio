@@ -186,8 +186,8 @@ export function LibraryCard({ library, isCheckingRefs, onTogglePin, onStartAssis
 
   return (
     <Card variant={isPinned ? 'filled' : 'elevated'} className="v2-library-card" data-pinned={isPinned ? '' : undefined}>
-      <CardActionArea href={`/library/${library.id}`}>
-        <div className="v2-library-card__body">
+      <CardActionArea href={`/library/${library.id}`} className="w-full min-w-0">
+        <div className="v2-library-card__body min-w-0">
           <KindBadge kind={library.type || 'text'} size={48} />
           <div className="min-w-0 flex-1">
             <Text as="h3" variant="title-medium" emphasized className="truncate">
@@ -199,7 +199,7 @@ export function LibraryCard({ library, isCheckingRefs, onTogglePin, onStartAssis
               </Text>
             )}
           </div>
-          <div className="v2-library-card__meta">
+          <div className="v2-library-card__meta min-w-0 flex-wrap">
             <AssistChip label={library.type || 'text'} icon={meta.icon} tabIndex={-1} />
             <Text as="span" variant="label-medium" className="text-on-surface-variant">
               {t('libraries.libraryCard.items', { count })}

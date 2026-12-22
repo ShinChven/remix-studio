@@ -563,6 +563,20 @@
   flex: 1 1 0;
   min-width: 0;
 }
+@media (max-width: 599.98px) {
+  .m3-button-group[data-full-width] > .m3-button {
+    --_padding: 8px;
+    --_padding-icon: 8px;
+    --_gap: 4px;
+  }
+  /* Three or more: a long label takes room from the short ones before it is cut. */
+  .m3-button-group[data-full-width]:has(> :nth-child(3)) > .m3-button {
+    flex: 1 1 auto;
+  }
+  .m3-button-group[data-full-width]:has(> :nth-child(3)) > .m3-button > .m3-button__icon {
+    display: none;
+  }
+}
 
 /* Standard: spacing keeps a 48dp target; the pressed button grows into its neighbours. */
 .m3-button-group[data-variant="standard"][data-size="xs"] {

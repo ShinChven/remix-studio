@@ -1,9 +1,15 @@
 import i18n from '../i18n';
 import type { Tone } from '../ui/Stat';
 
+/** Whether a post went out, whichever word its status uses for it. */
+export function isPostPublished(status: string) {
+  return status === 'completed' || status === 'posted' || status === 'success';
+}
+
 /** A post status as people read it. */
 export function postStatusLabel(status: string) {
-  return i18n.t(`v2.campaigns.statuses.${status === 'completed' ? 'completed' : status}`, { defaultValue: status.slice(0, 1).toUpperCase() + status.slice(1) });
+  const key = isPostPublished(status) ? 'completed' : status;
+  return i18n.t(`v2.campaigns.statuses.${key}`, { defaultValue: status.slice(0, 1).toUpperCase() + status.slice(1) });
 }
 
 /** The tone a post status is shown in. */
@@ -11,7 +17,7 @@ export function postStatusTone(status: string): Tone {
   if (status === 'draft') return 'neutral';
   if (status === 'scheduled') return 'warning';
   if (status === 'queued' || status === 'processing') return 'primary';
-  if (status === 'completed') return 'success';
+  if (isPostPublished(status)) return 'success';
   return 'error';
 }
 

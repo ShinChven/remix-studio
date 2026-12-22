@@ -21,6 +21,7 @@ import { DropZone } from '../ui/DropZone';
 import { EmptyState, LoadingState, Page, PageHeader, Section } from '../ui/Page';
 import { useToast } from '../ui/useToast';
 import { readFileAsDataUrl } from '../lib/files';
+import { useGoBackTo } from '../lib/returnAddress';
 
 const POST_MEDIA_ACCEPT = 'image/*,video/mp4,video/webm,video/quicktime';
 
@@ -75,6 +76,7 @@ export function CampaignBatchCreate() {
   const toast = useToast();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const goBackTo = useGoBackTo();
   const { t } = useTranslation();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [campaign, setCampaign] = useState<any>(null);
@@ -110,7 +112,7 @@ export function CampaignBatchCreate() {
       } catch (error) {
         if (!cancelled) {
           toast.error(errorText(error, t('v2.campaigns.loadCampaignFailed')));
-          navigate('/campaigns');
+          goBackTo('/campaigns');
         }
       } finally {
         if (!cancelled) setIsLoading(false);
@@ -127,7 +129,7 @@ export function CampaignBatchCreate() {
         return items;
       });
     };
-  }, [id, navigate]);
+  }, [id, goBackTo]);
 
   const watermarkPreviewUrl = useMemo(() => {
     const imageItem = queue.find((item) => item.mediaType === 'image');
@@ -320,15 +322,17 @@ export function CampaignBatchCreate() {
             onFiles={handleFiles}
           >
             <div className="v2-batch-sources">
-              <Text as="span" variant="label-medium" className="text-on-surface-variant">
+              <Text as="span" variant="label-medium" className="v2-batch-sources__label text-on-surface-variant">
                 {t('v2.campaigns.create.orAddFrom')}
               </Text>
-              <Button variant="tonal" size="sm" icon="photo_library" disabled={isUploading} onClick={() => openPicker('library')}>
-                {t('v2.campaigns.create.library')}
-              </Button>
-              <Button variant="tonal" size="sm" icon="stacks" disabled={isUploading} onClick={() => openPicker('album')}>
-                {t('v2.campaigns.create.album')}
-              </Button>
+              <div className="v2-batch-sources__buttons">
+                <Button variant="tonal" size="sm" icon="photo_library" disabled={isUploading} onClick={() => openPicker('library')}>
+                  {t('v2.campaigns.create.library')}
+                </Button>
+                <Button variant="tonal" size="sm" icon="stacks" disabled={isUploading} onClick={() => openPicker('album')}>
+                  {t('v2.campaigns.create.album')}
+                </Button>
+              </div>
             </div>
           </DropZone>
           <Section

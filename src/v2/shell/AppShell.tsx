@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation } from 'react-router-dom';
 import { AppScaffold, type NavItem, type NavSection } from '../../m3';
 import { useAuth } from '../app/auth';
+import { useRememberAddress } from '../lib/returnAddress';
+import { useScrollMemory } from '../lib/useScrollMemory';
 import { ThemeEditor } from '../theme/ThemeEditor';
 import { CommandPaletteProvider, SearchTrigger } from './CommandSearch';
 import { RailFooter } from './RailFooter';
@@ -29,7 +31,11 @@ function activeKey(pathname: string): string | null {
 export function AppShell() {
   const { t } = useTranslation();
   const location = useLocation();
+  const bodyRef = useRef<HTMLElement>(null);
+  useScrollMemory(bodyRef, 'page');
+  useRememberAddress();
   const [themeOpen, setThemeOpen] = useState(false);
+  const [navModalOpen, setNavModalOpen] = useState(false);
   const [topBarSlot, setTopBarSlot] = useState<HTMLElement | null>(null);
   const [railExpanded, setRailExpanded] = useState(() => {
     try {
@@ -62,7 +68,7 @@ export function AppShell() {
 
   return (
     <ThemeEditorContext.Provider value={() => setThemeOpen(true)}>
-    <CommandPaletteProvider>
+    <CommandPaletteProvider onBeforeOpen={() => setNavModalOpen(false)}>
       <AppScaffold
         items={items}
         sections={sections}
@@ -77,6 +83,8 @@ export function AppShell() {
         navigationDensity="compact"
         railWidth={272}
         railExpanded={railExpanded}
+        modalOpen={navModalOpen}
+        onModalOpenChange={setNavModalOpen}
         onRailExpandedChange={(next) => {
           setRailExpanded(next);
           try {
@@ -85,7 +93,7 @@ export function AppShell() {
             // The rail state then resets on the next visit.
           }
         }}
-        scrollResetKey={location.pathname}
+        bodyRef={bodyRef}
         navigationFooter={<RailFooter onOpenTheme={() => setThemeOpen(true)} />}
         railHeader={<SearchTrigger />}
         // No app bar: search sits at the top of the navigation. Phones, where the

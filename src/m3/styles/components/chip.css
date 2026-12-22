@@ -12,6 +12,17 @@
   scrollbar-width: none;
   padding-block: 4px;
 }
+@media (max-width: 599.98px) {
+  .m3-chip-set[data-scroll] {
+    padding-inline-end: 20px;
+    -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 20px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 20px), transparent 100%);
+  }
+  .m3-chip-set[data-scroll]:dir(rtl) {
+    -webkit-mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 20px), transparent 100%);
+    mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 20px), transparent 100%);
+  }
+}
 .m3-chip {
   --_container: transparent;
   --_outline: var(--md-sys-color-outline-variant);
@@ -136,6 +147,20 @@ span.m3-chip__action:not(:focus-visible) {
 }
 .m3-chip__remove .m3-icon {
   position: relative;
+}
+@media (max-width: 599.98px), (pointer: coarse) {
+  /* A taller hit target; the chip itself keeps its size. */
+  .m3-chip__action::after {
+    content: "";
+    position: absolute;
+    inset-block: -8px;
+    inset-inline: 0;
+  }
+  .m3-chip__remove::after {
+    content: "";
+    position: absolute;
+    inset: -6px;
+  }
 }
 .m3-chip[data-disabled] {
   --_outline: color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent);

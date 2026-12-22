@@ -1,4 +1,4 @@
-import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
+import { type ReactNode, type RefObject, useEffect, useRef } from 'react'
 import { Fab, IconButton } from '../components/Button'
 import {
   type NavItem,
@@ -70,10 +70,18 @@ export interface AppScaffoldProps {
   defaultRailExpanded?: boolean
   /** Called when the menu button expands or collapses the rail beside the content. */
   onRailExpandedChange?: (expanded: boolean) => void
+  /** Controls whether the modal expanded rail (mobile drawer) is open. */
+  modalOpen?: boolean
+  /** Initial `modalOpen` value when uncontrolled. */
+  defaultModalOpen?: boolean
+  /** Called when the modal expanded rail opens or closes. */
+  onModalOpenChange?: (open: boolean) => void
   /** Label for the skip link. */
   skipLinkLabel?: string
   /** When this value changes (e.g. the route path), the body scrolls back to the top. */
   scrollResetKey?: unknown
+  /** The scrolling body, for an app that manages its scroll position itself. */
+  bodyRef?: RefObject<HTMLElement | null>
   /** Body content. It scrolls inside the scaffold. */
   children: ReactNode
   /** Extra class on the root element. */
@@ -110,8 +118,12 @@ export function AppScaffold({
   railExpanded: railExpandedProp,
   defaultRailExpanded = true,
   onRailExpandedChange,
+  modalOpen: modalOpenProp,
+  defaultModalOpen = false,
+  onModalOpenChange,
   skipLinkLabel = 'Skip to content',
   scrollResetKey,
+  bodyRef: bodyRefProp,
   children,
   className,
   'aria-label': ariaLabel,
@@ -123,8 +135,13 @@ export function AppScaffold({
     defaultValue: defaultRailExpanded,
     onChange: onRailExpandedChange,
   })
-  const [modalOpen, setModalOpen] = useState(false)
-  const bodyRef = useRef<HTMLElement>(null)
+  const [modalOpen, setModalOpen] = useControllableState({
+    value: modalOpenProp,
+    defaultValue: defaultModalOpen,
+    onChange: onModalOpenChange,
+  })
+  const ownBodyRef = useRef<HTMLElement>(null)
+  const bodyRef = bodyRefProp ?? ownBodyRef
   const mode = modeProp === 'auto' ? resolveMode(sizeClass, items, railExpanded) : modeProp
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs whenever the reset key changes

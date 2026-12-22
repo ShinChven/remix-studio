@@ -30,7 +30,16 @@ export function UserRow({ user, isSelf, selected, selecting, onToggleSelect, onO
   return (
     <EntityRow
       lead={() => <UserAvatar user={user} size={44} />}
-      title={user.email}
+      title={
+        <span className="v2-user-row__title-wrap">
+          <span className="v2-user-row__email">{user.email}</span>
+          {user.twoFactorEnabled && (
+            <span className="v2-user-secure" title={t('v2.users.twoFactorOn')}>
+              <Icon name="verified_user" size={16} filled aria-label={t('v2.users.twoFactorOn')} />
+            </span>
+          )}
+        </span>
+      }
       badges={
         <>
           {isSelf && <StatusPill tone="primary">{t('v2.users.you')}</StatusPill>}
@@ -44,18 +53,13 @@ export function UserRow({ user, isSelf, selected, selecting, onToggleSelect, onO
               {t('adminUsers.disabled')}
             </StatusPill>
           )}
-          {user.twoFactorEnabled && (
-            <span className="v2-user-secure" title={t('v2.users.twoFactorOn')}>
-              <Icon name="verified_user" size={16} filled aria-label={t('v2.users.twoFactorOn')} />
-            </span>
-          )}
         </>
       }
       subtitle={
         <>
-          {t('v2.users.joined', { when: joined })}
-          {' · '}
-          {user.createdBy ? t('v2.users.addedBy', { email: user.createdBy.email }) : t('v2.users.signedUp')}
+          <span>{t('v2.users.joined', { when: joined })}</span>
+          <span className="v2-meta-dot">{' · '}</span>
+          <span>{user.createdBy ? t('v2.users.addedBy', { email: user.createdBy.email }) : t('v2.users.signedUp')}</span>
         </>
       }
       cells={[

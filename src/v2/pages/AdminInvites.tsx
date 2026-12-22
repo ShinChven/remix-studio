@@ -2,7 +2,7 @@ import { uiLocale } from '../lib/format';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createAdminInvite, deleteAdminInvite, getAdminInvites } from '../../api';
-import { Button, DataTable, Dialog, IconButton, Select, Text, TextField } from '../../m3';
+import { Button, DataTable, Dialog, IconButton, isAtLeast, Select, Text, TextField, useWindowSizeClass } from '../../m3';
 import type { InviteCode } from '../../types';
 import { formatStorageTierOption, storageTierForKey, STORAGE_TIERS } from '../../lib/storage-tiers';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
@@ -31,6 +31,7 @@ export function AdminInvites() {
   const [createOpen, setCreateOpen] = useState(false);
   const [toDelete, setToDelete] = useState<InviteCode | null>(null);
   const inviteBase = useMemo(() => `${window.location.origin}/login`, []);
+  const isCompact = !isAtLeast(useWindowSizeClass(), 'medium');
 
   const formatDate = (value?: number) => (value ? new Date(value).toLocaleString(uiLocale()) : t('adminUsers.never'));
   const tierLabel = (value: InviteCode['membershipTier']) => formatStorageTierOption(storageTierForKey(value));
@@ -79,6 +80,63 @@ export function AdminInvites() {
       {error && <ErrorState message={error} />}
       {list.error && invites.length === 0 ? null : !loading && invites.length === 0 ? (
         <EmptyState icon="confirmation_number" shape="clover-4" title={t('adminInvites.noInvites')} />
+      ) : isCompact ? (
+        loading ? (
+          <div className="v2-invite-cards" aria-busy="true">
+            {[1, 2, 3].map((idx) => (
+              <div key={idx} className="v2-skeleton" style={{ height: 112 }} />
+            ))}
+          </div>
+        ) : (
+          <ul className="v2-invite-cards" aria-label={t('adminInvites.title')}>
+            {invites.map((i) => {
+              const canDelete = i.usedCount === 0;
+              return (
+                <li key={i.id} className="v2-invite-card">
+                  <div className="v2-invite-card__top">
+                    <span className="v2-invite-card__code-wrap">
+                      <span className="v2-invite-card__code">{i.code}</span>
+                      <IconButton icon="content_copy" label={t('adminInvites.copyCode')} size="sm" onClick={() => void copy(i.code, t('adminInvites.codeCopied'))} />
+                    </span>
+                    <StatusPill tone={i.usedCount >= i.maxUses ? 'neutral' : 'success'}>{`${i.usedCount} / ${i.maxUses}`}</StatusPill>
+                  </div>
+                  {i.note && <p className="v2-invite-card__note">{i.note}</p>}
+                  <dl className="v2-invite-card__meta">
+                    {[
+                      { label: t('adminInvites.table.tier'), value: tierLabel(i.membershipTier) },
+                      { label: t('adminInvites.table.created'), value: formatDate(i.createdAt) },
+                      ...(i.usedCount > 0
+                        ? [
+                            { label: t('adminInvites.table.lastUsedBy'), value: i.lastUsedByEmail || '-' },
+                            { label: t('adminInvites.table.lastUsedAt'), value: formatDate(i.lastUsedAt) },
+                          ]
+                        : []),
+                    ].map((fact) => (
+                      <div key={fact.label}>
+                        <dt>{fact.label}</dt>
+                        <dd>{fact.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <div className="v2-invite-card__actions">
+                    <Button variant="tonal" size="sm" icon="link" onClick={() => void copy(`${inviteBase}?inviteCode=${encodeURIComponent(i.code)}`, t('adminInvites.linkCopied'))}>
+                      {t('adminInvites.copyLink')}
+                    </Button>
+                    <IconButton
+                      icon="delete"
+                      label={canDelete ? t('adminInvites.delete') : t('adminInvites.deleteDisabledUsed')}
+                      tooltip
+                      size="sm"
+                      className="v2-button-danger"
+                      disabled={!canDelete}
+                      onClick={() => setToDelete(i)}
+                    />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )
       ) : (
         <DataTable<InviteCode>
           aria-label={t('adminInvites.title')}
@@ -98,7 +156,7 @@ export function AdminInvites() {
               ),
             },
             { key: 'tier', header: t('adminInvites.table.tier'), cell: (i) => tierLabel(i.membershipTier), hideBelow: 700 },
-            { key: 'note', header: t('adminInvites.table.note'), cell: (i) => i.note || <span className="text-on-surface-variant">{t('adminInvites.noNote')}</span>, hideBelow: 900 },
+            { key: 'note', header: t('adminInvites.table.note'), cell: (i) => (i.note ? <span className="block max-w-[200px] truncate" title={i.note}>{i.note}</span> : <span className="text-on-surface-variant">{t('adminInvites.noNote')}</span>), hideBelow: 900 },
             { key: 'usage', header: t('adminInvites.table.usage'), width: 90, cell: (i) => <StatusPill tone={i.usedCount >= i.maxUses ? 'neutral' : 'success'}>{`${i.usedCount} / ${i.maxUses}`}</StatusPill> },
             { key: 'created', header: t('adminInvites.table.created'), cell: (i) => formatDate(i.createdAt), hideBelow: 1100 },
             { key: 'lastBy', header: t('adminInvites.table.lastUsedBy'), cell: (i) => i.lastUsedByEmail || <span className="text-on-surface-variant">{t('adminInvites.unused')}</span>, hideBelow: 1000 },
@@ -106,6 +164,7 @@ export function AdminInvites() {
           ]}
           actionsHeader={t('adminInvites.table.actions')}
           actionsWidth={210}
+          stickyActions
           rowActions={(i) => {
             const canDelete = i.usedCount === 0;
             return (

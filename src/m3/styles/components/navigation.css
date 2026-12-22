@@ -401,6 +401,19 @@
   max-width: 100%;
   background: var(--md-sys-color-surface-container);
 }
+@media (max-width: 599.98px) {
+  .m3-navigation-rail__modal .m3-navigation-rail__header {
+    padding-bottom: var(--md-sys-measurement-space150);
+  }
+  .m3-navigation-rail__modal .m3-navigation-rail__items {
+    padding-bottom: 24px;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 28px), transparent 100%);
+  }
+  .m3-navigation-rail__modal .m3-navigation-rail__footer {
+    padding-top: var(--md-sys-measurement-space100);
+  }
+}
 .m3-navigation-rail__modal[data-state="closed"] {
   translate: -100% 0;
   transition-timing-function: var(--md-sys-motion-easing-emphasized-accelerate);
@@ -716,6 +729,15 @@
 @media (max-width: 599.98px) {
   .m3-tabs {
     scroll-snap-type: x proximity;
+  }
+  .m3-tabs[data-scrollable] {
+    padding-inline-end: 20px;
+    -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 20px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 20px), transparent 100%);
+  }
+  .m3-tabs[data-scrollable]:dir(rtl) {
+    -webkit-mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 20px), transparent 100%);
+    mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 20px), transparent 100%);
   }
   .m3-tab {
     min-width: 0;

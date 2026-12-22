@@ -37,9 +37,9 @@ export function scrollListToTop(element: HTMLElement | null): void {
   scrollElementToTop(scroller ?? window);
 }
 
-/** Smoothly reset a known pane, respecting the system's reduced-motion setting. */
-export function scrollElementToTop(element: HTMLElement | Window | null): void {
+/** Reset a known pane, smoothly unless `instant` or the system asks for reduced motion. */
+export function scrollElementToTop(element: HTMLElement | Window | null, instant = false): void {
   if (typeof window === 'undefined' || !element) return;
-  const behavior: ScrollBehavior = prefersReducedMotion() ? 'auto' : 'smooth';
+  const behavior: ScrollBehavior = instant || prefersReducedMotion() ? 'auto' : 'smooth';
   element.scrollTo({ top: 0, behavior });
 }

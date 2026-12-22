@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { useVirtualizer } from '@tanstack/react-virtual';
+import { useVirtualizer, type VirtualItem } from '@tanstack/react-virtual';
 import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router-dom';
 import { imageDisplayUrl } from '../../../api';
 import { Button, Icon, IconButton, LinearProgress, LoadingIndicator, Text } from '../../../m3';
 import type { AlbumItem, Job, ProjectType } from '../../../types';
@@ -11,11 +12,15 @@ import { JobRow, shortDate } from './JobRow';
 import { SelectionBar } from '../../ui/SelectionBar';
 import { ResultsBar } from './ResultsBar';
 
+/** Row heights measured in each list, so a list opened again is as tall as it was and keeps its scroll position. */
+const measuredRows = new Map<string, VirtualItem[]>();
+
 /**
  * A job list that only mounts the rows near the viewport, so thousands of drafts stay fast. It
  * scrolls with the results pane and measures each row, so expanded rows take their real height.
  */
-function VirtualJobList({ items, renderRow }: { items: Job[]; renderRow: (job: Job) => ReactNode }) {
+function VirtualJobList({ name, items, renderRow }: { name: 'draft' | 'queue' | 'completed'; items: Job[]; renderRow: (job: Job) => ReactNode }) {
+  const rowsKey = `${useLocation().pathname}#${name}`;
   const listRef = useRef<HTMLDivElement>(null);
   const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
   const [scrollMargin, setScrollMargin] = useState(0);
@@ -41,10 +46,12 @@ function VirtualJobList({ items, renderRow }: { items: Job[]; renderRow: (job: J
     overscan: 10,
     scrollMargin,
     getItemKey: (index) => items[index].id,
+    initialMeasurementsCache: measuredRows.get(rowsKey),
     // Always the row's current height: by default a direct measurement returns the cached size and
     // only the resize observer reports a new one, which would leave an expanded row overlapping the next.
     measureElement: (element) => (element as HTMLElement).offsetHeight,
   });
+  useLayoutEffect(() => () => void measuredRows.set(rowsKey, virtualizer.takeSnapshot()), [rowsKey, virtualizer]);
 
   return (
     <div ref={listRef} className="v2-joblist" data-virtual="" style={{ height: virtualizer.getTotalSize() + 16 }}>
@@ -123,6 +130,7 @@ export function DraftsTab(props: DraftsTabProps) {
         <DraftsCanvas {...props} />
       ) : (
         <VirtualJobList
+          name="draft"
           items={draftJobs}
           renderRow={(task) => (
             <JobRow
@@ -279,6 +287,7 @@ export function QueueTab(props: QueueTabProps) {
         <EmptyState icon="pending_actions" shape="clover-4" title={t('projectViewer.queue.emptyTitle')} description={t('projectViewer.queue.emptyDescription')} className="v2-pane-empty" />
       ) : (
         <VirtualJobList
+          name="queue"
           items={queueJobs}
           renderRow={(task) => {
             const tone = task.status === 'failed' ? 'error' : task.status === 'processing' ? 'running' : 'neutral';
@@ -396,6 +405,7 @@ export function CompletedTab(props: CompletedTabProps) {
       ) : (
         <>
           <VirtualJobList
+            name="completed"
             items={completedJobs}
             renderRow={(job) => (
               <JobRow

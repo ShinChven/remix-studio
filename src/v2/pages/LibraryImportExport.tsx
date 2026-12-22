@@ -20,6 +20,7 @@ import { Segmented } from '../ui/Toolbar';
 import { useToast } from '../ui/useToast';
 import { errorText } from '../lib/errors';
 import { useCopy } from '../lib/useCopy';
+import { useGoBackTo } from '../lib/returnAddress';
 
 const readFile = (file: File) =>
   new Promise<string>((resolve) => {
@@ -37,6 +38,7 @@ export function LibraryImportExport() {
   const copyText = useCopy();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const goBackTo = useGoBackTo();
   const fileRef = useRef<HTMLInputElement>(null);
   const [library, setLibrary] = useState<Library | null>(null);
   const [loading, setLoading] = useState(true);
@@ -52,12 +54,12 @@ export function LibraryImportExport() {
     if (!id) return;
     fetchLibrary(id)
       .then((lib) => {
-        if (lib.type !== 'text') navigate(`/library/${id}`);
+        if (lib.type !== 'text') goBackTo(`/library/${id}`);
         else setLibrary(lib);
       })
-      .catch(() => navigate('/libraries'))
+      .catch(() => goBackTo('/libraries'))
       .finally(() => setLoading(false));
-  }, [id, navigate]);
+  }, [id, goBackTo]);
 
   const { items: preview, issues } = useMemo(
     () => (importFormat === 'json' ? parseJsonImportText(importText, sharedTags) : parseImportText(importText, sharedTags)),
@@ -123,7 +125,7 @@ export function LibraryImportExport() {
         title={t('libraryImportExport.title')}
         description={t('libraryImportExport.description')}
       >
-        <div className="v2-stat-grid">
+        <div className="v2-stat-grid v2-lib-io-stats">
           <StatTile icon="description" label={t('libraryImportExport.stats.library')} value={<span className="m3-typescale-emphasized-title-medium">{library.name}</span>} />
           <StatTile label={t('libraryImportExport.stats.currentItems')} value={library.items.length} />
           <StatTile label={t('libraryImportExport.stats.currentTags')} value={libraryTagCount} />

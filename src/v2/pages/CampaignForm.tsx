@@ -9,6 +9,7 @@ import { PlatformIcon, platformLabel } from '../lib/platform';
 import { EmptyState, LoadingState, Page, PageHeader, Section } from '../ui/Page';
 import { SearchField } from '../ui/SearchField';
 import { useToast } from '../ui/useToast';
+import { useGoBackTo } from '../lib/returnAddress';
 
 interface SocialAccount {
   id: string;
@@ -25,6 +26,7 @@ const displayName = (account: SocialAccount) => account.profileName || account.a
 export function CampaignForm() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const goBackTo = useGoBackTo();
   const { t } = useTranslation();
   const toast = useToast();
   const isEditing = Boolean(id);
@@ -49,12 +51,12 @@ export function CampaignForm() {
       }
     } catch (error) {
       toast.error(errorText(error, t('v2.campaigns.loadCampaignFailed')));
-      if (isEditing) navigate('/campaigns');
+      if (isEditing) goBackTo('/campaigns');
     } finally {
       setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, isEditing, navigate]);
+  }, [id, isEditing, goBackTo]);
 
   useEffect(() => {
     void load();
@@ -103,7 +105,7 @@ export function CampaignForm() {
       if (isEditing && id) {
         await updateCampaign(id, data);
         toast.success(t('v2.campaigns.form.updated'));
-        navigate(`/campaigns/${id}`);
+        goBackTo(`/campaigns/${id}`);
       } else {
         const campaign = await createCampaign(data);
         toast.success(t('v2.campaigns.form.created'));
@@ -128,15 +130,15 @@ export function CampaignForm() {
         description={isEditing ? t('v2.campaigns.form.editHint') : t('v2.campaigns.form.newHint')}
         backLink={{ label: t('v2.campaigns.postForm.back'), onClick: () => navigate(-1) }}
       />
-      <div className="v2-split">
-        <div className="v2-split__rail flex flex-col gap-4">
-          <Section variant="card" title={t('v2.campaigns.form.details')}>
+      <div className="v2-split v2-campaign-form">
+        <div className="v2-split__rail v2-campaign-form__rail">
+          <Section variant="card" title={t('v2.campaigns.form.details')} className="v2-campaign-form__details">
             <div className="flex flex-col gap-3">
               <TextField variant="outlined" label={t('v2.campaigns.form.name')} placeholder={t('v2.campaigns.form.namePlaceholder')} value={name} onValueChange={setName} fullWidth required />
               <TextField variant="outlined" label={t('v2.campaigns.form.description')} placeholder={t('v2.campaigns.form.descriptionPlaceholder')} value={description} onValueChange={setDescription} multiline rows={4} maxRows={10} fullWidth />
             </div>
           </Section>
-          <div className="flex flex-col gap-2">
+          <div className="v2-campaign-form__actions">
             <Button variant="filled" size="md" icon={isEditing ? 'save' : 'rocket_launch'} loading={saving} fullWidth emphasized onClick={() => void save()}>
               {isEditing ? t('v2.campaigns.form.saveChanges') : t('v2.campaigns.form.create')}
             </Button>
@@ -147,6 +149,7 @@ export function CampaignForm() {
         </div>
         <Section
           variant="card"
+          className="v2-campaign-form__channels"
           title={
             <>
               {t('channels')} {usable.length > 0 && <span className="v2-count">{t('v2.campaigns.form.selectedOf', { selected: selected.length, total: usable.length })}</span>}

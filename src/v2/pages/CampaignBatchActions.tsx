@@ -257,11 +257,11 @@ export function CampaignBatchActions() {
                   </span>
                 }
                 title={
-                  <span className="flex min-w-0 items-center gap-3">
+                  <span className="v2-batch-row__main">
                     {mediaUrls.length > 0 ? (
                       <button type="button" className="v2-batch-thumb m3-focus-ring" title={t('v2.campaigns.batch.viewMedia', { count: mediaUrls.length })} onClick={() => setLightbox({ media: post.media || [], index: 0 })}>
                         <img src={mediaUrls[0]} alt="" loading="lazy" referrerPolicy="no-referrer" />
-                        {mediaUrls.length > 1 && <span className="v2-transfer-strip__more">+{mediaUrls.length - 1}</span>}
+                        {mediaUrls.length > 1 && <span className="v2-batch-thumb__more">+{mediaUrls.length - 1}</span>}
                       </button>
                     ) : (
                       <span className="v2-batch-thumb v2-batch-thumb--empty" aria-hidden>
@@ -269,7 +269,7 @@ export function CampaignBatchActions() {
                       </span>
                     )}
                     <span className="flex min-w-0 flex-1 flex-col gap-1">
-                      <span className="truncate">{post.textContent?.trim() || <em className="font-normal text-on-surface-variant">{t('v2.campaigns.batch.noText')}</em>}</span>
+                      <span className="v2-batch-row__text">{post.textContent?.trim() || <em className="font-normal text-on-surface-variant">{t('v2.campaigns.batch.noText')}</em>}</span>
                       <span className="v2-row__meta">
                         <StatusPill tone={postStatusTone(post.status)}>{postStatusLabel(post.status)}</StatusPill>
                         <span className="tabular-nums">{formatPostTime(post.scheduledAt)}</span>
