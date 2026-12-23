@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useWakeLock } from '../../hooks/useWakeLock';
 import { Button, CircularProgress, IconButton, ThemeScope, useMediaQuery } from '../../m3';
 import { NumberField } from '../ui/NumberField';
+import { CopyRefButton } from './CopyRefButton';
 import type { AlbumItemHdrInfo } from '../../types';
 import { composeUltraHdrUrl } from '../../lib/ultra-hdr-compositor';
 
@@ -11,6 +12,8 @@ export interface LightboxProps {
   images: string[];
   /** Parallel Ultra HDR metadata per image. Ready items render in Ultra HDR by default with SDR fallback. */
   hdrItems?: Array<AlbumItemHdrInfo | null>;
+  /** Parallel AI references per image, built with `resourceRef`. Images without one get no copy button. */
+  references?: Array<string | null>;
   startIndex: number;
   onClose: () => void;
   onDelete?: (index: number) => void;
@@ -94,7 +97,7 @@ function store(key: string, value: string) {
  * Full-window image viewer: arrows and keys to browse, a slideshow with a countdown and
  * transitions, fullscreen with auto-hiding controls, and optional delete and reuse actions.
  */
-export function Lightbox({ images, hdrItems, startIndex, onClose, onDelete, onReuse, onIndexChange, reuseAction, deleteAction }: LightboxProps) {
+export function Lightbox({ images, hdrItems, references, startIndex, onClose, onDelete, onReuse, onIndexChange, reuseAction, deleteAction }: LightboxProps) {
   const { t } = useTranslation();
   const compact = useMediaQuery('(max-width: 599.98px)');
   const [index, setIndex] = useState(() => clampIndex(startIndex, images.length));
@@ -450,6 +453,7 @@ export function Lightbox({ images, hdrItems, startIndex, onClose, onDelete, onRe
 
   const bounded = clampIndex(index, images?.length ?? 0);
   if (!images || images.length === 0) return null;
+  const reference = references?.[bounded];
   const stop = (e: MouseEvent) => e.stopPropagation();
   const prev = (e: MouseEvent) => {
     e.stopPropagation();
@@ -531,6 +535,7 @@ export function Lightbox({ images, hdrItems, startIndex, onClose, onDelete, onRe
               onClick={() => setForceSdr((v) => !v)}
             />
           )}
+          {reference && <CopyRefButton reference={reference} size="sm" variant="tonal" />}
           {onReuse && <IconButton icon={reuseAction?.icon ?? 'refresh'} label={`${reuseAction?.label ?? t('projectViewer.album.reuseWorkflow')} (R)`} tooltip variant="tonal" onClick={() => requestReuse(bounded)} />}
           {onDelete && <IconButton icon={deleteAction?.icon ?? 'delete'} label={`${deleteAction?.label ?? t('projectViewer.imageLightbox.deleteImage')} (D)`} tooltip variant="tonal" className="v2-button-danger" onClick={() => requestDelete(bounded)} />}
           <IconButton

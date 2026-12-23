@@ -160,7 +160,7 @@ Watermarking creates a processed post asset; it does not overwrite the original 
 
 - **Scheduled Posts** lists and searches upcoming posts across campaigns.
 - **Campaign History** shows completed/failed posts and channel errors.
-- **Post Detail** shows media, schedule controls, generated text actions, and every channel execution. **Copy ID for AI** in its header, and on each post row, copies `campaign:<campaignId>/post:<postId>` for the [assistant](/concepts/assistant) or an MCP client to act on.
+- **Post Detail** shows media, schedule controls, generated text actions, and every channel execution. **Copy ID for AI** in its header, on each post row and in the media viewer copies `campaign:<campaignId>/post:<postId>` for the [assistant](/concepts/assistant) or an MCP client to act on.
 - Campaign cards summarize total, completed, and scheduled ranges.
 
 These pages, the campaigns list and the campaign page refresh on their own when posts change elsewhere: when the scheduler publishes them, when their media finishes processing, and when another tab, the assistant or an MCP client edits them.

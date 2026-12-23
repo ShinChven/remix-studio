@@ -269,7 +269,7 @@ export function CampaignPostDetail() {
         </div>
       </div>
 
-      {viewer !== null && post.media && <PostMediaViewer media={post.media} index={viewer} onIndexChange={setViewer} onClose={() => setViewer(null)} />}
+      {viewer !== null && post.media && <PostMediaViewer media={post.media} index={viewer} reference={reference} onIndexChange={setViewer} onClose={() => setViewer(null)} />}
       {aiOpen && (
         <BatchAiGenerateDialog
           postIds={[post.id]}

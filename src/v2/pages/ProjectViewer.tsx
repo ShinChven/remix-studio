@@ -46,6 +46,7 @@ import { groupComfyBindings, isComfyRemix } from '../../lib/comfyWorkflow';
 import { LIVE_CLIENT_ID } from '../../lib/live';
 import { projectMediaType } from '../../lib/project-media';
 import { countWorkflowCombinations } from '../../lib/remixEngine';
+import { resourceRef } from '../../lib/resource-ref';
 import {
   createDefaultAudioProjectConfig,
   formatPromptLimit,
@@ -3025,6 +3026,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
         <Lightbox
           images={lightboxData.images}
           hdrItems={lightboxData.hdrItems}
+          references={lightboxData.albumItemIds?.map((itemId) => (itemId ? resourceRef.albumItem(localProject.id, itemId) : null))}
           startIndex={lightboxData.index}
           onClose={() => setLightboxData(null)}
           onDelete={

@@ -7,6 +7,7 @@ All notable changes to Remix Studio are documented here by version number.
 ### Added
 
 - **Assistant Instructions and Memory**: The assistant's side panel has two new rows. **Instructions** holds text the assistant follows in every chat. **Memory** lists facts it carries across chats, which you can add, edit, delete or turn off; it can also save one itself (`save_memory`, `delete_memory`), after the usual confirmation. Both belong to the account. Adds the `AssistantMemory` table and two `AssistantSetting` columns.
+- **Copy ID for AI in the Lightbox**: The lightbox has a **Copy ID for AI** button for album items, library items and post media, including from a project's assets page and a workflow step's library preview. It copies the reference of the picture on screen, or of the post its media belongs to.
 
 ### Fixed
 

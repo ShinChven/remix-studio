@@ -4,6 +4,7 @@ import { useParams } from 'react-router-dom';
 import { deleteCampaign, deletePost, fetchCampaign, fetchCampaignPosts, sendPostNow, updateCampaign } from '../../api';
 import { formatShortDate } from '../../lib/date';
 import type { LiveResourceEvent } from '../../lib/live';
+import { resourceRef } from '../../lib/resource-ref';
 import { Button, Icon, LinearProgress, Text } from '../../m3';
 import { AccountAvatar } from '../components/campaigns/AccountAvatar';
 import { BatchAiGenerateDialog } from '../components/campaigns/BatchAiGenerateDialog';
@@ -79,7 +80,7 @@ export function CampaignDetail() {
   const [deletePostTarget, setDeletePostTarget] = useState<CampaignPost | null>(null);
   const [deleteCampaignOpen, setDeleteCampaignOpen] = useState(false);
   const [aiPostId, setAiPostId] = useState<string | null>(null);
-  const [viewer, setViewer] = useState<{ media: PostMedia[]; index: number } | null>(null);
+  const [viewer, setViewer] = useState<{ postId: string; media: PostMedia[]; index: number } | null>(null);
 
   // The campaign or its posts changed elsewhere; batch post changes name no campaign, so they match too.
   const live = (event: LiveResourceEvent) => (event.resource === 'campaign' ? event.id === id : event.resource === 'post' && (!event.campaignId || event.campaignId === id));
@@ -313,7 +314,7 @@ export function CampaignDetail() {
               onSend={() => askSend(post)}
               onDelete={() => setDeletePostTarget(post)}
               onAiGenerate={() => setAiPostId(post.id)}
-              onOpenMedia={(index) => setViewer({ media: post.media || [], index })}
+              onOpenMedia={(index) => setViewer({ postId: post.id, media: post.media || [], index })}
               onChanged={reloadPosts}
             />
           ))}
@@ -321,7 +322,7 @@ export function CampaignDetail() {
       </ListPane>
       <MobileFab icon="add" label={t('v2.campaigns.addPost')} href={`/campaigns/${id}/posts/new`} />
 
-      {viewer && <PostMediaViewer media={viewer.media} index={viewer.index} onIndexChange={(index) => setViewer((v) => (v ? { ...v, index } : v))} onClose={() => setViewer(null)} />}
+      {viewer && <PostMediaViewer media={viewer.media} index={viewer.index} reference={resourceRef.post(campaign.id, viewer.postId)} onIndexChange={(index) => setViewer((v) => (v ? { ...v, index } : v))} onClose={() => setViewer(null)} />}
       <ConfirmDialog
         open={deletePostTarget !== null}
         tone="danger"

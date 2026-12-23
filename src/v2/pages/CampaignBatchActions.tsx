@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import { batchUnschedulePosts, deletePost, fetchCampaign, fetchCampaignPostIds, fetchCampaignPosts, sendPostNow } from '../../api';
+import { resourceRef } from '../../lib/resource-ref';
 import { Button, Checkbox, Icon, IconButton, LinearProgress, LoadingIndicator, Text } from '../../m3';
 import { BatchAiGenerateDialog } from '../components/campaigns/BatchAiGenerateDialog';
 import { BatchScheduleDialog, BatchSetTextDialog } from '../components/campaigns/BatchPostDialogs';
@@ -64,7 +65,7 @@ export function CampaignBatchActions() {
 
   const [dialog, setDialog] = useState<'delete' | 'send' | 'unschedule' | 'ai' | 'text' | 'schedule' | null>(null);
   const [sendProgress, setSendProgress] = useState(0);
-  const [lightbox, setLightbox] = useState<{ media: NonNullable<BatchPost['media']>; index: number } | null>(null);
+  const [lightbox, setLightbox] = useState<{ postId: string; media: NonNullable<BatchPost['media']>; index: number } | null>(null);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const campaignData = useAsyncData<any>(() => fetchCampaign(id!, false), [id], { enabled: !!id });
@@ -259,7 +260,7 @@ export function CampaignBatchActions() {
                 title={
                   <span className="v2-batch-row__main">
                     {mediaUrls.length > 0 ? (
-                      <button type="button" className="v2-batch-thumb m3-focus-ring" title={t('v2.campaigns.batch.viewMedia', { count: mediaUrls.length })} onClick={() => setLightbox({ media: post.media || [], index: 0 })}>
+                      <button type="button" className="v2-batch-thumb m3-focus-ring" title={t('v2.campaigns.batch.viewMedia', { count: mediaUrls.length })} onClick={() => setLightbox({ postId: post.id, media: post.media || [], index: 0 })}>
                         <img src={mediaUrls[0]} alt="" loading="lazy" referrerPolicy="no-referrer" />
                         {mediaUrls.length > 1 && <span className="v2-batch-thumb__more">+{mediaUrls.length - 1}</span>}
                       </button>
@@ -284,7 +285,7 @@ export function CampaignBatchActions() {
         </RowList>
       </ListPane>
 
-      {lightbox && <PostMediaViewer media={lightbox.media} index={lightbox.index} onIndexChange={(index) => setLightbox((c) => (c ? { ...c, index } : c))} onClose={() => setLightbox(null)} />}
+      {lightbox && <PostMediaViewer media={lightbox.media} index={lightbox.index} reference={resourceRef.post(id!, lightbox.postId)} onIndexChange={(index) => setLightbox((c) => (c ? { ...c, index } : c))} onClose={() => setLightbox(null)} />}
       <ConfirmDialog open={dialog === 'unschedule'} title={t('v2.campaigns.batch.unscheduleTitle')} message={t('v2.campaigns.batch.unscheduleMessage', { count })} confirmLabel={t('v2.campaigns.batch.unschedule')} onClose={() => setDialog(null)} onConfirm={confirmUnschedule} closeOnConfirm={false} />
       <ConfirmDialog
         open={dialog === 'send'}

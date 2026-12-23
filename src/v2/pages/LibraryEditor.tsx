@@ -846,6 +846,7 @@ function LibraryEditor({ library, onChanged }: { library: Library; onChanged: ()
       {lightboxIndex !== null && items.length > 0 && (
         <Lightbox
           images={items.map((item) => imageDisplayUrl(item.optimizedUrl || item.content))}
+          references={items.map((item) => resourceRef.libraryItem(library.id, item.id))}
           startIndex={Math.min(lightboxIndex, items.length - 1)}
           onClose={() => setLightboxIndex(null)}
           onDelete={(index) => items[index] && setRemoveItem(items[index])}
