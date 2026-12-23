@@ -1679,12 +1679,6 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
 
       if (!libraryId) {
         libraryId = randomUUID();
-        await repository.createLibrary(user.userId, {
-          id: libraryId,
-          name: newLibraryName!,
-          description: project.description,
-          type: targetLibraryType
-        });
       } else {
         const lib = await repository.getLibrarySummary(user.userId, libraryId);
         if (!lib) {
@@ -1715,19 +1709,15 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
           });
         }
       } else {
-        for (const item of itemsToCopy) {
-          const sourceMainUrl = targetLibraryType === 'audio'
-            ? item.imageUrl
-            : version === 'raw'
-              ? item.imageUrl
-              : (item.optimizedUrl || item.imageUrl);
-          const sourceMainKey = stripToKey(sourceMainUrl, bucket);
-          const sourceThumbKey = targetLibraryType === 'audio' ? undefined : stripToKey(item.thumbnailUrl, bucket);
+        const sources = itemsToCopy.map((item) => ({
+          main: stripToKey(targetLibraryType === 'audio' || version === 'raw' ? item.imageUrl : (item.optimizedUrl || item.imageUrl), bucket),
+          thumb: targetLibraryType === 'audio' ? undefined : stripToKey(item.thumbnailUrl, bucket),
+        }));
+        const copies = await copyFilesToLibrary({ repository, storage }, user.userId, libraryId, sources);
 
-          const { main: destMainKey, thumb: destThumbKey } = await copyFilesToLibrary(storage, user.userId, libraryId, {
-            main: sourceMainKey,
-            thumb: sourceThumbKey,
-          });
+        for (const [index, item] of itemsToCopy.entries()) {
+          const sourceMainKey = sources[index].main;
+          const { main: destMainKey, thumb: destThumbKey } = copies[index];
 
           // The title keeps the name the file had in the album.
           let basename: string | undefined;
@@ -1755,6 +1745,15 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
         }
       }
 
+      // Created once the files are copied, so a refused or failed copy leaves no empty library.
+      if (!destinationLibraryId) {
+        await repository.createLibrary(user.userId, {
+          id: libraryId,
+          name: newLibraryName,
+          description: project.description,
+          type: targetLibraryType,
+        });
+      }
       if (newItems.length > 0) {
         await repository.createLibraryItemsBatch(user.userId, libraryId, newItems);
       }
@@ -1792,6 +1791,7 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
         movedItems,
       });
     } catch (e) {
+      if (e instanceof ForeignFileError) return c.json({ error: e.message, code: e.code }, e.status);
       console.error('[POST /api/projects/:id/album/copy-to-library]', e);
       return c.json({ error: 'Failed to copy to library' }, 500);
     }

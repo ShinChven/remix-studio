@@ -92,6 +92,15 @@ export interface StorageOwnership {
   foreign(userId: string, values: readonly unknown[], db?: Prisma.TransactionClient): Promise<string[]>;
 }
 
+/** Refuses values that name a stored file outside the account. */
+export async function assertOwnFiles(
+  repository: { foreignFiles(userId: string, values: readonly unknown[]): Promise<string[]> },
+  userId: string,
+  values: readonly unknown[],
+): Promise<void> {
+  if ((await repository.foreignFiles(userId, values)).length > 0) throw new ForeignFileError();
+}
+
 /** For data the operator loads from the server's own disk. */
 export const TRUSTED_STORAGE: StorageOwnership = { foreign: async () => [] };
 

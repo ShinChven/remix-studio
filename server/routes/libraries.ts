@@ -3,10 +3,11 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { authMiddleware, JwtPayload } from '../auth/auth';
 import { IRepository } from '../db/repository';
+import { LibraryChangeError } from '../db/library-repository';
 import { S3Storage } from '../storage/s3-storage';
 import { UserRepository } from '../auth/user-repository';
 import { checkStorageLimit } from '../utils/storage-check';
-import { ForeignFileError, libraryItemFiles } from '../utils/storage-ownership';
+import { assertOwnFiles, ForeignFileError, isMediaType, libraryItemFiles } from '../utils/storage-ownership';
 import { copyFilesToLibrary } from '../services/library-copies';
 import { formatError } from '../utils/error-handler';
 import { ExportManager } from '../queue/export-manager';
@@ -75,27 +76,26 @@ async function estimateLibraryCopySize(library: Library, storage: S3Storage): Pr
   return total;
 }
 
-/** A copy of a media item for another library, with files of its own. */
-async function copyMediaItem(userId: string, item: LibraryItem, destinationLibraryId: string, storage: S3Storage): Promise<LibraryItem> {
-  const { content, thumbnailUrl, optimizedUrl } = item;
-  const files = await copyFilesToLibrary(storage, userId, destinationLibraryId, { content, thumbnailUrl, optimizedUrl });
-  return { ...item, ...files, id: randomUUID() };
-}
-
+/** Copies of items for another library of the same type, not saved yet. Media items get files of their own. */
 async function cloneLibraryItems(
+  deps: { repository: IRepository; storage: S3Storage },
   userId: string,
-  sourceLibrary: Library,
+  type: LibraryType,
+  items: LibraryItem[],
   destinationLibraryId: string,
-  storage: S3Storage
 ): Promise<LibraryItem[]> {
-  if (sourceLibrary.type !== 'image' && sourceLibrary.type !== 'video' && sourceLibrary.type !== 'audio') {
-    return sourceLibrary.items.map((item) => ({
-      ...item,
-      id: randomUUID(),
-    }));
+  if (!isMediaType(type)) {
+    await assertOwnFiles(deps.repository, userId, items.flatMap((item) => libraryItemFiles(type, item)));
+    return items.map((item) => ({ ...item, id: randomUUID() }));
   }
 
-  return Promise.all(sourceLibrary.items.map((item) => copyMediaItem(userId, item, destinationLibraryId, storage)));
+  const files = await copyFilesToLibrary(
+    deps,
+    userId,
+    destinationLibraryId,
+    items.map(({ content, thumbnailUrl, optimizedUrl }) => ({ content, thumbnailUrl, optimizedUrl })),
+  );
+  return items.map((item, index) => ({ ...item, ...files[index], id: randomUUID() }));
 }
 
 /** Sign S3 keys in library item content fields */
@@ -297,7 +297,7 @@ export function createLibraryRouter(
       return c.json({ success: true });
     } catch (e: any) {
       if (isNotFoundError(e)) return c.json({ error: 'Not found' }, 404);
-      if (e instanceof ForeignFileError) return c.json({ error: e.message, code: e.code }, e.status);
+      if (e instanceof LibraryChangeError) return c.json({ error: e.message, code: e.code }, e.status);
       console.error('[PUT /api/libraries/:id]', e);
       return c.json({ error: 'Failed to update library' }, 500);
     }
@@ -431,7 +431,7 @@ export function createLibraryRouter(
       }
 
       const duplicatedLibraryId = randomUUID();
-      const duplicatedItems = await cloneLibraryItems(user.userId, sourceLibrary, duplicatedLibraryId, storage);
+      const duplicatedItems = await cloneLibraryItems({ repository, storage }, user.userId, sourceLibrary.type, sourceLibrary.items, duplicatedLibraryId);
 
       await repository.createLibrary(user.userId, {
         id: duplicatedLibraryId,
@@ -454,6 +454,7 @@ export function createLibraryRouter(
       return c.json(await signLibrary(duplicatedLibrary, storage), 201);
     } catch (e: any) {
       if (isNotFoundError(e)) return c.json({ error: 'Not found' }, 404);
+      if (e instanceof ForeignFileError) return c.json({ error: e.message, code: e.code }, e.status);
       console.error('[POST /api/libraries/:id/duplicate]', e);
       return c.json({ error: formatError(e, 'Failed to duplicate library') }, 500);
     }
@@ -685,12 +686,7 @@ export function createLibraryRouter(
         }
       }
 
-      const isMedia = sourceLibraryType === 'image' || sourceLibraryType === 'video' || sourceLibraryType === 'audio';
-      const clonedItems = await Promise.all(
-        itemsToCopy.map((item) => (
-          isMedia ? copyMediaItem(user.userId, item, destinationLibraryId, storage) : { ...item, id: randomUUID() }
-        ))
-      );
+      const clonedItems = await cloneLibraryItems({ repository, storage }, user.userId, sourceLibraryType, itemsToCopy, destinationLibraryId);
 
       await repository.createLibraryItemsBatch(user.userId, destinationLibraryId, clonedItems);
       liveEvents?.publishChange(user.userId, { resource: 'library', action: 'updated', id: destinationLibraryId });
@@ -717,41 +713,15 @@ export function createLibraryRouter(
         return c.json({ error: 'Destination library must be different' }, 400);
       }
 
-      const sourceLibraryType = await repository.getLibraryType(user.userId, libId);
-      const destinationLibraryType = await repository.getLibraryType(user.userId, destinationLibraryId);
-
-      if (!sourceLibraryType || !destinationLibraryType) {
-        return c.json({ error: 'Source or destination library not found' }, 404);
+      const count = await repository.moveLibraryItems(user.userId, libId, destinationLibraryId, itemIds);
+      if (count > 0) {
+        liveEvents?.publishChange(user.userId, { resource: 'library', action: 'updated', id: libId });
+        liveEvents?.publishChange(user.userId, { resource: 'library', action: 'updated', id: destinationLibraryId });
       }
-
-      if (sourceLibraryType !== destinationLibraryType) {
-        return c.json({ error: 'Libraries must be of the same type' }, 400);
-      }
-
-      const itemsToMove = await repository.getLibraryItemsByIds(user.userId, libId, itemIds);
-      if (itemsToMove.length === 0) {
-        return c.json({ success: true, count: 0 }, 200);
-      }
-
-      // Checked before anything is taken out of the source library.
-      const files = itemsToMove.flatMap((item) => libraryItemFiles(sourceLibraryType, item));
-      if ((await repository.foreignFiles(user.userId, files)).length > 0) throw new ForeignFileError();
-
-      for (const item of itemsToMove) {
-        // Use Prisma directly to update the libraryId since the repository interface
-        // doesn't support changing the libraryId through updateLibraryItem.
-        // Or we can delete and create. Since Prisma schema cascades, delete/create is safer?
-        // Wait, repository.updateLibraryItem doesn't allow changing libraryId.
-        // Let's just delete from source and create in destination.
-        await repository.deleteLibraryItem(user.userId, libId, item.id);
-        await repository.createLibraryItem(user.userId, destinationLibraryId, item);
-      }
-
-      liveEvents?.publishChange(user.userId, { resource: 'library', action: 'updated', id: libId });
-      liveEvents?.publishChange(user.userId, { resource: 'library', action: 'updated', id: destinationLibraryId });
-      return c.json({ success: true, count: itemsToMove.length });
+      return c.json({ success: true, count });
     } catch (e: any) {
-      if (e instanceof ForeignFileError) return c.json({ error: e.message, code: e.code }, e.status);
+      if (isNotFoundError(e)) return c.json({ error: 'Source or destination library not found' }, 404);
+      if (e instanceof ForeignFileError || e instanceof LibraryChangeError) return c.json({ error: e.message, code: e.code }, e.status);
       console.error('[POST /api/libraries/:libId/items/move]', e);
       return c.json({ error: formatError(e, 'Failed to move items') }, 500);
     }

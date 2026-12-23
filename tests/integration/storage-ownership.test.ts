@@ -3,7 +3,7 @@
 // refused wherever a record can be saved.
 import { ZipArchive } from 'archiver';
 import { PassThrough } from 'node:stream';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { createAssistantToolDefinitions } from '../../server/mcp/tool-definitions';
 import { ProjectImportManager } from '../../server/queue/project-import-manager';
 import { ForeignFileError } from '../../server/utils/storage-ownership';
@@ -93,7 +93,7 @@ describe('library items', () => {
     expect((await api.post(`/api/libraries/${id}/items`, { id: item, content: foreignKey })).status).toBe(201);
 
     // The library cannot start reading its text as files…
-    expectRefused(await api.put(`/api/libraries/${id}`, { type: 'image' }));
+    expect(await api.put(`/api/libraries/${id}`, { type: 'image' })).toMatchObject({ status: 409, body: { code: 'library_not_empty' } });
     expect((await api.put(`/api/libraries/${id}`, { name: 'Renamed', type: 'text' })).status).toBe(200);
 
     // …nor can the text come back from the bin into one that does…
@@ -105,6 +105,17 @@ describe('library items', () => {
     // …until it holds text again.
     expect((await api.put(`/api/libraries/${id}`, { type: 'text' })).status).toBe(200);
     expect((await api.post('/api/library-trash/restore', { ids: [item] })).body.count).toBe(1);
+  });
+
+  test('a text library changes type only when it is empty, whatever its items hold', async () => {
+    for (const content of ['https://example.com/picture.png', `data:image/png;base64,${MOCK_PNG_BASE64}`, ownKey]) {
+      const id = await createLibrary('text');
+      const item = uid('item');
+      expect((await api.post(`/api/libraries/${id}/items`, { id: item, content })).status).toBe(201);
+      expect(await api.put(`/api/libraries/${id}`, { type: 'image' })).toMatchObject({ status: 409, body: { code: 'library_not_empty' } });
+      expect((await api.delete(`/api/libraries/${id}/items/${item}`)).status).toBe(200);
+      expect((await api.put(`/api/libraries/${id}`, { type: 'image' })).status).toBe(200);
+    }
   });
 
   test('a type change racing with a new text never leaves the text as a file', async () => {
@@ -234,6 +245,138 @@ describe('post media', () => {
 
     expect((await add(ownKey)).status).toBe(200);
     expect((await add(`campaigns/${post.campaignId}/posts/${post.id}/media/a.jpg`)).status).toBe(200);
+  });
+});
+
+describe('moving library items', () => {
+  const textItems = async (libraryId: string) => {
+    const ids = [uid('item'), uid('item')];
+    for (const id of ids) expect((await api.post(`/api/libraries/${libraryId}/items`, { id, content: 'a misty forest' })).status).toBe(201);
+    return ids.sort();
+  };
+  const idsIn = async (libraryId: string) => (await ctx.prisma.libraryItem.findMany({ where: { libraryId } })).map((item) => item.id).sort();
+  const move = (from: string, to: string, itemIds: string[]) => api.post(`/api/libraries/${from}/items/move`, { itemIds, destinationLibraryId: to });
+
+  test('takes the items over as they are', async () => {
+    const [from, to] = [await createLibrary('text'), await createLibrary('text')];
+    const ids = await textItems(from);
+    const createdAt = new Date('2025-01-02T03:04:05Z');
+    await ctx.prisma.libraryItem.updateMany({ where: { libraryId: from }, data: { createdAt, tags: ['kept'] } });
+
+    expect(await move(from, to, [...ids, uid('item')])).toMatchObject({ status: 200, body: { count: 2 } });
+    expect(await idsIn(from)).toEqual([]);
+    expect(await idsIn(to)).toEqual(ids);
+    for (const item of await ctx.prisma.libraryItem.findMany({ where: { libraryId: to } })) expect(item).toMatchObject({ createdAt, tags: ['kept'] });
+  });
+
+  test('a refused move leaves every item where it was', async () => {
+    const from = await createLibrary('image');
+    const items = [ownKey, foreignKey].map((content) => ({ id: uid('item'), libraryId: from, content }));
+    await ctx.prisma.libraryItem.createMany({ data: items });
+    const ids = items.map((item) => item.id).sort();
+    const to = await createLibrary('image');
+
+    expectRefused(await move(from, to, ids));
+    expect(await move(from, await createLibrary('text'), ids)).toMatchObject({ status: 400, body: { code: 'library_type_mismatch' } });
+    expect((await move(from, uid('library'), ids)).status).toBe(404);
+    expect(await idsIn(from)).toEqual(ids);
+    expect(await idsIn(to)).toEqual([]);
+  });
+
+  test('a destination that changes type during the move loses nothing', async () => {
+    const [from, to] = [await createLibrary('text'), await createLibrary('text')];
+    const ids = await textItems(from);
+    const waiting = async () => {
+      const [row] = await ctx.prisma.$queryRaw<Array<{ count: bigint }>>`
+        SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+      return Number(row.count);
+    };
+
+    let moving: ReturnType<typeof move> | undefined;
+    await ctx.prisma.$transaction(async (tx) => {
+      await tx.library.update({ where: { id: to }, data: { type: 'image' } });
+      moving = move(from, to, ids);
+      await expect.poll(waiting, { interval: 20, timeout: 3000 }).toBeGreaterThan(0);
+    });
+
+    expect((await moving!).status).toBe(400);
+    expect(await idsIn(from)).toEqual(ids);
+    expect(await idsIn(to)).toEqual([]);
+  });
+});
+
+describe('older records that name another account\'s file', () => {
+  /** Runs a request that must be refused before any file is written. */
+  async function expectNothingWritten(request: () => Promise<{ status: number; body: any }>) {
+    const writes = [vi.spyOn(ctx.storage, 'copy'), vi.spyOn(ctx.storage, 'save')];
+    try {
+      expectRefused(await request());
+      for (const write of writes) expect(write).not.toHaveBeenCalled();
+    } finally {
+      for (const write of writes) write.mockRestore();
+    }
+  }
+
+  async function libraryWithForeignItem() {
+    const id = await createLibrary('image');
+    const items = [{ content: ownKey }, { content: foreignKey }, { content: ownKey, thumbnailUrl: foreignKey }].map((files) => ({ id: uid('item'), libraryId: id, ...files }));
+    await ctx.prisma.libraryItem.createMany({ data: items });
+    return { id, itemIds: items.map((item) => item.id) };
+  }
+
+  test('are not copied to another library, nor any item with them', async () => {
+    const { id, itemIds } = await libraryWithForeignItem();
+    const destinationLibraryId = await createLibrary('image');
+    await expectNothingWritten(() => api.post(`/api/libraries/${id}/items/copy`, { itemIds, destinationLibraryId }));
+    await expectNothingWritten(() => api.post(`/api/libraries/${id}/items/copy`, { itemIds: [itemIds[0], itemIds[2]], destinationLibraryId }));
+    expect(await ctx.prisma.libraryItem.count({ where: { libraryId: destinationLibraryId } })).toBe(0);
+  });
+
+  test('are not duplicated with their library', async () => {
+    const { id } = await libraryWithForeignItem();
+    const before = await ctx.prisma.library.count({ where: { userId: user.id } });
+    await expectNothingWritten(() => api.post(`/api/libraries/${id}/duplicate`, { name: 'Copy' }));
+    expect(await ctx.prisma.library.count({ where: { userId: user.id } })).toBe(before);
+  });
+
+  test('are not copied from an album, and no empty library is left', async () => {
+    const projectId = await createProject();
+    await ctx.prisma.albumItem.createMany({ data: [ownKey, foreignKey].map((imageUrl) => ({ projectId, userId: user.id, imageUrl })) });
+    const before = await ctx.prisma.library.count({ where: { userId: user.id } });
+    await expectNothingWritten(() => api.post(`/api/projects/${projectId}/album/copy-to-library`, { allAlbumItems: true, newLibraryName: 'New', version: 'raw' }));
+    expect(await ctx.prisma.library.count({ where: { userId: user.id } })).toBe(before);
+  });
+
+  test('are not imported into posts', async () => {
+    const { id, itemIds } = await libraryWithForeignItem();
+    const campaign = await ctx.prisma.campaign.create({ data: { userId: user.id, name: 'Campaign' } });
+    const sources = itemIds.map((itemId) => ({ kind: 'library', libraryId: id, itemId }));
+    await expectNothingWritten(() => api.post(`/api/campaigns/${campaign.id}/posts/import-media`, { sources }));
+    expect(await ctx.prisma.post.count({ where: { campaignId: campaign.id } })).toBe(0);
+  });
+
+  test('cannot be used to rename or replace that file', async () => {
+    const kept = await upload(ctx.client(await ctx.createUser()));
+    const bytes = await ctx.storage.read(kept);
+    const projectId = await createProject();
+    const add = (files: { imageUrl: string; thumbnailUrl?: string; optimizedUrl?: string }) =>
+      ctx.prisma.albumItem.create({ data: { projectId, userId: user.id, format: 'png', ...files } });
+    const base = kept.split('/').pop()!.replace(/\.png$/, '');
+    const own = `${user.id}/${projectId}/${base}.png`;
+    await ctx.storage.save(own, bytes, 'image/png');
+
+    const named = await add({ imageUrl: kept });
+    expect((await api.patch(`/api/projects/${projectId}/album/${named.id}/filename`, { filename: 'mine' })).status).toBe(400);
+    expect((await api.post(`/api/projects/${projectId}/album/purge-raw`, { itemIds: [named.id] })).body).toMatchObject({ purged: 0, skipped: { not_image: 1 } });
+    expect(await ctx.prisma.albumItem.findUnique({ where: { id: named.id } })).toMatchObject({ imageUrl: kept });
+
+    // An item with a file of its own is still renamed, without the one that is not.
+    const mixed = await add({ imageUrl: own, thumbnailUrl: kept, optimizedUrl: kept });
+    expect((await api.patch(`/api/projects/${projectId}/album/${mixed.id}/filename`, { filename: 'mine' })).status).toBe(200);
+    expect(await ctx.prisma.albumItem.findUnique({ where: { id: mixed.id } })).toMatchObject({ imageUrl: `${user.id}/${projectId}/mine.png`, thumbnailUrl: kept });
+    expect((await api.post(`/api/projects/${projectId}/album/purge-raw`, { itemIds: [mixed.id] })).status).toBe(200);
+
+    expect(await ctx.storage.read(kept)).toEqual(bytes);
   });
 });
 

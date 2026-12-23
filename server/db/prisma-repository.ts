@@ -55,7 +55,7 @@ export class PrismaRepository implements IRepository {
   createLibraryItem(userId: string, libraryId: string, item: LibraryItem) { return this.libraries.createLibraryItem(userId, libraryId, item); }
   createLibraryItemsBatch(userId: string, libraryId: string, items: LibraryItem[]) { return this.libraries.createLibraryItemsBatch(userId, libraryId, items); }
   updateLibraryItem(userId: string, libraryId: string, itemId: string, updates: Partial<LibraryItem>) { return this.libraries.updateLibraryItem(userId, libraryId, itemId, updates); }
-  deleteLibraryItem(userId: string, libraryId: string, itemId: string) { return this.libraries.deleteLibraryItem(userId, libraryId, itemId); }
+  moveLibraryItems(userId: string, libraryId: string, destinationLibraryId: string, itemIds: string[]) { return this.libraries.moveLibraryItems(userId, libraryId, destinationLibraryId, itemIds); }
 
   // === Project Group CRUD ===
   listProjectGroups(userId: string, options?: { page?: number; limit?: number; q?: string }) {

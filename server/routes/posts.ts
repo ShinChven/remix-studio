@@ -13,7 +13,7 @@ import { IRepository } from '../db/repository';
 import { UserRepository } from '../auth/user-repository';
 import { collectPostMediaStorageKeys, deleteStorageKeys } from '../utils/post-media-cleanup';
 import { normalizePostTags, postTagsInput } from '../utils/post-tags';
-import { ForeignFileError } from '../utils/storage-ownership';
+import { assertOwnFiles, ForeignFileError } from '../utils/storage-ownership';
 import type { LiveEventPublisher } from '../live/user-live-hub';
 import { getProviderRecordModels } from '../../src/types';
 import {
@@ -578,6 +578,7 @@ export function createPostsRouter(
 
       return c.json({ created, count: created.length });
     } catch (error: any) {
+      if (error instanceof ForeignFileError) return c.json({ error: error.message, code: error.code }, error.status);
       console.error('Failed to import campaign media posts:', error);
       return c.json({ error: error?.message || 'Failed to import media posts' }, 400);
     }
@@ -978,7 +979,7 @@ export function createPostsRouter(
         return c.json({ error: 'Post not found' }, 404);
       }
 
-      if ((await repository.foreignFiles(user.userId, [data.sourceUrl])).length > 0) throw new ForeignFileError();
+      await assertOwnFiles(repository, user.userId, [data.sourceUrl]);
 
       const maxPosition = await prisma.postMedia.aggregate({
         where: { postId },

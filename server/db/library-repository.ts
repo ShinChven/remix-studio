@@ -12,6 +12,14 @@ export interface LibraryItemRefs {
 
 const ITEM_ID_BATCH_SIZE = 10000;
 
+/** A change a library cannot take because of the type it has or the items it holds. */
+export class LibraryChangeError extends Error {
+  constructor(message: string, readonly status: 400 | 409, readonly code: 'library_type_mismatch' | 'library_not_empty') {
+    super(message);
+    this.name = 'LibraryChangeError';
+  }
+}
+
 export class LibraryRepository {
   constructor(private prisma: PrismaClient, private ownership: StorageOwnership) {}
 
@@ -30,17 +38,6 @@ export class LibraryRepository {
       if (!library) throw new Error('Library not found');
       return write(tx, library);
     });
-  }
-
-  private async assertOwnedLibrary(userId: string, libraryId: string): Promise<void> {
-    const library = await this.prisma.library.findFirst({
-      where: { id: libraryId, userId },
-      select: { id: true },
-    });
-
-    if (!library) {
-      throw new Error('Library not found');
-    }
   }
 
   async getUserLibraries(userId: string, page: number = 1, limit: number = 50, q?: string, includeItems: boolean = false, type?: LibraryType, nameOnly: boolean = false): Promise<{ items: Library[], total: number, page: number, pages: number }> {
@@ -240,12 +237,8 @@ export class LibraryRepository {
 
       // Text saved so far would be read as the names of stored files.
       if (library.type === 'text' && updates.type !== undefined && updates.type !== 'text') {
-        const items = await tx.libraryItem.findMany({
-          where: { libraryId },
-          select: { content: true, thumbnailUrl: true, optimizedUrl: true },
-        });
-        const foreign = await this.ownership.foreign(userId, items.flatMap((item) => libraryItemFiles(updates.type!, item)), tx);
-        if (foreign.length > 0) throw new ForeignFileError('This library holds text, so it can only become another type once it is empty.');
+        const item = await tx.libraryItem.findFirst({ where: { libraryId }, select: { id: true } });
+        if (item) throw new LibraryChangeError('This library holds text, so it can only become another type once it is empty.', 409, 'library_not_empty');
       }
 
       await tx.library.updateMany({ where: { id: libraryId, userId }, data: updates as any });
@@ -403,20 +396,28 @@ export class LibraryRepository {
     });
   }
 
-  async deleteLibraryItem(userId: string, libraryId: string, itemId: string): Promise<void> {
-    await this.assertOwnedLibrary(userId, libraryId);
+  /**
+   * Moves items to another library of the same type, all of them or none; ids
+   * that are not in the library are skipped. Returns how many moved.
+   */
+  async moveLibraryItems(userId: string, libraryId: string, destinationLibraryId: string, itemIds: string[]): Promise<number> {
+    return this.prisma.$transaction(async (tx) => {
+      const libraries = await tx.$queryRaw<Array<{ id: string; type: string }>>`
+        SELECT "id", "type" FROM "Library"
+        WHERE "userId" = ${userId} AND "id" = ANY(${[libraryId, destinationLibraryId]}::text[])
+        ORDER BY "id" FOR SHARE`;
+      const source = libraries.find((library) => library.id === libraryId);
+      const destination = libraries.find((library) => library.id === destinationLibraryId);
+      if (!source || !destination) throw new Error('Library not found');
+      if (source.type !== destination.type) throw new LibraryChangeError('Libraries must be of the same type', 400, 'library_type_mismatch');
 
-    const result = await this.prisma.libraryItem.deleteMany({
-      where: {
-        id: itemId,
-        libraryId,
-        library: { userId },
-      },
+      const where = { libraryId, id: { in: itemIds } };
+      const items = await tx.libraryItem.findMany({ where, select: { content: true, thumbnailUrl: true, optimizedUrl: true } });
+      const foreign = await this.ownership.foreign(userId, items.flatMap((item) => libraryItemFiles(source.type, item)), tx);
+      if (foreign.length > 0) throw new ForeignFileError();
+
+      return (await tx.libraryItem.updateMany({ where, data: { libraryId: destinationLibraryId } })).count;
     });
-
-    if (result.count === 0) {
-      throw new Error('Library item not found');
-    }
   }
 
   /** Moves items to the recycle bin; ids that are not in the library are skipped. Returns how many moved. */

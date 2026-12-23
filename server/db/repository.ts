@@ -28,7 +28,7 @@ export interface IRepository {
   createLibraryItem(userId: string, libraryId: string, item: LibraryItem): Promise<void>;
   createLibraryItemsBatch(userId: string, libraryId: string, items: LibraryItem[]): Promise<void>;
   updateLibraryItem(userId: string, libraryId: string, itemId: string, updates: Partial<LibraryItem>): Promise<void>;
-  deleteLibraryItem(userId: string, libraryId: string, itemId: string): Promise<void>;
+  moveLibraryItems(userId: string, libraryId: string, destinationLibraryId: string, itemIds: string[]): Promise<number>;
 
   // === Library Search ===
   searchLibraryItems(userId: string, query?: string, options?: { libraryId?: string; tags?: string[]; page?: number; limit?: number }): Promise<{ items: (LibraryItem & { libraryId: string; libraryName: string; libraryDescription?: string })[]; total: number; page: number; pages: number }>;
