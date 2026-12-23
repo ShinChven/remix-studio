@@ -4,6 +4,7 @@
 // server refuses.
 import crypto from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
+import { encrypt } from '../../server/utils/crypto';
 import { createTestApp, type TestApp, type TestUser } from '../support/test-app';
 
 const REDIRECT_URI = 'http://localhost:33418/callback';
@@ -207,6 +208,22 @@ describe('sign-in flows clients use today', () => {
     const replay = await tokenRequest(client, { grant_type: 'authorization_code', code, code_verifier: verifier });
     expect(replay.status).toBe(400);
     expect(replay.body.error).toBe('invalid_grant');
+  });
+
+  test('exchanges of one code that arrive together yield one pair of tokens', async () => {
+    const client = await register('none');
+    for (let round = 0; round < 3; round += 1) {
+      const { verifier, challenge } = pkcePair();
+      const code = await authorize(client, { challenge, method: 'S256' });
+      const before = await ctx.prisma.oAuthAccessToken.count({ where: { clientId: client.client_id } });
+      const results = await Promise.all(
+        Array.from({ length: 6 }, () => tokenRequest(client, { grant_type: 'authorization_code', code, code_verifier: verifier })),
+      );
+      expect(results.map((result) => result.status).sort()).toEqual([200, 400, 400, 400, 400, 400]);
+      expect(results.filter((result) => result.status === 400).every((result) => result.body.error === 'invalid_grant')).toBe(true);
+      expect(await ctx.prisma.oAuthAccessToken.count({ where: { clientId: client.client_id } })).toBe(before + 1);
+      await expectToolsListed(results.find((result) => result.status === 200)!.body.access_token);
+    }
   });
 
   test('a wrong code_verifier is refused', async () => {
@@ -485,5 +502,63 @@ describe('scopes', () => {
     await ctx.prisma.user.update({ where: { id: other.id }, data: { status: 'disabled' } });
     expect((await mcpCall(created.body.token, 'tools/list')).status).toBe(401);
     expect((await request('/api/open/token', { headers: { Authorization: `Bearer ${created.body.token}` } })).status).toBe(401);
+  });
+});
+
+describe('who can approve an app', () => {
+  const consent = async (cookie: string) => {
+    const client = await register('none');
+    const params = {
+      client_id: client.client_id,
+      redirect_uri: REDIRECT_URI,
+      response_type: 'code',
+      scope: 'mcp:tools',
+      code_challenge: pkcePair().challenge,
+      code_challenge_method: 'S256',
+    };
+    const page = await request(`/authorize?${new URLSearchParams(params)}`, { headers: { Cookie: cookie } });
+    const approval = await request('/authorize', {
+      method: 'POST',
+      headers: { Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ ...params, action: 'approve' }),
+    });
+    return { clientId: client.client_id, page, approval };
+  };
+
+  /** Both steps send the browser to sign in, and no code exists for the client. */
+  async function expectSignIn({ clientId, page, approval }: Awaited<ReturnType<typeof consent>>) {
+    for (const res of [page, approval]) {
+      expect(res.status).toBe(302);
+      expect(res.headers.get('location')).toContain('/login');
+    }
+    expect(await ctx.prisma.oAuthAuthorizationCode.count({ where: { clientId } })).toBe(0);
+  }
+
+  test('a signed-in user can', async () => {
+    const { page, approval } = await consent((await ctx.createUser()).cookie);
+    expect(page.status).toBe(200);
+    expect(callback(approval).searchParams.get('code')).toBeTruthy();
+  });
+
+  test('a password alone is not enough on an account with two-factor sign-in', async () => {
+    const guarded = await ctx.createUser();
+    await ctx.userRepository.enableTwoFactor(guarded.id, encrypt('JBSWY3DPEHPK3PXP'));
+    const login = await ctx.client().post('/api/auth/login', { email: guarded.email, password: guarded.password });
+    expect(login.body.requiresTwoFactor).toBe(true);
+    expect(login.body.tempToken).toBeTruthy();
+    await expectSignIn(await consent(`token=${login.body.tempToken}`));
+  });
+
+  test('a session ended by a password change cannot', async () => {
+    const changed = await ctx.createUser();
+    const change = await ctx.client(changed).put('/api/auth/password', { currentPassword: changed.password, newPassword: 'another-password-1' });
+    expect(change.status).toBe(200);
+    await expectSignIn(await consent(changed.cookie));
+  });
+
+  test('a disabled account cannot', async () => {
+    const disabled = await ctx.createUser();
+    await ctx.prisma.user.update({ where: { id: disabled.id }, data: { status: 'disabled' } });
+    await expectSignIn(await consent(disabled.cookie));
   });
 });

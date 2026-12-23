@@ -8,6 +8,11 @@ All notable changes to Remix Studio are documented here by version number.
 
 - **Assistant Instructions and Memory**: The assistant's side panel has two new rows. **Instructions** holds text the assistant follows in every chat. **Memory** lists facts it carries across chats, which you can add, edit, delete or turn off; it can also save one itself (`save_memory`, `delete_memory`), after the usual confirmation. Both belong to the account. Adds the `AssistantMemory` table and two `AssistantSetting` columns.
 
+### Fixed
+
+- **Approving Connected Apps**: Approving an app over OAuth needs a complete, current sign-in. A sign-in still waiting for its two-factor code, or one ended by a password change, goes back to the sign-in page.
+- **OAuth Authorization Codes**: A code can be exchanged once, also when several exchanges arrive at the same time.
+
 ## [2.9.0] - 2026-12-20
 
 ### Added

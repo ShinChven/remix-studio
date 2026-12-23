@@ -1,9 +1,8 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
-import { getCookie, setCookie } from 'hono/cookie';
 import { PrismaClient } from '@prisma/client';
 import crypto from 'crypto';
-import { authMiddleware, verifyToken, type JwtPayload } from '../auth/auth';
+import { authMiddleware, getSessionUser, type JwtPayload } from '../auth/auth';
 import { renderAuthorizePage } from './authorize-page';
 import { DEFAULT_SCOPE, formatScopes, OPEN_API_SCOPES, parseScopeParam, SCOPES, scopesFromStored, sortScopes, type Scope } from '../auth/scopes';
 
@@ -138,15 +137,7 @@ export function createOAuthRouter(prisma: PrismaClient) {
   // ============================================================
   router.post('/register', async (c) => {
     try {
-      const sessionToken = getCookie(c, 'token');
-      let createdByUserId: string | null = null;
-      if (sessionToken) {
-        try {
-          createdByUserId = verifyToken(sessionToken).userId;
-        } catch {
-          createdByUserId = null;
-        }
-      }
+      const createdByUserId = (await getSessionUser(c))?.userId ?? null;
 
       const body = await c.req.json();
       const redirectUris = body.redirect_uris;
@@ -260,16 +251,7 @@ export function createOAuthRouter(prisma: PrismaClient) {
     }
 
     // Check if user is already logged in via session cookie
-    const token = getCookie(c, 'token');
-    let loggedInUser: JwtPayload | null = null;
-    if (token) {
-      try {
-        loggedInUser = verifyToken(token);
-      } catch {
-        // not logged in
-      }
-    }
-
+    const loggedInUser = await getSessionUser(c);
     if (!loggedInUser) return c.redirect(buildLoginRedirect(c.req.raw).toString());
 
     // Render the consent page
@@ -281,7 +263,7 @@ export function createOAuthRouter(prisma: PrismaClient) {
       state: state || '',
       codeChallenge: codeChallenge || '',
       codeChallengeMethod,
-      loggedInEmail: loggedInUser?.email || null,
+      loggedInEmail: loggedInUser.email || null,
     });
 
     return c.html(html);
@@ -336,18 +318,7 @@ export function createOAuthRouter(prisma: PrismaClient) {
       return c.redirect(authorizationErrorUrl(redirectUri, 'invalid_scope', `Unknown scope: ${grantedScopes.unknown.join(', ')}`, state));
     }
 
-    // Resolve user: check session cookie first, then form credentials
-    let userId: string | null = null;
-    const token = getCookie(c, 'token');
-    if (token) {
-      try {
-        const payload = verifyToken(token);
-        userId = payload.userId;
-      } catch {
-        // invalid session
-      }
-    }
-
+    const userId = (await getSessionUser(c))?.userId;
     if (!userId) return c.redirect(buildLoginRedirect(c.req.raw).toString());
 
     // Generate authorization code
@@ -740,25 +711,33 @@ async function handleAuthorizationCodeGrant(
     return c.json({ error: 'invalid_grant', error_description: 'PKCE is required for clients without a client secret' }, 400);
   }
 
-  // Mark code as used
-  await prisma.oAuthAuthorizationCode.update({ where: { code }, data: { used: true } });
-
   // Issue tokens
   const accessToken = generateSecureToken(32);
   const refreshToken = generateSecureToken(32);
   const expiresInSeconds = 3600; // 1 hour
 
-  await prisma.oAuthAccessToken.create({
-    data: {
-      token: sha256(accessToken),
-      clientId,
-      userId: authCode.userId,
-      scope: authCode.scope,
-      expiresAt: new Date(Date.now() + expiresInSeconds * 1000),
-      refreshToken: sha256(refreshToken),
-      refreshExpiresAt: new Date(Date.now() + 30 * 24 * 3600 * 1000), // 30 days
-    },
+  // Exchanges of the same code can arrive together: only the one that marks it
+  // used gets tokens. Both writes commit together, so a failure in between does
+  // not spend the code.
+  const issued = await prisma.$transaction(async (tx) => {
+    const claimed = await tx.oAuthAuthorizationCode.updateMany({ where: { code, used: false }, data: { used: true } });
+    if (claimed.count === 0) return false;
+    await tx.oAuthAccessToken.create({
+      data: {
+        token: sha256(accessToken),
+        clientId,
+        userId: authCode.userId,
+        scope: authCode.scope,
+        expiresAt: new Date(Date.now() + expiresInSeconds * 1000),
+        refreshToken: sha256(refreshToken),
+        refreshExpiresAt: new Date(Date.now() + 30 * 24 * 3600 * 1000), // 30 days
+      },
+    });
+    return true;
   });
+  if (!issued) {
+    return c.json({ error: 'invalid_grant', error_description: 'Invalid or expired authorization code' }, 400);
+  }
 
   return c.json({
     access_token: accessToken,
