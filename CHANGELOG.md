@@ -12,6 +12,8 @@ All notable changes to Remix Studio are documented here by version number.
 
 - **Approving Connected Apps**: Approving an app over OAuth needs a complete, current sign-in. A sign-in still waiting for its two-factor code, or one ended by a password change, goes back to the sign-in page.
 - **OAuth Authorization Codes**: A code can be exchanged once, also when several exchanges arrive at the same time.
+- **Files Stay Within an Account**: Library items, workflow steps, jobs, post media and imported bundles can only refer to files stored in the same account, and deleting for good only removes the account's own files. Over the API, a library that still holds text can no longer be turned into an image, video or audio library.
+- **Library Copies with the Same File Name**: Copying or moving album items to a library, copying items between libraries and duplicating a library give every copy a file of its own. Items with the same file name used to overwrite each other.
 
 ## [2.9.0] - 2026-12-20
 

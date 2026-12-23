@@ -1,6 +1,7 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 import type { LibraryType, TrashItem } from '../../src/types';
 import { Library, LibraryItem } from '../../src/types';
+import { ForeignFileError, libraryItemFiles, type StorageOwnership } from '../utils/storage-ownership';
 
 export interface LibraryItemRefs {
   id: string;
@@ -12,7 +13,24 @@ export interface LibraryItemRefs {
 const ITEM_ID_BATCH_SIZE = 10000;
 
 export class LibraryRepository {
-  constructor(private prisma: PrismaClient) {}
+  constructor(private prisma: PrismaClient, private ownership: StorageOwnership) {}
+
+  /**
+   * Runs a write to a library's items while its type stays as it is: whether an
+   * item's content is text or names a file depends on it.
+   */
+  private async withLibrary<T>(
+    userId: string,
+    libraryId: string,
+    write: (tx: Prisma.TransactionClient, library: { name: string; type: string }) => Promise<T>,
+  ): Promise<T> {
+    return this.prisma.$transaction(async (tx) => {
+      const [library] = await tx.$queryRaw<Array<{ name: string; type: string }>>`
+        SELECT "name", "type" FROM "Library" WHERE "id" = ${libraryId} AND "userId" = ${userId} FOR SHARE`;
+      if (!library) throw new Error('Library not found');
+      return write(tx, library);
+    });
+  }
 
   private async assertOwnedLibrary(userId: string, libraryId: string): Promise<void> {
     const library = await this.prisma.library.findFirst({
@@ -215,14 +233,23 @@ export class LibraryRepository {
   }
 
   async updateLibrary(userId: string, libraryId: string, updates: { name?: string; description?: string | null; type?: string }): Promise<void> {
-    const result = await this.prisma.library.updateMany({
-      where: { id: libraryId, userId },
-      data: updates as any,
-    });
+    await this.prisma.$transaction(async (tx) => {
+      const [library] = await tx.$queryRaw<Array<{ type: string }>>`
+        SELECT "type" FROM "Library" WHERE "id" = ${libraryId} AND "userId" = ${userId} FOR UPDATE`;
+      if (!library) throw new Error('Library not found');
 
-    if (result.count === 0) {
-      throw new Error('Library not found');
-    }
+      // Text saved so far would be read as the names of stored files.
+      if (library.type === 'text' && updates.type !== undefined && updates.type !== 'text') {
+        const items = await tx.libraryItem.findMany({
+          where: { libraryId },
+          select: { content: true, thumbnailUrl: true, optimizedUrl: true },
+        });
+        const foreign = await this.ownership.foreign(userId, items.flatMap((item) => libraryItemFiles(updates.type!, item)), tx);
+        if (foreign.length > 0) throw new ForeignFileError('This library holds text, so it can only become another type once it is empty.');
+      }
+
+      await tx.library.updateMany({ where: { id: libraryId, userId }, data: updates as any });
+    });
   }
 
   async deleteLibrary(userId: string, libraryId: string): Promise<void> {
@@ -324,44 +351,31 @@ export class LibraryRepository {
   }
 
   async createLibraryItem(userId: string, libraryId: string, item: LibraryItem): Promise<void> {
-    await this.assertOwnedLibrary(userId, libraryId);
-
-    await this.prisma.libraryItem.create({
-      data: {
-        id: item.id,
-        libraryId,
-        content: item.content,
-        title: item.title ?? null,
-        tags: item.tags ?? [],
-        thumbnailUrl: item.thumbnailUrl ?? null,
-        optimizedUrl: item.optimizedUrl ?? null,
-        size: item.size != null ? BigInt(item.size) : null,
-      },
-    });
+    await this.createLibraryItemsBatch(userId, libraryId, [item]);
   }
 
   async createLibraryItemsBatch(userId: string, libraryId: string, items: LibraryItem[]): Promise<void> {
-    await this.assertOwnedLibrary(userId, libraryId);
+    await this.withLibrary(userId, libraryId, async (tx, { type }) => {
+      if (items.length === 0) return;
+      const foreign = await this.ownership.foreign(userId, items.flatMap((item) => libraryItemFiles(type, item)), tx);
+      if (foreign.length > 0) throw new ForeignFileError();
 
-    if (items.length === 0) return;
-
-    await this.prisma.libraryItem.createMany({
-      data: items.map((item) => ({
-        id: item.id,
-        libraryId,
-        content: item.content,
-        title: item.title ?? null,
-        tags: item.tags ?? [],
-        thumbnailUrl: item.thumbnailUrl ?? null,
-        optimizedUrl: item.optimizedUrl ?? null,
-        size: item.size != null ? BigInt(item.size) : null,
-      })),
+      await tx.libraryItem.createMany({
+        data: items.map((item) => ({
+          id: item.id,
+          libraryId,
+          content: item.content,
+          title: item.title ?? null,
+          tags: item.tags ?? [],
+          thumbnailUrl: item.thumbnailUrl ?? null,
+          optimizedUrl: item.optimizedUrl ?? null,
+          size: item.size != null ? BigInt(item.size) : null,
+        })),
+      });
     });
   }
 
   async updateLibraryItem(userId: string, libraryId: string, itemId: string, updates: Partial<LibraryItem>): Promise<void> {
-    await this.assertOwnedLibrary(userId, libraryId);
-
     const data: any = {};
     if (updates.content !== undefined) data.content = updates.content;
     if (updates.title !== undefined) data.title = updates.title;
@@ -370,18 +384,23 @@ export class LibraryRepository {
     if (updates.tags !== undefined) data.tags = updates.tags;
     if (updates.size !== undefined) data.size = updates.size != null ? BigInt(updates.size) : null;
 
-    const result = await this.prisma.libraryItem.updateMany({
-      where: {
-        id: itemId,
-        libraryId,
-        library: { userId },
-      },
-      data,
-    });
+    await this.withLibrary(userId, libraryId, async (tx, { type }) => {
+      const foreign = await this.ownership.foreign(userId, libraryItemFiles(type, updates), tx);
+      if (foreign.length > 0) throw new ForeignFileError();
 
-    if (result.count === 0) {
-      throw new Error('Library item not found');
-    }
+      const result = await tx.libraryItem.updateMany({
+        where: {
+          id: itemId,
+          libraryId,
+          library: { userId },
+        },
+        data,
+      });
+
+      if (result.count === 0) {
+        throw new Error('Library item not found');
+      }
+    });
   }
 
   async deleteLibraryItem(userId: string, libraryId: string, itemId: string): Promise<void> {
@@ -402,14 +421,7 @@ export class LibraryRepository {
 
   /** Moves items to the recycle bin; ids that are not in the library are skipped. Returns how many moved. */
   async moveLibraryItemsToTrash(userId: string, libraryId: string, itemIds: string[]): Promise<number> {
-    const library = await this.prisma.library.findFirst({
-      where: { id: libraryId, userId },
-      select: { name: true, type: true },
-    });
-    if (!library) throw new Error('Library not found');
-    if (itemIds.length === 0) return 0;
-
-    return this.prisma.$transaction(async (tx) => {
+    return this.withLibrary(userId, libraryId, async (tx, library) => {
       const items = await tx.libraryItem.findMany({ where: { libraryId, id: { in: itemIds } } });
       if (items.length === 0) return 0;
 
@@ -474,18 +486,23 @@ export class LibraryRepository {
     });
   }
 
-  /** Puts deleted items back in their libraries; items whose library is gone stay in the bin. Returns the libraries that changed. */
+  /**
+   * Puts deleted items back in their libraries. Items whose library is gone, or
+   * no longer holds text or files as it did, stay in the bin. Returns the
+   * libraries that changed.
+   */
   async restoreLibraryTrashItems(userId: string, itemIds: string[]): Promise<{ restored: number; libraryIds: string[] }> {
     if (itemIds.length === 0) return { restored: 0, libraryIds: [] };
 
     return this.prisma.$transaction(async (tx) => {
       const trashed = await tx.libraryTrashItem.findMany({ where: { userId, id: { in: itemIds } } });
-      const libraries = await tx.library.findMany({
-        where: { userId, id: { in: [...new Set(trashed.map((item) => item.libraryId))] } },
-        select: { id: true },
-      });
-      const existing = new Set(libraries.map((library) => library.id));
-      const restorable = trashed.filter((item) => existing.has(item.libraryId));
+      const libraryIds = [...new Set(trashed.map((item) => item.libraryId))];
+      const libraries = await tx.$queryRaw<Array<{ id: string; type: string }>>`
+        SELECT "id", "type" FROM "Library"
+        WHERE "userId" = ${userId} AND "id" = ANY(${libraryIds}::text[])
+        ORDER BY "id" FOR SHARE`;
+      const holdsText = new Map(libraries.map((library) => [library.id, library.type === 'text']));
+      const restorable = trashed.filter((item) => holdsText.get(item.libraryId) === (item.libraryType === 'text'));
       if (restorable.length === 0) return { restored: 0, libraryIds: [] };
 
       await tx.libraryItem.createMany({

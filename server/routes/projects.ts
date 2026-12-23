@@ -31,6 +31,8 @@ import { ProjectAssetsService } from '../services/project-assets';
 import { mapWithConcurrency } from '../utils/concurrency';
 import { checkStorageLimit } from '../utils/storage-check';
 import { normalizeWorkflowForStorage, stripToKey } from '../utils/storage-keys';
+import { ForeignFileError } from '../utils/storage-ownership';
+import { copyFilesToLibrary } from '../services/library-copies';
 import { UserRepository } from '../auth/user-repository';
 import type { ProviderRepository } from '../db/provider-repository';
 import { composeDraftJobs, seededRandom } from '../services/draft-jobs';
@@ -929,6 +931,7 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
       });
       return c.json({ success: true, created });
     } catch (e: any) {
+      if (e instanceof ForeignFileError) return c.json({ error: e.message, code: e.code }, e.status);
       console.error('[POST /api/projects/:id/jobs/generate]', e);
       return c.json({ error: 'Failed to add drafts' }, 500);
     }
@@ -1030,6 +1033,7 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
       projectEvents?.notifyProjectChanged({ userId: user.userId, projectId, reason: 'jobs.changed' });
       return c.json({ success: true, created });
     } catch (e: any) {
+      if (e instanceof ForeignFileError) return c.json({ error: e.message, code: e.code }, e.status);
       console.error('[POST /api/projects/:id/album/remix]', e);
       return c.json({ error: 'Failed to add remix drafts' }, 500);
     }
@@ -1135,6 +1139,7 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
       if (e?.code === 'group_not_found') {
         return c.json({ error: 'Project group not found', code: 'group_not_found' }, 404);
       }
+      if (e instanceof ForeignFileError) return c.json({ error: e.message, code: e.code }, e.status);
       console.error('[POST /api/projects]', e);
       return c.json({ error: 'Failed to create project' }, 500);
     }
@@ -1282,6 +1287,7 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
       if (e?.message === 'Project not found' || e?.message === 'Job not found') {
         return c.json({ error: 'Not found' }, 404);
       }
+      if (e instanceof ForeignFileError) return c.json({ error: e.message, code: e.code }, e.status);
       console.error('[PUT /api/projects/:id]', e);
       return c.json({ error: 'Failed to update project' }, 500);
     }
@@ -1690,7 +1696,6 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
         libraryName = lib.name;
       }
 
-      const safeLibraryId = libraryId.replace(/[^a-zA-Z0-9-_]/g, '_');
       const newItems: LibraryItem[] = [];
       
       const jobFilenameMap = new Map<string, string>();
@@ -1719,32 +1724,21 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
           const sourceMainKey = stripToKey(sourceMainUrl, bucket);
           const sourceThumbKey = targetLibraryType === 'audio' ? undefined : stripToKey(item.thumbnailUrl, bucket);
 
-          let destMainKey: string | undefined;
-          let destThumbKey: string | undefined;
+          const { main: destMainKey, thumb: destThumbKey } = await copyFilesToLibrary(storage, user.userId, libraryId, {
+            main: sourceMainKey,
+            thumb: sourceThumbKey,
+          });
+
+          // The title keeps the name the file had in the album.
           let basename: string | undefined;
-
-          if (sourceMainKey && !sourceMainKey.startsWith('http') && !sourceMainKey.startsWith('data:')) {
-            basename = sourceMainKey.split('/').pop() || sourceMainKey;
-            destMainKey = `${user.userId}/${safeLibraryId}/${basename}`;
-            await storage.copy(sourceMainKey, destMainKey);
-          } else {
-            destMainKey = sourceMainKey;
-            if (sourceMainKey?.startsWith('http')) {
-              try {
-                const url = new URL(sourceMainKey);
-                basename = url.pathname.split('/').pop();
-              } catch {
-                basename = undefined;
-              }
+          if (sourceMainKey?.startsWith('http')) {
+            try {
+              basename = new URL(sourceMainKey).pathname.split('/').pop();
+            } catch {
+              basename = undefined;
             }
-          }
-
-          if (sourceThumbKey && !sourceThumbKey.startsWith('http') && !sourceThumbKey.startsWith('data:')) {
-            const thumbBasename = sourceThumbKey.split('/').pop() || sourceThumbKey;
-            destThumbKey = `${user.userId}/${safeLibraryId}/${thumbBasename}`;
-            await storage.copy(sourceThumbKey, destThumbKey);
-          } else {
-            destThumbKey = sourceThumbKey;
+          } else if (sourceMainKey && !sourceMainKey.startsWith('data:')) {
+            basename = sourceMainKey.split('/').pop() || sourceMainKey;
           }
 
           const jobFilename = item.jobId ? jobFilenameMap.get(item.jobId) : undefined;

@@ -9,6 +9,7 @@ import { ProjectGroupRepository, type ProjectGroupUpdateInput } from './project-
 import { ProjectNoteRepository } from './project-note-repository';
 import type { ProjectNoteSource } from '../../src/types';
 import { DataRepository } from './data-repository';
+import type { StorageOwnership } from '../utils/storage-ownership';
 
 /**
  * Prisma-based facade that composes domain repositories into a single IRepository.
@@ -20,13 +21,15 @@ export class PrismaRepository implements IRepository {
   private projectNotes: ProjectNoteRepository;
   private data: DataRepository;
 
-  constructor(client: PrismaClient) {
-    this.libraries = new LibraryRepository(client);
-    this.projects = new ProjectRepository(client);
+  constructor(client: PrismaClient, private ownership: StorageOwnership) {
+    this.libraries = new LibraryRepository(client, ownership);
+    this.projects = new ProjectRepository(client, ownership);
     this.projectGroups = new ProjectGroupRepository(client, this.projects);
     this.projectNotes = new ProjectNoteRepository(client);
     this.data = new DataRepository(client);
   }
+
+  foreignFiles(userId: string, values: readonly unknown[]) { return this.ownership.foreign(userId, values); }
 
   // === Library CRUD ===
   getUserLibraries(userId: string, page?: number, limit?: number, q?: string, includeItems?: boolean, type?: LibraryType, nameOnly?: boolean) { return this.libraries.getUserLibraries(userId, page, limit, q, includeItems, type, nameOnly); }

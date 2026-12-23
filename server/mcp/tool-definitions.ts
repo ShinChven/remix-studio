@@ -23,6 +23,7 @@ import type { ProjectEventPublisher } from '../live/project-live-hub';
 import type { LiveEventPublisher, LiveResourceChange } from '../live/user-live-hub';
 import { checkStorageLimit } from '../utils/storage-check';
 import { normalizePostTags, postTagsInput } from '../utils/post-tags';
+import { isInStorageFolder } from '../utils/storage-ownership';
 import {
   ProjectExportError,
   startProjectAlbumExport,
@@ -442,8 +443,7 @@ async function assertPostMediaSourceAllowed(
     throw new Error('sourceUrl must be an internal storage key owned by the authenticated user');
   }
 
-  const existingCampaignMedia = source.startsWith(`campaigns/${campaignId}/`);
-  if (existingCampaignMedia) return source;
+  if (isInStorageFolder(`campaigns/${campaignId}`, source)) return source;
 
   const [libraryMatch, albumMatch, postMediaMatch] = await Promise.all([
     prisma.libraryItem.findFirst({
@@ -492,17 +492,21 @@ async function assertPostMediaSourceAllowed(
 
 /**
  * Batch ownership check for raw storage keys. A key passes only when it is
- * still referenced by a record the authenticated user owns — library items,
- * album items, job outputs, project workflow items, or campaign post media.
+ * stored in the account and still referenced by a record the authenticated user
+ * owns — library items, album items, job outputs, project workflow items, or
+ * campaign post media.
  * Returns the subset of `keys` that passed, so callers can report the rest as
  * denied.
  */
 async function resolveOwnedStorageKeys(
   prisma: PrismaClient,
+  repository: IRepository,
   userId: string,
   keys: string[],
 ): Promise<Set<string>> {
-  const candidates = [...new Set(keys.map((key) => key.trim()).filter((key) => key && isInternalStorageValue(key)))];
+  const named = [...new Set(keys.map((key) => key.trim()).filter((key) => key && isInternalStorageValue(key)))];
+  const foreign = new Set(await repository.foreignFiles(userId, named));
+  const candidates = named.filter((key) => !foreign.has(key));
   if (candidates.length === 0) return new Set();
 
   const inList = { in: candidates };
@@ -998,7 +1002,7 @@ export function createAssistantToolDefinitions(deps: ToolDependencies): Assistan
     }
 
     if (keyFields.length > 0) {
-      const owned = await resolveOwnedStorageKeys(prisma, userId, keyFields.map((entry) => entry.key));
+      const owned = await resolveOwnedStorageKeys(prisma, repository, userId, keyFields.map((entry) => entry.key));
       const denied = keyFields.filter((entry) => !owned.has(entry.key));
       if (denied.length > 0) {
         return {
@@ -2156,7 +2160,7 @@ Set download=true to get a URL that saves as a file (Content-Disposition: attach
       const requested = [...new Set(keys.map((key) => key.trim()).filter(Boolean))];
       const external = requested.filter((key) => !isInternalStorageValue(key));
       const internal = requested.filter((key) => isInternalStorageValue(key));
-      const owned = await resolveOwnedStorageKeys(prisma, userId, internal);
+      const owned = await resolveOwnedStorageKeys(prisma, repository, userId, internal);
 
       const denied = [
         ...external.map((key) => ({

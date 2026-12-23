@@ -5,6 +5,9 @@ import type { ProjectMergePlan, ProjectMergeResult } from './project-repository'
 
 export interface IRepository {
   // === Library CRUD ===
+  /** The values that name a stored file outside the account. */
+  foreignFiles(userId: string, values: readonly unknown[]): Promise<string[]>;
+
   getUserLibraries(userId: string, page?: number, limit?: number, q?: string, includeItems?: boolean, type?: LibraryType, nameOnly?: boolean): Promise<{ items: Library[], total: number, page: number, pages: number }>;
   getLibrary(userId: string, libraryId: string): Promise<Library | null>;
   getLibraryType(userId: string, libraryId: string): Promise<LibraryType | null>;
