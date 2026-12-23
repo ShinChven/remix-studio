@@ -4,14 +4,15 @@ import path from 'path';
 import { AppData, Project } from '../../src/types';
 import { LibraryRepository } from './library-repository';
 import { ProjectRepository } from './project-repository';
+import { TRUSTED_STORAGE } from '../utils/storage-ownership';
 
 export class DataRepository {
   private libraryRepo: LibraryRepository;
   private projectRepo: ProjectRepository;
 
   constructor(private prisma: PrismaClient) {
-    this.libraryRepo = new LibraryRepository(prisma);
-    this.projectRepo = new ProjectRepository(prisma);
+    this.libraryRepo = new LibraryRepository(prisma, TRUSTED_STORAGE);
+    this.projectRepo = new ProjectRepository(prisma, TRUSTED_STORAGE);
   }
 
   async getUserData(userId: string): Promise<AppData> {

@@ -68,6 +68,7 @@ import { createAutoTagRouter } from './routes/auto-tag';
 import { AutoTagQueue } from './services/auto-tag/queue';
 import { UltraHdrQueue } from './queue/ultra-hdr-queue';
 import { checkStorageLimit } from './utils/storage-check';
+import { AccountStorageOwnership } from './utils/storage-ownership';
 import { createUltraHdrRouter } from './routes/ultra-hdr';
 import { UltraHdrPresetService } from './services/ultra-hdr/presets';
 import { MediaCatalog } from './media-share/catalog';
@@ -160,13 +161,14 @@ export async function createApp(config: AppConfig) {
   const prisma = new PrismaClient({ adapter });
   await prisma.$connect();
 
-  const repository = new PrismaRepository(prisma);
+  const storageOwnership = new AccountStorageOwnership(prisma, config.storage.bucket);
+  const repository = new PrismaRepository(prisma, storageOwnership);
   if (config.importDataDir) await repository.autoImportJson(config.importDataDir);
 
   const userRepository = new UserRepository(prisma);
   configureAuth(userRepository);
   const providerRepository = new ProviderRepository(prisma);
-  const projectRepository = new ProjectRepository(prisma);
+  const projectRepository = new ProjectRepository(prisma, storageOwnership);
   const projectLiveHub = new ProjectLiveHub(repository, userRepository);
   // Per-user change feed for list and detail pages (projects, libraries,
   // campaigns, posts).

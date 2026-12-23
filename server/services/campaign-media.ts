@@ -8,6 +8,7 @@ import type { UserRepository } from '../auth/user-repository';
 import { generateOptimized, generateThumbnail } from '../utils/image-utils';
 import { extractFirstFramePng } from '../utils/video-utils';
 import { checkStorageLimit } from '../utils/storage-check';
+import { assertOwnFiles } from '../utils/storage-ownership';
 import {
   normalizePostWatermarkPayload,
   postWatermarkSettingSchema,
@@ -236,7 +237,7 @@ export function createCampaignMediaService(deps: CampaignMediaDependencies) {
     }
   };
 
-  /** Album and library items as the files to copy, in the order given. */
+  /** Album and library items as the files to copy, in the order given. Refused if one names a file outside the account. */
   const resolveImportSources = async (userId: string, sources: ImportSource[]): Promise<ResolvedImportMedia[]> => {
     const resolved = new Map<string, ResolvedImportMedia>();
     const librarySourceGroups = new Map<string, ImportSource[]>();
@@ -316,7 +317,7 @@ export function createCampaignMediaService(deps: CampaignMediaDependencies) {
       }
     }
 
-    return sources.map((source) => {
+    const media = sources.map((source) => {
       const key = source.kind === 'library'
         ? `library:${source.libraryId}:${source.itemId}`
         : `album:${source.projectId}:${source.itemId}`;
@@ -326,6 +327,8 @@ export function createCampaignMediaService(deps: CampaignMediaDependencies) {
       }
       return item;
     });
+    await assertOwnFiles(repository, userId, media.flatMap((item) => [item.rawValue, item.thumbnailValue, item.optimizedValue]));
+    return media;
   };
 
   /**

@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { Project, ProjectStatus, Job, WorkflowItem, AlbumItem, TrashItem, TrashedProject, ComfyBinding, ComfyJobInput, CivitaiGenerationConfig, SourceLibraryItem } from '../../src/types';
 import { civitaiModelItemValue, sanitizeCivitaiBinding, sanitizeCivitaiConfig } from '../../src/lib/civitai';
 import { stripToKey } from '../utils/storage-keys';
+import { ForeignFileError, jobFiles, workflowFiles, type StorageOwnership } from '../utils/storage-ownership';
 import { normalizeUltraHdrParams } from '../../src/lib/ultra-hdr-params';
 import { jobHdrSnapshot } from '../services/ultra-hdr/constants';
 import { checkWorkflowSave, workflowHash, type SaveWorkflowOptions } from './workflow-guard';
@@ -200,7 +201,30 @@ function payloadJson(value: unknown): unknown {
 }
 
 export class ProjectRepository {
-  constructor(private prisma: PrismaClient) {}
+  constructor(private prisma: PrismaClient, private ownership: StorageOwnership) {}
+
+  /**
+   * Refuses values that name files outside the account. Values the project
+   * already holds pass, so one bad step from an earlier version does not block
+   * every later save.
+   */
+  private async assertOwnFiles(userId: string, projectId: string, values: readonly unknown[]): Promise<void> {
+    const foreign = await this.ownership.foreign(userId, values);
+    if (foreign.length === 0) return;
+
+    const [steps, jobs] = await Promise.all([
+      this.prisma.workflowItem.findMany({
+        where: { projectId, project: { userId } },
+        select: { type: true, value: true, thumbnailUrl: true, optimizedUrl: true },
+      }),
+      this.prisma.job.findMany({
+        where: { projectId, userId },
+        select: { imageContexts: true, videoContexts: true, audioContexts: true, workflowSnapshot: true, comfyInputs: true },
+      }),
+    ]);
+    const held = new Set<unknown>([...workflowFiles(steps), ...jobs.flatMap(jobFiles)]);
+    if (foreign.some((value) => !held.has(value))) throw new ForeignFileError();
+  }
 
   private toNullableJsonArray(value: string[] | null | undefined): Prisma.InputJsonValue | typeof Prisma.DbNull {
     return value == null ? Prisma.DbNull : value;
@@ -521,6 +545,7 @@ export class ProjectRepository {
   async createProjectJobs(userId: string, projectId: string, jobs: Job[]): Promise<number> {
     await this.assertOwnedProject(userId, projectId);
     if (jobs.length === 0) return 0;
+    await this.assertOwnFiles(userId, projectId, jobs.flatMap(jobFiles));
 
     const hdr = jobs.some((job) => (job.status ?? 'draft') === 'pending') ? await this.jobHdrColumn(projectId) : undefined;
     const rows = jobs.map((job) => ({
@@ -776,6 +801,7 @@ export class ProjectRepository {
     if (project.groupId) {
       await this.assertOwnedGroup(userId, project.groupId);
     }
+    await this.assertOwnFiles(userId, project.id, [...workflowFiles(project.workflow ?? []), ...(project.jobs ?? []).flatMap(jobFiles)]);
     await this.prisma.project.create({
       data: {
         id: project.id,
@@ -821,6 +847,7 @@ export class ProjectRepository {
    */
   async updateProject(userId: string, projectId: string, updates: Partial<Project>, options: SaveWorkflowOptions = {}): Promise<{ workflowHash?: string }> {
     await this.assertOwnedProject(userId, projectId);
+    await this.assertOwnFiles(userId, projectId, [...workflowFiles(updates.workflow ?? []), ...(updates.jobs ?? []).flatMap(jobFiles)]);
 
     const data: any = {};
     if (updates.name !== undefined) data.name = updates.name;

@@ -44,6 +44,12 @@ describe('passwords and tokens', () => {
     expect(verifyFlowToken(token)).toMatchObject({ purpose: 'login-2fa', userId: 'user-1' });
   });
 
+  test('a flow token is not a session', () => {
+    for (const purpose of ['login-2fa', 'google-oauth', 'drive-connect'] as const) {
+      expect(() => verifyToken(signFlowToken({ purpose, userId: 'user-1' }))).toThrow();
+    }
+  });
+
   test('refresh tokens are stored as a fixed-length hash', () => {
     expect(hashToken('abc')).toMatch(/^[0-9a-f]{64}$/);
     expect(hashToken('abc')).toBe(hashToken('abc'));

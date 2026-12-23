@@ -5,6 +5,7 @@ import { isMissingObjectError, type S3Storage } from '../storage/s3-storage';
 import { mapWithConcurrency } from '../utils/concurrency';
 import { generateOptimized } from '../utils/image-utils';
 import { stripToKey } from '../utils/storage-keys';
+import { isOwnStorageKey } from '../utils/storage-ownership';
 
 const PURGE_CONCURRENCY = 4;
 const PROBE_CONCURRENCY = 16;
@@ -154,12 +155,14 @@ async function planCandidates(deps: Deps, userId: string, items: AlbumItem[]) {
     }
     const rawKey = stripToKey(item.imageUrl, bucket);
     const rawExt = rawKey ? extensionOf(rawKey) : '';
-    if (!isStoredKey(rawKey) || !IMAGE_EXTENSIONS.has(rawExt) || item.textContent) {
+    // Originals are replaced and deleted, so only the account's own files qualify.
+    if (!rawKey || !isOwnStorageKey(userId, rawKey) || !IMAGE_EXTENSIONS.has(rawExt) || item.textContent) {
       count(skipped, 'not_image');
       continue;
     }
-    const optimizedKey = stripToKey(item.optimizedUrl, bucket);
-    if (usedByUnsettledJob(rawKey) || (isStoredKey(optimizedKey) && usedByUnsettledJob(optimizedKey))) {
+    const optimizedValue = stripToKey(item.optimizedUrl, bucket);
+    const optimizedKey = optimizedValue && isOwnStorageKey(userId, optimizedValue) ? optimizedValue : undefined;
+    if (usedByUnsettledJob(rawKey) || (optimizedKey && usedByUnsettledJob(optimizedKey))) {
       count(skipped, 'in_use');
       continue;
     }
@@ -167,7 +170,7 @@ async function planCandidates(deps: Deps, userId: string, items: AlbumItem[]) {
     candidates.push({
       item,
       rawKey,
-      optimizedKey: isStoredKey(optimizedKey) && optimizedKey !== rawKey ? optimizedKey : undefined,
+      optimizedKey: optimizedKey !== rawKey ? optimizedKey : undefined,
       targetKey,
       rawExt,
     });

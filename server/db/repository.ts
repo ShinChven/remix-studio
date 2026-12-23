@@ -5,6 +5,9 @@ import type { ProjectMergePlan, ProjectMergeResult } from './project-repository'
 
 export interface IRepository {
   // === Library CRUD ===
+  /** The values that name a stored file outside the account. */
+  foreignFiles(userId: string, values: readonly unknown[]): Promise<string[]>;
+
   getUserLibraries(userId: string, page?: number, limit?: number, q?: string, includeItems?: boolean, type?: LibraryType, nameOnly?: boolean): Promise<{ items: Library[], total: number, page: number, pages: number }>;
   getLibrary(userId: string, libraryId: string): Promise<Library | null>;
   getLibraryType(userId: string, libraryId: string): Promise<LibraryType | null>;
@@ -25,7 +28,7 @@ export interface IRepository {
   createLibraryItem(userId: string, libraryId: string, item: LibraryItem): Promise<void>;
   createLibraryItemsBatch(userId: string, libraryId: string, items: LibraryItem[]): Promise<void>;
   updateLibraryItem(userId: string, libraryId: string, itemId: string, updates: Partial<LibraryItem>): Promise<void>;
-  deleteLibraryItem(userId: string, libraryId: string, itemId: string): Promise<void>;
+  moveLibraryItems(userId: string, libraryId: string, destinationLibraryId: string, itemIds: string[]): Promise<number>;
 
   // === Library Search ===
   searchLibraryItems(userId: string, query?: string, options?: { libraryId?: string; tags?: string[]; page?: number; limit?: number }): Promise<{ items: (LibraryItem & { libraryId: string; libraryName: string; libraryDescription?: string })[]; total: number; page: number; pages: number }>;

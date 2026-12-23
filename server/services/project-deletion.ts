@@ -1,6 +1,7 @@
 import type { IRepository } from '../db/repository';
 import type { S3Storage } from '../storage/s3-storage';
 import type { ProjectEventPublisher } from '../live/project-live-hub';
+import { isOwnStorageKey } from '../utils/storage-ownership';
 
 /** What deleting a project needs from the queues and the export manager. */
 export interface ProjectDeletionDeps {
@@ -43,8 +44,9 @@ export function createProjectDeletion({ repository, storage, exportManager, queu
     }
   }
 
-  async function deleteKeys(keys: string[], logTag: string) {
+  async function deleteKeys(userId: string, keys: string[], logTag: string) {
     for (const key of keys) {
+      if (!isOwnStorageKey(userId, key)) continue;
       await storage.delete(key).catch((s3Err) => {
         console.warn(`[${logTag}] Failed to delete ${key}:`, s3Err);
       });
@@ -103,7 +105,7 @@ export function createProjectDeletion({ repository, storage, exportManager, queu
 
       // 4. Ultra HDR gain maps live outside the project folder; the other keys
       //    of binned items were in it and are already gone.
-      await deleteKeys([...new Set([...hdrKeys, ...binnedKeys.filter((key) => !key.startsWith(projectPrefix))])], 'ProjectDelete');
+      await deleteKeys(userId, [...new Set([...hdrKeys, ...binnedKeys.filter((key) => !key.startsWith(projectPrefix))])], 'ProjectDelete');
       projectEvents?.notifyProjectChanged({ userId, projectId, reason: 'project.deleted' });
     },
   };

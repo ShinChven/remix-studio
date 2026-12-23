@@ -5,6 +5,7 @@ import { S3Storage } from '../storage/s3-storage';
 import type { ProjectEventPublisher } from '../live/project-live-hub';
 import type { LiveEventPublisher } from '../live/user-live-hub';
 import type { ProjectDeletion } from '../services/project-deletion';
+import { isOwnStorageKey } from '../utils/storage-ownership';
 
 type Variables = { user: JwtPayload };
 
@@ -18,8 +19,10 @@ export function createTrashRouter(
 ) {
   const router = new Hono<{ Variables: Variables }>();
 
-  const deleteKeys = async (keys: string[]) => {
+  /** Deletes an account's files; a key outside it, in a record from before saves were checked, is left alone. */
+  const deleteKeys = async (userId: string, keys: string[]) => {
     for (const key of keys) {
+      if (!isOwnStorageKey(userId, key)) continue;
       try {
         await storage.delete(key);
       } catch (s3Err) {
@@ -71,7 +74,7 @@ export function createTrashRouter(
   router.delete('/api/library-trash/empty', authMiddleware, async (c) => {
     try {
       const user = c.get('user') as JwtPayload;
-      await deleteKeys(await repository.deleteLibraryTrashPermanently(user.userId));
+      await deleteKeys(user.userId, await repository.deleteLibraryTrashPermanently(user.userId));
       return c.json({ success: true });
     } catch (e) {
       console.error('[DELETE /api/library-trash/empty]', e);
@@ -84,7 +87,7 @@ export function createTrashRouter(
       const user = c.get('user') as JwtPayload;
       const ids = await readIds(c);
       if (!ids) return c.json({ error: 'Invalid IDs' }, 400);
-      await deleteKeys(await repository.deleteLibraryTrashPermanently(user.userId, ids));
+      await deleteKeys(user.userId, await repository.deleteLibraryTrashPermanently(user.userId, ids));
       return c.json({ success: true });
     } catch (e) {
       console.error('[DELETE /api/library-trash/batch]', e);
@@ -270,13 +273,7 @@ export function createTrashRouter(
       const s3Keys = await repository.emptyTrash(user.userId);
       
       // Cleanup S3 files
-      for (const key of s3Keys) {
-        try {
-          await storage.delete(key);
-        } catch (s3Err) {
-          console.error(`[Trash] Failed to delete S3 key ${key}:`, s3Err);
-        }
-      }
+      await deleteKeys(user.userId, s3Keys);
       
       return c.json({ success: true });
     } catch (e) {
@@ -293,13 +290,7 @@ export function createTrashRouter(
 
       for (const id of ids) {
         const s3Keys = await repository.deleteTrashPermanently(user.userId, id);
-        for (const key of s3Keys) {
-          try {
-            await storage.delete(key);
-          } catch (s3Err) {
-            console.error(`[Trash] Failed to delete S3 key ${key}:`, s3Err);
-          }
-        }
+        await deleteKeys(user.userId, s3Keys);
       }
       
       return c.json({ success: true });
@@ -313,13 +304,7 @@ export function createTrashRouter(
     try {
       const user = c.get('user') as JwtPayload;
       const s3Keys = await repository.deleteTrashPermanently(user.userId, c.req.param('id'));
-      for (const key of s3Keys) {
-        try {
-          await storage.delete(key);
-        } catch (s3Err) {
-          console.error(`[Trash] Failed to delete S3 key ${key}:`, s3Err);
-        }
-      }
+      await deleteKeys(user.userId, s3Keys);
       return c.json({ success: true });
     } catch (e) {
       console.error('[DELETE /api/trash/:id]', e);

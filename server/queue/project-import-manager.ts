@@ -21,6 +21,7 @@ import { IRepository } from '../db/repository';
 import type { ProjectEventPublisher } from '../live/project-live-hub';
 import { UserRepository } from '../auth/user-repository';
 import { getUserStorageUsage } from '../utils/storage-check';
+import { isMediaType, jobFiles, workflowFiles } from '../utils/storage-ownership';
 import type { AlbumItem, Project, WorkflowItem } from '../../src/types';
 import {
   PROJECT_BUNDLE_MANIFEST_ENTRY,
@@ -336,12 +337,18 @@ export class ProjectImportManager {
       }
 
       // 6. Rewrite every bundle path to the key it was unpacked to.
-      const workflow = this.remapWorkflow(manifest.workflow, keyMap);
+      //    What the archive did not carry stays as it was, unless it names a
+      //    file: the storage it was exported from is not this account's.
+      const kept = [...workflowFiles(manifest.workflow), ...manifest.album.flatMap(jobFiles)].filter(
+        (value) => !isBundleMediaPath(value as string)
+      );
+      const foreign = new Set(await this.repository.foreignFiles(userId, kept));
+      const workflow = this.remapWorkflow(manifest.workflow, keyMap, foreign);
       if (workflow.length > 0) {
         await this.repository.updateProject(userId, projectId, { workflow });
       }
 
-      const album = this.remapAlbum(manifest.album, keyMap);
+      const album = this.remapAlbum(manifest.album, keyMap, foreign);
       for (const item of album) {
         await this.repository.addAlbumItem(userId, projectId, item);
       }
@@ -426,34 +433,34 @@ export class ProjectImportManager {
     return Array.from(paths);
   }
 
-  /** Bundle path → new storage key; anything else is left as it was. */
-  private remapValue(value: string | undefined, keyMap: Map<string, string>): string | undefined {
+  /** Bundle path → new storage key. A file outside the account is dropped; anything else is left as it was. */
+  private remapValue(value: string | undefined, keyMap: Map<string, string>, foreign: Set<string>): string | undefined {
     if (!value) return value;
-    if (!isBundleMediaPath(value)) return value;
+    if (!isBundleMediaPath(value)) return foreign.has(value) ? undefined : value;
     return keyMap.get(value);
   }
 
-  private remapContexts(values: string[] | undefined, keyMap: Map<string, string>): string[] | undefined {
+  private remapContexts(values: string[] | undefined, keyMap: Map<string, string>, foreign: Set<string>): string[] | undefined {
     if (!values?.length) return undefined;
     const mapped = values
-      .map((value) => this.remapValue(value, keyMap))
+      .map((value) => this.remapValue(value, keyMap, foreign))
       .filter((value): value is string => Boolean(value));
     return mapped.length > 0 ? mapped : undefined;
   }
 
-  private remapWorkflow(items: WorkflowItem[], keyMap: Map<string, string>): WorkflowItem[] {
+  private remapWorkflow(items: WorkflowItem[], keyMap: Map<string, string>, foreign: Set<string>): WorkflowItem[] {
     return items.map((item, index) => ({
       ...item,
       // Fresh ids: the source installation's ids mean nothing here.
       id: crypto.randomUUID(),
       order: typeof item.order === 'number' ? item.order : index,
-      value: this.remapValue(item.value, keyMap) ?? '',
-      thumbnailUrl: this.remapValue(item.thumbnailUrl, keyMap),
-      optimizedUrl: this.remapValue(item.optimizedUrl, keyMap),
+      value: (isMediaType(item.type) ? this.remapValue(item.value, keyMap, foreign) : item.value) ?? '',
+      thumbnailUrl: this.remapValue(item.thumbnailUrl, keyMap, foreign),
+      optimizedUrl: this.remapValue(item.optimizedUrl, keyMap, foreign),
     }));
   }
 
-  private remapAlbum(items: AlbumItem[], keyMap: Map<string, string>): AlbumItem[] {
+  private remapAlbum(items: AlbumItem[], keyMap: Map<string, string>, foreign: Set<string>): AlbumItem[] {
     return items
       .map((item) => ({
         ...item,
@@ -463,12 +470,12 @@ export class ProjectImportManager {
         jobId: '',
         // Nor are the libraries, so the source items would point at nothing.
         sourceItems: undefined,
-        imageUrl: this.remapValue(item.imageUrl, keyMap) ?? '',
-        thumbnailUrl: this.remapValue(item.thumbnailUrl, keyMap),
-        optimizedUrl: this.remapValue(item.optimizedUrl, keyMap),
-        imageContexts: this.remapContexts(item.imageContexts, keyMap),
-        videoContexts: this.remapContexts(item.videoContexts, keyMap),
-        audioContexts: this.remapContexts(item.audioContexts, keyMap),
+        imageUrl: this.remapValue(item.imageUrl, keyMap, foreign) ?? '',
+        thumbnailUrl: this.remapValue(item.thumbnailUrl, keyMap, foreign),
+        optimizedUrl: this.remapValue(item.optimizedUrl, keyMap, foreign),
+        imageContexts: this.remapContexts(item.imageContexts, keyMap, foreign),
+        videoContexts: this.remapContexts(item.videoContexts, keyMap, foreign),
+        audioContexts: this.remapContexts(item.audioContexts, keyMap, foreign),
         createdAt: typeof item.createdAt === 'number' ? item.createdAt : Date.now(),
       }))
       // A media item whose file didn't make it into the archive would render

@@ -3,6 +3,7 @@ import type { IRepository } from '../db/repository';
 import { isMissingObjectError, type S3Storage } from '../storage/s3-storage';
 import { mapWithConcurrency } from '../utils/concurrency';
 import { stripToKey } from '../utils/storage-keys';
+import { isOwnStorageKey } from '../utils/storage-ownership';
 
 const RENAME_CONCURRENCY = 8;
 const PROBE_CONCURRENCY = 16;
@@ -161,13 +162,14 @@ function isStoredKey(key: string | undefined): key is string {
 
 /**
  * The storage objects that follow an item's rename: its file, and the
- * `<base>.thumb.jpg` / `<base>.opt.jpg` derivatives stored next to it.
+ * `<base>.thumb.jpg` / `<base>.opt.jpg` derivatives stored next to it. A move
+ * deletes the old object, so files outside the account stay where they are.
  */
-function planKeyMoves(item: AlbumItem, bucket: string, currentBase: string, nextBase: string): KeyMove[] {
+function planKeyMoves(userId: string, item: AlbumItem, bucket: string, currentBase: string, nextBase: string): KeyMove[] {
   const moves: KeyMove[] = [];
   for (const field of FILE_FIELDS) {
     const key = stripToKey(item[field], bucket);
-    if (!isStoredKey(key)) continue;
+    if (!key || !isOwnStorageKey(userId, key)) continue;
     const slash = key.lastIndexOf('/');
     const name = key.slice(slash + 1);
     if (!name.startsWith(currentBase)) continue;
@@ -201,7 +203,7 @@ export async function renameAlbumItems(
       currentName,
       requestedBase: nextBase,
       normalizedFilename: `${nextBase}${currentName.slice(currentBase.length)}`,
-      moves: nextBase === currentBase ? [] : planKeyMoves(item, bucket, currentBase, nextBase),
+      moves: nextBase === currentBase ? [] : planKeyMoves(userId, item, bucket, currentBase, nextBase),
     });
   };
 
@@ -220,7 +222,7 @@ export async function renameAlbumItems(
       const mainKey = stripToKey(item.imageUrl, bucket);
       const currentName = basenameFromKey(mainKey);
       const currentParts = splitFilename(currentName, item.format);
-      if (!isStoredKey(mainKey) || !currentParts.base) {
+      if (!mainKey || !isOwnStorageKey(userId, mainKey) || !currentParts.base) {
         throw invalidInput(`Album item "${itemId}" has no stored file to rename`);
       }
       const requestedParts = splitFilename(requested, currentParts.ext);
@@ -275,7 +277,7 @@ export async function renameAlbumItems(
       const mainKey = stripToKey(item.imageUrl, bucket);
       const currentName = basenameFromKey(mainKey);
       const currentBase = splitFilename(currentName, item.format).base;
-      if (!isStoredKey(mainKey) || !currentBase) {
+      if (!mainKey || !isOwnStorageKey(userId, mainKey) || !currentBase) {
         skipped += 1;
         continue;
       }
