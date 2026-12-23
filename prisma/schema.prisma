@@ -51,6 +51,7 @@ model User {
   autoTagSetting          AutoTagSetting?
   assistantSetting        AssistantSetting?
   assistantSkills         AssistantSkill[]
+  assistantMemories       AssistantMemory[]
   stores                  Store[]
   ultraHdrPresets         UltraHdrPreset[]
   driveConnections        DriveConnection[]
@@ -1128,10 +1129,27 @@ model AssistantSetting {
   autoModeEnabled            Boolean  @default(false)
   /// Assistant tools the user turned off. Stored as the off list so new tools start on.
   disabledTools              String[] @default([])
+  /// What the user wants the assistant to follow in every chat.
+  customInstructions         String   @default("") @db.Text
+  /// Whether saved memories are sent to the assistant and it can save new ones.
+  memoryEnabled              Boolean  @default(true)
   createdAt                  DateTime @default(now())
   updatedAt                  DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// One lasting fact about the user that the assistant carries across chats.
+model AssistantMemory {
+  id        String   @id @default(uuid())
+  userId    String
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }
 
 /// A preset prompt the user inserts from the assistant composer by typing `.

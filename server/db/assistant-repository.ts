@@ -393,6 +393,32 @@ export interface AssistantSettingsRecord {
   autoModeEnabled: boolean;
   /** Tools the in-app assistant is not offered. */
   disabledTools: string[];
+  /** What the user wants the assistant to follow in every chat. */
+  customInstructions: string;
+  /** Whether saved memories are sent to the assistant and it can save new ones. */
+  memoryEnabled: boolean;
+}
+
+/** One lasting fact about the user that the assistant carries across chats. */
+export interface AssistantMemoryRecord {
+  id: string;
+  content: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** Every memory is in the system prompt, so their number is bounded. */
+export const MAX_ASSISTANT_MEMORIES = 100;
+
+export class AssistantMemoryLimitError extends Error {
+  constructor() {
+    super(`You can keep up to ${MAX_ASSISTANT_MEMORIES} memories.`);
+    this.name = 'AssistantMemoryLimitError';
+  }
+}
+
+function toMemory(row: { id: string; content: string; createdAt: Date; updatedAt: Date }): AssistantMemoryRecord {
+  return { id: row.id, content: row.content, createdAt: row.createdAt.getTime(), updatedAt: row.updatedAt.getTime() };
 }
 
 export type AssistantSettingsPatch = Partial<AssistantSettingsRecord>;
@@ -435,6 +461,8 @@ function toSettings(row: any): AssistantSettingsRecord {
     webSearchEnabled: Boolean(row?.webSearchEnabled),
     autoModeEnabled: Boolean(row?.autoModeEnabled),
     disabledTools: Array.isArray(row?.disabledTools) ? row.disabledTools : [],
+    customInstructions: row?.customInstructions ?? '',
+    memoryEnabled: row?.memoryEnabled ?? true,
   };
 }
 
@@ -460,12 +488,46 @@ export class AssistantRepository {
     if (patch.webSearchEnabled !== undefined) data.webSearchEnabled = patch.webSearchEnabled;
     if (patch.autoModeEnabled !== undefined) data.autoModeEnabled = patch.autoModeEnabled;
     if (patch.disabledTools !== undefined) data.disabledTools = [...new Set(patch.disabledTools)];
+    if (patch.customInstructions !== undefined) data.customInstructions = patch.customInstructions.trim();
+    if (patch.memoryEnabled !== undefined) data.memoryEnabled = patch.memoryEnabled;
     const row = await this.prisma.assistantSetting.upsert({
       where: { userId },
       create: { userId, ...data },
       update: data,
     });
     return toSettings(row);
+  }
+
+  // ─── Memories ───
+
+  /** Oldest first, so saving one only adds to the end of the system prompt. */
+  async listMemories(userId: string): Promise<AssistantMemoryRecord[]> {
+    const rows = await this.prisma.assistantMemory.findMany({
+      where: { userId },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: MAX_ASSISTANT_MEMORIES,
+    });
+    return rows.map(toMemory);
+  }
+
+  /** Throws `AssistantMemoryLimitError` when the user already has the most they can keep. */
+  async createMemory(userId: string, content: string): Promise<AssistantMemoryRecord> {
+    const count = await this.prisma.assistantMemory.count({ where: { userId } });
+    if (count >= MAX_ASSISTANT_MEMORIES) throw new AssistantMemoryLimitError();
+    return toMemory(await this.prisma.assistantMemory.create({ data: { userId, content } }));
+  }
+
+  /** Returns null when the memory does not exist or belongs to someone else. */
+  async updateMemory(userId: string, id: string, content: string): Promise<AssistantMemoryRecord | null> {
+    const result = await this.prisma.assistantMemory.updateMany({ where: { id, userId }, data: { content } });
+    if (result.count === 0) return null;
+    const row = await this.prisma.assistantMemory.findUnique({ where: { id } });
+    return row ? toMemory(row) : null;
+  }
+
+  async deleteMemory(userId: string, id: string): Promise<boolean> {
+    const result = await this.prisma.assistantMemory.deleteMany({ where: { id, userId } });
+    return result.count > 0;
   }
 
   // ─── Skills ───

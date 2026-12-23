@@ -22,13 +22,14 @@ import { SearchField } from '../../ui/SearchField';
 import { useToast } from '../../ui/useToast';
 
 /** Order the groups are listed in; `core` holds the locked tools and goes last. */
-const GROUP_ORDER: AssistantToolGroup[] = ['libraries', 'projects', 'generation', 'campaigns', 'skills', 'account', 'core'];
+const GROUP_ORDER: AssistantToolGroup[] = ['libraries', 'projects', 'generation', 'campaigns', 'skills', 'memory', 'account', 'core'];
 const GROUP_ICONS: Record<AssistantToolGroup, string> = {
   libraries: 'library_books',
   projects: 'photo_library',
   generation: 'auto_awesome',
   campaigns: 'campaign',
   skills: 'bolt',
+  memory: 'neurology',
   account: 'account_circle',
   core: 'forum',
 };
@@ -226,6 +227,7 @@ export function ToolsPicker({
       generation: t('v2.assistant.tools.groups.generation', 'Generation & queue'),
       campaigns: t('v2.assistant.tools.groups.campaigns', 'Campaigns & posts'),
       skills: t('v2.assistant.tools.groups.skills', 'Skills'),
+      memory: t('v2.assistant.tools.groups.memory', 'Memory'),
       account: t('v2.assistant.tools.groups.account', 'Account & files'),
       core: t('v2.assistant.tools.groups.core', 'Conversation'),
     })[group];

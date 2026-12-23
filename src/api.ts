@@ -2511,7 +2511,7 @@ export interface AssistantToolMetadata {
 
 export type AssistantToolSurface = 'assistant' | 'mcp';
 
-export type AssistantToolGroup = 'core' | 'account' | 'libraries' | 'projects' | 'generation' | 'campaigns' | 'skills';
+export type AssistantToolGroup = 'core' | 'account' | 'libraries' | 'projects' | 'generation' | 'campaigns' | 'skills' | 'memory';
 
 export interface AssistantStatusEvent {
   type: string;
@@ -2942,6 +2942,49 @@ export interface AssistantSettings {
   autoModeEnabled: boolean;
   /** Tools the in-app assistant is not offered, from the composer's tool picker. */
   disabledTools: string[];
+  /** What the user wants the assistant to follow in every chat. */
+  customInstructions: string;
+  /** Whether saved memories are sent to the assistant and it can save new ones. */
+  memoryEnabled: boolean;
+}
+
+/** One lasting fact about the user that the assistant carries across chats. */
+export interface AssistantMemory {
+  id: string;
+  content: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export async function fetchAssistantMemories(): Promise<{ items: AssistantMemory[] }> {
+  const res = await apiFetch('/api/assistant/memories', { headers: getHeaders(false) });
+  return handleResponse<{ items: AssistantMemory[] }>(res, 'Failed to load assistant memories');
+}
+
+export async function createAssistantMemory(content: string): Promise<AssistantMemory> {
+  const res = await apiFetch('/api/assistant/memories', {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify({ content }),
+  });
+  return handleResponse<AssistantMemory>(res, 'Failed to create assistant memory');
+}
+
+export async function updateAssistantMemory(id: string, content: string): Promise<AssistantMemory> {
+  const res = await apiFetch(`/api/assistant/memories/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: getHeaders(),
+    body: JSON.stringify({ content }),
+  });
+  return handleResponse<AssistantMemory>(res, 'Failed to update assistant memory');
+}
+
+export async function deleteAssistantMemory(id: string): Promise<void> {
+  const res = await apiFetch(`/api/assistant/memories/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: getHeaders(false),
+  });
+  await handleResponse<{ success: boolean }>(res, 'Failed to delete assistant memory');
 }
 
 export async function fetchAssistantSettings(): Promise<AssistantSettings> {

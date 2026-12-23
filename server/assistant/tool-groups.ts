@@ -1,8 +1,9 @@
 import { ASK_USER_TOOL_NAME } from './ask-user-tool';
+import { DELETE_MEMORY_TOOL_NAME, SAVE_MEMORY_TOOL_NAME } from './memory-tools';
 import { UPDATE_STEPS_TOOL_NAME } from './update-steps-tool';
 
 /** Areas the assistant's tools are grouped by in the composer's tool picker. */
-export type AssistantToolGroup = 'core' | 'account' | 'libraries' | 'projects' | 'generation' | 'campaigns' | 'skills';
+export type AssistantToolGroup = 'core' | 'account' | 'libraries' | 'projects' | 'generation' | 'campaigns' | 'skills' | 'memory';
 
 /** Tools the assistant needs to talk with the user; they cannot be turned off. */
 export const LOCKED_ASSISTANT_TOOLS: ReadonlySet<string> = new Set([ASK_USER_TOOL_NAME, UPDATE_STEPS_TOOL_NAME]);
@@ -94,6 +95,9 @@ export const GROUP_BY_TOOL: Record<string, AssistantToolGroup> = {
   create_skill: 'skills',
   update_skill: 'skills',
   delete_skill: 'skills',
+
+  [SAVE_MEMORY_TOOL_NAME]: 'memory',
+  [DELETE_MEMORY_TOOL_NAME]: 'memory',
 };
 
 /** The picker group of a tool. A tool missing from the table is placed by its name. */

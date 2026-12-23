@@ -30,7 +30,7 @@ import type {
   ToolCall,
 } from './providers/types';
 import { toolParametersJsonSchema } from './providers/types';
-import { ASSISTANT_SYSTEM_PROMPT, MULTI_AGENT_COORDINATOR_APPENDIX, wrapToolResult } from './system-prompt';
+import { ASSISTANT_SYSTEM_PROMPT, MULTI_AGENT_COORDINATOR_APPENDIX, buildPersonalizationAppendix, wrapToolResult } from './system-prompt';
 import { estimateMessages, estimateToolDefinitions, sumCategories, type ContextCategories, type ToolDefinitionEstimate } from './context-estimate';
 import { extractAssistantResourceTarget } from './resource-target';
 import { assistantToolGroup, LOCKED_ASSISTANT_TOOLS, type AssistantToolGroup } from './tool-groups';
@@ -43,6 +43,7 @@ import {
   type AskUserAnswer,
   type AskUserQuestion,
 } from './ask-user-tool';
+import { MEMORY_TOOL_NAMES, createMemoryTools } from './memory-tools';
 import {
   UPDATE_STEPS_TOOL_NAME,
   createUpdateStepsTool,
@@ -333,6 +334,7 @@ export class AssistantRunner {
       ...shared.filter((tool) => !tool.mcpOnly),
       createAskUserTool(),
       createUpdateStepsTool(),
+      ...createMemoryTools(repo),
     ];
     this.mcpTools = shared;
     this.toolsByName = new Map(this.tools.map((t) => [t.name, t]));
@@ -377,6 +379,21 @@ export class AssistantRunner {
     } catch (e) {
       console.warn('[assistant] Could not load disabled tools; offering every tool.', e);
       return new Set();
+    }
+  }
+
+  /** The user's instructions and memories for the system prompt; `memoryEnabled` also gates the memory tools. */
+  private async loadPersonalization(userId: string, worker = false): Promise<{ appendix: string; memoryEnabled: boolean }> {
+    try {
+      const settings = await this.repo.getSettings(userId);
+      const memories = settings.memoryEnabled ? await this.repo.listMemories(userId) : null;
+      return {
+        appendix: buildPersonalizationAppendix({ instructions: settings.customInstructions, memories, worker }),
+        memoryEnabled: settings.memoryEnabled,
+      };
+    } catch (e) {
+      console.warn('[assistant] Could not load instructions and memories; continuing without them.', e);
+      return { appendix: '', memoryEnabled: false };
     }
   }
 
@@ -1095,6 +1112,11 @@ export class AssistantRunner {
     let activeTools: AssistantToolDefinition[] = disabledToolNames.size > 0
       ? this.tools.filter((t) => !disabledToolNames.has(t.name))
       : this.tools;
+    const personalization = await this.loadPersonalization(userId, Boolean(agentId));
+    // Workers read memories but only the Coordinator, who talks to the user, keeps them.
+    if (agentId || !personalization.memoryEnabled) {
+      activeTools = activeTools.filter((t) => !MEMORY_TOOL_NAMES.has(t.name));
+    }
     // A worker runs with nobody watching it, so it has nobody to ask
     // and reports its progress through the agent side panel instead of the main checklist.
     if (agentId) {
@@ -1160,6 +1182,9 @@ export class AssistantRunner {
       const messages = await this.buildChatHistory(conversationId, agentId, systemPromptOverride);
       if (disabledToolNames.size > 0 && messages[0]?.role === 'system' && typeof messages[0].content === 'string') {
         messages[0] = { ...messages[0], content: `${messages[0].content}\n${disabledToolsNote(disabledToolNames, Boolean(agentId))}` };
+      }
+      if (personalization.appendix && messages[0]?.role === 'system' && typeof messages[0].content === 'string') {
+        messages[0] = { ...messages[0], content: `${messages[0].content}\n${personalization.appendix}` };
       }
       if (retryHint) {
         messages.push({ role: 'user', content: retryHint });
@@ -1689,14 +1714,19 @@ export class AssistantRunner {
     const records = await this.repo.listMessages(conversationId);
 
     const disabledToolNames = await this.loadDisabledToolNames(userId);
-    const tools = estimateToolDefinitions(this.tools.filter((t) => !disabledToolNames.has(t.name)), toolParametersJsonSchema);
+    const personalization = await this.loadPersonalization(userId);
+    const tools = estimateToolDefinitions(
+      this.tools.filter((t) => !disabledToolNames.has(t.name) && (personalization.memoryEnabled || !MEMORY_TOOL_NAMES.has(t.name))),
+      toolParametersJsonSchema,
+    );
+    const systemPrompt = `${ASSISTANT_SYSTEM_PROMPT}\n${personalization.appendix}`;
     const toolTokens = tools.reduce((sum, tool) => sum + tool.tokens, 0);
     const estimate = (history: ChatMessage[]): ContextCategories => {
       const { imageCount: _imageCount, ...parts } = estimateMessages(history);
       return { ...parts, tools: toolTokens };
     };
 
-    const history = this.historyFromRecords(records);
+    const history = this.historyFromRecords(records, systemPrompt);
     const { imageCount, ...nextParts } = estimateMessages(history.messages);
     const raw: ContextCategories = { ...nextParts, tools: toolTokens };
 
@@ -1708,7 +1738,7 @@ export class AssistantRunner {
       const record = records[i];
       if (record.role === 'assistant' && typeof record.inputTokens === 'number' && record.inputTokens > 0) {
         reportedInputTokens = record.inputTokens;
-        const estimatedThen = sumCategories(estimate(this.historyFromRecords(records.slice(0, i)).messages));
+        const estimatedThen = sumCategories(estimate(this.historyFromRecords(records.slice(0, i), systemPrompt).messages));
         if (estimatedThen > 0) scale = Math.min(4, Math.max(0.25, record.inputTokens / estimatedThen));
         break;
       }
@@ -1950,6 +1980,12 @@ export class AssistantRunner {
       for (const item of obj.workflowItems) {
         if (typeof item.libraryId === 'string') idsToResolve.push({ id: item.libraryId, type: 'library' });
       }
+    }
+
+    if (typeof obj.memory_id === 'string') {
+      const memoryId = obj.memory_id;
+      const memory = (await this.repo.listMemories(userId).catch(() => [])).find((m) => m.id === memoryId);
+      if (memory) labels[memoryId] = memory.content;
     }
 
     if (idsToResolve.length === 0) return labels;

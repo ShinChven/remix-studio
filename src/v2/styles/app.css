@@ -6854,6 +6854,21 @@
 .v2-approvals__text { display: flex; flex: 1 1 240px; flex-direction: column; gap: 4px; min-width: 0; }
 .v2-approvals__title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 
+/* Assistant instructions and memory dialogs */
+.v2-personalization { display: flex; flex-direction: column; gap: 20px; }
+.v2-personalization__add { display: flex; align-items: flex-start; gap: 12px; }
+.v2-personalization__add > :first-child { flex: 1 1 auto; min-width: 0; }
+/* Centered on the 56px field, not on its character count. */
+.v2-personalization__add > button { flex: 0 0 auto; margin-top: 8px; }
+.v2-personalization__list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.v2-personalization__item {
+  display: flex; align-items: center; gap: 4px; padding: 10px 8px 10px 16px;
+  border-radius: var(--md-sys-shape-corner-large); background: var(--md-sys-color-surface-container-highest);
+}
+.v2-personalization__content { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.v2-personalization__edit { display: flex; flex: 1 1 auto; flex-direction: column; gap: 8px; min-width: 0; padding-right: 8px; }
+.v2-personalization__edit-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
 /* Project preview */
 .v2-preview { display: flex; flex-direction: column; gap: 16px; }
 .v2-preview__badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
