@@ -82,7 +82,7 @@ import { PromptEditDialog } from '../components/project/PromptEditDialog';
 import { PromptLimitDialog } from '../components/project/PromptLimitDialog';
 import { ResultsBar, type ProjectSection } from '../components/project/ResultsBar';
 import { SectionNav, type SectionNavItem } from '../ui/ListBar';
-import { withStableAlbumUrls } from '../lib/stableAlbumUrls';
+import { withStableAlbumUrls, withStableJobUrls } from '../lib/stableAlbumUrls';
 import { pruneLightboxEntries, refreshLightboxHdr } from '../lib/lightboxHdr';
 import { ProjectInfoDialog } from '../components/project/ProjectInfoDialog';
 import { ProjectMenu } from '../components/project/ProjectMenu';
@@ -344,6 +344,9 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
   const { page: albumPage, pageSize: albumPageSize, search: albumSearch, sort: albumSort, ratios: albumSelectedRatios, tags: albumSelectedTags, tagMatch: albumTagMatch, update: updateAlbumParams } = albumParams;
 
   const [completedJobs, setCompletedJobs] = useState<Job[]>([]);
+  // Every read signs its URLs anew; keep those on screen so the browser doesn't load the same files again.
+  const showJobs = useCallback((jobs: Job[]) => setLocalJobs((current) => withStableJobUrls(current, jobs)), []);
+  const showCompletedJobs = useCallback((jobs: Job[]) => setCompletedJobs((current) => withStableJobUrls(current, jobs)), []);
   const [completedTotal, setCompletedTotal] = useState<number>(0);
   const [completedPages, setCompletedPages] = useState<number>(1);
   const completedParams = useListParams(COMPLETED_PARAMS);
@@ -553,7 +556,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
         setLocalProject(prev => ({ ...prev, workflow: w }));
       }).catch(console.error),
       fetchProjectJobs(project.id, { excludeStatus: ['completed'] }).then((jobs) => {
-        if (jobsFetchTokenRef.current === jobsFetchToken) setLocalJobs(jobs);
+        if (jobsFetchTokenRef.current === jobsFetchToken) showJobs(jobs);
       }).catch(console.error),
       // Keep a small, independent newest-items cache for the Draft canvas.
       // Album rows themselves are still loaded at their real page size only
@@ -645,7 +648,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
         sort: completedSort,
       });
       if (completedFetchTokenRef.current !== signalToken) return;
-      setCompletedJobs(res.items);
+      showCompletedJobs(res.items);
       setCompletedTotal(res.total);
       setCompletedPages(res.pages);
       completedLoadedKeyRef.current = completedQueryKey;
@@ -1012,9 +1015,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
         && !isStartingDraftJobsRef.current
         && !isMutatingJobsRef.current
       ) {
-        if (JSON.stringify(updatedJobs) !== JSON.stringify(localJobsRef.current)) {
-          setLocalJobs(updatedJobs);
-        }
+        showJobs(updatedJobs);
       }
 
       if (
@@ -1052,7 +1053,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
         && !isMutatingJobsRef.current
       ) {
         if (tab === 'completed') {
-          setCompletedJobs(updatedCompletedRes.items);
+          showCompletedJobs(updatedCompletedRes.items);
           completedLoadedKeyRef.current = query.completedQueryKey;
           completedFetchedAtRef.current = Date.now();
         }
@@ -1885,7 +1886,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
   const showNewDrafts = async () => {
     const jobsFetchToken = ++jobsFetchTokenRef.current;
     const jobs = await fetchProjectJobs(localProject.id, { excludeStatus: ['completed'] });
-    if (jobsFetchTokenRef.current === jobsFetchToken) setLocalJobs(jobs);
+    if (jobsFetchTokenRef.current === jobsFetchToken) showJobs(jobs);
     setActiveTab('draft');
     // Reveal the drafts we just created: mobile swaps to the jobs view, desktop
     // leaves full screen (which keeps the jobs pane hidden).
@@ -1961,7 +1962,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
           .map((job) => job.id),
       );
 
-      setLocalJobs(confirmedJobs);
+      showJobs(confirmedJobs);
       draftSelection.remove(confirmedQueueJobIds);
 
       if (confirmedQueueJobIds.size !== expectedJobIdSet.size) {
@@ -2013,7 +2014,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
       ++jobsFetchTokenRef.current;
       const confirmedJobs = await fetchProjectJobs(localProject.id, { excludeStatus: ['completed'] });
       ++jobsFetchTokenRef.current;
-      setLocalJobs(confirmedJobs);
+      showJobs(confirmedJobs);
     } catch (e) {
       console.error('Failed to retry job:', e);
       toast.error(e instanceof Error ? e.message : t('projectViewer.toasts.startJobsFailed'));
@@ -2080,7 +2081,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
     ]);
 
     ++jobsFetchTokenRef.current;
-    setLocalJobs(confirmedJobs);
+    showJobs(confirmedJobs);
 
     if (confirmedCompleted) {
       ++completedFetchTokenRef.current;
@@ -2093,7 +2094,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
         });
         setCompletedParams({ completedPage: completedResult.pages }, { replace: true });
       }
-      setCompletedJobs(completedResult.items);
+      showCompletedJobs(completedResult.items);
       setCompletedTotal(completedResult.total);
       setCompletedPages(completedResult.pages);
       completedLoadedKeyRef.current = null;
@@ -2160,7 +2161,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
       ++jobsFetchTokenRef.current;
       const confirmedJobs = await fetchProjectJobs(localProject.id, { excludeStatus: ['completed'] });
       ++jobsFetchTokenRef.current;
-      setLocalJobs(confirmedJobs);
+      showJobs(confirmedJobs);
       queueSelection.clear();
     } catch (e) {
       console.error('Failed to retry selected jobs:', e);
@@ -2200,7 +2201,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
 
       // Make this confirmed read authoritative over any concurrent live refresh.
       ++jobsFetchTokenRef.current;
-      setLocalJobs(updatedJobs);
+      showJobs(updatedJobs);
       queueSelection.clear();
     } catch (e) {
       if (deleteCompleted) {

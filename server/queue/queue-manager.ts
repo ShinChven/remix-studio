@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import sharp from 'sharp';
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 import { ProviderRepository } from '../db/provider-repository';
 import { ProjectRepository } from '../db/project-repository';
 import { S3Storage } from '../storage/s3-storage';
@@ -21,7 +21,9 @@ import {
   getProviderRecordModels,
   resolveSupportedAspectRatio,
   resolveSupportedOption,
+  QUEUE_MONITOR_PAGE_SIZE,
   QueueMonitorJob,
+  QueueMonitorJobPage,
   QueueMonitorProject,
   QueueMonitorProvider,
   QueueMonitorStatus,
@@ -109,6 +111,104 @@ function inferImageMimeType(value: string): string {
   }
 }
 
+type MonitorProvider = { id: string; name: string; type: ProviderType; concurrency: number; models: ModelConfig[] };
+
+export type MonitorScope = { projectId?: string; providerId?: string };
+
+/** What the queue monitor counts for one project, one provider, or everything. */
+interface MonitorGroup {
+  pendingJobs: number;
+  processingJobs: number;
+  failedJobs: number;
+  queuedJobs: number;
+  waitingJobs: number;
+  runningJobs: number;
+  detachedJobs: number;
+  latestJobAt: number;
+  providerId?: string;
+  /** The unfinished jobs on its first page. */
+  activeIds: string[];
+}
+
+const newMonitorGroup = (): MonitorGroup => ({
+  pendingJobs: 0, processingJobs: 0, failedJobs: 0, queuedJobs: 0, waitingJobs: 0, runningJobs: 0, detachedJobs: 0, latestJobAt: 0, activeIds: [],
+});
+
+function monitorGroup(groups: Map<string, MonitorGroup>, id: string): MonitorGroup {
+  let group = groups.get(id);
+  if (!group) groups.set(id, (group = newMonitorGroup()));
+  return group;
+}
+
+const MONITOR_ACTIVE_STATUSES = ['processing', 'pending'];
+/** Running jobs, then waiting ones ("processing" sorts after "pending"), each oldest first. */
+const MONITOR_ACTIVE_ORDER = [{ status: 'desc' }, { createdAt: 'asc' }, { id: 'asc' }] satisfies Prisma.JobOrderByWithRelationInput[];
+
+const MONITOR_PROJECT_SELECT = { id: true, name: true, type: true, status: true, providerId: true } satisfies Prisma.ProjectSelect;
+
+/** The columns a queue monitor row shows. Jobs also carry their whole workflow, which it does not. */
+const MONITOR_JOB_SELECT = {
+  id: true, projectId: true, providerId: true, modelConfigId: true, prompt: true, status: true, createdAt: true, taskId: true, error: true,
+  aspectRatio: true, quality: true, format: true, duration: true, resolution: true, sound: true, civitaiParams: true,
+  project: { select: MONITOR_PROJECT_SELECT },
+} satisfies Prisma.JobSelect;
+
+type MonitorJobRow = Prisma.JobGetPayload<{ select: typeof MONITOR_JOB_SELECT }>;
+
+/** Jobs of a project, or of a provider: its own, and those of its projects that name none. */
+function monitorScopeWhere({ projectId, providerId }: MonitorScope): Prisma.JobWhereInput {
+  return {
+    ...(projectId ? { projectId } : {}),
+    ...(providerId ? { OR: [{ providerId }, { providerId: null, project: { providerId } }] } : {}),
+  };
+}
+
+function toMonitorProjectType(value: string | null | undefined): ProjectType {
+  return value === 'text' || value === 'video' || value === 'audio' ? value : 'image';
+}
+
+function toQueueState(job: { id: string; status: string; taskId: string | null }, queuedJobIds: ReadonlyMap<string, string>): QueueMonitorJob['queueState'] {
+  if (job.status === 'failed') return 'failed';
+  if (queuedJobIds.has(job.id)) return 'queued';
+  if (job.status === 'processing') return job.taskId ? 'detached' : 'running';
+  return 'waiting';
+}
+
+function toMonitorJob(row: MonitorJobRow, providers: MonitorProvider[], queuedJobIds: ReadonlyMap<string, string>): QueueMonitorJob {
+  const providerId = row.providerId || row.project.providerId || undefined;
+  const provider = providerId ? providers.find((candidate) => candidate.id === providerId) : undefined;
+  const modelConfigId = row.modelConfigId ?? undefined;
+  // A Civitai job's model is the checkpoint or video engine it carries, not a provider model.
+  const civitaiParams = row.civitaiParams as CivitaiGenerationConfig | null;
+  const civitaiModelName = civitaiParams && (isCivitaiVideo(civitaiParams) || civitaiParams.model?.name)
+    ? civitaiParamsModelLabel(civitaiParams)
+    : undefined;
+
+  return {
+    id: row.id,
+    projectId: row.projectId,
+    projectName: row.project.name,
+    projectType: toMonitorProjectType(row.project.type),
+    providerId,
+    providerName: provider?.name,
+    providerType: provider?.type,
+    modelConfigId,
+    modelName: (modelConfigId ? provider?.models.find((model) => model.id === modelConfigId)?.name : undefined) ?? civitaiModelName,
+    prompt: row.prompt,
+    status: row.status as QueueMonitorJob['status'],
+    queueState: toQueueState(row, queuedJobIds),
+    createdAt: row.createdAt.getTime(),
+    taskId: row.taskId ?? undefined,
+    error: row.error ?? undefined,
+    aspectRatio: row.aspectRatio ?? undefined,
+    quality: row.quality ?? undefined,
+    format: row.format ?? undefined,
+    duration: row.duration ?? undefined,
+    resolution: row.resolution ?? undefined,
+    sound: row.sound ?? undefined,
+  };
+}
+
 export class QueueManager {
   private activeJobs: Map<string, number> = new Map(); // providerId -> active count
   private queues: Map<string, QueuedJob[]> = new Map(); // providerId -> pending jobs
@@ -146,202 +246,129 @@ export class QueueManager {
     await this.detachedPoller.pollDetachedTasks();
   }
 
-  public async getMonitorStatus(userId: string, view: QueueMonitorView): Promise<QueueMonitorStatus> {
-    const providerRecords = await this.prisma.provider.findMany({
-      where: { userId },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-    });
-    const providers = providerRecords.map((provider) => {
-      const providerType = provider.type as ProviderType;
-      return {
-        id: provider.id,
-        name: provider.name,
-        type: providerType,
-        concurrency: provider.concurrency || 1,
-        models: getAllProviderRecordModels(provider),
-      };
-    });
-    const providerById = new Map(providers.map((provider) => [provider.id, provider]));
+  /**
+   * The queue monitor: counts per project or provider, and the first page of
+   * each one's jobs. `includeJobs: false` reads the counts alone.
+   */
+  public async getMonitorStatus(userId: string, view: QueueMonitorView, { includeJobs = true }: { includeJobs?: boolean } = {}): Promise<QueueMonitorStatus> {
+    const providers = await this.getMonitorProviders(userId);
 
-    const queuedJobIds = new Set<string>();
     const queuedProviderCounts = new Map<string, number>();
     for (const [providerId, queue] of this.queues) {
       for (const queued of queue) {
         if (queued.userId !== userId) continue;
-        queuedJobIds.add(queued.job.id);
         queuedProviderCounts.set(providerId, (queuedProviderCounts.get(providerId) || 0) + 1);
       }
     }
 
-    const jobRows = await this.prisma.job.findMany({
-      where: {
-        userId,
-        status: { in: ['pending', 'processing', 'failed'] },
-        project: { deletedAt: null },
-      },
-      include: {
-        project: {
-          select: {
-            id: true,
-            name: true,
-            type: true,
-            status: true,
-            providerId: true,
-          },
-        },
-        provider: {
-          select: {
-            id: true,
-            name: true,
-            type: true,
-            concurrency: true,
-            models: true,
-          },
-        },
-      },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    // What an unfinished job is doing depends on this process's queues, so those
+    // are read row by row. Failed jobs only pile up: the database counts them.
+    const [activeRows, failedGroups] = await Promise.all([
+      this.prisma.job.findMany({
+        where: { userId, status: { in: MONITOR_ACTIVE_STATUSES }, project: { deletedAt: null } },
+        select: { id: true, projectId: true, providerId: true, status: true, taskId: true, createdAt: true },
+        orderBy: MONITOR_ACTIVE_ORDER,
+      }),
+      this.prisma.job.groupBy({
+        by: ['projectId', 'providerId'],
+        where: { userId, status: 'failed', project: { deletedAt: null } },
+        _count: { _all: true },
+        _max: { createdAt: true },
+      }),
+    ]);
+    const projectRows = await this.prisma.project.findMany({
+      where: { userId, id: { in: Array.from(new Set([...activeRows, ...failedGroups].map((row) => row.projectId))) } },
+      select: MONITOR_PROJECT_SELECT,
     });
+    const projectById = new Map(projectRows.map((project) => [project.id, project]));
 
-    const toProjectType = (value: string | null | undefined): ProjectType => {
-      if (value === 'text' || value === 'video' || value === 'audio') return value;
-      return 'image';
+    const all = newMonitorGroup();
+    const byProject = new Map<string, MonitorGroup>();
+    const byProvider = new Map<string, MonitorGroup>();
+    /** The groups a job counts towards, or none if its project was deleted meanwhile. */
+    const groupsOf = (row: { projectId: string; providerId: string | null }): MonitorGroup[] => {
+      const project = projectById.get(row.projectId);
+      if (!project) return [];
+      const providerId = row.providerId || project.providerId || undefined;
+      const projectGroup = monitorGroup(byProject, project.id);
+      projectGroup.providerId ??= providerId;
+      return [all, projectGroup, ...(providerId ? [monitorGroup(byProvider, providerId)] : [])];
     };
-    const toProjectStatus = (value: string | null | undefined) => value === 'archived' ? 'archived' : 'active';
+    for (const row of activeRows) {
+      const state = toQueueState(row, this.queuedJobIds);
+      for (const group of groupsOf(row)) {
+        if (row.status === 'pending') group.pendingJobs++;
+        else group.processingJobs++;
+        if (state === 'queued') group.queuedJobs++;
+        else if (state === 'waiting') group.waitingJobs++;
+        else if (state === 'running') group.runningJobs++;
+        else if (state === 'detached') group.detachedJobs++;
+        group.latestJobAt = Math.max(group.latestJobAt, row.createdAt.getTime());
+        if (group.activeIds.length < QUEUE_MONITOR_PAGE_SIZE) group.activeIds.push(row.id);
+      }
+    }
+    for (const row of failedGroups) {
+      for (const group of groupsOf(row)) {
+        group.failedJobs += row._count._all;
+        group.latestJobAt = Math.max(group.latestJobAt, row._max.createdAt?.getTime() ?? 0);
+      }
+    }
 
-    const toQueueState = (job: { id: string; status: string; taskId: string | null }): QueueMonitorJob['queueState'] => {
-      if (job.status === 'failed') return 'failed';
-      if (queuedJobIds.has(job.id)) return 'queued';
-      if (job.status === 'processing') return job.taskId ? 'detached' : 'running';
-      return 'waiting';
-    };
+    const groups = view === 'projects' ? byProject : byProvider;
+    const jobsByGroup = includeJobs
+      ? await this.getMonitorFirstPages(userId, view, groups, providers)
+      : new Map<string, QueueMonitorJob[]>();
+    const countsOf = ({ pendingJobs, processingJobs, failedJobs, queuedJobs, waitingJobs, runningJobs, detachedJobs }: MonitorGroup) =>
+      ({ pendingJobs, processingJobs, failedJobs, queuedJobs, waitingJobs, runningJobs, detachedJobs });
 
-    const toMonitorJob = (row: (typeof jobRows)[number]): QueueMonitorJob => {
-      const providerId = row.providerId || row.project.providerId || undefined;
-      const publicProvider = providerId ? providerById.get(providerId) : undefined;
-      const providerType = (row.provider?.type || publicProvider?.type) as ProviderType | undefined;
-      const modelConfigId = row.modelConfigId ?? undefined;
-      // A Civitai job's model is the checkpoint or video engine it carries, not a provider model.
-      const civitaiParams = row.civitaiParams as CivitaiGenerationConfig | null;
-      const civitaiModelName = civitaiParams && (isCivitaiVideo(civitaiParams) || civitaiParams.model?.name)
-        ? civitaiParamsModelLabel(civitaiParams)
-        : undefined;
-      const modelName = (modelConfigId && publicProvider
-        ? publicProvider.models.find((model) => model.id === modelConfigId)?.name
-        : undefined) ?? civitaiModelName;
-
-      return {
-        id: row.id,
-        projectId: row.projectId,
-        projectName: row.project.name,
-        projectType: toProjectType(row.project.type),
-        providerId,
-        providerName: row.provider?.name || publicProvider?.name,
-        providerType,
-        modelConfigId,
-        modelName,
-        prompt: row.prompt,
-        status: row.status as QueueMonitorJob['status'],
-        queueState: toQueueState(row),
-        createdAt: row.createdAt.getTime(),
-        taskId: row.taskId ?? undefined,
-        error: row.error ?? undefined,
-        aspectRatio: row.aspectRatio ?? undefined,
-        quality: row.quality ?? undefined,
-        format: row.format ?? undefined,
-        duration: row.duration ?? undefined,
-        resolution: row.resolution ?? undefined,
-        sound: row.sound ?? undefined,
-      };
-    };
-
-    const jobs = jobRows.map(toMonitorJob);
     const totals = {
-      projects: new Set(jobs.map((job) => job.projectId)).size,
+      projects: byProject.size,
       providers: providers.length,
-      pendingJobs: jobs.filter((job) => job.status === 'pending').length,
-      processingJobs: jobs.filter((job) => job.status === 'processing').length,
-      failedJobs: jobs.filter((job) => job.status === 'failed').length,
-      queuedJobs: jobs.filter((job) => job.queueState === 'queued').length,
-      waitingJobs: jobs.filter((job) => job.queueState === 'waiting').length,
-      runningJobs: jobs.filter((job) => job.queueState === 'running').length,
-      detachedJobs: jobs.filter((job) => job.queueState === 'detached').length,
+      ...countsOf(all),
       activeSlots: providers.reduce((total, provider) => total + (this.activeJobs.get(provider.id) || 0), 0),
-      concurrency: providers.reduce((total, provider) => total + (provider.concurrency || 1), 0),
+      concurrency: providers.reduce((total, provider) => total + provider.concurrency, 0),
     };
 
     const buildProjectRows = (): QueueMonitorProject[] => {
-      const grouped = new Map<string, QueueMonitorProject>();
-      for (const job of jobs) {
-        const current = grouped.get(job.projectId) || {
-          id: job.projectId,
-          name: job.projectName,
-          type: job.projectType,
-          status: toProjectStatus(jobRows.find((row) => row.projectId === job.projectId)?.project.status),
-          providerId: job.providerId,
-          providerName: job.providerName,
-          pendingJobs: 0,
-          processingJobs: 0,
-          failedJobs: 0,
-          queuedJobs: 0,
-          waitingJobs: 0,
-          runningJobs: 0,
-          detachedJobs: 0,
-          latestJobAt: undefined,
-          jobs: [],
+      const providerById = new Map(providers.map((provider) => [provider.id, provider]));
+      return Array.from(byProject, ([projectId, group]) => {
+        const project = projectById.get(projectId)!;
+        return {
+          id: projectId,
+          name: project.name,
+          type: toMonitorProjectType(project.type),
+          status: project.status === 'archived' ? 'archived' as const : 'active' as const,
+          providerId: group.providerId,
+          providerName: group.providerId ? providerById.get(group.providerId)?.name : undefined,
+          ...countsOf(group),
+          latestJobAt: group.latestJobAt || undefined,
+          jobs: jobsByGroup.get(projectId) ?? [],
         };
-
-        current.jobs.push(job);
-        current.latestJobAt = Math.max(current.latestJobAt || 0, job.createdAt);
-        if (job.status === 'pending') current.pendingJobs++;
-        if (job.status === 'processing') current.processingJobs++;
-        if (job.status === 'failed') current.failedJobs++;
-        if (job.queueState === 'queued') current.queuedJobs++;
-        if (job.queueState === 'waiting') current.waitingJobs++;
-        if (job.queueState === 'running') current.runningJobs++;
-        if (job.queueState === 'detached') current.detachedJobs++;
-        grouped.set(job.projectId, current);
-      }
-      return Array.from(grouped.values()).sort((a, b) => {
+      }).sort((a, b) => {
         const activeDelta = (b.processingJobs + b.pendingJobs) - (a.processingJobs + a.pendingJobs);
         if (activeDelta !== 0) return activeDelta;
         return (b.latestJobAt || 0) - (a.latestJobAt || 0);
       });
     };
 
-    const buildProviderRows = (): QueueMonitorProvider[] => {
-      const jobsByProvider = new Map<string, QueueMonitorJob[]>();
-      for (const job of jobs) {
-        if (!job.providerId) continue;
-        if (!jobsByProvider.has(job.providerId)) jobsByProvider.set(job.providerId, []);
-        jobsByProvider.get(job.providerId)!.push(job);
-      }
-
-      return providers.map((provider) => {
-        const providerJobs = jobsByProvider.get(provider.id) || [];
-        const concurrency = provider.concurrency || 1;
-        const activeSlots = this.activeJobs.get(provider.id) || 0;
-        return {
-          id: provider.id,
-          name: provider.name,
-          type: provider.type,
-          concurrency,
-          activeSlots,
-          availableSlots: Math.max(0, concurrency - activeSlots),
-          pendingJobs: providerJobs.filter((job) => job.status === 'pending').length,
-          processingJobs: providerJobs.filter((job) => job.status === 'processing').length,
-          failedJobs: providerJobs.filter((job) => job.status === 'failed').length,
-          queuedJobs: queuedProviderCounts.get(provider.id) || 0,
-          waitingJobs: providerJobs.filter((job) => job.queueState === 'waiting').length,
-          runningJobs: providerJobs.filter((job) => job.queueState === 'running').length,
-          detachedJobs: providerJobs.filter((job) => job.queueState === 'detached').length,
-          jobs: providerJobs,
-        };
-      }).sort((a, b) => {
-        const activeDelta = (b.activeSlots + b.queuedJobs + b.waitingJobs) - (a.activeSlots + a.queuedJobs + a.waitingJobs);
-        if (activeDelta !== 0) return activeDelta;
-        return a.name.localeCompare(b.name);
-      });
-    };
+    const buildProviderRows = (): QueueMonitorProvider[] => providers.map((provider) => {
+      const activeSlots = this.activeJobs.get(provider.id) || 0;
+      return {
+        id: provider.id,
+        name: provider.name,
+        type: provider.type,
+        concurrency: provider.concurrency,
+        activeSlots,
+        availableSlots: Math.max(0, provider.concurrency - activeSlots),
+        ...countsOf(byProvider.get(provider.id) ?? newMonitorGroup()),
+        queuedJobs: queuedProviderCounts.get(provider.id) || 0,
+        jobs: jobsByGroup.get(provider.id) ?? [],
+      };
+    }).sort((a, b) => {
+      const activeDelta = (b.activeSlots + b.queuedJobs + b.waitingJobs) - (a.activeSlots + a.queuedJobs + a.waitingJobs);
+      if (activeDelta !== 0) return activeDelta;
+      return a.name.localeCompare(b.name);
+    });
 
     return {
       view,
@@ -352,22 +379,91 @@ export class QueueManager {
     };
   }
 
-  public async clearFailedJobs(userId: string, scope: { projectId?: string; providerId?: string } = {}): Promise<{ cleared: number; resumedProjects: number }> {
-    const where: any = {
-      userId,
-      status: 'failed',
-    };
+  /**
+   * One page of a project's or provider's jobs in the queue monitor: running and
+   * waiting ones first, in queue order, then failed ones, newest first.
+   */
+  public async getMonitorJobs(userId: string, scope: MonitorScope, page: number): Promise<QueueMonitorJobPage> {
+    const where: Prisma.JobWhereInput = { userId, project: { deletedAt: null }, ...monitorScopeWhere(scope) };
+    const activeWhere: Prisma.JobWhereInput = { ...where, status: { in: MONITOR_ACTIVE_STATUSES } };
+    const failedWhere: Prisma.JobWhereInput = { ...where, status: 'failed' };
+    const [active, failed, providers] = await Promise.all([
+      this.prisma.job.count({ where: activeWhere }),
+      this.prisma.job.count({ where: failedWhere }),
+      this.getMonitorProviders(userId),
+    ]);
 
-    if (scope.projectId) {
-      where.projectId = scope.projectId;
+    const total = active + failed;
+    const pages = Math.max(1, Math.ceil(total / QUEUE_MONITOR_PAGE_SIZE));
+    const current = Math.min(Math.max(1, page), pages);
+    const skip = (current - 1) * QUEUE_MONITOR_PAGE_SIZE;
+    const rows = skip < active
+      ? await this.prisma.job.findMany({ where: activeWhere, select: MONITOR_JOB_SELECT, orderBy: MONITOR_ACTIVE_ORDER, skip, take: QUEUE_MONITOR_PAGE_SIZE })
+      : [];
+    if (rows.length < QUEUE_MONITOR_PAGE_SIZE && failed > 0) {
+      rows.push(...await this.prisma.job.findMany({
+        where: failedWhere,
+        select: MONITOR_JOB_SELECT,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: Math.max(0, skip - active),
+        take: QUEUE_MONITOR_PAGE_SIZE - rows.length,
+      }));
+    }
+    return { items: rows.map((row) => toMonitorJob(row, providers, this.queuedJobIds)), total, page: current, pages };
+  }
+
+  private async getMonitorProviders(userId: string): Promise<MonitorProvider[]> {
+    const records = await this.prisma.provider.findMany({
+      where: { userId },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    return records.map((provider) => ({
+      id: provider.id,
+      name: provider.name,
+      type: provider.type as ProviderType,
+      concurrency: provider.concurrency || 1,
+      models: getAllProviderRecordModels(provider),
+    }));
+  }
+
+  /** The first page of every group's jobs, in the order `getMonitorJobs` continues. */
+  private async getMonitorFirstPages(
+    userId: string,
+    view: QueueMonitorView,
+    groups: Map<string, MonitorGroup>,
+    providers: MonitorProvider[],
+  ): Promise<Map<string, QueueMonitorJob[]>> {
+    const idsByGroup = new Map(Array.from(groups, ([groupId, group]) => [groupId, [...group.activeIds]]));
+
+    if (Array.from(groups.values()).some((group) => group.failedJobs > 0 && group.activeIds.length < QUEUE_MONITOR_PAGE_SIZE)) {
+      const groupId = view === 'projects' ? Prisma.sql`j."projectId"` : Prisma.sql`COALESCE(j."providerId", p."providerId")`;
+      const failedRows = await this.prisma.$queryRaw<Array<{ id: string; groupId: string }>>`
+        SELECT "id", "groupId" FROM (
+          SELECT j."id", ${groupId} AS "groupId",
+            row_number() OVER (PARTITION BY ${groupId} ORDER BY j."createdAt" DESC, j."id" DESC) AS "position"
+          FROM "Job" j
+          JOIN "Project" p ON p."id" = j."projectId"
+          WHERE j."userId" = ${userId} AND j."status" = 'failed' AND p."deletedAt" IS NULL
+        ) ranked
+        WHERE "groupId" IS NOT NULL AND "position" <= ${QUEUE_MONITOR_PAGE_SIZE}
+        ORDER BY "position"`;
+      for (const row of failedRows) {
+        const ids = idsByGroup.get(row.groupId);
+        if (ids && ids.length < QUEUE_MONITOR_PAGE_SIZE) ids.push(row.id);
+      }
     }
 
-    if (scope.providerId) {
-      where.OR = [
-        { providerId: scope.providerId },
-        { providerId: null, project: { providerId: scope.providerId } },
-      ];
-    }
+    const rows = await this.prisma.job.findMany({
+      where: { userId, id: { in: Array.from(idsByGroup.values()).flat() } },
+      select: MONITOR_JOB_SELECT,
+    });
+    const jobById = new Map(rows.map((row) => [row.id, toMonitorJob(row, providers, this.queuedJobIds)]));
+    return new Map(Array.from(idsByGroup, ([groupId, ids]) =>
+      [groupId, ids.flatMap((id) => jobById.get(id) ?? [])]));
+  }
+
+  public async clearFailedJobs(userId: string, scope: MonitorScope = {}): Promise<{ cleared: number; resumedProjects: number }> {
+    const where: Prisma.JobWhereInput = { userId, status: 'failed', ...monitorScopeWhere(scope) };
 
     const failedJobs = await this.prisma.job.findMany({
       where,
@@ -822,7 +918,7 @@ export class QueueManager {
     }
 
     // Proceed to initiate fresh generation request
-    const req = await this.prepareGenerateRequest(queued, providerRecord);
+    const req = await this.prepareGenerateRequest(queued, generator, providerRecord);
     const result = await generator.generate(req);
 
     if (result.ok === false) {
@@ -869,7 +965,7 @@ export class QueueManager {
    */
   private async executeSyncJob(userId: string, projectId: string, job: Job, queued: QueuedJob, generator: ImageGenerator, providerRecord: any) {
     try {
-      const req = await this.prepareGenerateRequest(queued, providerRecord);
+      const req = await this.prepareGenerateRequest(queued, generator, providerRecord);
       const result = await generator.generate(req);
 
       if (result.ok === false) {
@@ -1085,7 +1181,7 @@ export class QueueManager {
       }
     }
 
-    const req = await this.prepareVideoGenerateRequest(queued, providerRecord);
+    const req = await this.prepareVideoGenerateRequest(queued, generator, providerRecord);
     const result = await generator.generate(req);
 
     if (result.ok === false) {
@@ -1118,35 +1214,55 @@ export class QueueManager {
     throw new Error('Video generator returned no taskId and no video bytes');
   }
 
-  private async prepareVideoGenerateRequest(queued: QueuedJob, providerRecord: any) {
+  /**
+   * A job's reference images as URLs and, unless the generator only sends the
+   * URLs on, as base64 too. Originals run to 10 MB and more, and every running
+   * job holds its own copy until its request is sent.
+   */
+  private async loadReferenceImages(job: Job, generator: ImageGenerator | VideoGenerator): Promise<{ refImages?: string[]; refImageUrls?: string[] }> {
+    const contexts = job.imageContexts ?? [];
+    if (contexts.length === 0) return {};
+
+    const refImageUrls: string[] = [];
+    for (const ctx of contexts) {
+      if (ctx.startsWith('data:')) {
+        refImageUrls.push(ctx);
+      } else if (ctx.startsWith('http')) {
+        await assertSafeReferenceImageUrl(ctx);
+        refImageUrls.push(ctx);
+      } else {
+        refImageUrls.push(await this.storage.getPresignedUrl(ctx));
+      }
+    }
+    if (generator.sendsReferenceUrls(refImageUrls)) {
+      // Reading a deleted file would have failed the job here, before the provider is asked (and paid).
+      for (const ctx of contexts) {
+        if (ctx.startsWith('data:') || ctx.startsWith('http')) continue;
+        if (!(await this.storage.exists(ctx))) throw new Error(`Reference image not found in storage: ${ctx}`);
+      }
+      return { refImageUrls };
+    }
+
+    const refImages: string[] = [];
+    for (const ctx of contexts) {
+      if (ctx.startsWith('data:')) {
+        refImages.push(ctx.replace(/^data:[^;]+;base64,/, ''));
+      } else if (ctx.startsWith('http')) {
+        const response = await fetch(ctx);
+        if (!response.ok) throw new Error(`Failed to download reference image: ${response.status}`);
+        refImages.push(Buffer.from(await response.arrayBuffer()).toString('base64'));
+      } else {
+        refImages.push((await this.storage.read(ctx)).toString('base64'));
+      }
+    }
+    return { refImages, refImageUrls };
+  }
+
+  private async prepareVideoGenerateRequest(queued: QueuedJob, generator: VideoGenerator, providerRecord: any) {
     const { job } = queued;
-    let refImages: string[] | undefined;
-    let refImageUrls: string[] | undefined;
+    const { refImages, refImageUrls } = await this.loadReferenceImages(job, generator);
     let refVideoUrls: string[] | undefined;
     let refAudioUrls: string[] | undefined;
-    if (job.imageContexts && job.imageContexts.length > 0) {
-      refImages = [];
-      refImageUrls = [];
-      for (const ctx of job.imageContexts) {
-        if (ctx.startsWith('data:')) {
-          refImageUrls.push(ctx);
-          refImages.push(ctx.replace(/^data:[^;]+;base64,/, ''));
-        } else if (ctx.startsWith('http')) {
-          await assertSafeReferenceImageUrl(ctx);
-          refImageUrls.push(ctx);
-          const response = await fetch(ctx);
-          if (!response.ok) throw new Error(`Failed to download reference image: ${response.status}`);
-          const buffer = Buffer.from(await response.arrayBuffer());
-          refImages.push(buffer.toString('base64'));
-        } else {
-          refImageUrls.push(await this.storage.getPresignedUrl(ctx));
-          const buffer = await this.storage.read(ctx);
-          refImages.push(buffer.toString('base64'));
-        }
-      }
-      if (refImages.length === 0) refImages = undefined;
-      if (refImageUrls.length === 0) refImageUrls = undefined;
-    }
 
     if (job.videoContexts && job.videoContexts.length > 0) {
       refVideoUrls = [];
@@ -1191,34 +1307,9 @@ export class QueueManager {
     };
   }
 
-  private async prepareGenerateRequest(queued: QueuedJob, providerRecord: any) {
+  private async prepareGenerateRequest(queued: QueuedJob, generator: ImageGenerator, providerRecord: any) {
     const { job } = queued;
-    let refImages: string[] | undefined;
-    let refImageUrls: string[] | undefined;
-    if (job.imageContexts && job.imageContexts.length > 0) {
-      refImages = [];
-      refImageUrls = [];
-      for (const ctx of job.imageContexts) {
-        if (ctx.startsWith('data:')) {
-          refImageUrls.push(ctx);
-          refImages.push(ctx.replace(/^data:[^;]+;base64,/, ''));
-        } else if (ctx.startsWith('http')) {
-          await assertSafeReferenceImageUrl(ctx);
-          refImageUrls.push(ctx);
-          const response = await fetch(ctx);
-          if (!response.ok) throw new Error(`Failed to download reference image: ${response.status}`);
-          const buffer = Buffer.from(await response.arrayBuffer());
-          refImages.push(buffer.toString('base64'));
-        } else {
-          refImageUrls.push(await this.storage.getPresignedUrl(ctx));
-          const buffer = await this.storage.read(ctx);
-          refImages.push(buffer.toString('base64'));
-        }
-      }
-
-      if (refImages.length === 0) refImages = undefined;
-      if (refImageUrls.length === 0) refImageUrls = undefined;
-    }
+    const { refImages, refImageUrls } = await this.loadReferenceImages(job, generator);
 
     const modelConfig = getAllModels(providerRecord).find((m) => m.id === job.modelConfigId);
     const options = modelConfig?.options;

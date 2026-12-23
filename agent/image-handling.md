@@ -128,7 +128,25 @@ These can be:
 - S3 keys (bare paths) — read directly from storage by the queue manager
 - Base64 data URIs — stripped and used directly
 
-The queue manager handles all three cases. See `executeJob()` in `queue-manager.ts`.
+The queue manager handles all three cases in `loadReferenceImages()` in `queue-manager.ts`. It reads the
+files into base64 only for generators that send bytes. A generator that sends links returns `true` from
+`sendsReferenceUrls()` and gets `refImageUrls` alone; override it when adding such a provider.
+
+### Showing reference images
+
+`signJobs()` in `server/routes/projects.ts` returns `imageContextThumbnails` beside `imageContexts`: the
+presigned thumbnail of each image, or `null` where it has none. It is worked out for each response and
+never stored. Show it wherever the image appears small, and keep the original for the lightbox:
+
+```tsx
+<img src={job.imageContextThumbnails?.[i] || job.imageContexts?.[i]} />
+```
+
+### Refreshing a job list
+
+Every response signs its URLs anew, and a new URL makes the browser load the image again. Pass a refreshed
+list through `withStableJobUrls(current, fresh)` (`src/v2/lib/stableAlbumUrls.ts`; `withStableAlbumUrls` for
+album items) before putting it in state.
 
 ---
 

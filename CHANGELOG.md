@@ -9,8 +9,17 @@ All notable changes to Remix Studio are documented here by version number.
 - **Assistant Instructions and Memory**: The assistant's side panel has two new rows. **Instructions** holds text the assistant follows in every chat. **Memory** lists facts it carries across chats, which you can add, edit, delete or turn off; it can also save one itself (`save_memory`, `delete_memory`), after the usual confirmation. Both belong to the account. Adds the `AssistantMemory` table and two `AssistantSetting` columns.
 - **Copy ID for AI in the Lightbox**: The lightbox has a **Copy ID for AI** button for album items, library items and post media, including from a project's assets page and a workflow step's library preview. It copies the reference of the picture on screen, or of the post its media belongs to.
 
+### Changed
+
+- **Queue Monitor Pages**: A project's or provider's jobs show 25 at a time, running and waiting ones first, then failed ones, newest first. The header and row counts still cover every job.
+
 ### Fixed
 
+- **Queue Lag with Large Originals**: Job rows and job details show the thumbnail of an input image instead of the original, and a live refresh keeps the images already on screen instead of loading them all again.
+- **Queue Monitor Lag with Many Failed Jobs**: Each refresh reads counts and the first page of jobs instead of every failed job with its whole workflow. MCP's `get_queue_status` reads the counts alone.
+- **Finished Videos Saved Side by Side**: The poller checks four remote tasks at once and saves two results at once, so one large video no longer holds up the results behind it.
+- **Reference Images Sent as Links**: Providers that take image links no longer have every reference image read into memory first.
+- **Thumbnails for Files Pinned over MCP**: `create_project_with_workflow` and `update_project` fill in the thumbnail and optimized copy of an image or video item that names a stored file.
 - **Approving Connected Apps**: Approving an app over OAuth needs a complete, current sign-in. A sign-in still waiting for its two-factor code, or one ended by a password change, goes back to the sign-in page.
 - **OAuth Authorization Codes**: A code can be exchanged once, also when several exchanges arrive at the same time.
 - **Files Stay Within an Account**: Library items, workflow steps, jobs, post media and imported bundles can only refer to files stored in the same account. Copying to a library, duplicating one and importing into posts check every source first and copy nothing if one is outside the account. Renaming album items, removing originals and deleting for good only touch the account's own files.

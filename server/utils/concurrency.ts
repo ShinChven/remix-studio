@@ -20,3 +20,22 @@ export async function mapWithConcurrency<T, R>(
   await Promise.all(workers);
   return results;
 }
+
+/** Hands out a fixed number of slots, first come first served. */
+export class Semaphore {
+  private readonly waiting: Array<() => void> = [];
+
+  constructor(private free: number) {}
+
+  /** Wait for a slot. Call the returned function once to give it back. */
+  async acquire(): Promise<() => void> {
+    if (this.free > 0) this.free--;
+    else await new Promise<void>((resolve) => this.waiting.push(resolve));
+    return () => {
+      const next = this.waiting.shift();
+      // A slot given back goes straight to whoever has waited longest.
+      if (next) next();
+      else this.free++;
+    };
+  }
+}

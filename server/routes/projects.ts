@@ -28,6 +28,7 @@ import {
 } from '../services/album-rename';
 import { previewRawPurge, purgeRawImages, RawPurgeError, type RawPurgeScope } from '../services/album-raw-purge';
 import { ProjectAssetsService } from '../services/project-assets';
+import { ReferenceThumbnails } from '../services/media-variants';
 import { mapWithConcurrency } from '../utils/concurrency';
 import { checkStorageLimit } from '../utils/storage-check';
 import { normalizeWorkflowForStorage, stripToKey } from '../utils/storage-keys';
@@ -205,7 +206,25 @@ function reconstructWorkflowSnapshot(source: {
   return items;
 }
 
-export async function signJobs(jobs: Job[], storage: S3Storage): Promise<Job[]> {
+/**
+ * Sign the files jobs carry, and add a thumbnail for each image reference: until
+ * a job finishes it has no picture of its own, and its references are originals.
+ */
+export async function signJobs(userId: string, jobs: Job[], storage: S3Storage, referenceThumbnails: Pick<ReferenceThumbnails, 'find'>): Promise<Job[]> {
+  const bucket = storage.getBucketName();
+  const referenceKey = (value: string) => stripToKey(value, bucket) ?? value;
+  const thumbnails = await referenceThumbnails.find(userId, jobs.flatMap((job) => (job.imageContexts ?? []).map(referenceKey)));
+
+  // Jobs of one batch share their references. Signing a file once per list is
+  // less work, and gives the browser one address to load instead of several.
+  const signed = new Map<string, Promise<string>>();
+  const sign = (value: string) => {
+    let url = signed.get(value);
+    if (!url) signed.set(value, (url = presignIfKey(value, storage)));
+    return url;
+  };
+  const signAll = (values?: string[]) => values ? Promise.all(values.map(sign)) : values;
+
   return Promise.all(
     jobs.map(async (job) => {
       let size = job.size;
@@ -237,13 +256,17 @@ export async function signJobs(jobs: Job[], storage: S3Storage): Promise<Job[]> 
         }
       }
 
-      const imageUrl = job.imageUrl ? await presignIfKey(job.imageUrl, storage) : job.imageUrl;
-      const thumbnailUrl = job.thumbnailUrl ? await presignIfKey(job.thumbnailUrl, storage) : job.thumbnailUrl;
-      const optimizedUrl = job.optimizedUrl ? await presignIfKey(job.optimizedUrl, storage) : job.optimizedUrl;
-      const imageContexts = job.imageContexts ? await Promise.all(job.imageContexts.map(ctx => presignIfKey(ctx, storage))) : job.imageContexts;
-      const videoContexts = (job as any).videoContexts ? await Promise.all((job as any).videoContexts.map((ctx: string) => presignIfKey(ctx, storage))) : (job as any).videoContexts;
-      const audioContexts = (job as any).audioContexts ? await Promise.all((job as any).audioContexts.map((ctx: string) => presignIfKey(ctx, storage))) : (job as any).audioContexts;
-      return { ...job, imageUrl, thumbnailUrl, optimizedUrl, imageContexts, videoContexts, audioContexts, size, optimizedSize, thumbnailSize };
+      const imageUrl = job.imageUrl ? await sign(job.imageUrl) : job.imageUrl;
+      const thumbnailUrl = job.thumbnailUrl ? await sign(job.thumbnailUrl) : job.thumbnailUrl;
+      const optimizedUrl = job.optimizedUrl ? await sign(job.optimizedUrl) : job.optimizedUrl;
+      const imageContexts = await signAll(job.imageContexts);
+      const videoContexts = await signAll(job.videoContexts);
+      const audioContexts = await signAll(job.audioContexts);
+      const contextThumbnails = (job.imageContexts ?? []).map((ctx) => thumbnails.get(referenceKey(ctx)));
+      const imageContextThumbnails = contextThumbnails.some(Boolean)
+        ? await Promise.all(contextThumbnails.map((key) => key ? sign(key) : null))
+        : undefined;
+      return { ...job, imageUrl, thumbnailUrl, optimizedUrl, imageContexts, imageContextThumbnails, videoContexts, audioContexts, size, optimizedSize, thumbnailSize };
     })
   );
 }
@@ -502,6 +525,7 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
   const router = new Hono<{ Variables: Variables }>();
 
   const exportDeps = { repository, userRepository, storage, exportStorage, exportManager };
+  const referenceThumbnails = new ReferenceThumbnails({ prisma, storage });
 
   // NOTE: /rename must be registered before /:id to avoid route shadowing
   router.post('/api/projects/rename', authMiddleware, async (c) => {
@@ -626,6 +650,22 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
     }
   });
 
+  router.get('/api/queue-status/jobs', authMiddleware, async (c) => {
+    try {
+      const user = c.get('user') as JwtPayload;
+      const projectId = c.req.query('projectId')?.trim() || undefined;
+      const providerId = c.req.query('providerId')?.trim() || undefined;
+      if (Boolean(projectId) === Boolean(providerId)) {
+        return c.json({ error: 'Choose projectId or providerId' }, 400);
+      }
+      const page = parseInt(c.req.query('page') || '1', 10);
+      return c.json(await queueManager.getMonitorJobs(user.userId, { projectId, providerId }, Number.isFinite(page) ? page : 1));
+    } catch (e) {
+      console.error('[GET /api/queue-status/jobs]', e);
+      return c.json({ error: 'Failed to load queue jobs' }, 500);
+    }
+  });
+
   router.delete('/api/queue-status/failed', authMiddleware, async (c) => {
     try {
       const user = c.get('user') as JwtPayload;
@@ -681,7 +721,7 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
         ? excludeStatusRaw.split(',').map((s) => s.trim()).filter(Boolean)
         : undefined;
       const jobs = await repository.getProjectJobs(user.userId, projectId, { excludeStatus });
-      return c.json(await signJobs(jobs, storage));
+      return c.json(await signJobs(user.userId, jobs, storage, referenceThumbnails));
     } catch (e) {
       console.error('[GET /api/projects/:id/jobs]', e);
       return c.json({ error: 'Failed to get jobs' }, 500);
@@ -700,7 +740,7 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
       const result = await repository.getProjectCompletedJobs(user.userId, projectId, { page, limit, sort });
       return c.json({
         ...result,
-        items: await signJobs(result.items, storage),
+        items: await signJobs(user.userId, result.items, storage, referenceThumbnails),
       });
     } catch (e) {
       console.error('[GET /api/projects/:id/jobs/completed]', e);

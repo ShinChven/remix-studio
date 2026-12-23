@@ -56,6 +56,7 @@ import type { PostWatermarkConfig } from '../utils/watermark';
 import type { CampaignPostBatchQueue } from '../services/campaign-post-batch';
 import { composeDraftJobs } from '../services/draft-jobs';
 import { createJobBatch, getJobBatchSnapshot } from '../services/job-batches';
+import { findMediaVariants } from '../services/media-variants';
 import {
   CIVITAI_DEFAULT_VIDEO_ENGINE,
   CIVITAI_SCHEDULERS,
@@ -886,8 +887,9 @@ export function createAssistantToolDefinitions(deps: ToolDependencies): Assistan
   /**
    * Check the files a workflow write pins to image, video and audio items, then
    * copy any staged uploads into the project's folder. Items naming storage
-   * keys must name files the user already owns. Everything is validated before
-   * the first copy, so a rejected call leaves storage untouched.
+   * keys must name files the user already owns, and get the keys of their
+   * thumbnail and optimized copy. Everything is validated before the first
+   * copy, so a rejected call leaves storage untouched.
    */
   /**
    * Civitai projects: turn the "models" of checkpoint and LoRA items into
@@ -1016,6 +1018,18 @@ export function createAssistantToolDefinitions(deps: ToolDependencies): Assistan
     }
 
     const files = new Map<number, WorkflowMediaFiles>();
+    // A stored file usually has small copies next to it. Without them the
+    // workflow card loads the original, so name them where the caller did not.
+    const bare = keyFields.filter(({ index, field }) =>
+      field === 'value' && items[index].itemType !== 'audio' && !(items[index].thumbnailUrl && items[index].optimizedUrl));
+    const variants = await findMediaVariants({ prisma, storage }, userId, bare.map((entry) => entry.key));
+    for (const { index, key } of bare) {
+      files.set(index, {
+        value: key,
+        thumbnailUrl: items[index].thumbnailUrl || variants.get(key)?.thumbnailUrl,
+        optimizedUrl: items[index].optimizedUrl || variants.get(key)?.optimizedUrl,
+      });
+    }
     if (uploadIndexes.length === 0) return { files };
 
     let uploads: ReadyStagedUpload[];
@@ -3535,15 +3549,15 @@ Recommended workflow:
           }
         }
 
-        const uploaded = media.files.get(idx);
+        const files = media.files.get(idx);
         return {
           id: crypto.randomUUID(),
           type: internalType,
-          value: uploaded?.value ?? internalValue,
+          value: files?.value ?? internalValue,
           order: idx,
           selectedTags: item.selectedTags,
-          thumbnailUrl: uploaded?.thumbnailUrl,
-          optimizedUrl: uploaded?.optimizedUrl,
+          thumbnailUrl: files?.thumbnailUrl,
+          optimizedUrl: files?.optimizedUrl,
         };
       });
 
@@ -3648,8 +3662,8 @@ Important workflow behavior:
         selectedTags: z.array(z.string()).optional().describe('Optional tag filter for library items'),
         id: z.string().optional().describe('Existing workflow item ID. Preserve this when carrying forward an item from get_project.'),
         disabled: z.boolean().optional().describe('Whether this workflow item is disabled. Preserve this when carrying forward an item from get_project.'),
-        thumbnailUrl: z.string().optional().describe('Existing media thumbnail key/URL. Preserve this when carrying forward an item from get_project.'),
-        optimizedUrl: z.string().optional().describe('Existing optimized media key/URL. Preserve this when carrying forward an item from get_project.'),
+        thumbnailUrl: z.string().optional().describe('Existing media thumbnail key/URL. Preserve this when carrying forward an item from get_project; when left out, the server looks it up for a stored file.'),
+        optimizedUrl: z.string().optional().describe('Existing optimized media key/URL. Preserve this when carrying forward an item from get_project; when left out, the server looks it up for a stored file.'),
       })).optional().describe('Replacement ordered workflow list. If provided, include every existing workflow item to keep; omitted existing items are removed. Always call get_project first to fetch the latest workflow, even if you read the project earlier — never build this list from a stale copy.'),
       workflowHash: z.string().optional().describe('The workflowHash get_project returned with the workflow this list was built from. The update is refused when the workflow changed since.'),
       clearWorkflow: z.boolean().optional().describe('Set true only to empty the workflow on purpose (workflowItems: []).'),
@@ -3931,16 +3945,16 @@ Important workflow behavior:
               throw new Error(`Unknown workflow itemType: ${item.itemType}`);
           }
 
-          const uploaded = media.files.get(idx);
+          const files = media.files.get(idx);
           return {
             id: item.id || crypto.randomUUID(),
             type: internalType,
-            value: uploaded?.value ?? internalValue,
+            value: files?.value ?? internalValue,
             order: idx,
             selectedTags: item.selectedTags,
             disabled: item.disabled,
-            thumbnailUrl: uploaded ? uploaded.thumbnailUrl : item.thumbnailUrl,
-            optimizedUrl: uploaded ? uploaded.optimizedUrl : item.optimizedUrl,
+            thumbnailUrl: files ? files.thumbnailUrl : item.thumbnailUrl,
+            optimizedUrl: files ? files.optimizedUrl : item.optimizedUrl,
           };
         });
       }
@@ -4086,6 +4100,7 @@ Returns "url" — the queue monitor page — so the user can open it.`,
       const status = await queueManager.getMonitorStatus(
         userId,
         breakdown === 'providers' ? 'providers' : 'projects',
+        { includeJobs: false },
       );
       const { totals } = status;
 

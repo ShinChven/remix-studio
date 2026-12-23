@@ -12,6 +12,10 @@ export class APIMartVideoGenerator extends VideoGenerator {
     this.client = new APIMartClient(apiKey, apiUrl);
   }
 
+  sendsReferenceUrls(): boolean {
+    return true;
+  }
+
   async generate(req: VideoGenerateRequest): Promise<VideoGenerateResult> {
     try {
       const client = new APIMartClient(this.apiKey, req.apiUrl || this.apiUrl);

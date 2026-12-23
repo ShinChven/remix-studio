@@ -58,6 +58,11 @@ export class RunningHubVideoGenerator extends VideoGenerator {
     this.baseUrl = this.normalizeBaseUrl(apiUrl);
   }
 
+  /** A URL on this machine is out of RunningHub's reach, so its file goes inline. */
+  sendsReferenceUrls(urls: string[]): boolean {
+    return !urls.some((url) => this.isLocalUrl(url));
+  }
+
   async generate(req: VideoGenerateRequest): Promise<VideoGenerateResult> {
     const { model, endpoint: configuredEndpoint } = this.resolveModelAndEndpoint(req.modelId);
     const imageRefs = this.resolveImageReferences(req);

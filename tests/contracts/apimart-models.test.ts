@@ -277,7 +277,8 @@ test('detached music completion reaches the audio processor and releases its slo
     {} as any, {} as any, {} as any, undefined, { processCompletedAudio: async (p: any) => processed.push(p) } as any);
   poller.setOnJobFinalize((...args) => finalized.push(args));
   await withFetch((call) => call.url.includes('/music/tasks/') ? Response.json({ data: { status: 'completed', result: { music: [{ wav_url: 'https://example.com/a.wav' }] } } }) : new Response('music'), async () => {
-    await (poller as any).checkJobStatus('user', 'project', { id: 'job', providerId: 'provider', taskId: 'task-1' }, 'audio');
+    const { saving } = await (poller as any).checkJobStatus('user', 'project', { id: 'job', providerId: 'provider', taskId: 'task-1' }, 'audio');
+    await saving;
     assert.equal(processed[0].audioBytes.toString(), 'music');
     assert.deepEqual(finalized, [['provider', 'job']]);
   });

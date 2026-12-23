@@ -126,7 +126,7 @@ export function JobDetails({ job, onLightbox, showResultText, showError, showMet
                   onLightbox({ images: (job.imageContexts || []).map(imageDisplayUrl), index: idx });
                 }}
               >
-                <img src={imageDisplayUrl(ctx)} alt={t('projectViewer.queue.contextAlt', { index: idx + 1 })} loading="lazy" />
+                <img src={imageDisplayUrl(job.imageContextThumbnails?.[idx] || ctx)} alt={t('projectViewer.queue.contextAlt', { index: idx + 1 })} loading="lazy" />
               </button>
             ))}
           </div>

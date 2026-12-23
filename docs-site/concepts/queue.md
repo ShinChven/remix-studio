@@ -50,6 +50,8 @@ Changing a provider's configured concurrency affects subsequent scheduling; it d
 
 Remote async jobs are checked every 30 seconds; Civitai and APIMart jobs, which finish in seconds, are also checked every 5 seconds so a result shows up promptly. Every check re-reads the job first, so the two cycles never act on a job the other has finished. A remote task reaching a terminal state is passed to the image/video processor and then releases its provider slot.
 
+A cycle checks up to four jobs at once, and up to two finished results are saved side by side, so one large video does not hold up the results behind it. The next cycle can start while a result is still being saved.
+
 A task can return more than one image. A layer-decomposition model, for example, returns a base image and up to 16 transparent layers; each becomes its own album item, and a retried job overwrites its layers instead of adding a second set.
 
 If a task never reaches a terminal state, it is marked failed after `JOB_PROCESSING_TIMEOUT_MS` (two hours by default). The first-observed timeout window resets on a server restart.
@@ -94,7 +96,7 @@ Open **Projects → Queue Monitor** to view project and provider list panes, sum
 - Active slots versus configured concurrency.
 - Project-grouped and provider-grouped list panes.
 - Waiting, queued, running, and detached counts.
-- Provider/model and output metadata for individual jobs.
+- Provider/model and output metadata for individual jobs, 25 to a page: running and waiting jobs first, in queue order, then failed ones, newest first. The counts cover every job, not only the page.
 - Scoped controls for clearing failures.
 
 The monitor polls for current server state while project pages receive live WebSocket events. MCP clients and the [Multi-Agent Assistant](/concepts/assistant) read the same counts with `get_queue_status` (rendering the `queue-monitor` MCP App view) and clear failures with `clear_failed_jobs`. Starting jobs via `start_jobs` also creates a tracked generation batch (`get_generation_batch`) that displays live progress in the `generation-batch` MCP App and automatically resumes the assistant when all jobs finish.

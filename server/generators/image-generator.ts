@@ -52,6 +52,14 @@ export interface CheckStatusContext {
 }
 
 export abstract class ImageGenerator {
+  /**
+   * Whether these reference images are sent to the provider as they are, by URL.
+   * The queue then skips reading every file to fill `refImagesBase64`.
+   */
+  sendsReferenceUrls(_urls: string[]): boolean {
+    return false;
+  }
+
   abstract generate(req: GenerateRequest): Promise<GenerateResult>;
   checkStatus?(taskId: string, context?: CheckStatusContext): Promise<CheckStatusResult>;
   /** Stop a remote task whose job was deleted. Best effort: errors are the caller's to ignore. */
