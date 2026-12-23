@@ -3,20 +3,23 @@ import type { TFunction } from 'i18next';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
-import { clearFailedQueueJobs, fetchQueueStatus, getUltraHdrQueueStatus, retryFailedUltraHdr } from '../../api';
+import { clearFailedQueueJobs, fetchQueueJobs, fetchQueueStatus, getUltraHdrQueueStatus, retryFailedUltraHdr } from '../../api';
 import { Button, Icon, IconButton, LinearProgress, Text } from '../../m3';
-import type { QueueMonitorJob, QueueMonitorProject, QueueMonitorProvider, QueueMonitorStatus, QueueMonitorView } from '../../types';
+import { QUEUE_MONITOR_PAGE_SIZE, type QueueMonitorJob, type QueueMonitorProject, type QueueMonitorProvider, type QueueMonitorView } from '../../types';
 import { ProviderLogo } from '../components/ProviderLogo';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { EmptyState, ErrorState, LoadingState, Page, PageHeader } from '../ui/Page';
 import type { ActionMenuItem } from '../ui/ActionMenu';
 import { ListTitle } from '../ui/ListBar';
-import { ListPane } from '../ui/ListPane';
+import { ListPane, type ListPaneProps } from '../ui/ListPane';
 import { Row, RowList } from '../ui/Rows';
 import { StatTile, StatusPill, type Tone } from '../ui/Stat';
 import { Segmented } from '../ui/Toolbar';
 import { useToast } from '../ui/useToast';
 import { useAsyncData } from '../lib/useAsyncData';
+
+/** How often the page reads the queues again. */
+const POLL_MS = 5000;
 
 type ClearTarget = { type: 'all'; name: string } | { type: 'project'; id: string; name: string } | { type: 'provider'; id: string; name: string };
 
@@ -147,16 +150,39 @@ function clearFailedItem(t: TFunction, count: number, onSelect: () => void): Act
   return count > 0 ? [{ key: 'clear-failed', icon: 'mop', label: t('projectViewer.queue.clearAllFailed'), danger: true, onSelect }] : [];
 }
 
+/**
+ * A pane's jobs, a page at a time: failed ones pile up until they are cleared. The first page comes
+ * with the queue status; a later one is loaded, and kept current, while it is open.
+ */
+function useJobPages(scope: { projectId: string } | { providerId: string }, source: Pick<QueueMonitorProject, 'jobs' | 'pendingJobs' | 'processingJobs' | 'failedJobs'>) {
+  const [page, setPage] = useState(1);
+  const total = source.pendingJobs + source.processingJobs + source.failedJobs;
+  const current = Math.min(page, Math.max(1, Math.ceil(total / QUEUE_MONITOR_PAGE_SIZE)));
+  const later = useAsyncData(() => fetchQueueJobs(scope, current), [current], { enabled: current > 1, pollMs: POLL_MS });
+  const jobs = current > 1 ? (later.data?.items ?? source.jobs) : source.jobs;
+  const pane = {
+    loading: false,
+    refreshing: current > 1 && (later.loading || later.refreshing),
+    error: current > 1 ? later.error : null,
+    onRetry: () => void later.reload(),
+    count: jobs.length,
+    paging: { page: current, pageSize: QUEUE_MONITOR_PAGE_SIZE, total, onPageChange: setPage },
+  } satisfies Partial<ListPaneProps>;
+  return { jobs, total, pane };
+}
+
 function ProjectPane({ project, onClear }: { project: QueueMonitorProject; onClear: (target: ClearTarget) => void }) {
   const { t } = useTranslation();
+  const { jobs, total, pane } = useJobPages({ projectId: project.id }, project);
   return (
     <ListPane
+      {...pane}
       className="v2-queue-pane"
       label={project.name}
       lead={
         <ListTitle
           icon="stacks"
-          count={project.jobs.length}
+          count={total}
           title={
             <Link to={`/project/${project.id}`} className="v2-link">
               {project.name}
@@ -172,12 +198,10 @@ function ProjectPane({ project, onClear }: { project: QueueMonitorProject; onCle
       }
       tools={<QueueCounts running={project.runningJobs + project.detachedJobs} queued={project.queuedJobs + project.waitingJobs} failed={project.failedJobs} />}
       menuItems={clearFailedItem(t, project.failedJobs, () => onClear({ type: 'project', id: project.id, name: project.name }))}
-      loading={false}
-      count={project.jobs.length}
       empty={{ icon: 'check_circle', title: t('queueMonitor.empty.projectsTitle') }}
     >
       <RowList className="v2-list-pane__grid">
-        {project.jobs.map((job) => (
+        {jobs.map((job) => (
           <JobRow key={job.id} job={job} showProvider />
         ))}
       </RowList>
@@ -188,8 +212,10 @@ function ProjectPane({ project, onClear }: { project: QueueMonitorProject; onCle
 function ProviderPane({ provider, onClear }: { provider: QueueMonitorProvider; onClear: (target: ClearTarget) => void }) {
   const { t } = useTranslation();
   const percent = provider.concurrency > 0 ? Math.min(100, (provider.activeSlots / provider.concurrency) * 100) : 0;
+  const { jobs, total, pane } = useJobPages({ providerId: provider.id }, provider);
   return (
     <ListPane
+      {...pane}
       className="v2-queue-pane"
       label={provider.name}
       lead={
@@ -200,7 +226,7 @@ function ProviderPane({ provider, onClear }: { provider: QueueMonitorProvider; o
               {provider.name}
             </Link>
           </Text>
-          {provider.jobs.length > 0 && <span className="v2-count v2-list-title__count">{provider.jobs.length}</span>}
+          {total > 0 && <span className="v2-count v2-list-title__count">{total}</span>}
         </div>
       }
       summary={
@@ -211,12 +237,10 @@ function ProviderPane({ provider, onClear }: { provider: QueueMonitorProvider; o
       }
       tools={<QueueCounts running={provider.runningJobs + provider.detachedJobs} queued={provider.queuedJobs + provider.waitingJobs} failed={provider.failedJobs} />}
       menuItems={clearFailedItem(t, provider.failedJobs, () => onClear({ type: 'provider', id: provider.id, name: provider.name }))}
-      loading={false}
-      count={provider.jobs.length}
       empty={{ icon: 'check_circle', title: t('queueMonitor.noProviderJobs') }}
     >
       <RowList className="v2-list-pane__grid">
-        {provider.jobs.map((job) => (
+        {jobs.map((job) => (
           <JobRow key={job.id} job={job} showProject />
         ))}
       </RowList>
@@ -261,8 +285,8 @@ export function QueueMonitor() {
   const [searchParams, setSearchParams] = useSearchParams();
   const view = resolveView(searchParams.get('view'));
   // The queues move on their own, so the page keeps itself current.
-  const queue = useAsyncData(() => fetchQueueStatus(view), [view], { pollMs: 5000 });
-  const hdrQueue = useAsyncData(() => getUltraHdrQueueStatus(), [], { pollMs: 5000 });
+  const queue = useAsyncData(() => fetchQueueStatus(view), [view], { pollMs: POLL_MS });
+  const hdrQueue = useAsyncData(() => getUltraHdrQueueStatus(), [], { pollMs: POLL_MS });
   const hdrStatus = hdrQueue.data ?? null;
   const [retryingHdr, setRetryingHdr] = useState(false);
   const status = queue.data ?? null;

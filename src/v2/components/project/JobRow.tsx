@@ -52,7 +52,7 @@ const LEAD_ICON: Record<JobTone, string> = { neutral: 'edit_note', running: 'pro
 /** One job in the drafts, queue or done list: a thumbnail, the prompt, a quiet line of model and settings; expands into its details. */
 export function JobRow({ job, isExpanded, isSelected, selecting, tone = 'neutral', providerName, modelName, status, actionButtons, expandedContent, onToggleExpand, onToggleSelect, onReuse }: JobRowProps) {
   const { t } = useTranslation();
-  const thumb = job.thumbnailUrl || job.optimizedUrl || job.imageUrl || job.imageContexts?.[0];
+  const thumb = job.thumbnailUrl || job.optimizedUrl || job.imageUrl || job.imageContextThumbnails?.[0] || job.imageContexts?.[0];
   // The file behind a finished job can be gone (deleted from the album), so a failed load falls back to a glyph.
   const [brokenThumb, setBrokenThumb] = useState<string | null>(null);
   const showThumb = thumb && brokenThumb !== thumb;

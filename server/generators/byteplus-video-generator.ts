@@ -73,6 +73,10 @@ export class BytePlusVideoGenerator extends VideoGenerator {
     this.baseUrl = this.normalizeBaseUrl(apiUrl);
   }
 
+  sendsReferenceUrls(): boolean {
+    return true;
+  }
+
   async generate(req: VideoGenerateRequest): Promise<VideoGenerateResult> {
     const model = req.modelId === 'seedance-1-5-pro-251215'
       ? 'dreamina-seedance-2-0-mini-260615'

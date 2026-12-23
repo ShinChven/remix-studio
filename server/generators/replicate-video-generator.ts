@@ -25,6 +25,10 @@ export class ReplicateVideoGenerator extends VideoGenerator {
     this.base = this.normalizeBase(apiUrl);
   }
 
+  sendsReferenceUrls(): boolean {
+    return true;
+  }
+
   async generate(req: VideoGenerateRequest): Promise<VideoGenerateResult> {
     const model = req.modelId || DEFAULT_MODEL;
 

@@ -25,6 +25,10 @@ export class ReplicateGenerator extends ImageGenerator {
     this.base = this.normalizeBase(apiUrl);
   }
 
+  sendsReferenceUrls(): boolean {
+    return true;
+  }
+
   async generate(req: GenerateRequest): Promise<GenerateResult> {
     const model = req.modelId || DEFAULT_MODEL;
 

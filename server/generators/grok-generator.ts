@@ -26,6 +26,10 @@ export class GrokGenerator extends ImageGenerator {
     this.baseUrl = this.normalizeBaseUrl(apiUrl);
   }
 
+  sendsReferenceUrls(): boolean {
+    return true;
+  }
+
   async generate(req: GenerateRequest): Promise<GenerateResult> {
     const model = req.modelId || DEFAULT_MODEL;
     const { quality, resolution } = this.parseQualityPreset(req.imageSize);

@@ -4048,6 +4048,8 @@ export interface Job {
   id: string;
   prompt: string;
   imageContexts?: string[];
+  /** A small copy of each image reference, in the same order; null for one without. Filled in by the job lists, never stored. */
+  imageContextThumbnails?: (string | null)[];
   videoContexts?: string[];
   audioContexts?: string[];
   status: 'draft' | 'pending' | 'processing' | 'completed' | 'failed';
@@ -4468,6 +4470,17 @@ export interface QueueMonitorJob {
   sound?: string;
 }
 
+/** Jobs on one page of a project's or provider's list in the queue monitor. */
+export const QUEUE_MONITOR_PAGE_SIZE = 25;
+
+/** One page of those jobs: running and waiting ones first, then failed ones, newest first. */
+export interface QueueMonitorJobPage {
+  items: QueueMonitorJob[];
+  total: number;
+  page: number;
+  pages: number;
+}
+
 export interface QueueMonitorProject {
   id: string;
   name: string;
@@ -4483,6 +4496,7 @@ export interface QueueMonitorProject {
   runningJobs: number;
   detachedJobs: number;
   latestJobAt?: number;
+  /** The first page of its jobs. */
   jobs: QueueMonitorJob[];
 }
 
@@ -4500,6 +4514,7 @@ export interface QueueMonitorProvider {
   waitingJobs: number;
   runningJobs: number;
   detachedJobs: number;
+  /** The first page of its jobs. */
   jobs: QueueMonitorJob[];
 }
 

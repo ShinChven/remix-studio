@@ -39,6 +39,14 @@ export interface VideoCheckStatusResult {
  * (return a task/operation id on `generate()`, then we poll via `checkStatus()`).
  */
 export abstract class VideoGenerator {
+  /**
+   * Whether these reference images are sent to the provider as they are, by URL.
+   * The queue then skips reading every file to fill `refImagesBase64`.
+   */
+  sendsReferenceUrls(_urls: string[]): boolean {
+    return false;
+  }
+
   abstract generate(req: VideoGenerateRequest): Promise<VideoGenerateResult>;
   abstract checkStatus(taskId: string): Promise<VideoCheckStatusResult>;
 }

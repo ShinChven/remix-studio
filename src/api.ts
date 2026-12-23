@@ -1,6 +1,6 @@
 import { LIVE_CLIENT_HEADER, LIVE_CLIENT_ID } from './lib/live';
 import { isHdrDisplaySupported } from './lib/ultra-hdr-compositor';
-import { AlbumItem, AppData, AutoTagRunStatus, AutoTagScope, AutoTagSettings, CivitaiResource, CivitaiSearchResult, InviteCode, Library, LibraryItem, PasskeySummary, Project, ProjectImportTask, Provider, ProviderModelSettings, ProviderType, SecuritySettings, User, UserDetail, UserRole, UserStatus, UserSummary, TrashItem, TrashedProject, ExportTask, StorageAnalysis, PaginatedResult, PromptLimitMeta, CustomModelAlias, QueueMonitorStatus, QueueMonitorView } from './types';
+import { AlbumItem, AppData, AutoTagRunStatus, AutoTagScope, AutoTagSettings, CivitaiResource, CivitaiSearchResult, InviteCode, Library, LibraryItem, PasskeySummary, Project, ProjectImportTask, Provider, ProviderModelSettings, ProviderType, SecuritySettings, User, UserDetail, UserRole, UserStatus, UserSummary, TrashItem, TrashedProject, ExportTask, StorageAnalysis, PaginatedResult, PromptLimitMeta, CustomModelAlias, QueueMonitorJobPage, QueueMonitorStatus, QueueMonitorView } from './types';
 
 function getHeaders(isJson = true): HeadersInit {
   const headers: Record<string, string> = {};
@@ -1034,6 +1034,13 @@ export async function fetchQueueStatus(view: QueueMonitorView): Promise<QueueMon
   const params = new URLSearchParams({ view });
   const res = await apiFetch(`/api/queue-status?${params.toString()}`, { headers: getHeaders(false) });
   return handleResponse<QueueMonitorStatus>(res, 'Failed to load queue status');
+}
+
+/** A later page of a project's or provider's jobs in the queue monitor; the first comes with the status. */
+export async function fetchQueueJobs(scope: { projectId: string } | { providerId: string }, page: number): Promise<QueueMonitorJobPage> {
+  const params = new URLSearchParams({ ...scope, page: String(page) });
+  const res = await apiFetch(`/api/queue-status/jobs?${params.toString()}`, { headers: getHeaders(false) });
+  return handleResponse<QueueMonitorJobPage>(res, 'Failed to load queue jobs');
 }
 
 export async function clearFailedQueueJobs(scope: { projectId?: string; providerId?: string } = {}): Promise<{ cleared: number; resumedProjects: number }> {

@@ -8,6 +8,7 @@ import { buildVideoGenerator } from '../generators/build-video-generator';
 import { Job, ProviderType, getAllProviderRecordModels } from '../../src/types';
 import { ImageProcessor } from './image-processor';
 import { VideoProcessor } from './video-processor';
+import { mapWithConcurrency, Semaphore } from '../utils/concurrency';
 import type { ProjectEventPublisher, ProjectLiveEventReason } from '../live/project-live-hub';
 
 // A processing+taskId job that never reaches a terminal state would hold its
@@ -19,6 +20,12 @@ const DEFAULT_STUCK_TIMEOUT_MS = 2 * 60 * 60 * 1000; // 2 hours
 // so a result shows up promptly rather than up to 30 s after it is ready.
 const FAST_POLL_PROVIDER_TYPES = ['Civitai', 'APIMart'];
 const FAST_POLL_INTERVAL_MS = 5_000;
+
+// Jobs one cycle checks at once. A check of a finished job also downloads its
+// result, so one slow download must not hold up the jobs behind it.
+const CHECK_CONCURRENCY = 4;
+// Results saved at once, across both cycles: each may run ffmpeg or sharp.
+const SAVE_CONCURRENCY = 2;
 
 export class DetachedPoller {
   private isPollingDetached = false;
@@ -33,6 +40,7 @@ export class DetachedPoller {
   // window, which we accept to avoid a schema migration.
   private firstSeenAt: Map<string, number> = new Map();
   private readonly stuckTimeoutMs: number;
+  private readonly saveSlots = new Semaphore(SAVE_CONCURRENCY);
 
   constructor(
     private prisma: PrismaClient,
@@ -137,6 +145,7 @@ export class DetachedPoller {
   private async pollFastLane() {
     if (this.isPollingFast) return;
     this.isPollingFast = true;
+    let saves: Promise<void>[] = [];
     try {
       const jobs = await this.prisma.job.findMany({
         where: {
@@ -149,21 +158,24 @@ export class DetachedPoller {
           project: { select: { type: true } },
         },
       });
-      for (const item of jobs) {
-        const projectType = ((item as any).project?.type as string) || 'image';
-        await this.checkJobStatus(item.userId, item.projectId, this.prisma_jobToJob(item), projectType);
-      }
+      saves = await this.checkJobs(jobs);
     } finally {
       this.isPollingFast = false;
     }
+    await Promise.all(saves);
   }
 
+  /**
+   * Check every in-flight job once. Resolves when the results this cycle found
+   * are saved too, but the next cycle may start as soon as the checks are done.
+   */
   public async pollDetachedTasks() {
     if (this.isPollingDetached) {
       console.log('[DetachedPoller] Already running, skipping this interval.');
       return;
     }
     this.isPollingDetached = true;
+    let saves: Promise<void>[] = [];
     try {
       // Query jobs with 'processing' status that have a taskId (owned by detached poller)
       const jobs = await this.prisma.job.findMany({
@@ -178,11 +190,7 @@ export class DetachedPoller {
         },
       });
 
-      for (const item of jobs) {
-        const job = this.prisma_jobToJob(item);
-        const projectType = ((item as any).project?.type as string) || 'image';
-        await this.checkJobStatus(item.userId, item.projectId, job, projectType);
-      }
+      saves = await this.checkJobs(jobs);
 
       if (this.onPollCycleComplete) {
         try {
@@ -194,166 +202,209 @@ export class DetachedPoller {
     } finally {
       this.isPollingDetached = false;
     }
+    await Promise.all(saves);
   }
 
-  private async checkJobStatus(userId: string, projectId: string, job: Job, projectType: string) {
-    if (this.activePolls.has(job.id)) return;
+  /** Check jobs a few at a time. Returns the saves still running for the ones that had finished. */
+  private async checkJobs(items: any[]): Promise<Promise<void>[]> {
+    const saves: Promise<void>[] = [];
+    await mapWithConcurrency(items, CHECK_CONCURRENCY, async (item) => {
+      const projectType = (item.project?.type as string) || 'image';
+      const { saving } = await this.checkJobStatus(item.userId, item.projectId, this.prisma_jobToJob(item), projectType);
+      if (saving) saves.push(saving);
+    });
+    return saves;
+  }
+
+  /**
+   * Check one job. A finished result is held in memory, so this waits until a
+   * save slot is free, which keeps the results waiting to be saved to as many as
+   * are checked at once. The save itself then runs on its own, as `saving`, and
+   * the job counts as being polled until it is done.
+   */
+  private async checkJobStatus(userId: string, projectId: string, job: Job, projectType: string): Promise<{ saving?: Promise<void> }> {
+    if (this.activePolls.has(job.id)) return {};
     this.activePolls.add(job.id);
+    let saving: Promise<void> | undefined;
     try {
-      // Two cycles poll some jobs (see pollFastLane), and either may hold a
-      // copy listed before the other finished the job. Act only on a job that
-      // is still in flight with this task.
-      const current = await this.prisma.job.findUnique({ where: { id: job.id }, select: { status: true, taskId: true } });
-      if (!current || current.status !== 'processing' || current.taskId !== job.taskId) return;
-
-      // Snapshotting fallback: The `providerId` on the `job` record should be fully resolved by QueueManager.
-      if (!job.providerId) {
-         console.warn(`[DetachedPoller] Job ${job.id} is missing providerId. Marking as failed.`);
-         await this.updateJobStatus(userId, projectId, job.id, { status: 'failed', error: 'Missing providerId', taskId: null as any });
-         // The provider was likely deleted (cascade SetNull); QueueManager still
-         // tracks the original providerId in its activeJobIds map and will resolve
-         // it when releasing the slot.
-         this.finalize(null, job.id);
-         return;
-      }
-
-      // Track first observation as early as possible so the stuck timeout fires
-      // even when we never reach the remote call (e.g. provider record missing,
-      // creds unreadable). Without this, a job whose creds were rotated would
-      // hold its concurrency slot indefinitely.
-      this.touchFirstSeen(job.id);
-
-      const providerRecord = await this.providerRepo.getProvider(userId, job.providerId);
-      if (!providerRecord) {
-        if (this.isStuck(job.id)) await this.markStuck(userId, projectId, job);
-        return;
-      }
-
-      const apiKey = await this.providerRepo.getDecryptedApiKey(userId, providerRecord.id);
-      if (!apiKey) {
-        if (this.isStuck(job.id)) await this.markStuck(userId, projectId, job);
-        return;
-      }
-      const apiSecret = providerRecord.type === 'KlingAI'
-        ? await this.providerRepo.getDecryptedApiSecret(userId, providerRecord.id)
-        : null;
-      if (providerRecord.type === 'KlingAI' && !apiSecret) {
-        if (this.isStuck(job.id)) await this.markStuck(userId, projectId, job);
-        return;
-      }
-
-      if (projectType === 'audio') {
-        const generator = buildAudioGenerator(providerRecord.type as ProviderType, apiKey, providerRecord.apiUrl);
-        if (!generator.checkStatus || !this.audioProcessor) throw new Error('Audio task polling is unavailable');
-        const res = await generator.checkStatus(job.taskId!);
-        if (res.status === 'completed' && res.audioBytes) {
-          await this.audioProcessor.processCompletedAudio({
-            userId, projectId, job, audioBytes: res.audioBytes,
-            mimeType: res.mimeType, text: res.text,
-            modelConfigId: job.modelConfigId, providerId: job.providerId,
+      const save = await this.readJobResult(userId, projectId, job, projectType);
+      if (save) {
+        const release = await this.saveSlots.acquire();
+        saving = save()
+          .then(() => this.finalize(job.providerId, job.id))
+          .catch((e) => this.handlePollError(userId, projectId, job, e))
+          .finally(() => {
+            release();
+            this.activePolls.delete(job.id);
           });
-          this.finalize(job.providerId, job.id);
-        } else if (res.status === 'failed') {
-          await this.updateJobStatus(userId, projectId, job.id, { status: 'failed', error: res.error || 'Audio task failed', taskId: null as any });
-          this.finalize(job.providerId, job.id);
-        } else if (this.isStuck(job.id)) {
-          await this.markStuck(userId, projectId, job);
-        }
-        return;
       }
+    } catch (e) {
+      await this.handlePollError(userId, projectId, job, e);
+    } finally {
+      if (!saving) this.activePolls.delete(job.id);
+    }
+    return { saving };
+  }
 
-      if (projectType === 'video') {
-        const videoGenerator = buildVideoGenerator(providerRecord.type as ProviderType, apiKey, providerRecord.apiUrl, apiSecret);
+  private async handlePollError(userId: string, projectId: string, job: Job, error: unknown) {
+    console.error(`[DetachedPoller] checkStatus for ${job.id} failed:`, error);
+    if (!this.isStuck(job.id)) return;
+    try {
+      await this.markStuck(userId, projectId, job);
+    } catch (e) {
+      console.error(`[DetachedPoller] Could not mark job ${job.id} as stuck:`, e);
+    }
+  }
 
-        console.log(`[DetachedPoller] Checking video status for Job ${job.id} (TaskId: ${job.taskId})`);
-        const res = await videoGenerator.checkStatus(job.taskId!);
-        console.log(`[DetachedPoller] Video Job ${job.id} Status: ${res.status}`);
+  /** Ask the provider about a job and act on the answer. Returns how to save the result when it has one. */
+  private async readJobResult(userId: string, projectId: string, job: Job, projectType: string): Promise<(() => Promise<void>) | undefined> {
+    // Two cycles poll some jobs (see pollFastLane), and either may hold a
+    // copy listed before the other finished the job. Act only on a job that
+    // is still in flight with this task.
+    const current = await this.prisma.job.findUnique({ where: { id: job.id }, select: { status: true, taskId: true } });
+    if (!current || current.status !== 'processing' || current.taskId !== job.taskId) return;
 
-        if (res.status === 'completed' && res.videoBytes) {
-          console.log(`[DetachedPoller] Video job ${job.id} completed. Dispatched to VideoProcessor.`);
-          await this.videoProcessor.processCompletedVideo({
-            userId,
-            projectId,
-            job,
-            videoBytes: res.videoBytes,
-            mimeType: res.mimeType,
-            aspectRatio: job.aspectRatio,
-            resolution: job.resolution,
-            duration: job.duration,
-            modelConfigId: job.modelConfigId,
-            providerId: job.providerId,
-          });
-          this.finalize(job.providerId, job.id);
-        } else if (res.status === 'failed') {
-          const errorMsg = res.error || 'Video task failed on remote server.';
-          console.log(`[DetachedPoller] Video job ${job.id} failed (final): ${errorMsg}`);
-          await this.updateJobStatus(userId, projectId, job.id, { status: 'failed', error: errorMsg, taskId: null as any });
-          this.finalize(job.providerId, job.id);
-        } else if (this.isStuck(job.id)) {
-          await this.markStuck(userId, projectId, job);
-        }
-        return;
+    // Snapshotting fallback: The `providerId` on the `job` record should be fully resolved by QueueManager.
+    if (!job.providerId) {
+       console.warn(`[DetachedPoller] Job ${job.id} is missing providerId. Marking as failed.`);
+       await this.updateJobStatus(userId, projectId, job.id, { status: 'failed', error: 'Missing providerId', taskId: null as any });
+       // The provider was likely deleted (cascade SetNull); QueueManager still
+       // tracks the original providerId in its activeJobIds map and will resolve
+       // it when releasing the slot.
+       this.finalize(null, job.id);
+       return;
+    }
+
+    // Track first observation as early as possible so the stuck timeout fires
+    // even when we never reach the remote call (e.g. provider record missing,
+    // creds unreadable). Without this, a job whose creds were rotated would
+    // hold its concurrency slot indefinitely.
+    this.touchFirstSeen(job.id);
+
+    const providerRecord = await this.providerRepo.getProvider(userId, job.providerId);
+    if (!providerRecord) {
+      if (this.isStuck(job.id)) await this.markStuck(userId, projectId, job);
+      return;
+    }
+
+    const apiKey = await this.providerRepo.getDecryptedApiKey(userId, providerRecord.id);
+    if (!apiKey) {
+      if (this.isStuck(job.id)) await this.markStuck(userId, projectId, job);
+      return;
+    }
+    const apiSecret = providerRecord.type === 'KlingAI'
+      ? await this.providerRepo.getDecryptedApiSecret(userId, providerRecord.id)
+      : null;
+    if (providerRecord.type === 'KlingAI' && !apiSecret) {
+      if (this.isStuck(job.id)) await this.markStuck(userId, projectId, job);
+      return;
+    }
+
+    if (projectType === 'audio') {
+      const generator = buildAudioGenerator(providerRecord.type as ProviderType, apiKey, providerRecord.apiUrl);
+      if (!generator.checkStatus || !this.audioProcessor) throw new Error('Audio task polling is unavailable');
+      const res = await generator.checkStatus(job.taskId!);
+      if (res.status === 'completed' && res.audioBytes) {
+        const { audioProcessor } = this;
+        const { audioBytes, mimeType, text } = res;
+        return () => audioProcessor.processCompletedAudio({
+          userId, projectId, job, audioBytes, mimeType, text,
+          modelConfigId: job.modelConfigId, providerId: job.providerId,
+        });
+      } else if (res.status === 'failed') {
+        await this.updateJobStatus(userId, projectId, job.id, { status: 'failed', error: res.error || 'Audio task failed', taskId: null as any });
+        this.finalize(job.providerId, job.id);
+      } else if (this.isStuck(job.id)) {
+        await this.markStuck(userId, projectId, job);
       }
+      return;
+    }
 
-      const generator = buildGenerator(providerRecord.type as ProviderType, apiKey, providerRecord.apiUrl, apiSecret);
-      if (!generator.checkStatus) {
-        console.warn(`[DetachedPoller] Generator for ${providerRecord.type} does not support checkStatus. Skipping Job ${job.id}`);
-        return;
-      }
+    if (projectType === 'video') {
+      const videoGenerator = buildVideoGenerator(providerRecord.type as ProviderType, apiKey, providerRecord.apiUrl, apiSecret);
 
-      console.log(`[DetachedPoller] Checking status for Job ${job.id} (TaskId: ${job.taskId})`);
-      const modelConfig = getAllProviderRecordModels(providerRecord).find((m) => m.id === job.modelConfigId);
-      const res = await generator.checkStatus(job.taskId!, { modelId: modelConfig?.modelId, apiUrl: modelConfig?.apiUrl });
-      console.log(`[DetachedPoller] Job ${job.id} Status: ${res.status}`);
+      console.log(`[DetachedPoller] Checking video status for Job ${job.id} (TaskId: ${job.taskId})`);
+      const res = await videoGenerator.checkStatus(job.taskId!);
+      console.log(`[DetachedPoller] Video Job ${job.id} Status: ${res.status}`);
 
       if (res.status === 'completed' && res.videoBytes) {
-        // A generator that makes both (Civitai) returned a video.
-        console.log(`[DetachedPoller] Job ${job.id} detached poll completed with a video. Dispatched to VideoProcessor.`);
-        await this.videoProcessor.processCompletedVideo({
+        console.log(`[DetachedPoller] Video job ${job.id} completed. Dispatched to VideoProcessor.`);
+        const { videoBytes, mimeType } = res;
+        return () => this.videoProcessor.processCompletedVideo({
           userId,
           projectId,
           job,
-          videoBytes: res.videoBytes,
-          mimeType: res.mimeType,
+          videoBytes,
+          mimeType,
           aspectRatio: job.aspectRatio,
           resolution: job.resolution,
           duration: job.duration,
           modelConfigId: job.modelConfigId,
           providerId: job.providerId,
         });
-        this.finalize(job.providerId, job.id);
-      } else if (res.status === 'completed' && res.imageBytes) {
-        console.log(`[DetachedPoller] Job ${job.id} detached poll completed successfully. Dispatched to ImageProcessor.`);
-        await this.imageProcessor.processCompletedImage({
-          userId,
-          projectId,
-          job,
-          imageBytes: res.imageBytes,
-          additionalImages: res.additionalImages,
-          format: job.format,
-          quality: job.quality,
-          aspectRatio: job.aspectRatio,
-          modelConfigId: job.modelConfigId,
-          providerId: job.providerId
-        });
-        this.finalize(job.providerId, job.id);
       } else if (res.status === 'failed') {
-        const errorMsg = res.error || 'Task failed on remote server.';
-        console.log(`[DetachedPoller] Job ${job.id} detached poll failed (final): ${errorMsg}`);
-        // Remote failure definitively means the taskId is dead — clear taskId to stop polling
+        const errorMsg = res.error || 'Video task failed on remote server.';
+        console.log(`[DetachedPoller] Video job ${job.id} failed (final): ${errorMsg}`);
         await this.updateJobStatus(userId, projectId, job.id, { status: 'failed', error: errorMsg, taskId: null as any });
         this.finalize(job.providerId, job.id);
       } else if (this.isStuck(job.id)) {
         await this.markStuck(userId, projectId, job);
       }
-    } catch (e: any) {
-      console.error(`[DetachedPoller] checkStatus for ${job.id} failed:`, e);
-      if (this.isStuck(job.id)) {
-        await this.markStuck(userId, projectId, job);
-      }
-    } finally {
-      this.activePolls.delete(job.id);
+      return;
     }
+
+    const generator = buildGenerator(providerRecord.type as ProviderType, apiKey, providerRecord.apiUrl, apiSecret);
+    if (!generator.checkStatus) {
+      console.warn(`[DetachedPoller] Generator for ${providerRecord.type} does not support checkStatus. Skipping Job ${job.id}`);
+      return;
+    }
+
+    console.log(`[DetachedPoller] Checking status for Job ${job.id} (TaskId: ${job.taskId})`);
+    const modelConfig = getAllProviderRecordModels(providerRecord).find((m) => m.id === job.modelConfigId);
+    const res = await generator.checkStatus(job.taskId!, { modelId: modelConfig?.modelId, apiUrl: modelConfig?.apiUrl });
+    console.log(`[DetachedPoller] Job ${job.id} Status: ${res.status}`);
+
+    if (res.status === 'completed' && res.videoBytes) {
+      // A generator that makes both (Civitai) returned a video.
+      console.log(`[DetachedPoller] Job ${job.id} detached poll completed with a video. Dispatched to VideoProcessor.`);
+      const { videoBytes, mimeType } = res;
+      return () => this.videoProcessor.processCompletedVideo({
+        userId,
+        projectId,
+        job,
+        videoBytes,
+        mimeType,
+        aspectRatio: job.aspectRatio,
+        resolution: job.resolution,
+        duration: job.duration,
+        modelConfigId: job.modelConfigId,
+        providerId: job.providerId,
+      });
+    } else if (res.status === 'completed' && res.imageBytes) {
+      console.log(`[DetachedPoller] Job ${job.id} detached poll completed successfully. Dispatched to ImageProcessor.`);
+      const { imageBytes, additionalImages } = res;
+      return () => this.imageProcessor.processCompletedImage({
+        userId,
+        projectId,
+        job,
+        imageBytes,
+        additionalImages,
+        format: job.format,
+        quality: job.quality,
+        aspectRatio: job.aspectRatio,
+        modelConfigId: job.modelConfigId,
+        providerId: job.providerId
+      });
+    } else if (res.status === 'failed') {
+      const errorMsg = res.error || 'Task failed on remote server.';
+      console.log(`[DetachedPoller] Job ${job.id} detached poll failed (final): ${errorMsg}`);
+      // Remote failure definitively means the taskId is dead — clear taskId to stop polling
+      await this.updateJobStatus(userId, projectId, job.id, { status: 'failed', error: errorMsg, taskId: null as any });
+      this.finalize(job.providerId, job.id);
+    } else if (this.isStuck(job.id)) {
+      await this.markStuck(userId, projectId, job);
+    }
+    return undefined;
   }
 
   private async updateJobStatus(userId: string, projectId: string, jobId: string, updates: Partial<Job>) {

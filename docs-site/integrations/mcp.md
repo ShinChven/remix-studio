@@ -227,7 +227,7 @@ Important boundaries:
 - Export tools are confirmation-gated writes because the archive they produce consumes the user's storage quota. Polling with `task_id` goes through the same protocol.
 - `tags` on `create_post` and `update_post` replaces the post's tags, and `tags: []` clears them. They are normalised on write: a leading `#` removed, spaces collapsed, de-duplicated case-insensitively, capped at 50 characters each and 30 per post.
 - Media added to a post must be an internal storage key already owned by the authenticated user and valid for that campaign, or an `uploadId` from `create_upload`.
-- Image, video and audio workflow items may only name storage keys the authenticated user already owns (from `get_project`, `get_library_items` or `get_album_items`). Use `uploadId` to pin a new file.
+- Image, video and audio workflow items may only name storage keys the authenticated user already owns (from `get_project`, `get_library_items` or `get_album_items`). The server fills in the thumbnail and optimized copy of a stored image or video. Use `uploadId` to pin a new file.
 - Scheduling requires a valid time, an active channel on the campaign, and ready media.
 
 ## Write Confirmation Protocol

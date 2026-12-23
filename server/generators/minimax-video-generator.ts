@@ -53,6 +53,10 @@ export class MiniMaxVideoGenerator extends VideoGenerator {
     this.baseUrl = miniMaxApiRoot(normalized, 'v2');
   }
 
+  sendsReferenceUrls(): boolean {
+    return true;
+  }
+
   async generate(req: VideoGenerateRequest): Promise<VideoGenerateResult> {
     const model = req.modelId || DEFAULT_MODEL;
 
