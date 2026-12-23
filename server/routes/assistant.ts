@@ -4,7 +4,7 @@ import type { Context } from 'hono';
 import { stream } from 'hono/streaming';
 import type { PrismaClient } from '@prisma/client';
 import { authMiddleware, JwtPayload } from '../auth/auth';
-import { AssistantRepository } from '../db/assistant-repository';
+import { AssistantMemoryLimitError, AssistantRepository } from '../db/assistant-repository';
 import { AssistantRunner, AssistantStatusEvent, TurnResult } from '../assistant/assistant-runner';
 import { MultiAgentOrchestrator } from '../assistant/multi-agent-orchestrator';
 import { ProviderRepository } from '../db/provider-repository';
@@ -12,6 +12,7 @@ import { ASSISTANT_SUPPORTED_PROVIDER_TYPES } from '../assistant/chat-provider-f
 import { AssistantTurnHub, TurnAlreadyRunningError, TurnKind } from '../assistant/assistant-turn-hub';
 import { transcribeAudioWithGemini } from '../assistant/providers/google';
 import { askUserAnswersSchema } from '../assistant/ask-user-tool';
+import { memoryContentSchema, PERSONALIZATION_LIMITS } from '../assistant/memory-tools';
 import type { LiveEventPublisher } from '../live/user-live-hub';
 import { listConversationJobBatches, updateJobBatchAutoResume } from '../services/job-batches';
 
@@ -751,6 +752,8 @@ export function createAssistantRouter(
     webSearchEnabled: z.boolean().optional(),
     autoModeEnabled: z.boolean().optional(),
     disabledTools: z.array(z.string().min(1).max(200)).max(500).optional(),
+    customInstructions: z.string().max(PERSONALIZATION_LIMITS.MAX_INSTRUCTIONS_LENGTH).optional(),
+    memoryEnabled: z.boolean().optional(),
   }).strict();
 
   router.get('/api/assistant/settings', authMiddleware, async (c) => {
@@ -779,6 +782,58 @@ export function createAssistantRouter(
     } catch (e) {
       console.error('[PUT /api/assistant/settings]', e);
       return c.json({ error: 'Failed to save assistant settings' }, 500);
+    }
+  });
+
+  // ─── Memories: facts about the user carried across chats ───
+  const memorySchema = z.object({ content: memoryContentSchema }).strict();
+
+  router.get('/api/assistant/memories', authMiddleware, async (c) => {
+    try {
+      const user = c.get('user') as JwtPayload;
+      return c.json({ items: await repo.listMemories(user.userId) });
+    } catch (e) {
+      console.error('[GET /api/assistant/memories]', e);
+      return c.json({ error: 'Failed to load assistant memories' }, 500);
+    }
+  });
+
+  router.post('/api/assistant/memories', authMiddleware, async (c) => {
+    const parsed = memorySchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'Invalid assistant memory' }, 400);
+    try {
+      const user = c.get('user') as JwtPayload;
+      return c.json(await repo.createMemory(user.userId, parsed.data.content), 201);
+    } catch (e) {
+      if (e instanceof AssistantMemoryLimitError) return c.json({ error: e.message }, 409);
+      console.error('[POST /api/assistant/memories]', e);
+      return c.json({ error: 'Failed to create assistant memory' }, 500);
+    }
+  });
+
+  router.patch('/api/assistant/memories/:id', authMiddleware, async (c) => {
+    const parsed = memorySchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'Invalid assistant memory' }, 400);
+    try {
+      const user = c.get('user') as JwtPayload;
+      const memory = await repo.updateMemory(user.userId, c.req.param('id'), parsed.data.content);
+      if (!memory) return c.json({ error: 'Memory not found' }, 404);
+      return c.json(memory);
+    } catch (e) {
+      console.error('[PATCH /api/assistant/memories/:id]', e);
+      return c.json({ error: 'Failed to update assistant memory' }, 500);
+    }
+  });
+
+  router.delete('/api/assistant/memories/:id', authMiddleware, async (c) => {
+    try {
+      const user = c.get('user') as JwtPayload;
+      const deleted = await repo.deleteMemory(user.userId, c.req.param('id'));
+      if (!deleted) return c.json({ error: 'Memory not found' }, 404);
+      return c.json({ success: true });
+    } catch (e) {
+      console.error('[DELETE /api/assistant/memories/:id]', e);
+      return c.json({ error: 'Failed to delete assistant memory' }, 500);
     }
   });
 

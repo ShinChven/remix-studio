@@ -73,6 +73,15 @@ Bind workspace context directly in the composer: type `@` to mention a library, 
 
 The composer also accepts image attachments and paste (including Gboard image/GIF/sticker insertion on Android Chrome), plus browser audio recording transcribed via a configured Google AI provider.
 
+## Instructions and Memory
+
+Two rows at the top of the **Agent Side Panel** personalize the assistant. Both are saved on your account and apply to every chat from your next message:
+
+- **Instructions** — Free text (up to 8,000 characters) the assistant follows for tone, language, format, and working preferences. A request in the current chat takes priority, and instructions cannot skip confirmations.
+- **Memory** — Up to 100 short facts about you. Add, edit, or delete them in the dialog, or ask the assistant to remember something: `save_memory` asks for confirmation like any other write action, and `delete_memory` always does. Turning memory off keeps the saved facts but stops sending them to the model.
+
+Specialist agents receive your instructions and memories too, but only the Coordinator can change memories. The memory tools are not exposed over MCP.
+
 ## Skills
 
 Assistant skills are reusable prompt templates stored in their own per-user table (`AssistantSkill`), completely separate from your regular text libraries. Manage them under **Assistant Settings → Skills**, then type a backtick (`` ` ``) in the composer to search and insert one.

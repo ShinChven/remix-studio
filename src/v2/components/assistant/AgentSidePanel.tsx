@@ -42,6 +42,7 @@ import { ProviderLogo } from '../ProviderLogo';
 import { BOUND_CONTEXT_ICONS } from './Composer';
 import { AgentGraph } from './AgentGraph';
 import { McpAppFrame } from './McpAppFrame';
+import { PersonalizationSection } from './PersonalizationSection';
 
 export interface LiveAgentActivity {
   thinking?: string;
@@ -492,6 +493,8 @@ export function AgentSidePanel({
   return (
     <div className="v2-ap">
       <div className="v2-ap__scroll">
+        <PersonalizationSection isSending={isSending} />
+
         {/* ─── Worker Model ─── */}
         <section className="v2-ap__section">
           <div className="v2-ap__section-title">{t('v2.assistant.multiAgent.workerModel', 'Worker model')}</div>

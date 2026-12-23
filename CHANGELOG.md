@@ -2,6 +2,12 @@
 
 All notable changes to Remix Studio are documented here by version number.
 
+## [Unreleased]
+
+### Added
+
+- **Assistant Instructions and Memory**: The assistant's side panel has two new rows. **Instructions** holds text the assistant follows in every chat. **Memory** lists facts it carries across chats, which you can add, edit, delete or turn off; it can also save one itself (`save_memory`, `delete_memory`), after the usual confirmation. Both belong to the account. Adds the `AssistantMemory` table and two `AssistantSetting` columns.
+
 ## [2.9.0] - 2026-12-20
 
 ### Added

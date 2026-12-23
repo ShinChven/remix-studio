@@ -120,6 +120,12 @@ export function summarizeToolEffect(
     }
     case 'delete_skill':
       return `Permanently delete assistant skill ${getLabel(objectArgs.skill_id, 'skill')}.`;
+    case 'save_memory': {
+      const content = String(objectArgs.content ?? '');
+      return typeof objectArgs.memory_id === 'string' ? `Change a saved memory to "${content}".` : `Remember "${content}" in every chat.`;
+    }
+    case 'delete_memory':
+      return `Permanently forget the memory ${getLabel(objectArgs.memory_id, 'memory')}.`;
     case 'create_project_note': {
       const title = typeof objectArgs.title === 'string' && objectArgs.title.trim() ? `"${objectArgs.title.trim()}"` : 'an untitled note';
       return `Create note ${title} in project ${getLabel(objectArgs.projectId, 'project')}.`;

@@ -18,6 +18,8 @@ const EMPTY_SETTINGS: AssistantSettings = {
   webSearchEnabled: false,
   autoModeEnabled: false,
   disabledTools: [],
+  customInstructions: '',
+  memoryEnabled: true,
 };
 
 let cached: AssistantSettings | null = null;
@@ -140,6 +142,12 @@ export async function saveAssistantSettings(patch: Partial<AssistantSettings>): 
   if (patch.disabledTools !== undefined) {
     const next = [...new Set(patch.disabledTools)].sort();
     if (next.join('\n') !== [...(current.disabledTools ?? [])].sort().join('\n')) changed.disabledTools = next;
+  }
+  if (patch.customInstructions !== undefined && patch.customInstructions.trim() !== current.customInstructions) {
+    changed.customInstructions = patch.customInstructions.trim();
+  }
+  if (patch.memoryEnabled !== undefined && patch.memoryEnabled !== current.memoryEnabled) {
+    changed.memoryEnabled = patch.memoryEnabled;
   }
   if (Object.keys(changed).length === 0) return current;
   // Update the cache first so quick successive picks compare against the latest choice.
