@@ -26,7 +26,7 @@ Inside a library you can:
 - Edit an item's title and tags; text items can also be edited in the Prompt Editor.
 - Let a vision model tag image and text items with the wand button, for the selection, the matching items or the whole library. See [Auto-Tagging](/concepts/projects#auto-tagging).
 - Watermark a single image with the stamp button on its card and download the result, without saving a copy. See [Watermarking a Single Image](/concepts/projects#watermarking-a-single-image).
-- Copy an item's reference for the assistant or another AI chat with **Copy ID for AI**. The copied text, `library:<libraryId>/item:<itemId>`, names both the library and the item, which is what every tool that acts on an item needs. **Start chat with AI** beside it opens a new assistant conversation with that reference already filled in.
+- Copy an item's reference for the assistant or another AI chat with **Copy ID for AI**, in the item's menu or the image lightbox. The copied text, `library:<libraryId>/item:<itemId>`, names both the library and the item, which is what every tool that acts on an item needs. **Start chat with AI** beside it opens a new assistant conversation with that reference already filled in.
 - Select items with the checkbox on each card — Shift-click a second checkbox to select the range between — for batch tagging, copying, moving, or deletion.
 - Copy or move items only to a library of the same media type.
 - Duplicate a whole library, including its items.

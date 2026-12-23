@@ -9,7 +9,7 @@ import { useToast } from '../ui/useToast';
 export function CopyRefButton({ reference, size = 'xs', variant = 'standard', className }: { reference: string; size?: ButtonSize; variant?: IconButtonVariant; className?: string }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const [copied, setCopied] = useState(false);
+  const [copiedRef, setCopiedRef] = useState<string | null>(null);
   const timer = useRef<number | null>(null);
 
   useEffect(
@@ -21,7 +21,7 @@ export function CopyRefButton({ reference, size = 'xs', variant = 'standard', cl
 
   return (
     <IconButton
-      icon={copied ? 'check' : 'tag'}
+      icon={copiedRef === reference ? 'check' : 'tag'}
       label={t('resourceRef.copy')}
       tooltip
       size={size}
@@ -32,10 +32,10 @@ export function CopyRefButton({ reference, size = 'xs', variant = 'standard', cl
         e.stopPropagation();
         try {
           await copyText(reference);
-          setCopied(true);
+          setCopiedRef(reference);
           toast.success(`${t('resourceRef.copied')} · ${reference}`);
           if (timer.current !== null) window.clearTimeout(timer.current);
-          timer.current = window.setTimeout(() => setCopied(false), 1500);
+          timer.current = window.setTimeout(() => setCopiedRef(null), 1500);
         } catch {
           toast.error(`${t('resourceRef.copyFailed')} · ${reference}`);
         }

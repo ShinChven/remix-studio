@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { deleteUnusedProjectAssets, fetchProject, fetchProjectAssets } from '../../api';
+import { resourceRef } from '../../lib/resource-ref';
 import { Button, Checkbox, Dialog, Icon, IconButton, Text } from '../../m3';
 import type { ProjectAssetEntry, ProjectAssetKind, ProjectAssetSource } from '../../types';
 import { Lightbox } from '../components/Lightbox';
@@ -60,7 +61,7 @@ export function ProjectAssets() {
   const rescanNext = useRef(false);
   const [confirmKeys, setConfirmKeys] = useState<string[] | null>(null);
   const [detailItem, setDetailItem] = useState<ProjectAssetEntry | null>(null);
-  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [lightbox, setLightbox] = useState<{ url: string; reference: string | null } | null>(null);
   const [staleHint, setStaleHint] = useState(false);
 
   const project = useAsyncData(() => fetchProject(id!), [id], { enabled: Boolean(id) });
@@ -295,7 +296,8 @@ export function ProjectAssets() {
                     if (isUnused && (selection.selecting || event.shiftKey || event.metaKey || event.ctrlKey)) {
                       selection.toggle(item.primaryKey, event.shiftKey);
                     } else if (item.kind === 'image' && item.previewUrl) {
-                      setLightboxUrl(item.previewUrl);
+                      const albumItemId = item.links?.albumItemId;
+                      setLightbox({ url: item.previewUrl, reference: albumItemId ? resourceRef.albumItem(id!, albumItemId) : null });
                     } else {
                       setDetailItem(item);
                     }
@@ -412,7 +414,7 @@ export function ProjectAssets() {
         onClose={() => setConfirmKeys(null)}
         onConfirm={confirmDelete}
       />
-      {lightboxUrl && <Lightbox images={[lightboxUrl]} startIndex={0} onClose={() => setLightboxUrl(null)} />}
+      {lightbox && <Lightbox images={[lightbox.url]} references={[lightbox.reference]} startIndex={0} onClose={() => setLightbox(null)} />}
     </Page>
   );
 }

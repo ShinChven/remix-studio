@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { imageDisplayUrl } from '../../../api';
 import { filterItemsByTags } from '../../../lib/remixEngine';
+import { resourceRef } from '../../../lib/resource-ref';
 import { Button, Dialog, IconButton, LoadingIndicator, Ripple, Text } from '../../../m3';
 import { KindBadge } from '../../ui/KindBadge';
 import type { Library, LibraryItem } from '../../../types';
@@ -27,7 +28,7 @@ export interface LibraryPreviewDialogProps {
 /** Browses the library a workflow step draws from and sets the step's tag filter. */
 export function LibraryPreviewDialog({ library, selectedTags, onUpdateTags, tagMatchMode = 'or', onUpdateTagMatchMode, onClose, isSelectionMode = false, onSelectItem, isLoading = false }: LibraryPreviewDialogProps) {
   const { t } = useTranslation();
-  const [lightbox, setLightbox] = useState<{ images: string[]; index: number } | null>(null);
+  const [lightbox, setLightbox] = useState<{ images: string[]; references: string[]; index: number } | null>(null);
   const [query, setQuery] = useState('');
 
   useEffect(() => setQuery(''), [library?.id]);
@@ -123,9 +124,12 @@ export function LibraryPreviewDialog({ library, selectedTags, onUpdateTags, tagM
                       data-aspect={library.type === 'audio' ? 'wide' : undefined}
                       onClick={() => {
                         if (pick(item) || library.type !== 'image') return;
-                        const images = library.items.filter((i) => i.content).map((i) => imageDisplayUrl(i.optimizedUrl || i.content));
-                        const idx = images.indexOf(imageDisplayUrl(item.optimizedUrl || item.content));
-                        setLightbox({ images, index: idx >= 0 ? idx : 0 });
+                        const shown = library.items.filter((i) => i.content);
+                        setLightbox({
+                          images: shown.map((i) => imageDisplayUrl(i.optimizedUrl || i.content)),
+                          references: shown.map((i) => resourceRef.libraryItem(library.id, i.id)),
+                          index: Math.max(0, shown.findIndex((i) => i.id === item.id)),
+                        });
                       }}
                     >
                       {library.type === 'image' ? (
@@ -154,7 +158,7 @@ export function LibraryPreviewDialog({ library, selectedTags, onUpdateTags, tagM
           </div>
         )}
       </Dialog>
-      {lightbox && <Lightbox images={lightbox.images} startIndex={lightbox.index} onClose={() => setLightbox(null)} />}
+      {lightbox && <Lightbox images={lightbox.images} references={lightbox.references} startIndex={lightbox.index} onClose={() => setLightbox(null)} />}
     </>
   );
 }

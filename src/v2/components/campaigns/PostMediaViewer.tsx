@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Icon, IconButton, Portal, Text } from '../../../m3';
 import { useViewerKeys } from '../../lib/useViewerKeys';
+import { CopyRefButton } from '../CopyRefButton';
 
 export interface ViewerMedia {
   sourceUrl?: string | null;
@@ -25,8 +26,8 @@ export function mediaPosterUrl(media: ViewerMedia) {
   return `/api/storage/${value}`;
 }
 
-/** Full-screen viewer for a post's images and videos, with ← → between them. */
-export function PostMediaViewer({ media, index, onIndexChange, onClose }: { media: ViewerMedia[]; index: number; onIndexChange: (index: number) => void; onClose: () => void }) {
+/** Full-screen viewer for a post's images and videos, with ← → between them. `reference` is the post's AI reference. */
+export function PostMediaViewer({ media, index, reference, onIndexChange, onClose }: { media: ViewerMedia[]; index: number; reference: string; onIndexChange: (index: number) => void; onClose: () => void }) {
   const { t } = useTranslation();
   const count = media.length;
   const step = (by: number) => count > 1 && onIndexChange((index + by + count) % count);
@@ -36,7 +37,10 @@ export function PostMediaViewer({ media, index, onIndexChange, onClose }: { medi
   return (
     <Portal>
       <div className="v2-media-viewer" role="dialog" aria-modal="true" onClick={onClose}>
-        <IconButton icon="close" variant="tonal" label={t('v2.campaigns.viewer.close')} className="v2-media-viewer__close" onClick={onClose} />
+        <div className="v2-media-viewer__top" onClick={(e) => e.stopPropagation()}>
+          <CopyRefButton reference={reference} size="sm" variant="tonal" />
+          <IconButton icon="close" variant="tonal" label={t('v2.campaigns.viewer.close')} onClick={onClose} />
+        </div>
         {count > 1 && (
           <>
             <IconButton icon="chevron_left" variant="tonal" size="md" label={t('v2.campaigns.viewer.previous')} className="v2-media-viewer__prev m3-mirror-rtl" onClick={(e) => { e.stopPropagation(); onIndexChange((index - 1 + count) % count); }} />
