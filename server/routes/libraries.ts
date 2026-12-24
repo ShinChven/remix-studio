@@ -15,10 +15,9 @@ import type { LiveEventPublisher } from '../live/user-live-hub';
 import type { ProjectEventPublisher } from '../live/project-live-hub';
 import {
   describeQuickWatermarkSource,
+  findLibraryWatermarkSource,
   QuickWatermarkError,
   renderQuickWatermark,
-  toStorageKey,
-  type QuickWatermarkSource,
 } from '../services/quick-watermark';
 import type { AlbumItem, LibraryItem, Library, LibraryType } from '../../src/types';
 import { filterItemsByTags } from '../../src/lib/remixEngine';
@@ -749,24 +748,6 @@ export function createLibraryRouter(
     }
   });
 
-  const findLibraryWatermarkSource = async (userId: string, libId: string, itemId: string): Promise<QuickWatermarkSource> => {
-    const library = await repository.getLibrarySummary(userId, libId);
-    if (!library) throw new QuickWatermarkError('Library not found', 404);
-    if (library.type !== 'image') {
-      throw new QuickWatermarkError('Watermarking is only available for image libraries', 400);
-    }
-    const [item] = await repository.getLibraryItemsByIds(userId, libId, [itemId]);
-    if (!item) throw new QuickWatermarkError('Library item not found', 404);
-    const rawKey = toStorageKey(item.content, storage);
-    return {
-      containerName: library.name,
-      filename: item.title?.trim() || (rawKey ? getKeyBasename(rawKey) : item.id),
-      rawKey,
-      optimizedKey: toStorageKey(item.optimizedUrl, storage),
-      size: item.size,
-    };
-  };
-
   /**
    * GET /api/libraries/:libId/items/:itemId/watermark
    *
@@ -775,7 +756,7 @@ export function createLibraryRouter(
   router.get('/api/libraries/:libId/items/:itemId/watermark', authMiddleware, async (c) => {
     try {
       const user = c.get('user') as JwtPayload;
-      const source = await findLibraryWatermarkSource(user.userId, c.req.param('libId'), c.req.param('itemId'));
+      const source = await findLibraryWatermarkSource(repository, storage, user.userId, c.req.param('libId'), c.req.param('itemId'));
       return c.json(await describeQuickWatermarkSource(source, storage));
     } catch (e) {
       if (e instanceof QuickWatermarkError) return c.json({ error: e.message }, e.status);
@@ -793,7 +774,7 @@ export function createLibraryRouter(
   router.post('/api/libraries/:libId/items/:itemId/watermark', authMiddleware, async (c) => {
     try {
       const user = c.get('user') as JwtPayload;
-      const source = await findLibraryWatermarkSource(user.userId, c.req.param('libId'), c.req.param('itemId'));
+      const source = await findLibraryWatermarkSource(repository, storage, user.userId, c.req.param('libId'), c.req.param('itemId'));
       return await renderQuickWatermark(source, await c.req.json().catch(() => null), storage);
     } catch (e) {
       if (e instanceof QuickWatermarkError) return c.json({ error: e.message }, e.status);

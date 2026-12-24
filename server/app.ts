@@ -37,6 +37,7 @@ import { createReleaseRouter } from './routes/releases';
 import { createProductsRouter } from './routes/products';
 import { createMcpRouter } from './mcp/mcp-server';
 import { createStagedUploadRouter } from './routes/staged-uploads';
+import { createWatermarkDownloadRouter } from './routes/watermark-downloads';
 import { createOpenApiRouter } from './open-api/router';
 import { cleanupExpiredStagedUploads } from './services/staged-uploads';
 import { cleanupExpiredProviderUploads } from './services/provider-upload-cache';
@@ -337,6 +338,7 @@ export async function createApp(config: AppConfig) {
   };
   app.route('/', createMcpRouter(prisma, toolDeps));
   app.route('/', createStagedUploadRouter({ prisma, storage, exportStorage, repository, userRepository }));
+  app.route('/', createWatermarkDownloadRouter({ repository, userRepository, storage }));
   app.route('/', createOpenApiRouter({ prisma, repository, userRepository, storage, exportStorage, projectEvents, liveEvents }));
 
   // === Assistant chat runtime ===

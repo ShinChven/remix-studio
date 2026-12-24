@@ -14,7 +14,18 @@ import {
   type CampaignPostBatchJob,
   type CampaignPostBatchTask,
 } from '../services/campaign-post-batch';
-import { applyPostWatermark, DEFAULT_POST_WATERMARK_SETTING, postWatermarkSettingSchema, type PostWatermarkConfig } from '../utils/watermark';
+import { applyPostWatermark, DEFAULT_POST_WATERMARK_SETTING, exportMaxDimensionSchema, postWatermarkSettingSchema, watermarkExportFileName, type PostWatermarkConfig } from '../utils/watermark';
+import {
+  findAlbumWatermarkSource,
+  findLibraryWatermarkSource,
+  QuickWatermarkError,
+  signWatermarkDownloadToken,
+  WATERMARK_DOWNLOAD_DEFAULT_TTL_SECONDS,
+  WATERMARK_DOWNLOAD_MAX_TTL_SECONDS,
+  WATERMARK_DOWNLOAD_MIN_TTL_SECONDS,
+  type WatermarkDownloadTarget,
+} from '../services/quick-watermark';
+import { createAppUrlBuilder } from './app-urls';
 import { buildContactSheet, CONTACT_SHEET_MAX_TILES } from '../utils/contact-sheet';
 import { prepareVisualInspectionImage } from '../services/ultra-hdr/engine';
 import { X_MAX_PHOTOS, THREADS_MAX_CAROUSEL_ITEMS } from '../services/social';
@@ -128,6 +139,7 @@ export function describeCampaignPostBatch(task: CampaignPostBatchTask) {
 export function createCampaignMediaTools(deps: ToolDependencies): AssistantToolDefinition[] {
   const { prisma, repository, storage } = deps;
   const campaignMedia = createCampaignMediaService(deps);
+  const appUrls = createAppUrlBuilder(deps.appBaseUrl);
   // Shared with the campaign pages when the app passes one in.
   const postBatches = deps.campaignPostBatches ?? new CampaignPostBatchQueue({
     campaignMedia,
@@ -211,6 +223,94 @@ export function createCampaignMediaTools(deps: ToolDependencies): AssistantToolD
         previews,
       };
       return { text: JSON.stringify(payload), structuredContent: payload, images };
+    },
+  });
+
+  tools.push({
+    name: 'watermark_image',
+    title: 'Watermark Image',
+    description:
+      `Watermark one album or library image and return a temporary direct download URL (JPEG, named <name>_watermark.jpg) that can be fetched without an Authorization header. Nothing is written to storage, the source item stays unchanged, and saved watermark settings are not modified. Use preview_watermark instead when you want to inspect the result inline as a scaled image.`,
+    inputSchema: {
+      projectId: z.string().min(1).optional().describe('Album (project) id if item does not name its own'),
+      item: mediaSourceSchema.describe('The single album or library image to watermark'),
+      version: z.enum(['raw', 'optimized']).default('raw').describe('Source image variant: "raw" original (default) or "optimized" smaller variant when available.'),
+      maxDimension: exportMaxDimensionSchema.optional().describe('Optional longest-edge size limit in px (256-8192) before drawing the watermark. Never enlarges smaller images.'),
+      expires_in: z
+        .number()
+        .int()
+        .min(WATERMARK_DOWNLOAD_MIN_TTL_SECONDS)
+        .max(WATERMARK_DOWNLOAD_MAX_TTL_SECONDS)
+        .default(WATERMARK_DOWNLOAD_DEFAULT_TTL_SECONDS)
+        .describe(`How long the download URL remains valid in seconds (${WATERMARK_DOWNLOAD_MIN_TTL_SECONDS}-${WATERMARK_DOWNLOAD_MAX_TTL_SECONDS}, default ${WATERMARK_DOWNLOAD_DEFAULT_TTL_SECONDS}).`),
+      ...watermarkInputShape('saved'),
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    category: 'read',
+    handler: async (userId, input) => {
+      const { projectId, item, version, maxDimension, expires_in } = input as {
+        projectId?: string;
+        item: MediaSourceInput;
+        version: 'raw' | 'optimized';
+        maxDimension?: number;
+        expires_in: number;
+      };
+      const resolvedWatermark = await resolveWatermark(userId, watermarkOptionFromInput(input), 'saved');
+      if (resolvedWatermark.error) return resolvedWatermark.error;
+      const setting = resolvedWatermark.setting;
+      if (!setting?.enabled || !setting.text.trim()) {
+        return errorResult('No watermark to apply: the saved watermark is off or empty. Pass watermarkSettings to specify one.');
+      }
+
+      let source: ImportSource;
+      let resolved;
+      try {
+        source = toImportSource(item, projectId);
+        resolved = source.kind === 'album'
+          ? await findAlbumWatermarkSource(repository, storage, userId, source.projectId, source.itemId)
+          : await findLibraryWatermarkSource(repository, storage, userId, source.libraryId, source.itemId);
+      } catch (error: any) {
+        if (error instanceof QuickWatermarkError) return errorResult(error.message);
+        return errorResult(error?.message || 'Could not find the image');
+      }
+
+      const actualVersion: 'raw' | 'optimized' = version === 'optimized' && resolved.optimizedKey
+        ? 'optimized'
+        : resolved.rawKey
+          ? 'raw'
+          : 'optimized';
+      const hasFile = actualVersion === 'optimized' ? Boolean(resolved.optimizedKey) : Boolean(resolved.rawKey);
+      if (!hasFile) {
+        return errorResult('This image has no stored file to watermark.');
+      }
+
+      const target: WatermarkDownloadTarget = source.kind === 'album'
+        ? { kind: 'album', projectId: source.projectId, itemId: source.itemId }
+        : { kind: 'library', libraryId: source.libraryId, itemId: source.itemId };
+      const { token, expiresIn, expiresAt } = signWatermarkDownloadToken(
+        {
+          userId,
+          target,
+          version: actualVersion,
+          watermarkSettings: setting,
+          ...(maxDimension !== undefined ? { maxDimension } : {}),
+        },
+        expires_in,
+      );
+      const filename = watermarkExportFileName(resolved.filename);
+      const downloadUrl = appUrls.watermarkedDownload(token);
+      const payload = {
+        downloadUrl,
+        filename,
+        mimeType: 'image/jpeg',
+        version: actualVersion,
+        maxDimension: maxDimension ?? null,
+        watermark: describeWatermark(setting),
+        expiresIn,
+        expiresAt,
+        hint: `Fetch downloadUrl directly (no Authorization header needed), e.g. curl -L "${downloadUrl}" -o "${filename}". Nothing was saved to storage and the source item is unchanged.`,
+      };
+      return { text: JSON.stringify(payload, null, 2), structuredContent: payload };
     },
   });
 

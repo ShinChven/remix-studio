@@ -55,6 +55,8 @@ The tools that copy or export images take the same two watermark inputs, and dra
 
 `preview_watermark` draws a watermark on 1–4 images at full size, exactly as posts and exports will, and returns them scaled to 1024 px so the model can check the position, size and contrast before committing to it. It saves nothing. Videos are never watermarked.
 
+`watermark_image` watermarks a single album or library image (with optional `version` and `maxDimension`) and returns a short-lived direct download URL for `<name>_watermark.jpg` that can be fetched without an `Authorization` header (for example with `curl -L`). Nothing is written to storage and the source item stays unchanged.
+
 `export_album_hdr` with a watermark gives Ultra HDR JPEGs with the watermark drawn on the image and held at no boost on the gain map, so it looks the same on HDR and SDR screens. See [Ultra HDR](/concepts/ultra-hdr#watermarks).
 
 ### Album to campaign
@@ -212,7 +214,7 @@ The exact schemas are returned by MCP tool discovery. At the current source vers
 | Jobs | `get_project_job_counts`, `get_generation_batch`, `get_queue_status` | `draft_jobs`, `start_jobs`, `clear_failed_jobs` |
 | Files | `get_file_urls`, `get_upload` | `create_upload`, `add_files_to_library`, `create_posts_from_files` |
 | Campaigns | `list_social_accounts`, `list_campaigns` | `create_campaign`, `update_campaign` |
-| Posts | `list_posts`, `get_post`, `get_post_text`, `get_watermark_settings`, `preview_watermark` | `create_post`, `create_posts_from_album_items`, `update_post`, `update_post_text`, `add_media_to_post`, `schedule_post` |
+| Posts | `list_posts`, `get_post`, `get_post_text`, `get_watermark_settings`, `preview_watermark`, `watermark_image` | `create_post`, `create_posts_from_album_items`, `update_post`, `update_post_text`, `add_media_to_post`, `schedule_post` |
 
 Important boundaries:
 
