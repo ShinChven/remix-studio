@@ -15,7 +15,7 @@ From a project's final-results tab:
 
 The server verifies project ownership and resolves the selected album records. Before creating a task it estimates the ZIP size from the chosen asset versions and checks the user's storage quota.
 
-Watermarking is restricted to projects that make images; the server refuses a watermarked export of a video, text or audio album. When enabled with non-empty text, each selected image is processed and stored in the ZIP as JPEG, stood upright first if the photo carries an EXIF orientation.
+Watermarking is restricted to projects that make images; the server refuses a watermarked export of a video, text or audio album. When enabled with non-empty text, each selected image is processed and stored in the ZIP as `<name>_watermark.jpg`, stood upright first if the photo carries an EXIF orientation. Non-image items in a mixed album (such as a ComfyUI project) are left unchanged without the `_watermark` suffix.
 
 ## Export Task Lifecycle
 
@@ -49,6 +49,7 @@ Thumbnails are previews and are not the source of a normal archive. Filename met
 The global page lists exports across projects and shows:
 
 - Queue/archiving progress.
+- Watermarked badge (including `watermarked/total` when non-image files in a mixed album were kept unchanged) and optional max export size.
 - Completed size and a download action.
 - Failure messages.
 - Active drive or storefront release progress, and the upload history of each export.
@@ -95,9 +96,9 @@ Bundle uploads are a single request body. If a reverse proxy sits in front of th
 
 ## Image Watermark Settings
 
-The watermark screen previews the first selected image and configures text, position, padding, font size, opacity, and color. Settings are stored per user and are saved when the export starts.
+The watermark screen previews the first selected image and configures text, position, padding, font size, opacity, and color. It can be opened from the Album overflow menu, from the selected items menu, or from **With Watermark** inside the Export Package dialog. Style settings are stored per user and saved when the export starts without flipping the saved campaign post watermark toggle.
 
-The selected scope and raw/optimized choice are carried into the watermark screen. Watermarking creates processed bytes for the archive; it does not overwrite the album originals.
+The selected scope, **raw**/**optimized** choice, and optional **export size** limit (**Original**, **2048 px**, **1600 px**, or **1024 px** longest edge) apply only to the exported archive. Watermarking never modifies source album items. Watermarked files inside the ZIP use the `_watermark.jpg` suffix, and the Exports page marks completed archives as **Watermarked**.
 
 To watermark one image without building an archive, use the stamp button on its album or library card. See [Watermarking a Single Image](/concepts/projects#watermarking-a-single-image).
 

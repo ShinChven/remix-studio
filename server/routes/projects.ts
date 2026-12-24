@@ -1,5 +1,6 @@
 import { normalizeUltraHdrParams } from '../../src/lib/ultra-hdr-params';
 import { Hono } from 'hono';
+import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import type { PrismaClient } from '@prisma/client';
@@ -46,7 +47,7 @@ import { civitaiWorkflowItemsFromParams, sanitizeCivitaiConfig } from '../../src
 import { projectMediaType } from '../../src/lib/project-media';
 import type { ProjectEventPublisher, ProjectLiveEventReason } from '../live/project-live-hub';
 import type { LiveEventPublisher } from '../live/user-live-hub';
-import { normalizePostWatermarkPayload, postWatermarkSettingSchema } from '../utils/watermark';
+import { exportMaxDimensionSchema, normalizePostWatermarkPayload, postWatermarkSettingSchema } from '../utils/watermark';
 import {
   describeQuickWatermarkSource,
   QuickWatermarkError,
@@ -2681,6 +2682,9 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
       const watermarkSettings = body.watermarkSettings
         ? normalizePostWatermarkPayload(postWatermarkSettingSchema.parse(body.watermarkSettings))
         : undefined;
+      const maxDimension = body.maxDimension !== undefined && body.maxDimension !== null
+        ? exportMaxDimensionSchema.parse(body.maxDimension)
+        : undefined;
 
       const { taskId } = await startProjectAlbumExport(exportDeps, user.userId, {
         projectId,
@@ -2689,9 +2693,11 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
         exportVersion,
         includeUltraHdr,
         watermarkSettings,
+        maxDimension,
       });
       return c.json({ taskId });
     } catch (e) {
+      if (e instanceof z.ZodError) return c.json({ error: 'Invalid export options' }, 400);
       if (e instanceof ProjectExportError) return c.json({ error: e.message }, e.status);
       console.error('[POST /api/projects/:id/export]', e);
       return c.json({ error: 'Failed to start export' }, 500);

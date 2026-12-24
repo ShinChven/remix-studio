@@ -49,7 +49,12 @@
       "files": "파일 {{count}}개",
       "download": "ZIP 다운로드",
       "delete": "기록 삭제",
-      "rename": "이름 변경"
+      "rename": "이름 변경",
+      "watermarked": "워터마크됨",
+      "watermarkedPartial": "{{watermarked}}/{{total}} 워터마크됨",
+      "watermarkedHint": "ZIP 안의 워터마크 이미지 파일 이름에는 _watermark.jpg가 붙습니다.",
+      "watermarkedPartialHint": "이미지 파일에만 워터마크가 적용되었습니다(_watermark.jpg). 이미지가 아닌 파일은 변경되지 않았습니다.",
+      "maxSize": "최대 {{size}} px"
     },
     "pagination": "{{total}}페이지 중 {{current}}페이지",
     "loadMore": "내보내기 더 불러오기",

@@ -49,7 +49,12 @@
       "files": "{{count}} 个文件",
       "download": "下载 ZIP",
       "delete": "删除记录",
-      "rename": "重命名"
+      "rename": "重命名",
+      "watermarked": "已加水印",
+      "watermarkedPartial": "已加水印 {{watermarked}}/{{total}}",
+      "watermarkedHint": "ZIP 中已加水印的图片文件名以 _watermark.jpg 结尾。",
+      "watermarkedPartialHint": "仅对图片文件添加了水印（_watermark.jpg），非图片文件保持不变。",
+      "maxSize": "最大 {{size}} px"
     },
     "pagination": "第 {{current}} / {{total}} 页",
     "loadMore": "加载更多导出",

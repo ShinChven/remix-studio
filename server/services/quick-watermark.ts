@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { S3Storage } from '../storage/s3-storage';
 import { stripToKey } from '../utils/storage-keys';
-import { applyPostWatermark, normalizePostWatermarkPayload, postWatermarkSettingSchema } from '../utils/watermark';
+import { applyPostWatermark, normalizePostWatermarkPayload, postWatermarkSettingSchema, watermarkExportFileName } from '../utils/watermark';
 
 /**
  * Quick watermark: stamp a single stored image and hand the result straight
@@ -33,8 +33,6 @@ const quickWatermarkRequestSchema = z.object({
   watermarkSettings: postWatermarkSettingSchema,
 });
 
-const IMAGE_EXTENSION = /\.(png|jpe?g|webp|gif|avif|heic|heif|tiff?|bmp)$/i;
-
 /** The storage key behind a stored value, or undefined for anything outside the bucket. */
 export function toStorageKey(value: string | undefined, storage: S3Storage): string | undefined {
   const key = stripToKey(value, storage.getBucketName());
@@ -44,12 +42,7 @@ export function toStorageKey(value: string | undefined, storage: S3Storage): str
 
 /** Download name for a watermarked copy. The output is always a JPEG. */
 export function getQuickWatermarkDownloadName(filename: string): string {
-  const base = filename
-    .trim()
-    .replace(IMAGE_EXTENSION, '')
-    .replace(/[\u0000-\u001f\u007f/\\:*?"<>|]/g, '_')
-    .trim();
-  return `${base || 'image'}_watermark.jpg`;
+  return watermarkExportFileName(filename);
 }
 
 /**

@@ -49,7 +49,12 @@
       "files": "{{count}} Fichiers",
       "download": "Télécharger le ZIP",
       "delete": "Supprimer l'enregistrement",
-      "rename": "Renommer"
+      "rename": "Renommer",
+      "watermarked": "Filigrané",
+      "watermarkedPartial": "{{watermarked}}/{{total}} filigranés",
+      "watermarkedHint": "Les images filigranées dans le ZIP portent le suffixe _watermark.jpg.",
+      "watermarkedPartialHint": "Seules les images ont reçu un filigrane (_watermark.jpg) ; les autres fichiers sont restés inchangés.",
+      "maxSize": "Max {{size}} px"
     },
     "pagination": "Page {{current}} sur {{total}}",
     "loadMore": "Charger plus d'exports",

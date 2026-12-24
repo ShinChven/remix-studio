@@ -55,16 +55,26 @@ export async function startProjectAlbumExport(
     exportVersion?: ExportAssetVersion;
     includeUltraHdr?: boolean;
     watermarkSettings?: PostWatermarkConfig;
+    maxDimension?: number;
   }
 ): Promise<StartedProjectExport> {
   const { repository, userRepository, storage, exportStorage, exportManager } = deps;
-  const { projectId, itemIds, packageName, includeUltraHdr, watermarkSettings } = params;
+  const { projectId, itemIds, packageName, includeUltraHdr, watermarkSettings, maxDimension } = params;
   const exportVersion: ExportAssetVersion = params.exportVersion === 'optimized' ? 'optimized' : 'raw';
+  const watermarkEnabled = Boolean(watermarkSettings?.enabled && watermarkSettings.text.trim());
 
   const project = await repository.getProject(userId, projectId);
   if (!project) throw new ProjectExportError(`Project "${projectId}" not found`, 404);
   if (watermarkSettings?.enabled && projectMediaType(project) !== 'image') {
     throw new ProjectExportError('Watermark export is only available for image projects', 400);
+  }
+  if (maxDimension !== undefined) {
+    if (projectMediaType(project) !== 'image') {
+      throw new ProjectExportError('Export size limit is only available for image projects', 400);
+    }
+    if (!watermarkEnabled) {
+      throw new ProjectExportError('Export size limit requires an enabled watermark export', 400);
+    }
   }
 
   const albumPage = await repository.getProjectAlbum(userId, projectId, { limit: 999999 });
@@ -104,6 +114,8 @@ export async function startProjectAlbumExport(
     exportVersion,
     ...(includeUltraHdr ? { includeUltraHdr: true } : {}),
     ...(watermarkSettings ? { watermarkSettings } : {}),
+    ...(watermarkEnabled ? { watermarked: true } : {}),
+    ...(maxDimension !== undefined ? { maxDimension } : {}),
   });
 
   return {

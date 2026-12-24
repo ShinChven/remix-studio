@@ -4625,7 +4625,10 @@ export interface ExportTask {
   size?: number;
   downloadUrl?: string;
   exportVersion?: 'raw' | 'optimized';
+  maxDimension?: number;
   watermarked?: boolean;
+  watermarkedCount?: number;
+  skippedWatermarkCount?: number;
   error?: string;
   createdAt: number;
 }
