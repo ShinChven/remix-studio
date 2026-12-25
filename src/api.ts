@@ -4248,6 +4248,19 @@ export function albumOriginalUrl(projectId: string, item: AlbumItem): string {
   return imageDisplayUrl(item.imageUrl);
 }
 
+export function parseContentDispositionFilename(disposition: string | null): string | undefined {
+  if (!disposition) return undefined;
+  const utf8Match = disposition.match(/filename\*\s*=\s*UTF-8''([^;\s]+)/i);
+  if (utf8Match?.[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1]);
+    } catch {
+      // Fall back to the ASCII filename parameter below.
+    }
+  }
+  return disposition.match(/filename="([^"]+)"/i)?.[1];
+}
+
 export async function downloadUltraHdrSingle(projectId: string, albumItemId: string): Promise<void> {
   const res = await apiFetch(
     `/api/projects/${encodeURIComponent(projectId)}/hdr/items/${encodeURIComponent(albumItemId)}/download`,
@@ -4255,12 +4268,11 @@ export async function downloadUltraHdrSingle(projectId: string, albumItemId: str
   );
   if (!res.ok) await handleResponse(res, 'Failed to download Ultra HDR image');
   const blob = await res.blob();
-  const disposition = res.headers.get('content-disposition');
-  const filenameMatch = disposition?.match(/filename="([^"]+)"/i);
+  const parsedName = parseContentDispositionFilename(res.headers.get('content-disposition'));
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = filenameMatch?.[1] || `${albumItemId.slice(0, 12)}_HDR.jpg`;
+  a.download = parsedName || `${albumItemId.slice(0, 12)}_HDR.jpg`;
   document.body.appendChild(a);
   a.click();
   a.remove();

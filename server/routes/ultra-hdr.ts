@@ -96,12 +96,26 @@ async function redirectToPlain(
   return c.redirect(location, 302);
 }
 
-/** The original's file name with an `_HDR.jpg` suffix, safe in a Content-Disposition header. */
+/** The original's ASCII-safe file name with an `_HDR.jpg` suffix, safe in a Content-Disposition header. */
 export function ultraHdrFileName(key: string): string {
-  const rawName = key.split('?')[0].split('/').pop() || 'image';
-  const dotIndex = rawName.lastIndexOf('.');
-  const base = (dotIndex > 0 ? rawName.slice(0, dotIndex) : rawName).replace(/[^\w.-]/g, '_');
-  return ultraHdrExportFileName(base || 'image');
+  const rawName = key.split(/[?#]/)[0].split('/').pop() || '';
+  const sanitized = rawName.replace(/[^\w.-]/g, '_');
+  const candidate = ultraHdrExportFileName(sanitized);
+  const stem = candidate.replace(/_HDR\.jpg$/, '');
+  if (!/[A-Za-z0-9]/.test(stem)) return 'image_HDR.jpg';
+  return candidate;
+}
+
+/** Content-Disposition header for an Ultra HDR response, adding RFC 6266 UTF-8 `filename*` when needed. */
+export function ultraHdrContentDisposition(disposition: 'inline' | 'attachment', key: string): string {
+  const asciiName = ultraHdrFileName(key);
+  const rawName = key.split(/[?#]/)[0].split('/').pop() || '';
+  if (/[^\x20-\x7e]/.test(rawName)) {
+    const utf8Name = ultraHdrExportFileName(rawName);
+    const encoded = encodeURIComponent(utf8Name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+    return `${disposition}; filename="${asciiName}"; filename*=UTF-8''${encoded}`;
+  }
+  return `${disposition}; filename="${asciiName}"`;
 }
 
 export function createUltraHdrRouter(
@@ -621,12 +635,12 @@ export function createUltraHdrRouter(
       }
 
       const uhdrBuf = await packageUltraHdrBuffer(rawBuf, gainMapBuf, metadata);
-      const safeName = ultraHdrFileName(albumItem.imageUrl || albumItemId.slice(0, 12));
+      const sourceKey = albumItem.imageUrl || albumItemId.slice(0, 12);
       return new Response(new Uint8Array(uhdrBuf), {
         status: 200,
         headers: {
           'Content-Type': 'image/jpeg',
-          'Content-Disposition': `attachment; filename="${safeName}"`,
+          'Content-Disposition': ultraHdrContentDisposition('attachment', sourceKey),
           'Content-Length': String(uhdrBuf.length),
         },
       });
@@ -663,7 +677,7 @@ export function createUltraHdrRouter(
         status: 200,
         headers: {
           'Content-Type': 'image/jpeg',
-          'Content-Disposition': `inline; filename="${ultraHdrFileName(plainKey)}"`,
+          'Content-Disposition': ultraHdrContentDisposition('inline', plainKey),
           'Content-Length': String(uhdrBuf.length),
           'Cache-Control': 'private, no-store',
         },

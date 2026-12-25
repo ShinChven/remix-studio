@@ -142,15 +142,19 @@ describe('watermarkExportFileName', () => {
 });
 
 describe('ultraHdrExportFileName', () => {
-  test('appends _HDR.jpg and _HDR_watermark.jpg without duplicating suffixes', () => {
+  test('appends _HDR.jpg and _HDR_watermark.jpg without duplicating suffixes or stripping stem dots', () => {
     expect(ultraHdrExportFileName('photo.png')).toBe('photo_HDR.jpg');
     expect(ultraHdrExportFileName('frame.WEBP')).toBe('frame_HDR.jpg');
+    expect(ultraHdrExportFileName('shot.01.png')).toBe('shot.01_HDR.jpg');
+    expect(ultraHdrExportFileName('v1.2')).toBe('v1.2_HDR.jpg');
     expect(ultraHdrExportFileName('photo_HDR.jpg')).toBe('photo_HDR.jpg');
+    expect(ultraHdrExportFileName('photo_HDR_HDR.jpg')).toBe('photo_HDR.jpg');
     expect(ultraHdrExportFileName('photo_hdr.png')).toBe('photo_HDR.jpg');
     expect(ultraHdrExportFileName('photo.png', { watermarked: true })).toBe('photo_HDR_watermark.jpg');
     expect(ultraHdrExportFileName('photo_HDR.jpg', { watermarked: true })).toBe('photo_HDR_watermark.jpg');
     expect(ultraHdrExportFileName('photo_watermark.jpg', { watermarked: true })).toBe('photo_HDR_watermark.jpg');
     expect(ultraHdrExportFileName('photo_HDR_watermark.jpg', { watermarked: true })).toBe('photo_HDR_watermark.jpg');
+    expect(ultraHdrExportFileName('photo_watermark_HDR.jpg', { watermarked: true })).toBe('photo_HDR_watermark.jpg');
     expect(ultraHdrExportFileName('shot:01/02.jpeg')).toBe('shot_01_02_HDR.jpg');
     expect(ultraHdrExportFileName('noext')).toBe('noext_HDR.jpg');
     expect(ultraHdrExportFileName('   ')).toBe('image_HDR.jpg');
