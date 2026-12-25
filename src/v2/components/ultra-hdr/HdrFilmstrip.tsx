@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Checkbox, ChipSet, cx, FilterChip, Icon, IconButton, Text } from '../../../m3';
+import { Button, Checkbox, ChipSet, cx, FilterChip, Icon, IconButton, Text } from '../../../m3';
 import type { UltraHdrStudioItem } from '../../../api';
 import { HDR_STATUS, hdrStatusOf } from './status';
 
@@ -15,16 +15,19 @@ export function matchesFilter(item: UltraHdrStudioItem, filter: FilterMode): boo
 }
 
 export interface HdrFilmstripProps {
+  compact?: boolean;
   allItems: UltraHdrStudioItem[];
   items: UltraHdrStudioItem[];
   activeId: string | null;
   selectedIds: Set<string>;
   filter: FilterMode;
+  generating?: boolean;
   onFilter: (filter: FilterMode) => void;
   onActivate: (id: string) => void;
   onToggle: (id: string) => void;
   onSelectAll: () => void;
   onClearSelection: () => void;
+  onGenerateSelected: () => void;
 }
 
 /** Horizontal strip of the album's images with status, filters and multi-select. */
@@ -59,6 +62,27 @@ export function HdrFilmstrip(props: HdrFilmstripProps) {
             <Text variant="label-large" className="whitespace-nowrap">
               {t('ultraHdr.selectedCount', { count: selectedIds.size })}
             </Text>
+            {props.compact ? (
+              <IconButton
+                icon="auto_awesome"
+                size="xs"
+                variant="tonal"
+                label={t('ultraHdr.generateSelected', { count: selectedIds.size })}
+                tooltip
+                disabled={props.generating}
+                onClick={props.onGenerateSelected}
+              />
+            ) : (
+              <Button
+                variant="tonal"
+                size="xs"
+                icon="auto_awesome"
+                loading={props.generating}
+                onClick={props.onGenerateSelected}
+              >
+                {t('ultraHdr.generateSelected', { count: selectedIds.size })}
+              </Button>
+            )}
           </div>
         ) : null}
         <ChipSet scroll className="v2-hdr-strip__filters" aria-label={t('ultraHdr.filterLabel')}>

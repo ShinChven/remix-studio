@@ -760,7 +760,7 @@
     "summaryQueued_other": "{{count}} 张排队中",
     "summaryFailed_other": "{{count}} 张失败",
     "generateAll": "全部生成",
-    "generateSelected_other": "生成 {{count}} 张",
+    "generateSelected_other": "生成所选 {{count}} 张",
     "exportZip": "导出 ZIP",
     "exportSelectedZip_other": "导出 {{count}} 张",
     "viewExports": "查看",
@@ -823,7 +823,10 @@
     "enqueuedSingle": "已加入生成队列",
     "batchApplied_other": "已应用到 {{count}} 张图片",
     "enqueuedCount_other": "已将 {{count}} 张图片加入生成队列",
+    "enqueuedWithSkipped_other": "已将 {{count}} 张图片加入生成队列（{{skipped}} 张已是最新）",
     "nothingToGenerate": "所有图片都已是最新",
+    "nothingToGenerateSelected_other": "所选 {{count}} 张图片均已是最新",
+    "alreadyInQueue_other": "{{count}} 张图片已在生成队列中",
     "generateFailed": "无法加入 Ultra HDR 生成队列",
     "downloadFailed": "无法下载 Ultra HDR 图片",
     "exportStarted": "已开始导出 Ultra HDR",
@@ -893,6 +896,7 @@
     "gainMapStored": "已保存的增益图：{{size}}",
     "gainMapDefaultsHint": "用于新生成的图片。原尺寸 + Q100 画质最好；调低设置可以让文件更小。",
     "generateCurrent": "生成",
+    "generateCurrentItem": "生成当前图片",
     "settingsConflict": "这张图片的设置已在别处更改，你刚才的改动没有保存。现在显示的是最新设置。"
   }
 }

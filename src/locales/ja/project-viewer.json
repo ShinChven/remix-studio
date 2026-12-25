@@ -760,7 +760,7 @@
     "summaryQueued_other": "{{count}} 件待機中",
     "summaryFailed_other": "{{count}} 件失敗",
     "generateAll": "すべて生成",
-    "generateSelected_other": "{{count}} 枚を生成",
+    "generateSelected_other": "選択した {{count}} 枚を生成",
     "exportZip": "ZIP で書き出し",
     "exportSelectedZip_other": "{{count}} 枚を書き出し",
     "viewExports": "表示",
@@ -823,7 +823,10 @@
     "enqueuedSingle": "生成キューに追加しました",
     "batchApplied_other": "{{count}} 枚に適用しました",
     "enqueuedCount_other": "{{count}} 枚を生成キューに追加しました",
+    "enqueuedWithSkipped_other": "{{count}} 枚を生成キューに追加しました（{{skipped}} 枚は最新）",
     "nothingToGenerate": "すべての画像が最新です",
+    "nothingToGenerateSelected_other": "選択した {{count}} 枚はすべて最新です",
+    "alreadyInQueue_other": "{{count}} 枚はすでに生成キューに入っています",
     "generateFailed": "Ultra HDR の生成をキューに追加できませんでした",
     "downloadFailed": "Ultra HDR 画像をダウンロードできませんでした",
     "exportStarted": "Ultra HDR の書き出しを開始しました",
@@ -893,6 +896,7 @@
     "gainMapStored": "保存済みのゲインマップ：{{size}}",
     "gainMapDefaultsHint": "新しい画像に使われます。フル解像度の Q100 が最高画質で、設定を下げるとファイルが小さくなります。",
     "generateCurrent": "生成",
+    "generateCurrentItem": "この画像を生成",
     "settingsConflict": "この画像の設定が別の場所で変更されたため、直前の変更は保存されませんでした。最新の設定を表示しています。"
   }
 }

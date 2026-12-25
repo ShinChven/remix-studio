@@ -37,6 +37,7 @@ export interface HdrInspectorProps {
   /** A change made here is still on its way to the database. */
   dirty: boolean;
   saving: boolean;
+  generating: boolean;
   batchBusy: boolean;
   downloading: boolean;
   selectedCount: number;
@@ -53,6 +54,8 @@ export interface HdrInspectorProps {
   onManagePresets: () => void;
   /** Makes the gain map from the image's saved settings. */
   onGenerate: () => void;
+  /** Enqueues gain map generation for all currently selected items. */
+  onGenerateSelected: () => void;
   onApplyBatch: () => void;
   onDownload: () => void;
   onClear: () => void;
@@ -204,11 +207,15 @@ export function HdrInspector(props: HdrInspectorProps) {
           icon="auto_awesome"
           fullWidth={!props.compact}
           className="v2-hdr-inspector__generate"
-          loading={props.saving}
-          disabled={!canGenerate || (inFlight && !dirty)}
-          onClick={props.onGenerate}
+          loading={props.selectedCount > 0 ? props.generating : props.saving}
+          disabled={props.selectedCount > 0 ? (props.generating || props.saving) : (!canGenerate || (inFlight && !dirty))}
+          onClick={props.selectedCount > 0 ? props.onGenerateSelected : props.onGenerate}
         >
-          {inFlight && !dirty ? t(meta.labelKey) : t('ultraHdr.generateCurrent')}
+          {props.selectedCount > 0
+            ? t('ultraHdr.generateSelected', { count: props.selectedCount })
+            : inFlight && !dirty
+              ? t(meta.labelKey)
+              : t('ultraHdr.generateCurrent')}
         </Button>
         <div className="v2-hdr-inspector__row">
           <Button variant="tonal" icon="library_add_check" loading={props.batchBusy} onClick={props.onApplyBatch} className="v2-hdr-inspector__grow">
@@ -219,6 +226,17 @@ export function HdrInspector(props: HdrInspectorProps) {
             variant="tonal"
             placement="top-end"
             items={[
+              ...(props.selectedCount > 0
+                ? [
+                    {
+                      key: 'generate-current',
+                      icon: 'auto_awesome',
+                      label: t('ultraHdr.generateCurrentItem'),
+                      disabled: props.saving || props.generating || !canGenerate || (inFlight && !dirty),
+                      onSelect: props.onGenerate,
+                    },
+                  ]
+                : []),
               { key: 'download', icon: 'download', label: t('ultraHdr.downloadSingle'), disabled: props.downloading, onSelect: props.onDownload },
               {
                 key: 'clear',

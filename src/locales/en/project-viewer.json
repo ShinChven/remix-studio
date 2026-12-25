@@ -794,8 +794,8 @@
     "summaryFailed_one": "{{count}} failed",
     "summaryFailed_other": "{{count}} failed",
     "generateAll": "Generate all",
-    "generateSelected_one": "Generate {{count}}",
-    "generateSelected_other": "Generate {{count}}",
+    "generateSelected_one": "Generate {{count}} selected",
+    "generateSelected_other": "Generate {{count}} selected",
     "exportZip": "Export ZIP",
     "exportSelectedZip_one": "Export {{count}}",
     "exportSelectedZip_other": "Export {{count}}",
@@ -866,7 +866,13 @@
     "batchApplied_other": "Applied to {{count}} images",
     "enqueuedCount_one": "Queued {{count}} image for generation",
     "enqueuedCount_other": "Queued {{count}} images for generation",
+    "enqueuedWithSkipped_one": "Queued {{count}} image for generation ({{skipped}} already up to date)",
+    "enqueuedWithSkipped_other": "Queued {{count}} images for generation ({{skipped}} already up to date)",
     "nothingToGenerate": "All images are up to date",
+    "nothingToGenerateSelected_one": "Selected image is already up to date",
+    "nothingToGenerateSelected_other": "All {{count}} selected images are already up to date",
+    "alreadyInQueue_one": "{{count}} image is already in the generation queue",
+    "alreadyInQueue_other": "{{count}} images are already in the generation queue",
     "generateFailed": "Couldn't queue Ultra HDR generation",
     "downloadFailed": "Couldn't download the Ultra HDR image",
     "exportStarted": "Ultra HDR export started",
@@ -938,6 +944,7 @@
     "gainMapStored": "Saved gain map: {{size}}",
     "gainMapDefaultsHint": "Used for new images. Q100 at full resolution is the best quality; lower settings make smaller files.",
     "generateCurrent": "Generate",
+    "generateCurrentItem": "Generate this image",
     "settingsConflict": "This image's settings were changed elsewhere, so your last change wasn't saved. The latest settings are shown."
   }
 }
