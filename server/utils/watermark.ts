@@ -3,6 +3,20 @@ import { z } from 'zod';
 
 const WATERMARK_BASE_SHORT_EDGE = 1080;
 const WATERMARK_JPEG_QUALITY = 90;
+const IMAGE_EXTENSION = /\.(png|jpe?g|webp|gif|avif|heic|heif|tiff?|bmp)$/i;
+
+export const WATERMARK_EXPORT_MAX_DIMENSIONS = [1024, 1600, 2048] as const;
+export const exportMaxDimensionSchema = z.number().int().min(256).max(8192);
+
+/** Export/download filename for a watermarked JPEG copy (e.g. `photo.png` -> `photo_watermark.jpg`). */
+export function watermarkExportFileName(filename: string): string {
+  const base = filename
+    .trim()
+    .replace(IMAGE_EXTENSION, '')
+    .replace(/[\u0000-\u001f\u007f/\\:*?"<>|]/g, '_')
+    .trim();
+  return `${base || 'image'}_watermark.jpg`;
+}
 
 export const postWatermarkPositions = [
   'top',
@@ -167,15 +181,50 @@ export async function applyWatermarkToGainMap(gainMap: Buffer, setting?: PostWat
   return pipeline.jpeg({ quality: 100, chromaSubsampling: '4:4:4' }).toBuffer();
 }
 
-export async function applyPostWatermark(buffer: Buffer, setting?: PostWatermarkConfig | null): Promise<Buffer> {
+export interface ApplyPostWatermarkOptions {
+  /** Shrink so the longest edge is at most this many pixels before drawing the watermark. */
+  maxDimension?: number;
+}
+
+export async function applyPostWatermark(
+  buffer: Buffer,
+  setting?: PostWatermarkConfig | null,
+  options?: ApplyPostWatermarkOptions,
+): Promise<Buffer> {
   if (!setting?.enabled || !setting.text?.trim()) return buffer;
 
   // Measure the image the way it will be drawn: autoOrient() below stands an
   // EXIF-rotated photo upright before the watermark is laid over it.
   const metadata = await sharp(buffer).metadata();
-  const width = metadata.autoOrient?.width || metadata.width || 0;
-  const height = metadata.autoOrient?.height || metadata.height || 0;
-  const overlay = buildPostWatermarkOverlay(width, height, setting);
+  const origWidth = metadata.autoOrient?.width || metadata.width || 0;
+  const origHeight = metadata.autoOrient?.height || metadata.height || 0;
+  const maxDimension = options?.maxDimension;
+
+  if (maxDimension && Math.max(origWidth, origHeight) > maxDimension) {
+    // Decode, stand upright and resize once to raw pixels so the SVG overlay
+    // matches the exact resized size and the image is JPEG-encoded only once.
+    const resized = await sharp(buffer)
+      .autoOrient()
+      .resize(maxDimension, maxDimension, { fit: 'inside', withoutEnlargement: true })
+      .toColourspace('srgb')
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const overlay = buildPostWatermarkOverlay(resized.info.width, resized.info.height, setting);
+    if (!overlay) return buffer;
+
+    return sharp(resized.data, {
+      raw: {
+        width: resized.info.width,
+        height: resized.info.height,
+        channels: resized.info.channels,
+      },
+    })
+      .composite([{ input: overlay, blend: 'over' }])
+      .jpeg({ quality: WATERMARK_JPEG_QUALITY })
+      .toBuffer();
+  }
+
+  const overlay = buildPostWatermarkOverlay(origWidth, origHeight, setting);
   if (!overlay) return buffer;
 
   return sharp(buffer)

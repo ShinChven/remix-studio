@@ -49,7 +49,12 @@
       "files": "{{count}} ファイル",
       "download": "ZIP をダウンロード",
       "delete": "レコードを削除",
-      "rename": "名前を変更"
+      "rename": "名前を変更",
+      "watermarked": "透かし入り",
+      "watermarkedPartial": "{{watermarked}}/{{total}} 透かし入り",
+      "watermarkedHint": "ZIP 内の透かし入り画像はファイル名に _watermark.jpg が付きます。",
+      "watermarkedPartialHint": "画像ファイルのみ透かしを適用しました（_watermark.jpg）。画像以外のファイルは変更されていません。",
+      "maxSize": "最大 {{size}} px"
     },
     "pagination": "{{total}} ページ中 {{current}} ページ",
     "loadMore": "さらにエクスポートを読み込む",

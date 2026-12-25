@@ -1825,7 +1825,7 @@ export async function startAlbumExport(
   itemIds?: string[],
   packageName?: string,
   exportVersion: AlbumExportVersion = 'raw',
-  options: { watermarkSettings?: PostWatermarkSettings; includeUltraHdr?: boolean } = {},
+  options: { watermarkSettings?: PostWatermarkSettings; includeUltraHdr?: boolean; maxDimension?: number } = {},
 ): Promise<{ taskId: string }> {
   const res = await apiFetch(`/api/projects/${projectId}/export`, {
     method: 'POST',

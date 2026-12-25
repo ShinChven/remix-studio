@@ -49,7 +49,12 @@
       "files": "{{count}} Files",
       "download": "Download ZIP",
       "delete": "Delete record",
-      "rename": "Rename"
+      "rename": "Rename",
+      "watermarked": "Watermarked",
+      "watermarkedPartial": "{{watermarked}}/{{total}} watermarked",
+      "watermarkedHint": "Watermarked images inside the ZIP are saved with _watermark.jpg in their filename.",
+      "watermarkedPartialHint": "Only image files were watermarked (_watermark.jpg); non-image files were kept unchanged.",
+      "maxSize": "Max {{size}} px"
     },
     "pagination": "Page {{current}} of {{total}}",
     "loadMore": "Load More Exports",

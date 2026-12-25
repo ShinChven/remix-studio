@@ -324,7 +324,25 @@ export function Exports() {
                       </span>
                     )}
                     title={name}
-                    badges={task.sourceType === 'project-bundle' ? <StatusPill tone="tertiary">{t('projectImports.bundleBadge')}</StatusPill> : undefined}
+                    badges={
+                      task.sourceType === 'project-bundle' ? (
+                        <StatusPill tone="tertiary">{t('projectImports.bundleBadge')}</StatusPill>
+                      ) : task.watermarked ? (
+                        <StatusPill
+                          tone="secondary"
+                          icon="approval"
+                          title={
+                            task.status === 'completed' && (task.skippedWatermarkCount ?? 0) > 0
+                              ? t('exports.card.watermarkedPartialHint')
+                              : t('exports.card.watermarkedHint')
+                          }
+                        >
+                          {task.status === 'completed' && (task.skippedWatermarkCount ?? 0) > 0
+                            ? t('exports.card.watermarkedPartial', { watermarked: task.watermarkedCount ?? 0, total: task.total })
+                            : t('exports.card.watermarked')}
+                        </StatusPill>
+                      ) : undefined
+                    }
                     detail={
                       <span className="v2-task__meta">
                         {/* The padding holds the arrow's place, so it never wraps to a line of its own. */}
@@ -348,6 +366,12 @@ export function Exports() {
                             {t('exports.card.files', { count: task.total })}
                           </span>
                         )}
+                        {task.maxDimension ? (
+                          <span>
+                            <Icon name="photo_size_select_large" size={14} />
+                            {t('exports.card.maxSize', { size: task.maxDimension })}
+                          </span>
+                        ) : null}
                         {(task.status === 'processing' || task.status === 'pending') && (
                           <span className="v2-task__progress">
                             <LinearProgress value={task.status === 'pending' || task.total <= 0 ? 0 : (task.current / task.total) * 100} aria-label={name} />

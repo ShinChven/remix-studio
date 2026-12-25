@@ -133,6 +133,8 @@ interface WatermarkSettingsPanelProps {
   stacked?: boolean;
   /** Place the live preview above controls when stacked on narrow screens. */
   previewFirst?: boolean;
+  /** Minimum opacity allowed by the slider (defaults to 0). */
+  minOpacity?: number;
 }
 
 /** Text watermark settings with a live preview. */
@@ -148,6 +150,7 @@ export function WatermarkSettingsPanel({
   showEnabledToggle = true,
   stacked = false,
   previewFirst = false,
+  minOpacity = 0,
 }: WatermarkSettingsPanelProps) {
   const { t } = useTranslation();
   const set = <K extends keyof PostWatermarkSettings>(key: K, value: PostWatermarkSettings[K]) => onChange({ ...settings, [key]: value });
@@ -174,7 +177,7 @@ export function WatermarkSettingsPanel({
                 <Text variant="label-medium" className="text-on-surface-variant">
                   {t('v2.watermark.opacity')} · {Math.round(settings.opacity * 100)}%
                 </Text>
-                <Slider aria-label={t('v2.watermark.opacity')} min={0} max={1} step={0.05} value={settings.opacity} onChange={(v) => set('opacity', Math.max(0, Math.min(1, v)))} />
+                <Slider aria-label={t('v2.watermark.opacity')} min={minOpacity} max={1} step={0.05} value={settings.opacity} onChange={(v) => set('opacity', Math.max(minOpacity, Math.min(1, v)))} />
               </div>
               <label className="v2-color-input">
                 <input type="color" value={settings.color} onChange={(e) => set('color', e.target.value)} aria-label={t('v2.watermark.color')} />

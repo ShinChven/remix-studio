@@ -86,7 +86,14 @@ export function QuickWatermark({ source }: { source: 'album' | 'library' }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target, navigate, fallbackPath]);
 
-  const canCreate = Boolean(target && image && watermark.text.trim() && !creating);
+  const hasWatermarkText = Boolean(watermark.text.trim());
+  const hasVisibleOpacity = watermark.opacity > 0;
+  const canCreate = Boolean(target && image && hasWatermarkText && hasVisibleOpacity && !creating);
+  const validationHint = !hasWatermarkText
+    ? t('v2.watermark.enterText')
+    : !hasVisibleOpacity
+      ? t('v2.watermark.opacityRequired')
+      : undefined;
   const size = version === 'optimized' ? image?.optimizedSize || image?.size : image?.size;
   const previewUrl = version === 'optimized' ? image?.optimizedUrl || image?.rawUrl : image?.rawUrl || image?.optimizedUrl;
 
@@ -118,7 +125,7 @@ export function QuickWatermark({ source }: { source: 'album' | 'library' }) {
             <Button variant="text" onClick={goBack} disabled={creating}>
               {t('projectViewer.common.close')}
             </Button>
-            <Button variant="filled" icon="approval" loading={creating} disabled={!canCreate} onClick={() => void create()} title={watermark.text.trim() ? undefined : t('v2.watermark.enterText')} emphasized>
+            <Button variant="filled" icon="approval" loading={creating} disabled={!canCreate} onClick={() => void create()} title={validationHint} emphasized>
               {creating ? t('v2.watermark.creating') : t('v2.watermark.create')}
             </Button>
           </>
@@ -153,9 +160,10 @@ export function QuickWatermark({ source }: { source: 'album' | 'library' }) {
           onChange={setWatermark}
           title={t('v2.watermark.title')}
           description={t('v2.watermark.quickSettingsDescription')}
-          statusText={t('v2.watermark.quickStatus')}
+          statusText={validationHint ?? t('v2.watermark.quickStatus')}
           savingText={t('v2.watermark.quickSaving')}
           showEnabledToggle={false}
+          minOpacity={0.05}
           previewFirst
         />
       </div>

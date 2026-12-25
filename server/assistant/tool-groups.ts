@@ -86,6 +86,7 @@ export const GROUP_BY_TOOL: Record<string, AssistantToolGroup> = {
   create_posts_from_album_items: 'campaigns',
   get_watermark_settings: 'campaigns',
   preview_watermark: 'campaigns',
+  watermark_image: 'campaigns',
   update_post: 'campaigns',
   update_post_text: 'campaigns',
   add_media_to_post: 'campaigns',

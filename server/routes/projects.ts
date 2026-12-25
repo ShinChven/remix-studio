@@ -1,5 +1,6 @@
 import { normalizeUltraHdrParams } from '../../src/lib/ultra-hdr-params';
 import { Hono } from 'hono';
+import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import type { PrismaClient } from '@prisma/client';
@@ -46,13 +47,12 @@ import { civitaiWorkflowItemsFromParams, sanitizeCivitaiConfig } from '../../src
 import { projectMediaType } from '../../src/lib/project-media';
 import type { ProjectEventPublisher, ProjectLiveEventReason } from '../live/project-live-hub';
 import type { LiveEventPublisher } from '../live/user-live-hub';
-import { normalizePostWatermarkPayload, postWatermarkSettingSchema } from '../utils/watermark';
+import { exportMaxDimensionSchema, normalizePostWatermarkPayload, postWatermarkSettingSchema } from '../utils/watermark';
 import {
   describeQuickWatermarkSource,
+  findAlbumWatermarkSource,
   QuickWatermarkError,
   renderQuickWatermark,
-  toStorageKey,
-  type QuickWatermarkSource,
 } from '../services/quick-watermark';
 
 type Variables = { user: JwtPayload };
@@ -1468,26 +1468,6 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
     }
   });
 
-  const findAlbumWatermarkSource = async (userId: string, projectId: string, itemId: string): Promise<QuickWatermarkSource> => {
-    const project = await repository.getProject(userId, projectId);
-    if (!project) throw new QuickWatermarkError('Project not found', 404);
-    const item = await repository.getAlbumItem(userId, projectId, itemId);
-    if (!item) throw new QuickWatermarkError('Album item not found', 404);
-    // ComfyUI projects can hold images and videos side by side, so the item's
-    // own format decides; older image items may carry no format at all.
-    const isImage = ['image', 'comfyui', 'civitai'].includes(project.type ?? 'image')
-      && (!item.format || ['png', 'jpeg', 'webp'].includes(item.format));
-    if (!isImage) throw new QuickWatermarkError('Only images can be watermarked', 400);
-    return {
-      containerName: project.name,
-      filename: basenameFromKey(stripToKey(item.imageUrl, storage.getBucketName())) || item.id,
-      rawKey: toStorageKey(item.imageUrl, storage),
-      optimizedKey: toStorageKey(item.optimizedUrl, storage),
-      size: item.size,
-      optimizedSize: item.optimizedSize,
-    };
-  };
-
   /**
    * GET /api/projects/:id/album/:itemId/watermark
    *
@@ -1496,7 +1476,7 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
   router.get('/api/projects/:id/album/:itemId/watermark', authMiddleware, async (c) => {
     try {
       const user = c.get('user') as JwtPayload;
-      const source = await findAlbumWatermarkSource(user.userId, c.req.param('id'), c.req.param('itemId'));
+      const source = await findAlbumWatermarkSource(repository, storage, user.userId, c.req.param('id'), c.req.param('itemId'));
       return c.json(await describeQuickWatermarkSource(source, storage));
     } catch (e) {
       if (e instanceof QuickWatermarkError) return c.json({ error: e.message }, e.status);
@@ -1514,7 +1494,7 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
   router.post('/api/projects/:id/album/:itemId/watermark', authMiddleware, async (c) => {
     try {
       const user = c.get('user') as JwtPayload;
-      const source = await findAlbumWatermarkSource(user.userId, c.req.param('id'), c.req.param('itemId'));
+      const source = await findAlbumWatermarkSource(repository, storage, user.userId, c.req.param('id'), c.req.param('itemId'));
       return await renderQuickWatermark(source, await c.req.json().catch(() => null), storage);
     } catch (e) {
       if (e instanceof QuickWatermarkError) return c.json({ error: e.message }, e.status);
@@ -2681,6 +2661,9 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
       const watermarkSettings = body.watermarkSettings
         ? normalizePostWatermarkPayload(postWatermarkSettingSchema.parse(body.watermarkSettings))
         : undefined;
+      const maxDimension = body.maxDimension !== undefined && body.maxDimension !== null
+        ? exportMaxDimensionSchema.parse(body.maxDimension)
+        : undefined;
 
       const { taskId } = await startProjectAlbumExport(exportDeps, user.userId, {
         projectId,
@@ -2689,9 +2672,11 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
         exportVersion,
         includeUltraHdr,
         watermarkSettings,
+        maxDimension,
       });
       return c.json({ taskId });
     } catch (e) {
+      if (e instanceof z.ZodError) return c.json({ error: 'Invalid export options' }, 400);
       if (e instanceof ProjectExportError) return c.json({ error: e.message }, e.status);
       console.error('[POST /api/projects/:id/export]', e);
       return c.json({ error: 'Failed to start export' }, 500);

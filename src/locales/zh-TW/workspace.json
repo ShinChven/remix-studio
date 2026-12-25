@@ -49,7 +49,12 @@
       "files": "{{count}} 個檔案",
       "download": "下載 ZIP",
       "delete": "刪除紀錄",
-      "rename": "重新命名"
+      "rename": "重新命名",
+      "watermarked": "已加浮水印",
+      "watermarkedPartial": "已加浮水印 {{watermarked}}/{{total}}",
+      "watermarkedHint": "ZIP 中已加浮水印的圖片檔名以 _watermark.jpg 結尾。",
+      "watermarkedPartialHint": "僅對圖片檔案套用了浮水印（_watermark.jpg），非圖片檔案保持不變。",
+      "maxSize": "最大 {{size}} px"
     },
     "pagination": "第 {{current}} / {{total}} 頁",
     "loadMore": "載入更多匯出",

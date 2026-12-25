@@ -357,18 +357,22 @@ export function AlbumTab(props: AlbumTabProps) {
     }
   };
 
-  const handleWatermarkExport = (packageName: string, version: AlbumExportVersion) => {
+  const openWatermarkExport = (ids: string[] | undefined, packageName?: string, version: AlbumExportVersion = 'raw') => {
     const params = new URLSearchParams();
-    if (exportItemIds && exportItemIds.length > 0) {
+    if (ids && ids.length > 0) {
       const scopeKey = `watermark-export:${projectId}:${Date.now()}`;
-      sessionStorage.setItem(scopeKey, JSON.stringify(exportItemIds));
+      sessionStorage.setItem(scopeKey, JSON.stringify(ids));
       params.set('scopeKey', scopeKey);
-      params.set('count', String(exportItemIds.length));
+      params.set('count', String(ids.length));
     }
     params.set('version', version);
-    params.set('name', packageName);
+    if (packageName) params.set('name', packageName);
     setExportOpen(false);
-    navigate(`/project/${projectId}/export-watermark?${params.toString()}`, { state: { itemIds: exportItemIds, packageName, exportVersion: version } });
+    navigate(`/project/${projectId}/export-watermark?${params.toString()}`, { state: { itemIds: ids, packageName, exportVersion: version } });
+  };
+
+  const handleWatermarkExport = (packageName: string, version: AlbumExportVersion) => {
+    openWatermarkExport(exportItemIds, packageName, version);
   };
 
   const deleteItems = (items: AlbumItem[]) => {
@@ -392,9 +396,11 @@ export function AlbumTab(props: AlbumTabProps) {
     });
   };
 
+  const canWatermarkExport = mediaType === 'image';
   // Everything at once, or what the filters show: the same actions the selection gets.
   const scopeActions: ActionMenuItem[] = [
     { key: 'export', divider: Boolean(uploadKind), label: useAllScope ? t('projectViewer.album.exportAll') : t('projectViewer.album.exportPage'), icon: 'folder_zip', onSelect: () => openExport(true) },
+    { key: 'export-watermark', hidden: !canWatermarkExport, label: t('v2.watermark.exportTitle'), icon: 'approval', onSelect: () => openWatermarkExport(useAllScope ? undefined : bulkIds) },
     { key: 'tag', label: useAllScope ? t('projectViewer.album.tagAll') : t('projectViewer.album.tagResults'), icon: 'sell', onSelect: () => setBatchTagOpen(true) },
     { key: 'autotag', hidden: !canAutoTag, label: useAllScope ? t('projectViewer.album.autoTagAll') : t('projectViewer.album.autoTagResults'), icon: 'wand_stars', onSelect: () => setAutoTagOpen(true) },
     { key: 'copy', label: useAllScope ? t('projectViewer.transfer.copyAllTo') : t('projectViewer.transfer.copyPageTo'), icon: 'content_copy', onSelect: () => setTransferAction('copy') },
@@ -406,6 +412,7 @@ export function AlbumTab(props: AlbumTabProps) {
     ? [{ key: 'upload', label: uploadLabel, icon: 'upload', disabled: uploading !== null, onSelect: openUploadPicker }]
     : [];
   const selectionMore: ActionMenuItem[] = [
+    { key: 'export-watermark', hidden: !canWatermarkExport, label: t('v2.watermark.exportTitle'), icon: 'approval', onSelect: () => openWatermarkExport(selectedIds) },
     { key: 'autotag', hidden: !canAutoTag, label: t('projectViewer.album.autoTagSelected'), icon: 'wand_stars', onSelect: () => setAutoTagOpen(true) },
     { key: 'copy', label: t('projectViewer.transfer.copyTo'), icon: 'content_copy', onSelect: () => setTransferAction('copy') },
     { key: 'compare', hidden: !(isText && selectedIds.length > 1), label: t('projectViewer.album.compareSelected'), icon: 'view_column', onSelect: () => setCompareOpen(true) },
