@@ -157,12 +157,12 @@ export class UltraHdrQueue {
     projectId: string,
     albumItemIds?: string[],
     force = false,
-  ): Promise<{ enqueued: number }> {
+  ): Promise<{ enqueued: number; skipped: number }> {
     const project = await this.prisma.project.findFirst({
       where: { id: projectId, userId },
       select: { hdrDefaultParams: true },
     });
-    if (!project) return { enqueued: 0 };
+    if (!project) return { enqueued: 0, skipped: 0 };
 
     const defaultParams = projectDefaultUltraHdrParams(project.hdrDefaultParams);
     const defaultColumns = ultraHdrParamColumns(defaultParams, hashUltraHdrParams(defaultParams));
@@ -178,6 +178,7 @@ export class UltraHdrQueue {
     });
 
     let enqueued = 0;
+    let skipped = 0;
     for (const item of albumItems) {
       // Skip non-image items (videos / audio / text)
       if (!item.imageUrl || item.duration != null) continue;
@@ -198,6 +199,8 @@ export class UltraHdrQueue {
           data: { status: 'pending', error: null },
         });
         enqueued++;
+      } else {
+        skipped++;
       }
     }
 
@@ -209,7 +212,7 @@ export class UltraHdrQueue {
       });
       this.kick();
     }
-    return { enqueued };
+    return { enqueued, skipped };
   }
 
   async retryFailedForUser(userId: string, projectId?: string): Promise<number> {

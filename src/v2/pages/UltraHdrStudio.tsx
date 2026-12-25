@@ -579,6 +579,22 @@ export function UltraHdrStudio() {
     }
   };
 
+  const validItemIds = useMemo(() => new Set(data?.items.map((it) => it.albumItemId) ?? []), [data]);
+  useEffect(() => {
+    if (!data) return;
+    setSelectedIds((prev) => {
+      let changed = false;
+      for (const id of prev) {
+        if (!validItemIds.has(id)) {
+          changed = true;
+          break;
+        }
+      }
+      if (!changed) return prev;
+      return new Set([...prev].filter((id) => validItemIds.has(id)));
+    });
+  }, [data, validItemIds]);
+
   const targetIds = selectedIds.size > 0 ? Array.from(selectedIds) : undefined;
 
   const handleGenerateCurrent = async () => {
@@ -617,9 +633,18 @@ export function UltraHdrStudio() {
     setGenerating(true);
     try {
       await flushSave();
-      const res = await generateUltraHdrGainMaps(projectId, { albumItemIds: targetIds });
-      if (res.enqueued > 0) toast.success(t('ultraHdr.enqueuedCount', { count: res.enqueued }));
-      else toast.info(t('ultraHdr.nothingToGenerate'));
+      const ids = targetIds;
+      const res = await generateUltraHdrGainMaps(projectId, { albumItemIds: ids });
+      const skipped = res.skipped ?? 0;
+      if (res.enqueued > 0 && skipped > 0) {
+        toast.success(t('ultraHdr.enqueuedWithSkipped', { count: res.enqueued, skipped }));
+      } else if (res.enqueued > 0) {
+        toast.success(t('ultraHdr.enqueuedCount', { count: res.enqueued }));
+      } else if (ids && ids.length > 0) {
+        toast.info(t('ultraHdr.nothingToGenerateSelected', { count: ids.length }));
+      } else {
+        toast.info(t('ultraHdr.nothingToGenerate'));
+      }
       await loadData(true);
     } catch (err: any) {
       toast.error(err?.message || t('ultraHdr.generateFailed'));
@@ -854,16 +879,19 @@ export function UltraHdrStudio() {
             )}
 
             <HdrFilmstrip
+              compact={compact}
               allItems={data.items}
               items={filteredItems}
               activeId={activeId}
               selectedIds={selectedIds}
               filter={filter}
+              generating={generating}
               onFilter={setFilter}
               onActivate={setActiveId}
               onToggle={toggleSelected}
               onSelectAll={() => setSelectedIds(new Set(filteredItems.map((it) => it.albumItemId)))}
               onClearSelection={() => setSelectedIds(new Set())}
+              onGenerateSelected={() => void handleGenerate()}
             />
           </div>
 
@@ -875,6 +903,7 @@ export function UltraHdrStudio() {
             params={params}
             dirty={dirty}
             saving={saving}
+            generating={generating}
             batchBusy={batchBusy}
             downloading={downloading}
             selectedCount={selCount}
@@ -888,6 +917,7 @@ export function UltraHdrStudio() {
             onUpdatePreset={(id) => void handleUpdatePreset(id)}
             onManagePresets={() => setPresetDialog('manage')}
             onGenerate={() => void handleGenerateCurrent()}
+            onGenerateSelected={() => void handleGenerate()}
             onApplyBatch={() => void handleApplyBatch()}
             onDownload={() => void handleDownload()}
             onClear={() => setClearOpen(true)}

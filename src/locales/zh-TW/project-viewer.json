@@ -760,7 +760,7 @@
     "summaryQueued_other": "{{count}} 張排隊中",
     "summaryFailed_other": "{{count}} 張失敗",
     "generateAll": "全部產生",
-    "generateSelected_other": "產生 {{count}} 張",
+    "generateSelected_other": "產生所選 {{count}} 張",
     "exportZip": "匯出 ZIP",
     "exportSelectedZip_other": "匯出 {{count}} 張",
     "viewExports": "檢視",
@@ -813,7 +813,9 @@
     "enqueuedSingle": "已加入產生佇列",
     "batchApplied_other": "已套用到 {{count}} 張圖片",
     "enqueuedCount_other": "已將 {{count}} 張圖片加入產生佇列",
+    "enqueuedWithSkipped_other": "已將 {{count}} 張圖片加入產生佇列（{{skipped}} 張已是最新）",
     "nothingToGenerate": "所有圖片都已是最新",
+    "nothingToGenerateSelected_other": "所選 {{count}} 張圖片皆已是最新",
     "generateFailed": "無法加入 Ultra HDR 產生佇列",
     "downloadFailed": "無法下載 Ultra HDR 圖片",
     "exportStarted": "已開始匯出 Ultra HDR",
@@ -893,6 +895,7 @@
     "gainMapStored": "已儲存的增益圖：{{size}}",
     "gainMapDefaultsHint": "用於新產生的圖片。原尺寸 + Q100 畫質最好；調低設定可以讓檔案更小。",
     "generateCurrent": "產生",
+    "generateCurrentItem": "產生目前圖片",
     "settingsConflict": "這張圖片的設定已在別處變更，你剛才的變更沒有儲存。現在顯示的是最新設定。"
   }
 }

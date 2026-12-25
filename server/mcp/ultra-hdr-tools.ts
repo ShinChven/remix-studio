@@ -336,6 +336,7 @@ export function createUltraHdrTools(deps: ToolDependencies): AssistantToolDefini
       const payload = {
         projectId: input.projectId,
         enqueued: res.enqueued,
+        skipped: res.skipped,
         userQueue: {
           pending: queueStatus.pending,
           processing: queueStatus.processing,

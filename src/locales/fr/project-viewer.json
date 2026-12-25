@@ -794,8 +794,8 @@
     "summaryFailed_one": "{{count}} en échec",
     "summaryFailed_other": "{{count}} en échec",
     "generateAll": "Tout générer",
-    "generateSelected_one": "Générer {{count}}",
-    "generateSelected_other": "Générer {{count}}",
+    "generateSelected_one": "Générer {{count}} sélectionnée",
+    "generateSelected_other": "Générer {{count}} sélectionnées",
     "exportZip": "Exporter en ZIP",
     "exportSelectedZip_one": "Exporter {{count}}",
     "exportSelectedZip_other": "Exporter {{count}}",
@@ -866,7 +866,11 @@
     "batchApplied_other": "Appliqué à {{count}} images",
     "enqueuedCount_one": "{{count}} image mise en file",
     "enqueuedCount_other": "{{count}} images mises en file",
+    "enqueuedWithSkipped_one": "{{count}} image mise en file ({{skipped}} déjà à jour)",
+    "enqueuedWithSkipped_other": "{{count}} images mises en file ({{skipped}} déjà à jour)",
     "nothingToGenerate": "Toutes les images sont à jour",
+    "nothingToGenerateSelected_one": "L'image sélectionnée est déjà à jour",
+    "nothingToGenerateSelected_other": "Les {{count}} images sélectionnées sont déjà à jour",
     "generateFailed": "Impossible de mettre la génération en file",
     "downloadFailed": "Impossible de télécharger l’image Ultra HDR",
     "exportStarted": "Export Ultra HDR lancé",
@@ -938,6 +942,7 @@
     "gainMapStored": "Carte de gain enregistrée : {{size}}",
     "gainMapDefaultsHint": "Utilisé pour les nouvelles images. Q100 en pleine résolution donne la meilleure qualité ; des réglages plus bas produisent des fichiers plus légers.",
     "generateCurrent": "Générer",
+    "generateCurrentItem": "Générer cette image",
     "settingsConflict": "Les réglages de cette image ont été modifiés ailleurs : votre dernière modification n’a pas été enregistrée. Les réglages les plus récents sont affichés."
   }
 }
