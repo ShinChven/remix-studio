@@ -2,15 +2,27 @@
 
 All notable changes to Remix Studio are documented here by version number.
 
-## [Unreleased]
+## [2.10.0] - 2026-12-26
 
 ### Added
 
-- **Assistant Instructions and Memory**: The assistant's side panel has two new rows. **Instructions** holds text the assistant follows in every chat. **Memory** lists facts it carries across chats, which you can add, edit, delete or turn off; it can also save one itself (`save_memory`, `delete_memory`), after the usual confirmation. Both belong to the account. Adds the `AssistantMemory` table and two `AssistantSetting` columns.
+- **Project Groups**: Organize projects into single-membership groups with **Projects** and **Groups** tabs, group badges on project cards, filter chips, command search lookup, and MCP tools (`list_project_groups`, `create_project_group`, `update_project_group`, `delete_project_group`). Adds the `20261220120000_add_project_groups` migration (`ProjectGroup` table and `Project.groupId`).
+- **Project Notes**: Multi-entry Markdown notes at `/project/:id/notes` with pinning, source badges, live refresh with concurrent-edit conflict warnings, bundle export/import, project merge support, and six MCP/assistant tools (`list_project_notes`, `get_project_note`, `create_project_note`, `update_project_note`, `append_project_note`, `delete_project_note`). Adds the `20261220130000_add_project_notes` migration (`ProjectNote` table).
+- **Project Assets**: Replaces **Manage Orphans** with `/project/:id/assets`, featuring **All**, **In Use**, and **Unused** tabs, storage summary and breakdown bar, external-key awareness, variant previews, and server-side reference re-verification before deleting unused files. Legacy `/orphans` redirects to `/assets?tab=unused`.
+- **Collapsible Workflow Panel**: Collapse the project workflow pane (`W` shortcut) to view results full width, persisted per project with a shared project menu in the results bar.
+- **Assistant Instructions and Memory**: The assistant's side panel has two new rows. **Instructions** holds text the assistant follows in every chat. **Memory** lists facts it carries across chats, which you can add, edit, delete or turn off; it can also save one itself (`save_memory`, `delete_memory`), after the usual confirmation. Both belong to the account. Adds the `20261223120000_add_assistant_instructions_memory` migration (`AssistantMemory` table and two `AssistantSetting` columns).
 - **Copy ID for AI in the Lightbox**: The lightbox has a **Copy ID for AI** button for album items, library items and post media, including from a project's assets page and a workflow step's library preview. It copies the reference of the picture on screen, or of the post its media belongs to.
+- **Direct Single-Image Watermark Download (`watermark_image`)**: New read-only MCP/assistant tool that returns a short-lived HMAC-signed download URL (`GET /api/watermarked-download?token=...`) to stream a watermarked JPEG straight from memory without building a ZIP or storing a copy.
+- **Watermarked Album Export Controls**: Direct **Export With Watermark** actions in the Album and selection overflow menus, longest-edge **Export size** options (`Original`, `2048 px`, `1600 px`, `1024 px`), **Watermarked** vs **Unchanged** preview labels in mixed albums, `<base>_watermark.jpg` naming, and **Watermarked** badges and resize metadata on the Exports page.
+- **Generate Selected Ultra HDR Gain Maps**: Ultra HDR Studio adds a **Generate N selected** action in both the filmstrip selection bar and the inspector primary button (keeping single-item **Generate this image** in the overflow menu), and reports queued, up-to-date, and already-in-queue counts accurately.
 
 ### Changed
 
+- **Unified Project Info Dialog**: Merges Project Info, Copy ID/Ref (with HTTP-safe clipboard copy), and inline editing of name, description, group, and prefix into a single dialog with clickable stats and unsaved-changes confirmation.
+- **Ultra HDR Export File Names**: Packaged Ultra HDR exports use `_HDR.jpg` (or `_HDR_watermark.jpg` when watermarked), falling back to `_watermark.jpg` on SDR fallback and leaving non-image items unchanged. Single-image Ultra HDR downloads keep the original base name with `_HDR.jpg`, preserve dotted stems, normalize repeated or reversed suffixes, and emit RFC 6266 UTF-8 `filename*` for non-ASCII names.
+- **Ultra HDR Studio Menu Placement**: Moves **Ultra HDR Studio** from the project menu into the Album overflow menu for image projects.
+- **Phone Layouts & Return Place Memory**: V2 pages use dedicated phone row layouts, compact provider headers, readable provider error summaries, and cleanly truncated field labels. Returning or switching tabs restores page, filters, sort order, and scroll position (including completed list URL parameters).
+- **Text Library Card Footer**: Separates tags onto their own row above the checkbox and date metadata.
 - **Queue Monitor Pages**: A project's or provider's jobs show 25 at a time, running and waiting ones first, then failed ones, newest first. The header and row counts still cover every job.
 
 ### Fixed

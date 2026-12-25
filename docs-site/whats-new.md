@@ -8,6 +8,37 @@ Please open a ticket on [GitHub Issues](https://github.com/ShinChven/remix-studi
 
 ---
 
+## 2.10.0 — Project organization, watermark exports and Ultra HDR polish
+
+*Organize projects with groups, Markdown notes and an assets manager, customize assistant instructions and memory, export resized watermarked sets, and batch-generate selected Ultra HDR gain maps with `_HDR` file names.*
+
+**Added**
+
+- **Project groups** — Organize projects into groups with dedicated **Projects** and **Groups** tabs, badges, filters and MCP tools.
+- **Project notes** — Keep pinned Markdown notes per project with live updates, bundle/merge support and MCP tools.
+- **Project assets** — Replace Manage Orphans with a full **All / In Use / Unused** assets view that re-verifies references before deleting.
+- **Collapsible workflow panel** — Toggle the workflow pane (`W`) to focus on results full width.
+- **Assistant instructions and memory** — Set account-wide instructions and manage facts the assistant carries across chats.
+- **Copy ID for AI in the lightbox** — Copy item or post references directly while viewing full size.
+- **Direct watermark downloads** — New `watermark_image` MCP/assistant tool streams a watermarked JPEG via a short-lived signed URL.
+- **Watermarked album export controls** — Export straight from the Album menu with size limits (`Original`, `2048 px`, `1600 px`, `1024 px`), preview labels and Exports page badges.
+- **Generate selected Ultra HDR items** — Queue gain map generation for selected items from the filmstrip bar or inspector, with separate queued and up-to-date counts.
+
+**Changed**
+
+- **Project info dialog** — Unifies project info, Copy ID/Ref and inline editing in one dialog.
+- **Ultra HDR `_HDR` file names** — Exports use `_HDR.jpg` (or `_HDR_watermark.jpg` when watermarked), keeping dotted stems and Unicode names on single downloads.
+- **Ultra HDR Studio in Album menu** — Moved from the project menu into the Album overflow menu.
+- **Phone layouts and place memory** — Dedicated phone list rows, compact provider headers, and preserved page/filter/scroll positions when returning or switching tabs.
+- **Queue monitor pages** — Shows 25 jobs per page per project or provider while keeping full counts.
+
+**Fixed**
+
+- **Queue responsiveness** — Uses thumbnails for reference images, avoids redundant reloads, checks four remote tasks at once, and streams URLs directly to URL-capable providers.
+- **Session and account storage safety** — Tightens OAuth approval and single-use codes, keeps files scoped to the owning account, avoids filename collisions on library copies, and moves library items atomically.
+
+---
+
 ## 2.9.0 — Projects in the recycle bin and new video models
 
 *Restore deleted projects from a redesigned recycle bin, copy a project's ID for AI, compare results by resolution and model, and generate with HappyWan, Muse Video 2 Ext and Gemini Omni 1.2 Flash Ext.*
