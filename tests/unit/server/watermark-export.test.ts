@@ -3,6 +3,7 @@ import sharp from 'sharp';
 import yauzl from 'yauzl';
 import { describe, expect, test, vi } from 'vitest';
 import { ExportManager, resolveExportSource } from '../../../server/queue/export-manager';
+import { DEFAULT_ULTRA_HDR_PARAMS, hashUltraHdrParams, ultraHdrExportFileName } from '../../../server/services/ultra-hdr/constants';
 import { ProjectExportError, startProjectAlbumExport } from '../../../server/services/project-export';
 import { isWatermarkableAlbumItem } from '../../../src/lib/project-media';
 import {
@@ -69,7 +70,7 @@ function readZipEntries(buffer: Buffer): Promise<Map<string, Buffer>> {
   });
 }
 
-function makeHarness(files: Map<string, Buffer>) {
+function makeHarness(files: Map<string, Buffer>, prisma?: any) {
   const savedExports = new Map<string, Buffer>();
   const tasks = new Map<string, any>();
 
@@ -124,6 +125,7 @@ function makeHarness(files: Map<string, Buffer>) {
     imageStorage as any,
     exportStorage as any,
     userRepository as any,
+    prisma,
   );
 
   return { manager, tasks, savedExports };
@@ -136,6 +138,22 @@ describe('watermarkExportFileName', () => {
     expect(watermarkExportFileName('shot:01/02.jpeg')).toBe('shot_01_02_watermark.jpg');
     expect(watermarkExportFileName('noext')).toBe('noext_watermark.jpg');
     expect(watermarkExportFileName('   ')).toBe('image_watermark.jpg');
+  });
+});
+
+describe('ultraHdrExportFileName', () => {
+  test('appends _HDR.jpg and _HDR_watermark.jpg without duplicating suffixes', () => {
+    expect(ultraHdrExportFileName('photo.png')).toBe('photo_HDR.jpg');
+    expect(ultraHdrExportFileName('frame.WEBP')).toBe('frame_HDR.jpg');
+    expect(ultraHdrExportFileName('photo_HDR.jpg')).toBe('photo_HDR.jpg');
+    expect(ultraHdrExportFileName('photo_hdr.png')).toBe('photo_HDR.jpg');
+    expect(ultraHdrExportFileName('photo.png', { watermarked: true })).toBe('photo_HDR_watermark.jpg');
+    expect(ultraHdrExportFileName('photo_HDR.jpg', { watermarked: true })).toBe('photo_HDR_watermark.jpg');
+    expect(ultraHdrExportFileName('photo_watermark.jpg', { watermarked: true })).toBe('photo_HDR_watermark.jpg');
+    expect(ultraHdrExportFileName('photo_HDR_watermark.jpg', { watermarked: true })).toBe('photo_HDR_watermark.jpg');
+    expect(ultraHdrExportFileName('shot:01/02.jpeg')).toBe('shot_01_02_HDR.jpg');
+    expect(ultraHdrExportFileName('noext')).toBe('noext_HDR.jpg');
+    expect(ultraHdrExportFileName('   ')).toBe('image_HDR.jpg');
   });
 });
 
@@ -524,13 +542,108 @@ describe('packageWatermarkedUltraHdr with maxDimension', () => {
     const source = await solidImage(2000, 1000, { r: 50, g: 50, b: 50 }, 'jpeg');
     const gainMap = await solidImage(1500, 750, { r: 180, g: 180, b: 180 }, 'jpeg');
 
-    await runHdr(source, gainMap, { version: 1 } as any, WATERMARK, 'hdr-resize', 1024);
+    const result = await runHdr(source, gainMap, { version: 1 } as any, WATERMARK, 'hdr-resize', 1024);
 
+    expect(result.packagedAsHdr).toBe(true);
     const [base, markedGainMap] = packageUltraHdrBuffer.mock.calls[0] as unknown as [Buffer, Buffer];
     const baseMeta = await sharp(base).metadata();
     const gainMeta = await sharp(markedGainMap).metadata();
     expect([baseMeta.width, baseMeta.height]).toEqual([1024, 512]);
     expect([gainMeta.width, gainMeta.height]).toEqual([1024, 512]);
+    vi.doUnmock('../../../server/services/ultra-hdr/engine');
+  });
+
+  test('names ZIP entries _HDR.jpg, _HDR_watermark.jpg, and falls back to _watermark.jpg on SDR fallback', async () => {
+    vi.resetModules();
+    const packageUltraHdrBuffer = vi.fn(async (base: Buffer) => Buffer.concat([base, Buffer.from('UHDR')]));
+    vi.doMock('../../../server/services/ultra-hdr/engine', async (importOriginal) => ({
+      ...(await importOriginal<object>()),
+      packageUltraHdrBuffer,
+    }));
+    const { ExportManager: MockedExportManager } = await import('../../../server/queue/export-manager');
+
+    const imgOk = await solidImage(1200, 800, { r: 40, g: 40, b: 40 }, 'jpeg');
+    const gmOk = await solidImage(600, 400, { r: 180, g: 180, b: 180 }, 'jpeg');
+    const gmMismatch = await solidImage(400, 400, { r: 180, g: 180, b: 180 }, 'jpeg');
+    const video = Buffer.from('mp4-bytes');
+    const defaultHash = hashUltraHdrParams(DEFAULT_ULTRA_HDR_PARAMS);
+
+    const files = new Map<string, Buffer>([
+      [`${USER}/proj/ok.png`, imgOk],
+      [`${USER}/proj/mismatch.png`, imgOk],
+      [`${USER}/proj/clip.mp4`, video],
+      [`${USER}/hdr/ok_gm.jpg`, gmOk],
+      [`${USER}/hdr/mismatch_gm.jpg`, gmMismatch],
+    ]);
+
+    const prisma = {
+      project: { findFirst: async () => ({ hdrDefaultParams: null }) },
+      ultraHdrPreset: { findMany: async () => [] },
+      albumItemHdr: {
+        findMany: async () => [
+          { albumItemId: 'i1', gainMapKey: `${USER}/hdr/ok_gm.jpg`, optGainMapKey: null, gainMapMetadata: { maxContentBoost: 8, minContentBoost: 1, hdrCapacityMax: 5.6, channels: 3 }, generatedHash: defaultHash, ...DEFAULT_ULTRA_HDR_PARAMS },
+          { albumItemId: 'i2', gainMapKey: `${USER}/hdr/mismatch_gm.jpg`, optGainMapKey: null, gainMapMetadata: { maxContentBoost: 8, minContentBoost: 1, hdrCapacityMax: 5.6, channels: 3 }, generatedHash: defaultHash, ...DEFAULT_ULTRA_HDR_PARAMS },
+        ],
+      },
+    };
+
+    const runExport = async (id: string, watermarkSettings?: any) => {
+      const savedExports = new Map<string, Buffer>();
+      const tasks = new Map<string, any>();
+      const manager = new MockedExportManager(
+        {
+          getExportTask: async (_u: string, tid: string) => tasks.get(tid),
+          updateExportTask: async (_u: string, tid: string, data: any) => { tasks.set(tid, data); return true; },
+          heartbeatExportTask: async (tid: string) => tasks.has(tid),
+          getStorageUsageAggregate: async () => ({ projects: 0, campaigns: 0, libraries: 0, archives: 0, trash: 0, staging: 0 }),
+          getCompletedExportTasksMissingSize: async () => [],
+        } as any,
+        {
+          getSize: async (key: string) => files.get(key)?.length,
+          read: async (key: string) => Buffer.from(files.get(key)!),
+          readStream: async (key: string) => Readable.from([Buffer.from(files.get(key)!)]),
+        } as any,
+        {
+          uploadStream: (key: string, stream: Readable) =>
+            new Promise<void>((resolve, reject) => {
+              const chunks: Buffer[] = [];
+              stream.on('data', (c: Buffer) => chunks.push(c));
+              stream.on('end', () => { savedExports.set(key, Buffer.concat(chunks)); resolve(); });
+              stream.on('error', reject);
+            }),
+        } as any,
+        { findById: async () => ({ storageLimit: 1e12 }) } as any,
+        prisma as any,
+      );
+      const task = {
+        id,
+        userId: USER,
+        projectId: 'p1',
+        projectName: 'HDR Album',
+        packageName: 'HDR.zip',
+        status: 'processing',
+        current: 0,
+        total: 3,
+        createdAt: Date.now(),
+        includeUltraHdr: true,
+        ...(watermarkSettings ? { watermarkSettings } : {}),
+        items: [
+          { id: 'i1', imageUrl: `${USER}/proj/ok.png`, format: 'png' },
+          { id: 'i2', imageUrl: `${USER}/proj/mismatch.png`, format: 'png' },
+          { id: 'i3', imageUrl: `${USER}/proj/clip.mp4`, format: 'mp4' },
+        ],
+      };
+      tasks.set(id, { ...task });
+      await (manager as any).runExportTask(task);
+      return readZipEntries(savedExports.get(tasks.get(id).s3Key)!);
+    };
+
+    const plainZip = await runExport('hdr-plain');
+    expect([...plainZip.keys()].sort()).toEqual(['clip.mp4', 'mismatch_HDR.jpg', 'ok_HDR.jpg']);
+
+    const wmZip = await runExport('hdr-wm', WATERMARK);
+    expect([...wmZip.keys()].sort()).toEqual(['clip.mp4', 'mismatch_watermark.jpg', 'ok_HDR_watermark.jpg']);
+
     vi.doUnmock('../../../server/services/ultra-hdr/engine');
   });
 });

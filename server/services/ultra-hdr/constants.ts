@@ -174,3 +174,30 @@ export function ultraHdrParamColumns(params: UltraHdrParams, paramsHash: string)
     paramsHash,
   };
 }
+
+const UNSAFE_EXPORT_FILENAME_CHARS = /[\u0000-\u001f\u007f/\\:*?"<>|]/g;
+
+/**
+ * Export/download filename for an Ultra HDR JPEG (e.g. `photo.png` -> `photo_HDR.jpg`,
+ * or `photo_HDR_watermark.jpg` when watermarked). Existing `_HDR` / `_watermark`
+ * suffixes are normalized so they are never duplicated.
+ */
+export function ultraHdrExportFileName(
+  filename: string,
+  options?: { watermarked?: boolean },
+): string {
+  const trimmed = filename.trim();
+  const dotIndex = trimmed.lastIndexOf('.');
+  let base = (dotIndex > 0 ? trimmed.slice(0, dotIndex) : trimmed)
+    .replace(UNSAFE_EXPORT_FILENAME_CHARS, '_')
+    .trim();
+
+  const watermarked = Boolean(options?.watermarked);
+  if (watermarked) {
+    base = base.replace(/_watermark$/i, '');
+  }
+  base = base.replace(/_hdr$/i, '');
+
+  const safeBase = base || 'image';
+  return watermarked ? `${safeBase}_HDR_watermark.jpg` : `${safeBase}_HDR.jpg`;
+}

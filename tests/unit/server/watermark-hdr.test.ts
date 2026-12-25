@@ -56,7 +56,8 @@ describe('packageWatermarkedUltraHdr', () => {
     const result = await packageWatermarkedUltraHdr(await grey(1200, 800, 90), await grey(400, 400, 200, 1), {} as any, watermark, 'test');
 
     expect(packageUltraHdrBuffer).not.toHaveBeenCalled();
-    expect((await sharp(result).metadata()).width).toBe(1200);
+    expect(result.packagedAsHdr).toBe(false);
+    expect((await sharp(result.buffer).metadata()).width).toBe(1200);
     vi.doUnmock('../../../server/services/ultra-hdr/engine');
   });
 
@@ -70,8 +71,9 @@ describe('packageWatermarkedUltraHdr', () => {
     const { packageWatermarkedUltraHdr } = await import('../../../server/queue/export-manager');
     const source = await grey(1200, 800, 90);
     const gainMap = await grey(600, 400, 200, 1);
-    await packageWatermarkedUltraHdr(source, gainMap, { version: 1 } as any, watermark, 'test');
+    const result = await packageWatermarkedUltraHdr(source, gainMap, { version: 1 } as any, watermark, 'test');
 
+    expect(result.packagedAsHdr).toBe(true);
     expect(packageUltraHdrBuffer).toHaveBeenCalledTimes(1);
     const [base, markedGainMap, metadata] = packageUltraHdrBuffer.mock.calls[0] as unknown as [Buffer, Buffer, unknown];
     expect(base.equals(source)).toBe(false);

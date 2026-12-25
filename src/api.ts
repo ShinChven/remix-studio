@@ -4255,10 +4255,12 @@ export async function downloadUltraHdrSingle(projectId: string, albumItemId: str
   );
   if (!res.ok) await handleResponse(res, 'Failed to download Ultra HDR image');
   const blob = await res.blob();
+  const disposition = res.headers.get('content-disposition');
+  const filenameMatch = disposition?.match(/filename="([^"]+)"/i);
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${albumItemId.slice(0, 12)}_uhdr.jpg`;
+  a.download = filenameMatch?.[1] || `${albumItemId.slice(0, 12)}_HDR.jpg`;
   document.body.appendChild(a);
   a.click();
   a.remove();

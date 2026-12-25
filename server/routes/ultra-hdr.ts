@@ -12,6 +12,7 @@ import {
   nextUltraHdrStatus,
   normalizeUltraHdrParams,
   projectDefaultUltraHdrParams,
+  ultraHdrExportFileName,
   ultraHdrParamColumns,
   type UltraHdrGainMapMetadata,
   type UltraHdrParams,
@@ -95,10 +96,12 @@ async function redirectToPlain(
   return c.redirect(location, 302);
 }
 
-/** The original's file name with a .jpg extension, safe in a Content-Disposition header. */
+/** The original's file name with an `_HDR.jpg` suffix, safe in a Content-Disposition header. */
 export function ultraHdrFileName(key: string): string {
-  const base = (key.split('/').pop() || 'image').replace(/\.[^.]+$/, '');
-  return `${base.replace(/[^\w.-]/g, '_') || 'image'}.jpg`;
+  const rawName = key.split('?')[0].split('/').pop() || 'image';
+  const dotIndex = rawName.lastIndexOf('.');
+  const base = (dotIndex > 0 ? rawName.slice(0, dotIndex) : rawName).replace(/[^\w.-]/g, '_');
+  return ultraHdrExportFileName(base || 'image');
 }
 
 export function createUltraHdrRouter(
@@ -618,7 +621,7 @@ export function createUltraHdrRouter(
       }
 
       const uhdrBuf = await packageUltraHdrBuffer(rawBuf, gainMapBuf, metadata);
-      const safeName = `${albumItemId.slice(0, 12)}_uhdr.jpg`;
+      const safeName = ultraHdrFileName(albumItem.imageUrl || albumItemId.slice(0, 12));
       return new Response(new Uint8Array(uhdrBuf), {
         status: 200,
         headers: {
