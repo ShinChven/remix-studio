@@ -317,7 +317,7 @@ describe('job HDR snapshot', () => {
 });
 
 describe('UltraHdrQueue.enqueueProjectItems', () => {
-  it('enqueues selected subset items that need generation and reports skipped up-to-date items', async () => {
+  it('enqueues selected subset items that need generation and separates up-to-date vs in-flight items', async () => {
     const hash = hashUltraHdrParams(DEFAULT_ULTRA_HDR_PARAMS);
     const created: string[] = [];
     const updated: string[] = [];
@@ -325,7 +325,9 @@ describe('UltraHdrQueue.enqueueProjectItems', () => {
       { id: 'unset', imageUrl: 'u/1.png', duration: null, hdr: null },
       { id: 'stale', imageUrl: 'u/2.png', duration: null, hdr: { id: 'h-stale', status: 'stale', gainMapKey: 'k', paramsHash: hash, generatedHash: 'old' } },
       { id: 'ready', imageUrl: 'u/3.png', duration: null, hdr: { id: 'h-ready', status: 'ready', gainMapKey: 'k', paramsHash: hash, generatedHash: hash } },
-      { id: 'video', imageUrl: 'u/4.mp4', duration: 5, hdr: null },
+      { id: 'pending', imageUrl: 'u/4.png', duration: null, hdr: { id: 'h-pending', status: 'pending', gainMapKey: null, paramsHash: hash, generatedHash: null } },
+      { id: 'processing', imageUrl: 'u/5.png', duration: null, hdr: { id: 'h-processing', status: 'processing', gainMapKey: null, paramsHash: hash, generatedHash: null } },
+      { id: 'video', imageUrl: 'u/6.mp4', duration: 5, hdr: null },
     ];
     const prisma: any = {
       project: { findFirst: vi.fn(async () => ({ hdrDefaultParams: null })) },
@@ -343,15 +345,18 @@ describe('UltraHdrQueue.enqueueProjectItems', () => {
     const queue = new UltraHdrQueue(prisma, {} as any);
     queue.stop();
 
-    const subset = await queue.enqueueProjectItems('u1', 'p1', ['unset', 'stale', 'ready', 'video']);
-    expect(subset).toEqual({ enqueued: 2, skipped: 1 });
+    const subset = await queue.enqueueProjectItems('u1', 'p1', ['unset', 'stale', 'ready', 'pending', 'processing', 'video']);
+    expect(subset).toEqual({ enqueued: 2, skipped: 1, inFlight: 2 });
     expect(created).toEqual(['unset']);
     expect(updated).toEqual(['h-stale']);
 
     const readyOnly = await queue.enqueueProjectItems('u1', 'p1', ['ready']);
-    expect(readyOnly).toEqual({ enqueued: 0, skipped: 1 });
+    expect(readyOnly).toEqual({ enqueued: 0, skipped: 1, inFlight: 0 });
+
+    const inFlightOnly = await queue.enqueueProjectItems('u1', 'p1', ['pending', 'processing']);
+    expect(inFlightOnly).toEqual({ enqueued: 0, skipped: 0, inFlight: 2 });
 
     const forced = await queue.enqueueProjectItems('u1', 'p1', ['ready'], true);
-    expect(forced).toEqual({ enqueued: 1, skipped: 0 });
+    expect(forced).toEqual({ enqueued: 1, skipped: 0, inFlight: 0 });
   });
 });

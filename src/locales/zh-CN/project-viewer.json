@@ -826,6 +826,7 @@
     "enqueuedWithSkipped_other": "已将 {{count}} 张图片加入生成队列（{{skipped}} 张已是最新）",
     "nothingToGenerate": "所有图片都已是最新",
     "nothingToGenerateSelected_other": "所选 {{count}} 张图片均已是最新",
+    "alreadyInQueue_other": "{{count}} 张图片已在生成队列中",
     "generateFailed": "无法加入 Ultra HDR 生成队列",
     "downloadFailed": "无法下载 Ultra HDR 图片",
     "exportStarted": "已开始导出 Ultra HDR",

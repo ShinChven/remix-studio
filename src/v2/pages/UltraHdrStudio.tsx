@@ -636,12 +636,15 @@ export function UltraHdrStudio() {
       const ids = targetIds;
       const res = await generateUltraHdrGainMaps(projectId, { albumItemIds: ids });
       const skipped = res.skipped ?? 0;
+      const inFlightCount = res.inFlight ?? 0;
       if (res.enqueued > 0 && skipped > 0) {
         toast.success(t('ultraHdr.enqueuedWithSkipped', { count: res.enqueued, skipped }));
       } else if (res.enqueued > 0) {
         toast.success(t('ultraHdr.enqueuedCount', { count: res.enqueued }));
-      } else if (ids && ids.length > 0) {
-        toast.info(t('ultraHdr.nothingToGenerateSelected', { count: ids.length }));
+      } else if (inFlightCount > 0) {
+        toast.info(t('ultraHdr.alreadyInQueue', { count: inFlightCount }));
+      } else if (ids && ids.length > 0 && skipped > 0) {
+        toast.info(t('ultraHdr.nothingToGenerateSelected', { count: skipped }));
       } else {
         toast.info(t('ultraHdr.nothingToGenerate'));
       }

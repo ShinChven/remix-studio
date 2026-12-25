@@ -208,7 +208,7 @@ export function HdrInspector(props: HdrInspectorProps) {
           fullWidth={!props.compact}
           className="v2-hdr-inspector__generate"
           loading={props.selectedCount > 0 ? props.generating : props.saving}
-          disabled={props.selectedCount > 0 ? props.generating : (!canGenerate || (inFlight && !dirty))}
+          disabled={props.selectedCount > 0 ? (props.generating || props.saving) : (!canGenerate || (inFlight && !dirty))}
           onClick={props.selectedCount > 0 ? props.onGenerateSelected : props.onGenerate}
         >
           {props.selectedCount > 0
@@ -232,7 +232,7 @@ export function HdrInspector(props: HdrInspectorProps) {
                       key: 'generate-current',
                       icon: 'auto_awesome',
                       label: t('ultraHdr.generateCurrentItem'),
-                      disabled: props.saving || !canGenerate || (inFlight && !dirty),
+                      disabled: props.saving || props.generating || !canGenerate || (inFlight && !dirty),
                       onSelect: props.onGenerate,
                     },
                   ]

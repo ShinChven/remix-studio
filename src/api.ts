@@ -4216,7 +4216,7 @@ export async function previewUltraHdrQuad(
 export async function generateUltraHdrGainMaps(
   projectId: string,
   payload: { albumItemIds?: string[]; force?: boolean } = {},
-): Promise<{ enqueued: number; skipped?: number }> {
+): Promise<{ enqueued: number; skipped?: number; inFlight?: number }> {
   const res = await apiFetch(`/api/projects/${encodeURIComponent(projectId)}/hdr/generate`, {
     method: 'POST',
     headers: getHeaders(),

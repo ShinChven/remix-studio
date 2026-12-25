@@ -826,6 +826,7 @@
     "enqueuedWithSkipped_other": "{{count}} 枚を生成キューに追加しました（{{skipped}} 枚は最新）",
     "nothingToGenerate": "すべての画像が最新です",
     "nothingToGenerateSelected_other": "選択した {{count}} 枚はすべて最新です",
+    "alreadyInQueue_other": "{{count}} 枚はすでに生成キューに入っています",
     "generateFailed": "Ultra HDR の生成をキューに追加できませんでした",
     "downloadFailed": "Ultra HDR 画像をダウンロードできませんでした",
     "exportStarted": "Ultra HDR の書き出しを開始しました",

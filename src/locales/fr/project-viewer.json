@@ -871,6 +871,8 @@
     "nothingToGenerate": "Toutes les images sont à jour",
     "nothingToGenerateSelected_one": "L'image sélectionnée est déjà à jour",
     "nothingToGenerateSelected_other": "Les {{count}} images sélectionnées sont déjà à jour",
+    "alreadyInQueue_one": "{{count}} image est déjà dans la file de génération",
+    "alreadyInQueue_other": "{{count}} images sont déjà dans la file de génération",
     "generateFailed": "Impossible de mettre la génération en file",
     "downloadFailed": "Impossible de télécharger l’image Ultra HDR",
     "exportStarted": "Export Ultra HDR lancé",
