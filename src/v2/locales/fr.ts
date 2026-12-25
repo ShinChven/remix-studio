@@ -1768,6 +1768,7 @@ const messages: V2Messages = {
     create: 'Créer',
     creating: 'Création…',
     enterText: 'Saisissez d’abord le texte du filigrane',
+    opacityRequired: 'Définissez une opacité supérieure à 0 %',
     quickSettingsDescription: 'Les réglages enregistrés servent de base. Les modifications s’appliquent uniquement à cette image et ne sont pas conservées.',
     quickStatus: 'Cliquez sur Créer pour télécharger le JPEG avec filigrane. Rien n’est conservé sur le serveur.',
     quickSaving: 'Création de l’image avec filigrane…',

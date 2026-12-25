@@ -1768,6 +1768,7 @@ const messages: V2Messages = {
     create: '만들기',
     creating: '만드는 중…',
     enterText: '먼저 워터마크 텍스트를 입력하세요',
+    opacityRequired: '워터마크 불투명도를 0%보다 크게 설정하세요',
     quickSettingsDescription: '저장된 워터마크 설정으로 시작합니다. 여기서 변경한 내용은 이 이미지에만 적용되며 저장되지 않습니다.',
     quickStatus: '만들기를 눌러 워터마크가 있는 JPEG를 다운로드하세요. 서버에는 보관되지 않습니다.',
     quickSaving: '워터마크 이미지 만드는 중…',

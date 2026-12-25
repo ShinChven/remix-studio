@@ -8,6 +8,7 @@ import { AlbumItem } from '../../src/types';
 import { IRepository } from '../db/repository';
 import { UserRepository } from '../auth/user-repository';
 import { getUserStorageUsage } from '../utils/storage-check';
+import { isWatermarkableAlbumItem } from '../../src/lib/project-media';
 import { applyPostWatermark, applyWatermarkToGainMap, watermarkExportFileName, type PostWatermarkConfig } from '../utils/watermark';
 import { PROJECT_BUNDLE_MANIFEST_ENTRY } from '../services/project-bundle';
 import type { PrismaClient } from '@prisma/client';
@@ -161,7 +162,17 @@ export interface ExportTask {
   ttl?: number;
 }
 
-function resolveExportSource(item: AlbumItem, version: ExportAssetVersion) {
+export function resolveExportSource(
+  item: AlbumItem,
+  version: ExportAssetVersion,
+  preserveOriginalForNonImage = false,
+) {
+  if (preserveOriginalForNonImage && !isWatermarkableAlbumItem(item)) {
+    return {
+      key: item.imageUrl,
+      size: item.size,
+    };
+  }
   if (version === 'optimized' && item.optimizedUrl) {
     return {
       key: item.optimizedUrl,
@@ -175,8 +186,8 @@ function resolveExportSource(item: AlbumItem, version: ExportAssetVersion) {
   };
 }
 
-/** Only still images get a gain map; video and audio in an album export pass through as they are. */
-function isStillImage(item: AlbumItem, key: string): boolean {
+/** Only still images get an Ultra HDR gain map; video, audio and GIF pass through unchanged. */
+function isHdrStillImage(item: AlbumItem, key: string): boolean {
   const format = typeof item.format === 'string' ? item.format.toLowerCase() : '';
   if (format) return ['jpeg', 'jpg', 'png', 'webp'].includes(format);
   return /\.(jpe?g|png|webp)$/i.test(key.split('?')[0]);
@@ -506,7 +517,7 @@ export class ExportManager {
     // would corrupt files the importer expects to round-trip byte for byte.
     const bundleManifest = task.bundleManifest ?? null;
     const watermarkSettings: PostWatermarkConfig | null = bundleManifest ? null : (task.watermarkSettings ?? null);
-    const watermarkEnabled = Boolean(watermarkSettings?.enabled && watermarkSettings.text.trim());
+    const watermarkEnabled = Boolean(watermarkSettings?.enabled && watermarkSettings.text.trim() && watermarkSettings.opacity > 0);
     const maxDimension = watermarkEnabled && typeof task.maxDimension === 'number' && task.maxDimension > 0
       ? task.maxDimension
       : undefined;
@@ -569,7 +580,7 @@ export class ExportManager {
 
       let estimatedSize = 0;
       for (const item of items) {
-        const { key, size: knownSize } = resolveExportSource(item, exportVersion);
+        const { key, size: knownSize } = resolveExportSource(item, exportVersion, watermarkEnabled);
         touch();
         if (key) {
           const size = await this.imageStorage.getSize(key).catch(() => undefined);
@@ -659,13 +670,14 @@ export class ExportManager {
 
       for (let i = 0; i < items.length; i++) {
         const item = items[i];
-        const { key } = resolveExportSource(item, exportVersion);
+        const watermarkable = isWatermarkableAlbumItem(item);
+        const { key } = resolveExportSource(item, exportVersion, watermarkEnabled);
         if (!key) { done++; continue; }
 
-        const stillImage = isStillImage(item, key);
-        const applyWatermarkHere = watermarkEnabled && stillImage;
-        const hdrRecord = includeUltraHdr && stillImage ? hdrByItemId.get(item.id) : undefined;
-        const makeGainMap = includeUltraHdr && !hdrRecord && stillImage
+        const hdrStill = isHdrStillImage(item, key);
+        const applyWatermarkHere = watermarkEnabled && watermarkable;
+        const hdrRecord = includeUltraHdr && hdrStill ? hdrByItemId.get(item.id) : undefined;
+        const makeGainMap = includeUltraHdr && !hdrRecord && hdrStill
           ? ultraHdrParams?.get(item.id)
           : undefined;
 

@@ -259,6 +259,9 @@ describe('watermark_image MCP tool', () => {
     expect(payload.version).toBe('raw'); // fell back because no optimized file exists
     expect(payload.maxDimension).toBe(1024);
     expect(payload.expiresIn).toBe(900);
+    expect(payload.hint).not.toContain('curl');
+    expect(payload.hint).not.toContain(payload.downloadUrl);
+    expect(payload.hint).not.toContain(payload.filename);
 
     // Fetch the returned URL directly without any Authorization header.
     const router = createWatermarkDownloadRouter({ repository: repository as any, userRepository: userRepository as any, storage: storage as any });
@@ -266,6 +269,53 @@ describe('watermark_image MCP tool', () => {
     expect(downloadRes.status).toBe(200);
     const meta = await sharp(Buffer.from(await downloadRes.arrayBuffer())).metadata();
     expect([meta.format, meta.width, meta.height]).toEqual(['jpeg', 1024, 512]);
+  });
+
+  test('does not interpolate shell-expandable library titles into hint', async () => {
+    const src = await solidPng(400, 300);
+    const files = new Map([[`${USER}/lib-1/cover.png`, src]]);
+    const { prisma, repository, userRepository, storage } = makeDeps({
+      files,
+      savedWatermark: { id: 'w1', userId: USER, ...WATERMARK },
+    });
+    repository.getLibraryItemsByIds = async () => [
+      { id: 'lib-item-1', title: '$(id)`whoami`$HOME.png', content: `${USER}/lib-1/cover.png`, size: src.length },
+    ];
+    const tools = createCampaignMediaTools({
+      prisma: prisma as any,
+      repository: repository as any,
+      userRepository: userRepository as any,
+      storage: storage as any,
+      exportStorage: {} as any,
+      appBaseUrl: 'https://studio.example.com',
+    } as any);
+    const tool = tools.find((candidate) => candidate.name === 'watermark_image')!;
+    const parsed = z.object(tool.inputSchema).parse({ item: { libraryId: 'lib-1', itemId: 'lib-item-1' } });
+    const result = await tool.handler(USER, parsed);
+    const payload = JSON.parse(result.text);
+    expect(payload.filename).toBe('$(id)`whoami`$HOME_watermark.jpg');
+    expect(payload.hint).not.toContain('$(id)');
+    expect(payload.hint).not.toContain('`whoami`');
+    expect(payload.hint).not.toContain('$HOME');
+    expect(payload.hint).not.toContain('curl');
+  });
+
+  test('rejects zero opacity in watermark_image tool', async () => {
+    const { prisma, repository, userRepository, storage } = makeDeps({
+      savedWatermark: { id: 'w1', userId: USER, ...WATERMARK, opacity: 0 },
+    });
+    const tools = createCampaignMediaTools({
+      prisma: prisma as any,
+      repository: repository as any,
+      userRepository: userRepository as any,
+      storage: storage as any,
+      exportStorage: {} as any,
+    } as any);
+    const tool = tools.find((candidate) => candidate.name === 'watermark_image')!;
+    const parsed = z.object(tool.inputSchema).parse({ item: { projectId: 'proj-1', itemId: 'item-1' } });
+    const result = await tool.handler(USER, parsed);
+    expect(result.isError).toBe(true);
+    expect(JSON.parse(result.text).error).toMatch(/opacity must be greater than 0/i);
   });
 
   test('fails clearly when saved watermark is off and no override is provided', async () => {
@@ -317,5 +367,17 @@ describe('renderQuickWatermark with maxDimension', () => {
     expect(res.status).toBe(200);
     const meta = await sharp(Buffer.from(await res.arrayBuffer())).metadata();
     expect([meta.format, meta.width, meta.height]).toEqual(['jpeg', 1024, 512]);
+  });
+
+  test('rejects zero opacity in renderQuickWatermark', async () => {
+    const src = await solidPng(400, 300);
+    const { storage } = makeDeps({ files: new Map([[`${USER}/proj-1/shot.png`, src]]) });
+    await expect(
+      renderQuickWatermark(
+        { containerName: 'Demo', filename: 'shot.png', rawKey: `${USER}/proj-1/shot.png` },
+        { watermarkSettings: { ...WATERMARK, opacity: 0 } },
+        storage as any,
+      ),
+    ).rejects.toThrow(/opacity must be greater than 0/i);
   });
 });

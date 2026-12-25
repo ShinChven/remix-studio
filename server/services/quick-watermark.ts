@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { IRepository } from '../db/repository';
 import type { S3Storage } from '../storage/s3-storage';
 import { basenameFromKey } from './album-rename';
+import { isWatermarkableAlbumItem } from '../../src/lib/project-media';
 import { stripToKey } from '../utils/storage-keys';
 import {
   applyPostWatermark,
@@ -172,9 +173,9 @@ export async function findAlbumWatermarkSource(
   const item = await repository.getAlbumItem(userId, projectId, itemId);
   if (!item) throw new QuickWatermarkError('Album item not found', 404);
   // ComfyUI projects can hold images and videos side by side, so the item's
-  // own format decides; older image items may carry no format at all.
+  // own format and original key decide (shared with album export).
   const isImage = ['image', 'comfyui', 'civitai'].includes(project.type ?? 'image')
-    && (!item.format || ['png', 'jpeg', 'webp'].includes(item.format));
+    && isWatermarkableAlbumItem(item);
   if (!isImage) throw new QuickWatermarkError('Only images can be watermarked', 400);
   return {
     containerName: project.name,
@@ -255,6 +256,7 @@ export async function renderQuickWatermark(
 
   const settings = normalizePostWatermarkPayload({ ...parsed.data.watermarkSettings, enabled: true });
   if (!settings.text.trim()) throw new QuickWatermarkError('Watermark text is required', 400);
+  if (settings.opacity <= 0) throw new QuickWatermarkError('Watermark opacity must be greater than 0', 400);
 
   const key = parsed.data.version === 'optimized'
     ? source.optimizedKey || source.rawKey

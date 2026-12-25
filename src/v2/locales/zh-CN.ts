@@ -1768,6 +1768,7 @@ const messages: V2Messages = {
     create: '创建',
     creating: '正在创建…',
     enterText: '请先输入水印文本',
+    opacityRequired: '请将水印不透明度设置为大于 0%',
     quickSettingsDescription: '初始值使用已保存的水印设置。此处的修改仅应用于当前图片，不会保存。',
     quickStatus: '点击“创建”下载带水印的 JPEG。服务器不会保留结果。',
     quickSaving: '正在创建水印图片…',

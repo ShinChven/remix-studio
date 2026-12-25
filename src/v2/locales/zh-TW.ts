@@ -1768,6 +1768,7 @@ const messages: V2Messages = {
     create: '建立',
     creating: '正在建立…',
     enterText: '請先輸入浮水印文字',
+    opacityRequired: '請將浮水印不透明度設為大於 0%',
     quickSettingsDescription: '初始值使用已儲存的浮水印設定。此處的修改僅套用至目前圖片，不會儲存。',
     quickStatus: '點選「建立」下載含浮水印的 JPEG。伺服器不會保留結果。',
     quickSaving: '正在建立浮水印圖片…',

@@ -20,3 +20,18 @@ export function projectMediaType(project: {
 
 /** Project types whose albums hold images or videos, which posts and campaigns take. */
 export const VISUAL_PROJECT_TYPES = ['image', 'video', 'comfyui', 'civitai'] as const;
+
+const WATERMARKABLE_IMAGE_FORMATS = new Set(['jpeg', 'jpg', 'png', 'webp', 'gif', 'avif', 'heic', 'heif']);
+const WATERMARKABLE_IMAGE_EXT = /\.(jpe?g|png|webp|gif|avif|heic|heif)$/i;
+
+/**
+ * Whether an album item is a still/raster image eligible for watermarking.
+ * Always classifies from the original item's `format` and `imageUrl`, never
+ * from an optimized variant key (videos store a `.opt.jpg` poster there).
+ */
+export function isWatermarkableAlbumItem(item: { format?: string | null; imageUrl?: string | null }): boolean {
+  const format = typeof item.format === 'string' ? item.format.trim().toLowerCase() : '';
+  if (format) return WATERMARKABLE_IMAGE_FORMATS.has(format);
+  const path = (item.imageUrl || '').split('?')[0];
+  return WATERMARKABLE_IMAGE_EXT.test(path);
+}

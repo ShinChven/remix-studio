@@ -13,7 +13,7 @@ import { buildProjectBundleManifest } from './project-bundle';
 import { checkStorageLimit } from '../utils/storage-check';
 import { normalizeWorkflowForStorage, stripToKey } from '../utils/storage-keys';
 import type { PostWatermarkConfig } from '../utils/watermark';
-import { projectMediaType } from '../../src/lib/project-media';
+import { isWatermarkableAlbumItem, projectMediaType } from '../../src/lib/project-media';
 
 export type ExportAssetVersion = 'raw' | 'optimized';
 
@@ -61,7 +61,11 @@ export async function startProjectAlbumExport(
   const { repository, userRepository, storage, exportStorage, exportManager } = deps;
   const { projectId, itemIds, packageName, includeUltraHdr, watermarkSettings, maxDimension } = params;
   const exportVersion: ExportAssetVersion = params.exportVersion === 'optimized' ? 'optimized' : 'raw';
-  const watermarkEnabled = Boolean(watermarkSettings?.enabled && watermarkSettings.text.trim());
+  const watermarkText = Boolean(watermarkSettings?.enabled && watermarkSettings.text.trim());
+  if (watermarkText && watermarkSettings!.opacity <= 0) {
+    throw new ProjectExportError('Watermark opacity must be greater than 0', 400);
+  }
+  const watermarkEnabled = Boolean(watermarkText && watermarkSettings!.opacity > 0);
 
   const project = await repository.getProject(userId, projectId);
   if (!project) throw new ProjectExportError(`Project "${projectId}" not found`, 404);
@@ -81,15 +85,16 @@ export async function startProjectAlbumExport(
   const itemsToExport = itemIds ? albumPage.items.filter((item) => itemIds.includes(item.id)) : albumPage.items;
   if (itemsToExport.length === 0) throw new ProjectExportError('No items to export', 400);
 
-  // Estimate the ZIP size using the selected asset version. Media files are already
-  // compressed, so the ZIP will be roughly the sum of source sizes.
+  // Estimate the ZIP size using the selected asset version. Non-images in a
+  // watermarked export keep their original file rather than an optimized poster.
   const estimatedSize = (
     await Promise.all(
       itemsToExport.map(async (item) => {
-        const key = exportVersion === 'optimized' && item.optimizedUrl ? item.optimizedUrl : item.imageUrl;
-        const knownSize = exportVersion === 'optimized' && item.optimizedUrl
-          ? item.optimizedSize || item.size
-          : item.size;
+        const useOptimized = exportVersion === 'optimized'
+          && Boolean(item.optimizedUrl)
+          && (!watermarkEnabled || isWatermarkableAlbumItem(item));
+        const key = useOptimized ? item.optimizedUrl! : item.imageUrl;
+        const knownSize = useOptimized ? item.optimizedSize || item.size : item.size;
         return knownSize || (await storage.getSize(key).catch(() => undefined)) || 5 * 1024 * 1024;
       })
     )

@@ -1768,6 +1768,7 @@ const messages: V2Messages = {
     create: '作成',
     creating: '作成中…',
     enterText: '透かしのテキストを入力してください',
+    opacityRequired: '透かしの不透明度を 0% より大きく設定してください',
     quickSettingsDescription: '保存済みの透かし設定から開始します。変更はこの画像にのみ適用され、保存されません。',
     quickStatus: '「作成」を押すと透かし入り JPEG をダウンロードします。サーバーには保存されません。',
     quickSaving: '透かし入り画像を作成中…',

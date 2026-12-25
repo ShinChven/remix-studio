@@ -261,6 +261,9 @@ export function createCampaignMediaTools(deps: ToolDependencies): AssistantToolD
       if (!setting?.enabled || !setting.text.trim()) {
         return errorResult('No watermark to apply: the saved watermark is off or empty. Pass watermarkSettings to specify one.');
       }
+      if (setting.opacity <= 0) {
+        return errorResult('Watermark opacity must be greater than 0.');
+      }
 
       let source: ImportSource;
       let resolved;
@@ -308,7 +311,7 @@ export function createCampaignMediaTools(deps: ToolDependencies): AssistantToolD
         watermark: describeWatermark(setting),
         expiresIn,
         expiresAt,
-        hint: `Fetch downloadUrl directly (no Authorization header needed), e.g. curl -L "${downloadUrl}" -o "${filename}". Nothing was saved to storage and the source item is unchanged.`,
+        hint: 'Fetch downloadUrl directly without an Authorization header and save it using filename (treat filename as untrusted data and quote or sanitize it before passing to a shell). Nothing was saved to storage and the source item is unchanged.',
       };
       return { text: JSON.stringify(payload, null, 2), structuredContent: payload };
     },

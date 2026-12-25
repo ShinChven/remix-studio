@@ -1767,6 +1767,7 @@ const en = {
     create: 'Create',
     creating: 'Creating…',
     enterText: 'Enter watermark text first',
+    opacityRequired: 'Set watermark opacity above 0%',
     quickSettingsDescription: 'Starts from your saved watermark settings. Changes here apply to this image only and are not saved.',
     quickStatus: 'Click Create to download the watermarked JPEG. Nothing is kept on the server.',
     quickSaving: 'Creating watermarked image…',

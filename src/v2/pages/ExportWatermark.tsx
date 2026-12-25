@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { fetchPostWatermarkSettings, fetchProject, fetchProjectAlbum, imageDisplayUrl, startAlbumExport, updatePostWatermarkSettings, type AlbumExportVersion, type PostWatermarkSettings } from '../../api';
-import { projectMediaType } from '../../lib/project-media';
+import { isWatermarkableAlbumItem, projectMediaType } from '../../lib/project-media';
 import { Button, Icon, Text, TextField } from '../../m3';
 import type { AlbumItem, Project } from '../../types';
 import { DEFAULT_WATERMARK_SETTINGS, WatermarkSettingsPanel } from '../components/WatermarkSettingsPanel';
@@ -21,12 +21,6 @@ type ExportSizeOption = 'original' | '2048' | '1600' | '1024';
 const defaultPackageName = (projectName?: string) => `${(projectName || 'Album').replace(/[^a-zA-Z0-9-_]/g, '_')}_watermark.zip`;
 const albumFilename = (item: AlbumItem) => decodeURIComponent((item.imageUrl || '').split('?')[0].split('/').pop() || '') || item.id;
 const formatSize = (bytes?: number) => (!bytes || bytes <= 0 ? null : formatBytes(bytes));
-const isExportImageItem = (item: AlbumItem) => {
-  const format = (item.format || '').toLowerCase();
-  if (format) return ['jpeg', 'jpg', 'png', 'webp'].includes(format);
-  const path = (item.imageUrl || '').split('?')[0];
-  return !/\.(mp4|webm|mov|mkv|mp3|wav|aac|m4a|ogg)$/i.test(path);
-};
 
 /** Album items a watermark export covers: from navigation state, a session scope key, or `ids`. */
 export function readScopedItemIds(searchParams: URLSearchParams, state: LocationState | null): string[] | undefined {
@@ -57,7 +51,6 @@ export function ExportWatermark() {
   const [project, setProject] = useState<Project | null>(null);
   const [albumItems, setAlbumItems] = useState<AlbumItem[]>([]);
   const [watermark, setWatermark] = useState<PostWatermarkSettings>({ ...DEFAULT_WATERMARK_SETTINGS, enabled: true });
-  const savedEnabledRef = useRef(false);
   const [packageName, setPackageName] = useState(() => state?.packageName || searchParams.get('name') || '');
   const [version, setVersion] = useState<AlbumExportVersion>(() => ((state?.exportVersion || searchParams.get('version')) === 'optimized' ? 'optimized' : 'raw'));
   const [exportSize, setExportSize] = useState<ExportSizeOption>('original');
@@ -84,7 +77,6 @@ export function ExportWatermark() {
         if (cancelled) return;
         setProject(proj);
         setAlbumItems(album.items);
-        savedEnabledRef.current = Boolean(settings.enabled);
         setWatermark({ ...DEFAULT_WATERMARK_SETTINGS, ...settings, enabled: true });
         setPackageName((current) => current || defaultPackageName(proj.name));
       } catch (error) {
@@ -107,23 +99,34 @@ export function ExportWatermark() {
     const set = new Set(scoped);
     return albumItems.filter((item) => set.has(item.id));
   }, [albumItems, scoped]);
-  const watermarkableItems = useMemo(() => items.filter(isExportImageItem), [items]);
+  const watermarkableItems = useMemo(() => items.filter(isWatermarkableAlbumItem), [items]);
   const skippedCount = items.length - watermarkableItems.length;
   const firstImage = watermarkableItems[0];
   const sampleUrl = firstImage?.optimizedUrl || firstImage?.thumbnailUrl || firstImage?.imageUrl;
-  const size = items.reduce((sum, item) => sum + ((version === 'optimized' ? item.optimizedSize || item.size : item.size) || 0), 0);
+  const size = items.reduce((sum, item) => {
+    const useOptimized = version === 'optimized' && isWatermarkableAlbumItem(item);
+    return sum + ((useOptimized ? item.optimizedSize || item.size : item.size) || 0);
+  }, 0);
   const isImageProject = project ? projectMediaType(project) === 'image' : false;
   const hasWatermarkText = Boolean(watermark.text.trim());
-  const canExport = Boolean(id && packageName.trim() && watermarkableItems.length > 0 && hasWatermarkText && !submitting && isImageProject);
+  const hasVisibleOpacity = watermark.opacity > 0;
+  const canExport = Boolean(id && packageName.trim() && watermarkableItems.length > 0 && hasWatermarkText && hasVisibleOpacity && !submitting && isImageProject);
   const maxDimension = exportSize === 'original' ? undefined : Number(exportSize);
+  const validationHint = !hasWatermarkText
+    ? t('v2.watermark.enterText')
+    : !hasVisibleOpacity
+      ? t('v2.watermark.opacityRequired')
+      : undefined;
 
   const start = async () => {
     if (!id || !canExport) return;
     setSubmitting(true);
     setSavingWatermark(true);
     try {
-      // Save appearance settings without flipping the saved campaign post toggle.
-      await updatePostWatermarkSettings({ ...watermark, enabled: savedEnabledRef.current });
+      // Omit `enabled` so a failed settings load or concurrent toggle in another
+      // tab can never overwrite the user's saved campaign watermark toggle.
+      const { enabled: _ignoredEnabled, ...styleSettings } = watermark;
+      await updatePostWatermarkSettings(styleSettings);
       setSavingWatermark(false);
       await startAlbumExport(id, scoped, packageName, version, {
         watermarkSettings: { ...watermark, enabled: true },
@@ -166,7 +169,7 @@ export function ExportWatermark() {
               icon="download"
               loading={submitting}
               disabled={!canExport}
-              title={hasWatermarkText ? undefined : t('v2.watermark.enterText')}
+              title={validationHint}
               onClick={() => void start()}
               emphasized
             >
@@ -218,8 +221,9 @@ export function ExportWatermark() {
           onChange={setWatermark}
           title={t('v2.watermark.exportSettingsTitle')}
           description={t('v2.watermark.exportSettingsDescription')}
-          statusText={hasWatermarkText ? t('v2.watermark.exportOutputHint') : t('v2.watermark.enterText')}
+          statusText={validationHint ?? t('v2.watermark.exportOutputHint')}
           showEnabledToggle={false}
+          minOpacity={0.05}
         />
         <Section
           variant="card"
@@ -243,7 +247,7 @@ export function ExportWatermark() {
             <div className="v2-thumb-grid">
               {items.map((item, index) => {
                 const thumb = item.thumbnailUrl || item.optimizedUrl || item.imageUrl;
-                const willWatermark = isExportImageItem(item);
+                const willWatermark = isWatermarkableAlbumItem(item);
                 return (
                   <ThumbTile
                     key={item.id}
