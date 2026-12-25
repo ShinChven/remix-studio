@@ -13,7 +13,7 @@ import { applyPostWatermark, applyWatermarkToGainMap, watermarkExportFileName, t
 import { PROJECT_BUNDLE_MANIFEST_ENTRY } from '../services/project-bundle';
 import type { PrismaClient } from '@prisma/client';
 import { generateGainMapFromBuffer, packageUltraHdrBuffer } from '../services/ultra-hdr/engine';
-import { hashUltraHdrParams, type UltraHdrGainMapMetadata, type UltraHdrParams } from '../services/ultra-hdr/constants';
+import { hashUltraHdrParams, ultraHdrExportFileName, type UltraHdrGainMapMetadata, type UltraHdrParams } from '../services/ultra-hdr/constants';
 import { savedUltraHdrParams } from '../services/ultra-hdr/saved-params';
 
 // TTL helpers (Unix seconds)
@@ -67,14 +67,14 @@ export async function packageWatermarkedUltraHdr(
   watermark: PostWatermarkConfig,
   label: string,
   maxDimension?: number,
-): Promise<Buffer> {
+): Promise<{ buffer: Buffer; packagedAsHdr: boolean }> {
   const base = await applyPostWatermark(source, watermark, maxDimension ? { maxDimension } : undefined);
   const [baseMeta, gainMeta] = await Promise.all([sharp(base).metadata(), sharp(gainMap).metadata()]);
   const baseRatio = (baseMeta.width || 0) / (baseMeta.height || 1);
   const gainRatio = (gainMeta.width || 0) / (gainMeta.height || 1);
   if (!baseMeta.width || !gainMeta.width || Math.abs(baseRatio - gainRatio) > 0.02 * baseRatio) {
     console.warn(`[ExportManager] ${label}: gain map ${gainMeta.width}x${gainMeta.height} does not match image ${baseMeta.width}x${baseMeta.height}; exporting watermarked without Ultra HDR`);
-    return base;
+    return { buffer: base, packagedAsHdr: false };
   }
   let sizedGainMap = gainMap;
   if (maxDimension && gainMeta.width > baseMeta.width && baseMeta.height) {
@@ -83,7 +83,10 @@ export async function packageWatermarkedUltraHdr(
       .jpeg({ quality: 100, chromaSubsampling: '4:4:4' })
       .toBuffer();
   }
-  return packageUltraHdrBuffer(base, await applyWatermarkToGainMap(sizedGainMap, watermark), metadata);
+  return {
+    buffer: await packageUltraHdrBuffer(base, await applyWatermarkToGainMap(sizedGainMap, watermark), metadata),
+    packagedAsHdr: true,
+  };
 }
 
 /** Gumroad gets a one-hour link to a watermarked cover; after that the file is never read. */
@@ -191,13 +194,6 @@ function isHdrStillImage(item: AlbumItem, key: string): boolean {
   const format = typeof item.format === 'string' ? item.format.toLowerCase() : '';
   if (format) return ['jpeg', 'jpg', 'png', 'webp'].includes(format);
   return /\.(jpe?g|png|webp)$/i.test(key.split('?')[0]);
-}
-
-function forceJpegExtension(name: string): string {
-  const clean = name || 'image.jpg';
-  const dotIndex = clean.lastIndexOf('.');
-  if (dotIndex <= 0) return `${clean}.jpg`;
-  return `${clean.slice(0, dotIndex)}.jpg`;
 }
 
 /** Characters no common filesystem accepts in a file or folder name. */
@@ -684,14 +680,19 @@ export class ExportManager {
         console.log(`[ExportManager] ${taskId}: stream ${i + 1}/${items.length} — ${key}${hdrRecord ? ' (Ultra HDR)' : ''}${applyWatermarkHere ? ' (watermark)' : ''}`);
 
         // Bundles carry a path assigned by the manifest builder; album exports
-        // derive one from the key and de-duplicate it here.
-        let name = item.exportName || key.split('/').pop() || `file_${i + 1}.png`;
-        if (!item.exportName) {
-          if (applyWatermarkHere) name = watermarkExportFileName(name);
-          else if (hdrRecord || makeGainMap) name = forceJpegExtension(name);
-          if (seenNames.has(name)) name = `${i + 1}_${name}`;
-        }
-        seenNames.add(name);
+        // derive one from the key and de-duplicate it here once we know whether
+        // the file was actually packaged as Ultra HDR and/or watermarked.
+        const rawName = item.exportName || key.split('/').pop() || `file_${i + 1}.png`;
+        const resolveEntryName = (opts: { hdr: boolean; watermarked: boolean }) => {
+          let name = rawName;
+          if (!item.exportName) {
+            if (opts.hdr) name = ultraHdrExportFileName(name, { watermarked: opts.watermarked });
+            else if (opts.watermarked) name = watermarkExportFileName(name);
+            if (seenNames.has(name)) name = `${i + 1}_${name}`;
+          }
+          seenNames.add(name);
+          return name;
+        };
 
         if (hdrRecord) {
           const [sourceBuffer, gainMapBuffer] = await Promise.race([
@@ -705,11 +706,12 @@ export class ExportManager {
             aborted,
             new Promise<never>((_, rej) => setTimeout(() => rej(new Error(`Idle timeout reading ${key}`)), IDLE_TIMEOUT_MS)),
           ]);
-          const uhdrBuffer = applyWatermarkHere
+          const packaged = applyWatermarkHere
             ? await packageWatermarkedUltraHdr(sourceBuffer, gainMapBuffer, hdrRecord.gainMapMetadata, watermarkSettings!, `${taskId}:${key}`, maxDimension)
-            : await packageUltraHdrBuffer(sourceBuffer, gainMapBuffer, hdrRecord.gainMapMetadata);
+            : { buffer: await packageUltraHdrBuffer(sourceBuffer, gainMapBuffer, hdrRecord.gainMapMetadata), packagedAsHdr: true };
+          const name = resolveEntryName({ hdr: packaged.packagedAsHdr, watermarked: applyWatermarkHere });
           const entryPromise = once(archive, 'entry');
-          archive.append(uhdrBuffer, { name });
+          archive.append(packaged.buffer, { name });
           await Promise.race([entryPromise, aborted]);
           if (applyWatermarkHere) watermarkedCount++;
           done++;
@@ -726,11 +728,12 @@ export class ExportManager {
           // The gain map comes from the image without the watermark, so the
           // watermark is never read as a highlight to lift.
           const gm = await Promise.race([generateGainMapFromBuffer(sourceBuffer, makeGainMap), aborted]);
-          const uhdrBuffer = applyWatermarkHere
+          const packaged = applyWatermarkHere
             ? await packageWatermarkedUltraHdr(sourceBuffer, gm.gainMapBuffer, gm.metadata, watermarkSettings!, `${taskId}:${key}`, maxDimension)
-            : await packageUltraHdrBuffer(sourceBuffer, gm.gainMapBuffer, gm.metadata);
+            : { buffer: await packageUltraHdrBuffer(sourceBuffer, gm.gainMapBuffer, gm.metadata), packagedAsHdr: true };
+          const name = resolveEntryName({ hdr: packaged.packagedAsHdr, watermarked: applyWatermarkHere });
           const entryPromise = once(archive, 'entry');
-          archive.append(uhdrBuffer, { name });
+          archive.append(packaged.buffer, { name });
           await Promise.race([entryPromise, aborted]);
           if (applyWatermarkHere) watermarkedCount++;
           done++;
@@ -749,6 +752,7 @@ export class ExportManager {
             watermarkSettings,
             maxDimension ? { maxDimension } : undefined,
           );
+          const name = resolveEntryName({ hdr: false, watermarked: true });
           const entryPromise = once(archive, 'entry');
           archive.append(watermarkedBuffer, { name });
           await Promise.race([entryPromise, aborted]);
@@ -781,6 +785,7 @@ export class ExportManager {
         // No error: nothing listens on the source once the archive is aborted.
         aborted.catch(() => sourceStream.destroy());
 
+        const name = resolveEntryName({ hdr: false, watermarked: false });
         const entryPromise = once(archive, 'entry');
         archive.append(sourceStream as any, { name });
         await Promise.race([entryPromise, aborted]);

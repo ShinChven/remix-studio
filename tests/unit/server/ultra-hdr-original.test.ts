@@ -12,8 +12,9 @@ vi.mock('../../../server/services/ultra-hdr/engine', () => ({
   packageUltraHdrBuffer: (...args: unknown[]) => packageUltraHdrBuffer(...args),
 }));
 
-const { createUltraHdrRouter, ultraHdrFileName } = await import('../../../server/routes/ultra-hdr');
-const { albumOriginalUrl } = await import('../../../src/api');
+const { createUltraHdrRouter, ultraHdrContentDisposition, ultraHdrFileName } = await import('../../../server/routes/ultra-hdr');
+const { DEFAULT_ULTRA_HDR_PARAMS, hashUltraHdrParams } = await import('../../../server/services/ultra-hdr/constants');
+const { albumOriginalUrl, parseContentDispositionFilename } = await import('../../../src/api');
 
 const metadata = { maxContentBoost: 8, minContentBoost: 1, hdrCapacityMax: 5.6, channels: 3 };
 const cookie = { headers: { Cookie: `token=${signToken({ userId: 'user-1', email: 'a@example.test', role: 'user', sessionVersion: 0 })}` } };
@@ -54,7 +55,7 @@ describe('GET /api/projects/:projectId/hdr/items/:albumItemId/original', () => {
 
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('image/jpeg');
-    expect(res.headers.get('content-disposition')).toBe('inline; filename="a1.jpg"');
+    expect(res.headers.get('content-disposition')).toBe('inline; filename="a1_HDR.jpg"');
     expect(Buffer.from(await res.arrayBuffer()).toString()).toBe('uhdr-jpeg');
     expect(storage.read).toHaveBeenCalledWith('user-1/p1/album/a1.png');
     expect(storage.read).toHaveBeenCalledWith('user-1/hdr/a1_gm.jpg');
@@ -98,11 +99,78 @@ describe('GET /api/projects/:projectId/hdr/items/:albumItemId/original', () => {
   });
 });
 
+describe('GET /api/projects/:projectId/hdr/items/:albumItemId/download', () => {
+  beforeEach(() => {
+    packageUltraHdrBuffer.mockReset();
+  });
+
+  it('downloads the packaged Ultra HDR JPEG with an _HDR.jpg filename derived from the original', async () => {
+    packageUltraHdrBuffer.mockResolvedValue(Buffer.from('uhdr-download'));
+    const defaultHash = hashUltraHdrParams(DEFAULT_ULTRA_HDR_PARAMS);
+    const findFirst = vi.fn(async () => ({
+      id: 'a1',
+      imageUrl: 'user-1/p1/album/sunset_01.png',
+      hdr: {
+        status: 'ready',
+        ...DEFAULT_ULTRA_HDR_PARAMS,
+        paramsHash: defaultHash,
+        generatedHash: defaultHash,
+        gainMapKey: 'user-1/hdr/a1_gm.jpg',
+        gainMapMetadata: metadata,
+      },
+    }));
+    const storage = {
+      read: vi.fn(async (key: string) => Buffer.from(`bytes:${key}`)),
+      getPresignedUrl: vi.fn(),
+    };
+    const prisma = {
+      albumItem: { findFirst },
+      project: { findFirst: vi.fn(async () => ({ hdrDefaultParams: null })) },
+      ultraHdrPreset: { findMany: vi.fn(async () => []) },
+      albumItemHdr: {
+        findMany: vi.fn(async () => [{
+          albumItemId: 'a1',
+          ...DEFAULT_ULTRA_HDR_PARAMS,
+        }]),
+      },
+    };
+    const router = createUltraHdrRouter(
+      prisma as unknown as PrismaClient,
+      storage as unknown as S3Storage,
+      {} as UltraHdrQueue,
+      {} as ExportManager,
+      {} as UltraHdrPresetService,
+    );
+
+    const res = await router.request('/api/projects/p1/hdr/items/a1/download', cookie);
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('image/jpeg');
+    expect(res.headers.get('content-disposition')).toBe('attachment; filename="sunset_01_HDR.jpg"');
+    expect(Buffer.from(await res.arrayBuffer()).toString()).toBe('uhdr-download');
+  });
+});
+
 describe('ultraHdrFileName', () => {
-  it('keeps the base name, swaps the extension and drops header-unsafe characters', () => {
-    expect(ultraHdrFileName('u/p/album/shot 1.webp')).toBe('shot_1.jpg');
-    expect(ultraHdrFileName('u/p/album/a"b.png')).toBe('a_b.jpg');
-    expect(ultraHdrFileName('')).toBe('image.jpg');
+  it('appends _HDR.jpg without duplicating existing HDR suffixes, preserves dots in stems, and drops header-unsafe characters', () => {
+    expect(ultraHdrFileName('u/p/album/shot 1.webp')).toBe('shot_1_HDR.jpg');
+    expect(ultraHdrFileName('u/p/album/shot.01.webp')).toBe('shot.01_HDR.jpg');
+    expect(ultraHdrFileName('u/p/album/2026.12.25.png')).toBe('2026.12.25_HDR.jpg');
+    expect(ultraHdrFileName('u/p/album/a"b.png')).toBe('a_b_HDR.jpg');
+    expect(ultraHdrFileName('u/p/album/photo_HDR.jpg')).toBe('photo_HDR.jpg');
+    expect(ultraHdrFileName('u/p/album/photo_hdr.png')).toBe('photo_HDR.jpg');
+    expect(ultraHdrFileName('u/p/album/日落.png')).toBe('image_HDR.jpg');
+    expect(ultraHdrFileName('')).toBe('image_HDR.jpg');
+  });
+
+  it('includes RFC 6266 UTF-8 filename* when the original key has non-ASCII characters', () => {
+    expect(ultraHdrContentDisposition('attachment', 'u/p/album/sunset_01.png')).toBe(
+      'attachment; filename="sunset_01_HDR.jpg"',
+    );
+    const nonAscii = ultraHdrContentDisposition('attachment', 'u/p/album/日落.png');
+    expect(nonAscii).toBe(`attachment; filename="image_HDR.jpg"; filename*=UTF-8''${encodeURIComponent('日落_HDR.jpg')}`);
+    expect(parseContentDispositionFilename(nonAscii)).toBe('日落_HDR.jpg');
+    expect(parseContentDispositionFilename('attachment; filename="sunset_01_HDR.jpg"')).toBe('sunset_01_HDR.jpg');
   });
 });
 
