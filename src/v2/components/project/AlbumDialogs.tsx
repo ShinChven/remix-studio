@@ -180,28 +180,32 @@ export interface ExportPackageDialogProps {
   onWatermark?: (packageName: string, version: AlbumExportVersion) => void;
   /** Some items in the export kept only their optimized copy. */
   includesPurged?: boolean;
-  /** When defined (image albums), offers an option to export Ultra HDR versions for ready items. */
+  /** How many images in the export have a ready gain map. The Ultra HDR switch shows, on, when there are any. */
   hdrReadyCount?: number;
+  /** `hdrReadyCount` is still being looked up: the export waits, so it never leaves HDR out unasked. */
+  hdrChecking?: boolean;
 }
 
 /** Names the ZIP and picks raw or optimized files before an album export, or hands off to watermarking. */
-export function ExportPackageDialog({ open, defaultValue, itemCount, onClose, onSubmit, onWatermark, includesPurged, hdrReadyCount }: ExportPackageDialogProps) {
+export function ExportPackageDialog({ open, defaultValue, itemCount, onClose, onSubmit, onWatermark, includesPurged, hdrReadyCount = 0, hdrChecking = false }: ExportPackageDialogProps) {
   const { t } = useTranslation();
   const [name, setName] = useState(defaultValue);
   const [version, setVersion] = useState<AlbumExportVersion>('raw');
-  const [includeUltraHdr, setIncludeUltraHdr] = useState(false);
+  // Null until the user flips the switch: the count can arrive after the dialog opens.
+  const [hdrChoice, setHdrChoice] = useState<boolean | null>(null);
+  const includeUltraHdr = hdrReadyCount > 0 && (hdrChoice ?? true);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setName(defaultValue);
     setVersion('raw');
-    setIncludeUltraHdr(Boolean(hdrReadyCount && hdrReadyCount > 0));
+    setHdrChoice(null);
     setBusy(false);
-  }, [defaultValue, open, hdrReadyCount]);
+  }, [defaultValue, open]);
 
   const submit = async () => {
-    if (!name.trim() || busy) return;
+    if (!name.trim() || busy || hdrChecking) return;
     setBusy(true);
     try {
       await onSubmit(name, version, includeUltraHdr);
@@ -230,7 +234,7 @@ export function ExportPackageDialog({ open, defaultValue, itemCount, onClose, on
               {t('v2.watermark.withWatermark')}
             </Button>
           )}
-          <Button variant="filled" icon="download" loading={busy} disabled={!name.trim()} onClick={() => void submit()}>
+          <Button variant="filled" icon="download" loading={busy} disabled={!name.trim() || hdrChecking} onClick={() => void submit()}>
             {busy ? t('projectViewer.exportDialog.queueing') : t('projectViewer.exportDialog.startExport')}
           </Button>
         </>
@@ -277,12 +281,12 @@ export function ExportPackageDialog({ open, defaultValue, itemCount, onClose, on
             {t('projectViewer.purgeRaw.rawVersionHint')}
           </Text>
         )}
-        {hdrReadyCount !== undefined && hdrReadyCount > 0 && (
+        {hdrReadyCount > 0 && (
           <Switch
             label={t('ultraHdr.exportOptionLabel')}
             supportingText={t('ultraHdr.exportOptionHint', { ready: hdrReadyCount, total: itemCount })}
             checked={includeUltraHdr}
-            onChange={() => setIncludeUltraHdr((v) => !v)}
+            onChange={() => setHdrChoice(!includeUltraHdr)}
           />
         )}
       </div>
