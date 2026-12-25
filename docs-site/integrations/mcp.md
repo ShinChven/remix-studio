@@ -24,6 +24,8 @@ Available MCP capabilities include:
 - **Export** a project album as a .zip with `export_project_album`, or a whole project as a portable bundle with `export_project`. Album exports can carry a watermark; see [watermarks](#watermarks).
 - **Write posts** with `create_post` and `update_post`: text, schedule, the AI-generated label (`aiGenerated`) and the post's `tags`. `get_post` and `get_post_text` return them. See [Tags](/concepts/campaigns#tags) for where tags are sent.
 - **Turn album images into posts** with `create_posts_from_album_items`: up to 100 draft posts per call, each with text and 1–20 images or videos, watermarked as they are copied in. See [album to campaign](#album-to-campaign).
+- **Manage project groups and notes**: `list_project_groups`, `create_project_group`, `update_project_group`, and `delete_project_group` organize projects into groups; `list_project_notes`, `get_project_note`, `create_project_note`, `update_project_note`, `append_project_note`, and `delete_project_note` manage per-project Markdown notes.
+- **Manage Ultra HDR**: configure auto-generation and defaults (`update_project_hdr_settings`), inspect album HDR state and brightness stats (`get_album_hdr_items`, `inspect_album_images_for_hdr`), save parameters (`update_album_hdr_params`), queue gain maps (`generate_album_hdr_gainmaps`, returning `enqueued`, `skipped`, and `inFlight` counts), export Ultra HDR ZIPs (`export_album_hdr`), and manage custom presets (`list_hdr_presets`, `create_hdr_preset`, `update_hdr_preset`, `delete_hdr_preset`).
 - **Create and update** workflow-backed projects, including [Civitai projects](#civitai-projects).
 - **Stage and run generation**: `draft_jobs` builds draft jobs from a project's workflow, `start_jobs` queues all of them or a chosen number and creates a tracked generation batch, `get_generation_batch` checks live batch progress and outputs, and `get_project_job_counts` reports drafts, queue depth, completed runs, and album totals.
 - **Monitor the queue** across every project with `get_queue_status`, which returns the counts behind the [queue monitor](/concepts/queue) page — running, queued, failed, and provider slots — with `breakdown` reproducing either tab of that page (`providers` for each provider queue's slots, limit, and depth; `projects` for each project holding jobs), and never the job list itself.
@@ -208,9 +210,12 @@ The exact schemas are returned by MCP tool discovery. At the current source vers
 | Area | Read tools | Write/destructive tools |
 | :--- | :--- | :--- |
 | Account | `get_current_account` | — |
+| Providers & models | `list_providers`, `search_available_models`, `list_available_models` | `create_provider`, `update_provider` |
 | Libraries | `list_libraries`, `get_library_items`, `get_library_item`, `search_library_items` | `create_library`, `update_library`, `create_prompt`, `batch_create_prompts`, `update_prompt`, `update_library_item`, `batch_update_library_items`, `delete_library_items` |
 | Assistant skills | `list_skills` | `create_skill`, `update_skill`, `delete_skill` |
-| Projects | `get_project`, `list_albums`, `get_album_items`, `get_album_item`, `view_album_items`, `list_available_models`, `get_storage_usage` | `create_project_with_workflow`, `update_project`, `tag_album_items`, `rename_album_items`, `export_project`, `export_project_album` |
+| Projects & groups | `get_project`, `list_albums`, `get_album_items`, `get_album_item`, `view_album_items`, `list_project_groups`, `get_storage_usage` | `create_project_with_workflow`, `update_project`, `tag_album_items`, `rename_album_items`, `create_project_group`, `update_project_group`, `delete_project_group`, `export_project`, `export_project_album` |
+| Project notes | `list_project_notes`, `get_project_note` | `create_project_note`, `update_project_note`, `append_project_note`, `delete_project_note` |
+| Ultra HDR | `get_album_hdr_items`, `inspect_album_images_for_hdr`, `list_hdr_presets` | `update_project_hdr_settings`, `update_album_hdr_params`, `generate_album_hdr_gainmaps`, `export_album_hdr`, `create_hdr_preset`, `update_hdr_preset`, `delete_hdr_preset` |
 | Jobs | `get_project_job_counts`, `get_generation_batch`, `get_queue_status` | `draft_jobs`, `start_jobs`, `clear_failed_jobs` |
 | Files | `get_file_urls`, `get_upload` | `create_upload`, `add_files_to_library`, `create_posts_from_files` |
 | Campaigns | `list_social_accounts`, `list_campaigns` | `create_campaign`, `update_campaign` |

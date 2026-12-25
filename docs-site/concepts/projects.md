@@ -86,15 +86,27 @@ A video project uses one of the engines Civitai's own generator offers. The engi
 
 ## Project Management
 
-The Projects screen supports search, pagination, and active/archived/all filters. You can:
+The Projects screen supports search, pagination, active/archived/all filters, and **Projects** / **Groups** tabs. You can:
 
-- Create, edit, and delete projects; a deleted project waits in the recycle bin until it is restored or deleted forever. Creating and editing open a dialog over the page you are on — full screen on a phone — so you stay on the list or in the project.
+- Create, edit, and delete projects; a deleted project waits in the recycle bin until it is restored or deleted forever. Creating opens a dialog over the page you are on — full screen on a phone — so you stay on the list.
+- Open the unified **Project Info** dialog from a project card or project menu to view live stats (storage, counts, model summary), copy the Project ID or AI reference (safe over plain HTTP LAN too), and edit the project's name, description, group, and filename prefix inline with an unsaved-changes guard.
+- Organize projects into single-membership **Project Groups**: browse the **Groups** tab, see each project's clickable group badge on its card, filter by group (or ungrouped), and jump to groups from `Cmd/Ctrl+K` search.
+- Collapse the workflow pane (`W` shortcut) to view drafts, queue, done, and album results full width. The layout choice is remembered per project, and a shared project menu stays accessible in the results bar.
 - Archive a project to remove it from the default active view, then restore it later.
 - Duplicate a project by starting a new project with an existing workflow as the source.
-- Copy a project's reference for the [assistant](/concepts/assistant) or an [MCP](/integrations/mcp) client with **Copy ID for AI**, in a project card's menu or the project's own menu. It copies `project:<projectId>`.
+- Copy a project's reference for the [assistant](/concepts/assistant) or an [MCP](/integrations/mcp) client with **Copy ID for AI**, in a project card's menu or the **Project Info** dialog. It copies `project:<projectId>`.
 - Rename project folders from the project list.
 
 Archiving is organizational; it does not delete jobs, media, exports, or storage. Deleting a project moves it to the [recycle bin](/concepts/trash) with its workflow, jobs, album and files; its export archives are removed. Deleting it forever from there removes its workflow records, jobs, album records, project objects, and its album items in the bin.
+
+## Project Notes
+
+Each project has a dedicated **Notes** page at `/project/:id/notes` for Markdown notes — briefs, shoot lists, iteration logs, and prompts — stored alongside the project:
+
+- Pin important notes, see who created or last updated each note (`manual`, `assistant`, or `mcp`), copy a note's AI reference, or jump straight into **Ask Assistant**.
+- Live updates reload notes changed in another tab or by an agent, and show a conflict banner if you are editing the same note.
+- Notes travel with the project in [project bundles](/concepts/exports#project-bundles) and when [merging projects](#merging-projects).
+- MCP clients and the assistant can list, read, create, update, append, and delete notes (`list_project_notes`, `get_project_note`, `create_project_note`, `update_project_note`, `append_project_note`, `delete_project_note`).
 
 ## Project Workspace Tabs
 
@@ -122,7 +134,7 @@ The final tab is named for the project modality. It contains durable `AlbumItem`
 
 The collection supports selection, page-size choices, filename changes, tagging, export, copying and moving to a library or another project, workflow reuse, and recycle-bin deletion. With items selected, these live in one **Actions** menu. The search box matches an item's name and its prompt across the whole album, not just the page on screen.
 
-The active tab, page, and supported filters live in URL search parameters, so navigation and shared links can preserve the same view. The album opens at 500 items per page; a page size you pick (25 to 500, or all) is remembered for that project in this browser, and an `albumSize` parameter in a shared link still takes precedence.
+The active tab, page, and supported filters live in URL search parameters (including `completedPage`, `completedSize`, and `completedSort` on the Done tab), so navigation, shared links, and switching back from sub-pages such as Ultra HDR Studio or Export With Watermark return to the same page, filter, and scroll position. The album opens at 500 items per page; a page size you pick (25 to 500, or all) is remembered for that project in this browser, and an `albumSize` parameter in a shared link still takes precedence.
 
 Each card or row, and the lightbox, has a **Copy ID for AI** button. It copies `project:<projectId>/album-item:<itemId>`, a reference the [assistant](/concepts/assistant) or an [MCP](/integrations/mcp) client can act on directly — paste it into a chat to say exactly which result you mean. **Start chat with AI** beside it opens a new assistant conversation with the reference already filled in.
 
@@ -188,7 +200,7 @@ Files are copied into the destination's storage folder, and a name already taken
 
 ## Merging Projects
 
-**Merge into another project** in a project's menu folds it into another project of the same type. Everything the project holds moves: draft, queued-history, finished and failed jobs, album items, batches, and items in the recycle bin, together with the files they use from the project's storage folder, including uploads referenced by job contexts and workflow snapshots. The source project's workflow is not merged; the destination keeps its own.
+**Merge into another project** in a project's menu folds it into another project of the same type. Everything the project holds moves: draft, queued-history, finished and failed jobs, album items, batches, project notes, and items in the recycle bin, together with the files they use from the project's storage folder, including uploads referenced by job contexts and workflow snapshots. The source project's workflow is not merged; the destination keeps its own.
 
 The merge is refused while any job in the source project is queued or running. Files are copied into the destination first and the records then move in one step; if anything changed in the source in the meantime, the merge is rolled back and the copies are removed. Once it succeeds, the source project is deleted; clear **Delete this project after merging** to keep it, empty, instead.
 
@@ -210,7 +222,7 @@ When remixing a single image, **Edit image** opens the same crop and draw editor
 
 ## Exports
 
-Export selected album items or the full collection as a named ZIP. For supported assets, choose raw or optimized versions. Image projects can open the watermark configuration screen before queueing the archive.
+Export selected album items or the full collection as a named ZIP. For supported assets, choose raw or optimized versions. Image projects can open **Export With Watermark** straight from the Album overflow menu, the selection overflow menu, or inside the Export Package dialog — with optional longest-edge resizing (`Original`, `2048 px`, `1600 px`, `1024 px`). **Ultra HDR Studio** also lives in the Album overflow menu for image projects.
 
 Exports run outside the generation queue in their own persistent worker and appear on the global Exports page. See [Exports & Delivery](/concepts/exports).
 
@@ -231,23 +243,20 @@ Reuse changes the current editable workflow/settings only after confirmation; it
 
 The snapshot lives on the job record. When it is missing — the Done record was deleted, or the job predates workflow snapshots — the workflow is rebuilt from the result's own prompt and media references instead. A rebuilt workflow reproduces that single result rather than the recipe that varied it, and the confirmation says so before replacing anything. Only a result with neither a prompt nor references reports that no workflow is available.
 
-## Orphan Files
+## Project Assets
 
-An **orphan** is an object under a project's storage prefix that is no longer referenced by a workflow item, job, album item, or protected trash record. Uploads, retries, edits, and interrupted operations can leave such objects behind.
+The **Project Assets** page at `/project/:id/assets` replaces the older Manage Orphans screen (legacy `/project/:id/orphans` links redirect to `/project/:id/assets?tab=unused`). It lists every object stored under the project's prefix together with its live references across workflow steps, jobs, album items, Ultra HDR gain maps, and protected recycle-bin records:
 
-The Project Orphans screen:
-
-1. Lists every object below the user's project prefix.
-2. Collects storage keys still referenced by direct media workflow steps, job outputs/contexts, album outputs/contexts, and trash items for that project.
-3. Reports stored objects outside that referenced set, with preview and size where possible.
-
-Selected orphans can be deleted in a batch.
+1. Summary tiles and a storage breakdown bar separate **In Use**, **Unused**, and **External** shared keys (external keys are excluded from local byte totals and deletion).
+2. Filter across **All**, **In Use**, and **Unused** tabs, plus source and media-kind filters, with previews and variant details.
+3. From **In Use**, jump straight to the owning record (and copy its AI reference from the lightbox when it belongs to an album item).
+4. From **Unused**, select unreferenced leftovers to batch-delete. Before deleting anything, the server re-scans live database references freshly and skips any object that is now referenced, reporting freed bytes and skipped keys.
 
 ::: danger
-Orphan cleanup deletes directly from object storage and cannot be undone. It does not use the recycle bin. Trash records are included in the protected reference set, so valid recycle-bin media is not reported as orphaned.
+Deleting unused assets removes them directly from object storage and cannot be undone. It does not use the recycle bin. Trash records are included in the protected reference set, so valid recycle-bin media is not listed as unused.
 :::
 
-Use orphan cleanup when project usage is unexpectedly high after many uploads, retries, or edits. It is not a routine replacement for deleting visible album items through Trash.
+Use Project Assets when project usage is unexpectedly high after many uploads, retries, or edits. It is not a routine replacement for deleting visible album items through Trash.
 
 ## Finish Notifications
 

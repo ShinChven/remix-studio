@@ -30,7 +30,7 @@ Deleting a project, from the project list, the home page or the project itself, 
 
 Deleting one or several items from a library, in the app or through the MCP tool `delete_library_items`, moves them to the library side of the recycle bin with their title, tags, content and storage keys. Restoring puts them back in their library. Deleting forever removes an item's stored files only when no job, album item, workflow item, other library item or trashed item still uses them.
 
-Deleting a whole library, an export, a job record, or a project orphan follows a different path and is not recoverable here.
+Deleting a whole library, an export, a job record, or an unused asset in **Project Assets** follows a different path and is not recoverable here.
 
 ## Restore
 
@@ -57,16 +57,16 @@ Permanent deletion cannot be undone. Verify your selection and backups before us
 
 Moving an item or a project to Trash does not reclaim its bytes because the underlying objects remain available. Trash, library items and the albums of projects in the bin included, is shown as a separate category in account storage analysis and counts against the user's limit until permanently deleted.
 
-Orphan analysis treats project and library trash references as live, and leaves the folders of projects in the bin out, so valid trashed objects are not incorrectly offered as orphans.
+**Project Assets** treats project and library trash references as live, and leaves the folders of projects in the bin out, so valid trashed objects are not listed as unused.
 
 ## Working Safely
 
 - Use Trash for visible album items you may need to recover.
-- Use Project Orphans only for unreferenced storage leftovers.
+- Use **Project Assets** (**Unused** tab) only for unreferenced storage leftovers.
 - Remove completed job records separately when you only want to clear execution history.
 - Empty Trash only after confirming no project/campaign/export workflow still depends on those results outside Remix Studio.
 
 ## Related
 
-- [Projects & Albums](/concepts/projects) — album deletion and orphan cleanup.
+- [Projects & Albums](/concepts/projects) — album deletion and Project Assets.
 - [Storage](/concepts/storage) — quota categories and object variants.

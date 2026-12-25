@@ -11,7 +11,7 @@ In Docker deployments, the application container runs `prisma migrate deploy` au
 ## Pinning Versions
 
 - For default-branch tracking, use the `latest` image tag.
-- For stable production deployments, pin `REMIX_STUDIO_IMAGE` to a release tag such as `ghcr.io/shinchven/remix-studio:2.3.0`, or to `:2.3` to take patch releases automatically.
+- For stable production deployments, pin `REMIX_STUDIO_IMAGE` to a release tag such as `ghcr.io/shinchven/remix-studio:2.10.0`, or to `:2.10` to take patch releases automatically.
 
 See [Docker Deployment](/guide/docker-deployment) for image-tag details.
 
@@ -22,6 +22,79 @@ See [Docker Deployment](/guide/docker-deployment) for image-tag details.
 - Database migrations are forward operations. Restore the pre-upgrade database and matching object-storage snapshot if a rollback requires an older schema.
 
 ## Version Notes
+
+### 2.10.0
+
+Three migrations apply on startup:
+
+- `20261220120000_add_project_groups` — adds `ProjectGroup` and nullable `Project.groupId` (`onDelete: SetNull`).
+- `20261220130000_add_project_notes` — adds `ProjectNote` for per-project Markdown notes.
+- `20261223120000_add_assistant_instructions_memory` — adds `AssistantMemory` and two `AssistantSetting` columns. Assistant settings require this migration before they can be read.
+
+Notes for upgrading from 2.9.x:
+
+- **Queue Monitor API**: `GET /api/queue-status` now returns only the first 25 jobs per project or provider; fetch subsequent pages via `GET /api/queue-status/jobs`. Counts still cover every job.
+- **Account-scoped storage & OAuth**: Approving an OAuth app now requires a complete, current session, authorization codes are single-use, and library/workflow/job/post/bundle writes refuse files owned by another account (`403 foreign_file`).
+- **Project Assets replaces Manage Orphans**: Legacy `/project/:id/orphans` redirects to `/project/:id/assets?tab=unused`.
+
+### 2.9.0
+
+One migration applies on startup:
+
+- `20261219120000_add_project_deleted_at` — adds `Project.deletedAt` so deleted projects move to the Recycle Bin instead of being deleted immediately.
+
+### 2.8.0
+
+No migrations. Open Original serves packaged Ultra HDR JPEGs on HDR-capable screens, album upload moved into the Album overflow menu, and duplicated projects keep their Ultra HDR settings.
+
+### 2.7.0
+
+One migration applies on startup:
+
+- `20261217180000_add_post_tags` — adds campaign post tags.
+
+### 2.6.0
+
+One migration applies on startup:
+
+- `20261217120000_add_post_ai_generated` — adds the post AI-generated disclosure flag.
+
+Notes for upgrading from 2.5.x:
+
+- Optional new channel env vars: `DEVIANTART_CLIENT_ID` / `DEVIANTART_CLIENT_SECRET` for DeviantArt and `INSTAGRAM_APP_ID` / `INSTAGRAM_APP_SECRET` for Instagram.
+
+### 2.5.1
+
+One migration applies on startup:
+
+- `20261216120000_add_job_hdr_snapshot` — records the project's Ultra HDR settings on jobs when queued.
+- The Docker image adds `libheif-examples` (`heif-convert`) for converting uploaded iPhone HEIC photos to JPEG.
+
+### 2.5.0
+
+Six migrations apply on startup:
+
+- `20261210120000_add_oauth_token_last_used` — records when OAuth tokens were last used.
+- `20261211120000_add_album_raw_purged_at` — tracks albums whose originals were purged to keep optimized copies only.
+- `20261213020000_add_ultra_hdr` — adds `AlbumItemHdr` for Ultra HDR settings and gain map metadata.
+- `20261213030000_add_trash_item_hdr` — keeps Ultra HDR settings on trashed items for restore.
+- `20261213120000_add_ultra_hdr_presets` — adds user-saved Ultra HDR presets.
+- `20261213180000_add_product_attach_to_existing` — supports attaching exports to existing Gumroad products.
+
+Notes for upgrading from 2.4.x:
+
+- Outside Docker, build `native/uhdr-itm/bin/uhdr_itm` and `ultrahdr_app` (or set `UHDR_ITM_BIN` / `UHDR_APP_BIN`) for Ultra HDR generation. See [Ultra HDR](/concepts/ultra-hdr#engine-and-deployment).
+
+### 2.4.0
+
+Two migrations apply on startup:
+
+- `20261208120000_add_assistant_disabled_tools` — stores per-conversation disabled assistant tools.
+- `20261208203300_add_provider_model_settings` — adds per-provider model enable/disable settings (`Provider.modelSettings`).
+
+### 2.3.1
+
+No migrations. Adds admin **Orphaned export archives** cleanup, export-project confirmation, immediate abort on deleted exports, and mobile layout fixes.
 
 ### 2.3.0
 

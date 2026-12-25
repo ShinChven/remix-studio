@@ -94,9 +94,11 @@ The assistant can:
 
 - Create and describe libraries, and add/update/delete prompts or metadata.
 - Create projects with complete workflows (regular and Civitai; ComfyUI projects are configured in the studio) and update existing projects.
+- Organize projects with groups (`list_project_groups`, `create_project_group`, `update_project_group`, `delete_project_group`) and keep Markdown project notes (`list_project_notes`, `get_project_note`, `create_project_note`, `update_project_note`, `append_project_note`, `delete_project_note`).
 - Tag album items and rename album files, one at a time or in bulk.
+- Manage [Ultra HDR](/concepts/ultra-hdr#mcp-and-the-assistant) settings, inspect brightness statistics, queue selected or project-wide gain maps, export Ultra HDR ZIPs, and manage custom presets.
 - Stage draft jobs from a project's workflow, start a tracked generation batch, and monitor or clear failed jobs.
-- Export a project's album or a whole project bundle.
+- Export a project's album or a whole project bundle, or return a direct watermarked single-image download link (`watermark_image`).
 - Create and update campaigns and posts, attach owned media, and schedule posts.
 
 Workspace changes made by the assistant or an MCP client appear automatically in open studio pages without reloading — see [Live Updates](/concepts/projects#live-updates).

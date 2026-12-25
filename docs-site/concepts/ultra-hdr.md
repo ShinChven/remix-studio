@@ -12,16 +12,16 @@ Images you [upload to the album](/concepts/projects#album-texts-or-audios) are q
 
 ## The Ultra HDR Studio
 
-The **Ultra HDR** button on an image album opens the studio at `/project/:id/ultra-hdr`, loaded with every image in the album. **Back to album** returns to the project.
+Open **Ultra HDR Studio** from the **Album** overflow menu on an image project (or from an individual album item's menu) to launch `/project/:id/ultra-hdr`, loaded with every image in the album. **Back to album** returns to the project at the same page, filter, and scroll position.
 
-- **Filmstrip** — every image with its status (SDR only, queued, generating, ready, needs update, failed). Filter by status and select several images to act on together.
+- **Filmstrip** — every image with its status (SDR only, queued, generating, ready, needs update, failed). Filter by status and select several images to act on together. When items are selected, the selection bar shows **Generate N selected** right beside the count (collapsing to an icon button on compact screens).
 - **Compare views**:
   - **Side by side** — SDR and HDR together, zoomed and panned in step.
   - **Split** — one image with a divider to drag between SDR and HDR.
   - **Looks** — the current image in four looks at once; click one to use it.
   - **Single** — the HDR image alone. Hold Space or the SDR button to see the original.
-- **Inspector** — choose a preset or tune the four parameters, then save to the current image, **Apply to selected** or **Apply to all**. Applying only saves the settings; **Generate** queues the gain maps.
-- **Downloads and exports** — download one Ultra HDR JPEG, or export the selection or the whole album as a ZIP that appears on the [Exports](/concepts/exports) page.
+- **Inspector** — choose a preset or tune the four parameters, then save to the current image, **Apply to selected** or **Apply to all**. Applying only saves the settings. With items selected, the primary button switches to **Generate N selected** (keeping single-item **Generate this image** in the overflow menu) and reports queued, already-up-to-date, and already-in-queue counts separately.
+- **Downloads and exports** — download one Ultra HDR JPEG (`<base>_HDR.jpg`), or export the selection or the whole album as a ZIP that appears on the [Exports](/concepts/exports) page.
 
 The studio reports whether the current screen can show HDR. On an SDR screen the previews look like the original, but downloads and exports still carry the full range.
 
@@ -70,11 +70,24 @@ The browser joins the optimized JPEG and the preview gain map into an Ultra HDR 
 
 Both gain maps count toward the user's storage, and a gain map that would go over the storage limit is not saved: the item fails with a quota error and the earlier gain map stays. Deleting an item, or emptying it from the [Recycle Bin](/concepts/trash), deletes its gain maps; a trashed item gets its HDR settings back on restore. When an album's originals are purged to keep only the optimized copies, the full gain maps go with them, and downloads and exports then use the optimized copy.
 
+## Export File Names
+
+Exported and downloaded Ultra HDR JPEGs carry an `_HDR` suffix so they stay distinguishable from SDR files (without duplicating existing `_HDR` or `_watermark` suffixes, and preserving dots inside stems such as `shot.01.png` → `shot.01_HDR.jpg`):
+
+| Output | File name |
+| :--- | :--- |
+| Plain Ultra HDR export or single download | `<base>_HDR.jpg` |
+| Watermarked Ultra HDR export | `<base>_HDR_watermark.jpg` |
+| Watermarked SDR fallback (gain map proportions mismatch) | `<base>_watermark.jpg` |
+| Non-image pass-through (video, audio, GIF) | Unchanged |
+
+Single-image downloads (`/api/projects/:projectId/hdr/items/:albumItemId/download`) and inline Ultra HDR originals (`/original`) use the same naming helper, adding an RFC 6266 UTF-8 `filename*` header when the original name contains non-ASCII characters.
+
 ## Watermarks
 
 An Ultra HDR export can carry a watermark: pass `watermark` or `watermarkSettings` to `export_album_hdr`. The watermark is drawn on each image as in any watermarked export. The gain map is made from the image without the watermark, so the text is never read as a highlight, and then the same text is drawn on the gain map in black at the same opacity. Black on a gain map means no boost, so the watermark shows at the same brightness on an HDR screen as on an SDR one instead of glowing like a highlight.
 
-A gain map is the image scaled evenly, and a watermark's size and margins follow the image's short edge, so drawing it at the gain map's own size lines it up with the image whatever the gain map's scale. An image whose stored gain map does not match its proportions goes into the ZIP watermarked without HDR, and the server logs it.
+A gain map is the image scaled evenly, and a watermark's size and margins follow the image's short edge, so drawing it at the gain map's own size lines it up with the image whatever the gain map's scale. An image whose stored gain map does not match its proportions goes into the ZIP watermarked without HDR (named `<base>_watermark.jpg`), and the server logs it.
 
 Campaign post images are plain JPEGs, with no gain map.
 
@@ -108,6 +121,6 @@ The same tools are available to MCP clients and to the built-in [Assistant](/con
 | `get_album_hdr_items` | List album images with their HDR settings and status. |
 | `inspect_album_images_for_hdr` | Load images for the model to look at, with brightness statistics, to choose settings per image. |
 | `update_album_hdr_params` | Save settings for chosen images, optionally queuing them. |
-| `generate_album_hdr_gainmaps` | Queue gain maps for chosen images, or every image that needs one. |
+| `generate_album_hdr_gainmaps` | Queue gain maps for chosen images, or every image that needs one; returns `enqueued`, `skipped` (already up to date), and `inFlight` (already queued or processing) counts. |
 | `export_album_hdr` | Start an Ultra HDR ZIP export, optionally with a watermark. |
 | `list_hdr_presets` / `create_hdr_preset` / `update_hdr_preset` / `delete_hdr_preset` | Manage the user's own presets. |

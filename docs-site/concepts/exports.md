@@ -38,9 +38,9 @@ When **optimized** is selected, the worker prefers the item's optimized object a
 
 ## Ultra HDR Exports
 
-With **Export Ultra HDR version** on, each still image goes into the ZIP as an Ultra HDR JPEG: the chosen version joined with its gain map, keeping the original's EXIF, colour profile and XMP. An image whose gain map is missing or was made from older settings gets one made from its saved settings during the export. Video, audio and text items go in unchanged. The **Ultra HDR** studio and the `export_album_hdr` MCP tool start the same kind of export.
+With **Export Ultra HDR version** on, each still image goes into the ZIP as an Ultra HDR JPEG (`<base>_HDR.jpg`): the chosen version joined with its gain map, keeping the original's EXIF, colour profile and XMP. An image whose gain map is missing or was made from older settings gets one made from its saved settings during the export. Video, audio and text items go in unchanged. The **Ultra HDR** studio (in the Album overflow menu) and the `export_album_hdr` MCP tool start the same kind of export.
 
-A watermark and Ultra HDR combine in an export started with the `export_album_hdr` MCP tool and a watermark: the watermark is drawn on each image and held at no boost on its gain map. The web watermark screen exports plain JPEGs. See [Ultra HDR](/concepts/ultra-hdr#watermarks).
+A watermark and Ultra HDR combine in an export started with the `export_album_hdr` MCP tool and a watermark: the watermark is drawn on each image and held at no boost on its gain map, saving entries as `<base>_HDR_watermark.jpg` (or `<base>_watermark.jpg` if an image falls back to SDR because its gain map proportions mismatch). The web watermark screen exports plain JPEGs. See [Ultra HDR](/concepts/ultra-hdr#export-file-names).
 
 Thumbnails are previews and are not the source of a normal archive. Filename metadata is sanitized for the ZIP, and duplicate entry names are disambiguated.
 
@@ -71,7 +71,7 @@ Export one from the **Projects** page: open a project card's menu and choose **E
 
 | Path | Contents |
 | :--- | :--- |
-| `project.json` | Manifest: format version, project settings, workflow items, album items |
+| `project.json` | Manifest: format version, project settings, workflow items, album items, and project notes (`groupId` is not exported) |
 | `media/…` | One entry per referenced storage object (originals, optimized, thumbnails) |
 
 Every storage key inside the manifest is rewritten to its `media/…` path, so the archive is self-contained and carries nothing about the exporting installation's bucket layout. Files referenced more than once — a library image pinned in the workflow that is also an album item's context — are stored once and referenced by both.

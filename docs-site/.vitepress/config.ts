@@ -26,7 +26,7 @@ export default defineConfig({
       },
     ],
     ['meta', { property: 'og:type', content: 'website' }],
-    ['meta', { property: 'og:title', content: 'Remix Studio 2.3' }],
+    ['meta', { property: 'og:title', content: 'Remix Studio 2.10' }],
     [
       'meta',
       {
@@ -57,7 +57,7 @@ export default defineConfig({
         link: '/operations/backup-and-restore',
         activeMatch: '/operations/',
       },
-      { text: "v2.0 · What's New", link: '/whats-new' },
+      { text: "v2.10 · What's New", link: '/whats-new' },
       {
         text: 'Links',
         items: [

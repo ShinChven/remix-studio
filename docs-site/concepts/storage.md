@@ -22,13 +22,13 @@ Media records may reference:
 - A thumbnail.
 - Context objects used to produce a job or album item.
 
-Deleting a visible record therefore may involve several keys. Orphan analysis compares stored project keys with every known reference so unreferenced leftovers can be removed deliberately.
+Deleting a visible record therefore may involve several keys. **Project Assets** compares stored project keys with every known reference so unreferenced leftovers can be removed deliberately.
 
 ## Storage Analysis and Limits
 
 Each user has a byte limit (5 GB by default for a newly created database record, unless changed by an admin). Admins assign one of five tiers: **Free** (5 GB), **Professional** (100 GB), **Premium** (500 GB), **Ultra** (1 TB) or **Max** (2 TB). Account storage analysis reports:
 
-- **Projects** — album media, workflow assets, and orphaned objects under the project prefix, each shown separately.
+- **Projects** — album media, workflow assets, and unused objects under the project prefix, each shown separately.
 - **Libraries** — reusable media items.
 - **Campaigns** — post media uploaded to or processed for campaigns.
 - **Archives** — ZIPs in the export bucket.
@@ -52,7 +52,7 @@ The checks reduce accidental overage but do not make the object store itself enf
 
 Deleting an album item first creates a trash record containing its metadata and leaves its objects available for restoration. Deleting a project marks it as in the bin and leaves its records and objects in place. Trash therefore continues to count toward usage.
 
-Permanent deletion or Empty Trash removes the referenced storage objects and the trash records, and for a project in the bin, the project with every object under its folder. Library deletion and project-orphan cleanup do not use this recycle-bin flow.
+Permanent deletion or Empty Trash removes the referenced storage objects and the trash records, and for a project in the bin, the project with every object under its folder. Library deletion and **Project Assets** unused-file cleanup do not use this recycle-bin flow.
 
 See [Recycle Bin](/concepts/trash).
 
@@ -89,4 +89,4 @@ Restore the database and buckets from a consistent point in time where possible.
 
 - [Configuration Reference](/guide/configuration) — endpoint and bucket variables.
 - [Exports & Delivery](/concepts/exports) — archive storage.
-- [Projects & Albums](/concepts/projects) — orphan analysis.
+- [Projects & Albums](/concepts/projects) — Project Assets cleanup.

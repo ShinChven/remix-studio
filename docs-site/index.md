@@ -11,7 +11,7 @@ hero:
     alt: Remix Studio 2.0
   actions:
     - theme: brand
-      text: What's New in 2.0
+      text: "What's New in 2.10"
       link: /whats-new
     - theme: alt
       text: Get Started
@@ -23,7 +23,7 @@ hero:
 features:
   - icon: 🤖
     title: Multi-Agent Assistant
-    details: Run single-agent turns or /agents multi-agent teams with a coordinator and parallel specialist agents, a shared blackboard, interactive architecture graph, step tracker, web search grounding, and generation batch auto-resume.
+    details: Run single-agent turns or /agents multi-agent teams with a coordinator and parallel specialist agents, custom instructions and memory, a shared blackboard, interactive architecture graph, step tracker, web search grounding, and generation batch auto-resume.
     link: /concepts/assistant
     linkText: Explore the assistant
   - icon: 🪟
@@ -58,7 +58,7 @@ features:
     linkText: Project types
   - icon: 🌅
     title: Ultra HDR
-    details: Give album images a gain map that lights up highlights on HDR screens and leaves the original untouched elsewhere. Tune each picture in a dedicated studio with SDR and HDR side by side, then download or export Ultra HDR JPEGs.
+    details: Give album images a gain map that lights up highlights on HDR screens and leaves the original untouched elsewhere. Tune each picture in a dedicated studio with SDR and HDR side by side, batch-generate selected gain maps, then download or export `_HDR.jpg` Ultra HDR JPEGs.
     link: /concepts/ultra-hdr
     linkText: Ultra HDR
   - icon: 📺
