@@ -45,6 +45,12 @@
       "queued": "隊列中",
       "failed": "失敗"
     },
+    "errorDetails": {
+      "title": "匯出失敗",
+      "open": "查看完整錯誤訊息",
+      "unknown": "沒有記錄失敗原因",
+      "close": "關閉"
+    },
     "card": {
       "files": "{{count}} 個檔案",
       "download": "下載 ZIP",

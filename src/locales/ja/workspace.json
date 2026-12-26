@@ -45,6 +45,12 @@
       "queued": "待機中",
       "failed": "失敗"
     },
+    "errorDetails": {
+      "title": "エクスポートに失敗しました",
+      "open": "完全なエラーメッセージを表示",
+      "unknown": "失敗の理由は記録されていません",
+      "close": "閉じる"
+    },
     "card": {
       "files": "{{count}} ファイル",
       "download": "ZIP をダウンロード",

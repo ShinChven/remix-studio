@@ -131,6 +131,15 @@ class ExportCancelledError extends Error {
   }
 }
 
+/**
+ * What a failed export tells its user. Never blank: an unreachable host fails
+ * with an AggregateError whose own message is empty.
+ */
+function failureReason(err: any): string {
+  const nested = Array.isArray(err?.errors) ? err.errors.find((e: any) => e?.message)?.message : undefined;
+  return err?.message || nested || err?.code || err?.name || 'Unknown error';
+}
+
 type ExportAssetVersion = 'raw' | 'optimized';
 
 /**
@@ -540,11 +549,13 @@ export class ExportManager {
     // Every file added and every part uploaded counts as progress.
     let lastProgressAt = Date.now();
     const touch = () => { lastProgressAt = Date.now(); };
-    let stall: (err: Error) => void = () => {};
-    const stalled = new Promise<never>((_, reject) => { stall = reject; });
-    stalled.catch(() => {});
-    // Every wait below races this: it rejects when the task is deleted or stalls.
-    const aborted = Promise.race([cancelled, stalled]);
+    // Ends the build with the given reason; the first one wins.
+    let fail: (err: Error) => void = () => {};
+    const broken = new Promise<never>((_, reject) => { fail = reject; });
+    broken.catch(() => {});
+    // Every wait below races this: it rejects when the task is deleted, stalls,
+    // runs over quota or its upload fails.
+    const aborted = Promise.race([cancelled, broken]);
     aborted.catch(() => {});
     const uploadAbort = new AbortController();
 
@@ -557,7 +568,7 @@ export class ExportManager {
     // Heartbeat timer
     const heartbeatInterval = setInterval(async () => {
       if (Date.now() - lastProgressAt > EXPORT_STALL_MS) {
-        stall(new Error(`Export stalled: nothing reached storage for ${EXPORT_STALL_MS / 60_000} minutes`));
+        fail(new Error(`Export stalled: nothing reached storage for ${EXPORT_STALL_MS / 60_000} minutes`));
       }
       const alive = await this.repository.heartbeatExportTask(taskId).catch(() => true);
       if (!alive) onDeleted();
@@ -596,6 +607,9 @@ export class ExportManager {
       let bytesUploaded = 0;
 
       archive.on('error', (err) => passThrough.destroy(err));
+      // Once its upload has failed nothing else listens here, and an unheard
+      // stream error would end the process.
+      passThrough.on('error', () => {});
       archive.on('warning', (err) => console.warn(`[ExportManager] Archive warning for ${taskId}:`, err));
 
       archive.pipe(passThrough);
@@ -610,14 +624,16 @@ export class ExportManager {
         if (loaded > bytesUploaded) touch();
         bytesUploaded = loaded;
       }, uploadAbort.signal);
+      // The loop waits on the archive, not on the upload, so a refused upload
+      // has to stop it from here.
+      uploadPromise.catch(fail);
 
       // Quota byte counter on the passthrough
       let bytesWritten = 0;
       passThrough.on('data', (chunk: Buffer) => {
         bytesWritten += chunk.length;
         if (currentUsage + bytesWritten > limit) {
-          archive.abort();
-          passThrough.destroy(new Error('Storage quota exceeded at runtime'));
+          fail(new Error('Storage quota exceeded at runtime'));
         }
       });
 
@@ -835,7 +851,7 @@ export class ExportManager {
         await this.updateTask(userId, taskId, {
           status: 'failed',
           current: 0,
-          error: err.message,
+          error: failureReason(err),
           ttl: TTL_24H(),
         });
       }

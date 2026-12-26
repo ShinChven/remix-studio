@@ -217,6 +217,45 @@ describe('an export that stops moving', () => {
   });
 });
 
+describe('the reason a failed export records', () => {
+  /** Runs a three-file export; also returns the rejections nothing handled, which would end the server. */
+  async function failedExport(uploadStream: (key: string, stream: Readable) => Promise<void>, storageLimit = 1e12) {
+    const tasks = new Map<string, any>();
+    const t = task('task-reason', 3);
+    tasks.set(t.id, { ...t });
+    const storage = { ...fakeExportStorage(), uploadStream };
+    const manager = makeManager(tasks, storage, () => Readable.from([Buffer.alloc(200_000)]));
+    (manager as any).userRepository = { findById: async () => ({ storageLimit }) };
+    const unhandled: unknown[] = [];
+    const onUnhandled = (err: unknown) => { unhandled.push(err); };
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      await run(manager, t);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+    return { saved: tasks.get(t.id), unhandled };
+  }
+
+  test('is the storage error when the upload is refused', async () => {
+    const { saved, unhandled } = await failedExport(async () => { throw new Error('Access Denied'); });
+    expect(saved).toMatchObject({ status: 'failed', error: 'Access Denied' });
+    expect(unhandled).toEqual([]);
+  });
+
+  test('is the quota when the archive outgrows it', async () => {
+    const { saved, unhandled } = await failedExport(fakeExportStorage().uploadStream, 1000);
+    expect(saved).toMatchObject({ status: 'failed', error: 'Storage quota exceeded at runtime' });
+    expect(unhandled).toEqual([]);
+  });
+
+  test('is never blank', async () => {
+    const { saved } = await failedExport(async () => { throw new AggregateError([new Error('connect ECONNREFUSED 127.0.0.1:9000')]); });
+    expect(saved).toMatchObject({ status: 'failed', error: 'connect ECONNREFUSED 127.0.0.1:9000' });
+  });
+});
+
 describe('removing an export\'s files', () => {
   test('also aborts an upload it left unfinished', async () => {
     const storage = fakeExportStorage(
