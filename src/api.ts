@@ -2130,6 +2130,22 @@ export async function uploadProjectBundle(
   }
 }
 
+/**
+ * Import a project bundle that sits on a connected drive. The server downloads
+ * it from there, so nothing is uploaded; follow it with fetchProjectImports().
+ */
+export async function importProjectBundleFromDrive(
+  driveConnectionId: string,
+  fileId: string,
+): Promise<{ taskId: string }> {
+  const res = await apiFetch('/api/project-imports/from-drive', {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify({ driveConnectionId, fileId }),
+  });
+  return handleResponse<{ taskId: string }>(res, 'Failed to import from the drive');
+}
+
 export async function fetchProjectImports(
   page: number = 1,
   pageSize: number = 10,
@@ -3747,6 +3763,27 @@ export async function fetchReleaseConnections(): Promise<{
     res,
     'Failed to load release connections',
   );
+}
+
+/** A folder to open, or a zip archive, on a connected drive. */
+export interface DriveEntry {
+  id: string;
+  name: string;
+  kind: 'folder' | 'file';
+  size?: number;
+  modifiedAt?: string;
+}
+
+/** Zip archives on a connected drive, and its folders where the provider lets the app see them. */
+export async function fetchDriveFiles(
+  connectionId: string,
+  options: { folderId?: string; cursor?: string } = {},
+): Promise<{ entries: DriveEntry[]; nextCursor: string | null }> {
+  const url = new URL(`/api/releases/drives/${connectionId}/files`, window.location.origin);
+  if (options.folderId) url.searchParams.set('folderId', options.folderId);
+  if (options.cursor) url.searchParams.set('cursor', options.cursor);
+  const res = await apiFetch(url.toString(), { headers: getHeaders(false) });
+  return handleResponse<{ entries: DriveEntry[]; nextCursor: string | null }>(res, 'Failed to list the drive');
 }
 
 export async function disconnectDrive(id: string): Promise<void> {

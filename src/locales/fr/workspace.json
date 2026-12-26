@@ -93,11 +93,30 @@
   },
   "projectImports": {
     "title": "Packs de projet",
-    "description": "Téléversez un pack de projet pour réimporter un projet entier.",
+    "description": "Téléversez un pack de projet, ou choisissez-en un sur un disque connecté, pour réimporter un projet entier.",
     "backToProjects": "Retour aux projets",
     "dropzone": {
       "title": "Téléverser un pack",
       "hint": "Glissez un pack .zip ici ou choisissez-en un sur votre ordinateur."
+    },
+    "drive": {
+      "title": "Importer depuis un disque",
+      "description": "Choisissez un pack sur un disque connecté depuis la page Publications.",
+      "empty": "Aucun disque connecté pour l'instant.",
+      "connect": "Connecter un disque",
+      "reconnect": "Reconnecter",
+      "browse": "Parcourir",
+      "loadError": "Échec du chargement de vos disques",
+      "dialogTitle": "Choisir un pack de projet",
+      "folderEmpty": "Aucun fichier .zip ici.",
+      "importOne": "Importer",
+      "importAria": "Importer {{name}}",
+      "loadMore": "Charger plus",
+      "listError": "Échec de la lecture du disque",
+      "googleHint": "Google Drive n'affiche que les archives envoyées par cette application. Pour tout autre pack, téléchargez-le puis téléversez-le ici.",
+      "queued": "Import de « {{name}} » depuis votre disque.",
+      "failed": "Échec de l'import depuis le disque",
+      "close": "Fermer"
     },
     "selectFile": "Importer un projet",
     "uploading": "Envoi {{percent}} %",
@@ -106,6 +125,7 @@
     "deleteRecord": "Supprimer l'entrée d'import",
     "status": {
       "queued": "En file d'attente",
+      "downloading": "Téléchargement",
       "unpacking": "Décompression",
       "imported": "Importé",
       "failed": "Échec"
@@ -123,6 +143,7 @@
     "confirmDelete": {
       "title": "Supprimer l'enregistrement d'import",
       "message": "Supprimer cet enregistrement d'import ? L'archive téléversée sera supprimée. Les projets déjà importés ne sont pas affectés.",
+      "driveMessage": "Supprimer cet enregistrement d'import ? Le pack reste sur votre disque. Les projets déjà importés ne sont pas affectés.",
       "confirm": "Supprimer"
     }
   },

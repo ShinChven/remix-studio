@@ -4633,7 +4633,7 @@ export interface ExportTask {
   createdAt: number;
 }
 
-/** An uploaded project bundle being unpacked into a new project. */
+/** A project bundle, uploaded or picked from a connected drive, being unpacked into a new project. */
 export interface ProjectImportTask {
   id: string;
   fileName?: string;
@@ -4644,8 +4644,14 @@ export interface ProjectImportTask {
   /** Media files unpacked so far, out of `total`. */
   current: number;
   total: number;
-  /** Size of the uploaded archive in bytes. */
+  /** Size of the archive in bytes. */
   size?: number;
+  /** Set when the bundle comes from a connected drive instead of an upload. */
+  driveFileId?: string;
+  /** Provider id of that drive, while it is still connected. */
+  driveProvider?: string;
+  /** Bytes fetched from the drive so far, out of `size`. */
+  bytesDownloaded?: number;
   error?: string;
   createdAt: number;
 }

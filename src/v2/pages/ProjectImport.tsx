@@ -5,6 +5,8 @@ import { deleteProjectImport, fetchProjectImports, uploadProjectBundle } from '.
 import { Icon, IconButton, LinearProgress, Text } from '../../m3';
 import type { ProjectImportTask } from '../../types';
 import { formatBytes, formatDateTime } from '../lib/format';
+import { DriveImportSection } from '../components/projects/DriveImportSection';
+import { driveIcon } from '../components/exports/releaseMeta';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { DropZone } from '../ui/DropZone';
 import { Page, PageHeader } from '../ui/Page';
@@ -18,7 +20,10 @@ const POLL_INTERVAL_MS = 3000;
 
 const formatSize = (bytes?: number) => (!bytes || bytes <= 0 ? null : formatBytes(bytes));
 
-/** Upload a project bundle and watch it unpack. */
+/** A bundle still on its way from a drive, before the server starts unpacking it. */
+const isDownloading = (task: ProjectImportTask) => task.status === 'processing' && !!task.driveFileId && (task.bytesDownloaded ?? 0) < (task.size ?? 1);
+
+/** Upload a project bundle, or pick one from a connected drive, and watch it unpack. */
 export function ProjectImport() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -88,8 +93,11 @@ export function ProjectImport() {
           progress={uploadPercent}
           onFiles={(files) => void upload(files[0])}
         />
+        <DriveImportSection onImported={load} />
         {imports.map((task) => {
-          const percent = task.total > 0 ? Math.round((task.current / task.total) * 100) : 0;
+          const downloading = isDownloading(task);
+          const [done, total] = downloading ? [task.bytesDownloaded ?? 0, task.size ?? 0] : [task.current, task.total];
+          const percent = total > 0 ? Math.round((done / total) * 100) : 0;
           const running = task.status === 'pending' || task.status === 'processing';
           return (
             <div key={task.id} className="v2-task" data-failed={task.status === 'failed' ? '' : undefined}>
@@ -116,11 +124,16 @@ export function ProjectImport() {
                     <Icon name="schedule" size={14} />
                     {formatDateTime(task.createdAt)}
                   </span>
-                  {formatSize(task.size) && <span>{formatSize(task.size)}</span>}
+                  {formatSize(task.size) && (
+                    <span>
+                      {task.driveProvider && <Icon name={driveIcon(task.driveProvider)} size={14} />}
+                      {formatSize(task.size)}
+                    </span>
+                  )}
                   {running && (
                     <span className="v2-task__progress">
                       <LinearProgress value={task.status === 'pending' ? 0 : percent} aria-label={task.fileName || 'bundle.zip'} />
-                      {task.status === 'pending' ? t('projectImports.status.queued') : `${task.current}/${task.total}`}
+                      {task.status === 'pending' ? t('projectImports.status.queued') : downloading ? `${percent}%` : `${task.current}/${task.total}`}
                     </span>
                   )}
                   {task.status === 'failed' && task.error && <span className="text-error">{task.error}</span>}
@@ -128,7 +141,11 @@ export function ProjectImport() {
               </div>
               <div className="v2-task__actions">
                 {task.status === 'completed' && <StatusPill tone="success" icon="check_circle">{t('projectImports.status.imported')}</StatusPill>}
-                {task.status === 'processing' && <StatusPill tone="tertiary" icon="progress_activity">{t('projectImports.status.unpacking')}</StatusPill>}
+                {task.status === 'processing' && (
+                  <StatusPill tone="tertiary" icon="progress_activity">
+                    {downloading ? t('projectImports.status.downloading') : t('projectImports.status.unpacking')}
+                  </StatusPill>
+                )}
                 {task.status === 'pending' && <StatusPill icon="hourglass_top">{t('projectImports.status.queued')}</StatusPill>}
                 {task.status === 'failed' && <StatusPill tone="error" icon="cancel">{t('projectImports.status.failed')}</StatusPill>}
                 <IconButton icon="delete" label={t('projectImports.deleteRecord')} tooltip size="xs" className="v2-button-danger" disabled={task.status === 'processing'} onClick={() => setToDelete(task.id)} />
@@ -141,7 +158,7 @@ export function ProjectImport() {
         open={toDelete !== null}
         tone="danger"
         title={t('projectImports.confirmDelete.title')}
-        message={t('projectImports.confirmDelete.message')}
+        message={imports.find((task) => task.id === toDelete)?.driveFileId ? t('projectImports.confirmDelete.driveMessage') : t('projectImports.confirmDelete.message')}
         confirmLabel={t('projectImports.confirmDelete.confirm')}
         onClose={() => setToDelete(null)}
         onConfirm={async () => {

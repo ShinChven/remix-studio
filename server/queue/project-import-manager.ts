@@ -1,12 +1,13 @@
 /**
- * Unpacks uploaded project bundles into new projects.
+ * Unpacks project bundles into new projects.
  *
- * The HTTP layer streams the uploaded .zip straight into the export bucket and
- * inserts a pending row; this worker claims it, pulls the archive down to a
- * temp file, reads `project.json`, uploads every media entry into the new
- * project's storage prefix, and writes the workflow and album rows with the
- * keys remapped. Shape mirrors ExportManager: single claim loop, heartbeats,
- * and a reaper for workers that vanish mid-import.
+ * A bundle arrives one of two ways. The HTTP layer streams an uploaded .zip
+ * straight into the export bucket; one picked from a connected drive stays
+ * there. Either way it inserts a pending row, and this worker claims it, pulls
+ * the archive down to a temp file, reads `project.json`, uploads every media
+ * entry into the new project's storage prefix, and writes the workflow and
+ * album rows with the keys remapped. Shape mirrors ExportManager: single claim
+ * loop, heartbeats, and a reaper for workers that vanish mid-import.
  */
 
 import crypto from 'crypto';
@@ -15,11 +16,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
+import type { PrismaClient } from '@prisma/client';
 import yauzl from 'yauzl';
 import { S3Storage } from '../storage/s3-storage';
 import { IRepository } from '../db/repository';
 import type { ProjectEventPublisher } from '../live/project-live-hub';
 import { UserRepository } from '../auth/user-repository';
+import { withDriveConnection } from '../services/drive/connections';
+import { downloadDriveFile } from '../services/drive/download';
 import { getUserStorageUsage } from '../utils/storage-check';
 import { isMediaType, jobFiles, workflowFiles } from '../utils/storage-ownership';
 import type { AlbumItem, Project, WorkflowItem } from '../../src/types';
@@ -38,6 +42,8 @@ const MAX_CONCURRENT_IMPORTS = 1;
 
 const HEARTBEAT_INTERVAL_MS = 10_000;
 const REAPER_INTERVAL_MS = 60_000;
+/** How often a drive download's progress is written down. */
+const DOWNLOAD_PROGRESS_INTERVAL_MS = 1_500;
 
 /** Keep failed imports around for a day so the error stays visible. */
 const TTL_24H = () => new Date(Date.now() + 86_400_000);
@@ -59,6 +65,10 @@ export interface ProjectImportTask {
   total: number;
   size?: number;
   s3Key?: string;
+  /** Set when the bundle comes from a connected drive instead of an upload. */
+  driveConnectionId?: string;
+  driveFileId?: string;
+  bytesDownloaded?: number;
   error?: string;
   createdAt: number;
 }
@@ -137,7 +147,8 @@ export class ProjectImportManager {
     private imageStorage: S3Storage,
     private exportStorage: S3Storage,
     private userRepository: UserRepository,
-    private projectEvents?: ProjectEventPublisher
+    private projectEvents?: ProjectEventPublisher,
+    private prisma?: PrismaClient
   ) {}
 
   // ─── Public API ───────────────────────────────────────────────────────────
@@ -147,21 +158,22 @@ export class ProjectImportManager {
     return `${userId}/project-imports/${taskId}/bundle.zip`;
   }
 
-  /** Register an uploaded bundle and wake the loop. */
+  /** Register a bundle, uploaded or on a drive, and wake the loop. */
   async enqueue(input: {
     userId: string;
     taskId: string;
     fileName?: string;
-    s3Key: string;
     size?: number;
-  }): Promise<void> {
+  } & ({ s3Key: string } | { driveConnectionId: string; driveFileId: string })): Promise<void> {
     await this.repository.saveProjectImportTask(input.userId, input.taskId, {
       fileName: input.fileName,
       status: 'pending',
       current: 0,
       total: 0,
       size: input.size,
-      s3Key: input.s3Key,
+      ...('s3Key' in input
+        ? { s3Key: input.s3Key }
+        : { driveConnectionId: input.driveConnectionId, driveFileId: input.driveFileId }),
       createdAt: Date.now(),
     });
     this.scheduleLoop(0);
@@ -234,15 +246,18 @@ export class ProjectImportManager {
     let zipFile: ZipFile | null = null;
 
     try {
-      if (!s3Key) throw new Error('Uploaded bundle is missing');
-
       // 1. Pull the archive down. yauzl needs random access, so it has to land
       //    on disk before we can read the central directory.
       tempFile = path.join(os.tmpdir(), `remix-import-${taskId}.zip`);
-      // Uploaded bundles are parked in the export bucket alongside generated
-      // archives, so the quota accounting already covers them.
-      const download = await this.exportStorage.readStream(s3Key);
-      await pipeline(download, fs.createWriteStream(tempFile));
+      if (task.driveFileId) {
+        await this.downloadFromDrive(task, tempFile);
+      } else {
+        if (!s3Key) throw new Error('Uploaded bundle is missing');
+        // Uploaded bundles are parked in the export bucket alongside generated
+        // archives, so the quota accounting already covers them.
+        const download = await this.exportStorage.readStream(s3Key);
+        await pipeline(download, fs.createWriteStream(tempFile));
+      }
 
       zipFile = await openZip(tempFile);
       const entries = await readEntries(zipFile);
@@ -409,6 +424,31 @@ export class ProjectImportManager {
   }
 
   // ─── Helpers ──────────────────────────────────────────────────────────────
+
+  /** Fetch a bundle straight from the user's drive; it never passes through the export bucket. */
+  private async downloadFromDrive(task: ProjectImportTask, destination: string): Promise<void> {
+    const { id: taskId, userId, driveConnectionId, driveFileId } = task;
+    const prisma = this.prisma;
+    if (!prisma) throw new Error('ProjectImportManager: Prisma client not configured for drive imports');
+    if (!driveConnectionId || !driveFileId) throw new Error('The drive this bundle is on is no longer connected.');
+
+    // A retried task starts over, so what the last attempt counted is stale.
+    await this.updateTask(userId, taskId, { bytesDownloaded: 0, current: 0, total: 0 });
+
+    let lastWriteAt = 0;
+    await downloadDriveFile({
+      open: () =>
+        withDriveConnection(prisma, userId, driveConnectionId, ({ provider, session, onTokenRefresh }) =>
+          provider.openFile(session, driveFileId, onTokenRefresh)
+        ),
+      destination,
+      onProgress: async (received, total) => {
+        if (received !== total && Date.now() - lastWriteAt < DOWNLOAD_PROGRESS_INTERVAL_MS) return;
+        lastWriteAt = Date.now();
+        await this.updateTask(userId, taskId, { bytesDownloaded: received, size: total });
+      },
+    });
+  }
 
   /** Every bundle path the manifest points at, de-duplicated. */
   private collectReferencedPaths(manifest: ProjectBundleManifest): string[] {

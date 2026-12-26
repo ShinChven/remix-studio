@@ -90,6 +90,15 @@ On the **Projects** page, use the import button in the header (top right) to ope
 
 Progress is shown per file on the import page, and the finished entry links straight to the imported project. Import tasks use the same claim/heartbeat/reap machinery as exports, so an interrupted worker's task is retried. The uploaded ZIP is deleted once the import finishes, whether it succeeded or failed.
 
+#### From a connected drive
+
+A bundle that was released to a drive does not have to be downloaded first. The same page lists the drives connected on the [Releases](#drive-releases) page: choose **Browse**, then **Import** next to the archive.
+
+- **OneDrive** shows your folders and the `.zip` files in them.
+- **Google Drive** shows only the archives this Remix Studio installation's Google app uploaded there, as one list, newest first. Remix Studio asks Google for access to its own files only, so a bundle that got there any other way has to be downloaded and uploaded here.
+
+The server fetches the archive straight from the drive, resuming if the connection drops, and then unpacks it as above. It is not copied into the export bucket, the file on the drive is left as it is, and a reverse proxy's request-size limit does not apply. If the drive is disconnected before a queued import starts, that import fails.
+
 Imported album items stand alone — they keep their prompt, settings, and media, but not a link back to the job that produced them.
 
 Bundle uploads are a single request body. If a reverse proxy sits in front of the app, its request-size limit (for example nginx's `client_max_body_size`) has to allow the largest bundle you intend to import.
@@ -116,6 +125,8 @@ The delivery worker:
 4. Stores the returned external ID/URL on completion and writes a release-history row.
 
 Removing a connection deletes its stored credentials. It does not remove files already uploaded to that drive.
+
+Project bundles on a drive can be [imported back](#from-a-connected-drive) without downloading them first.
 
 Every drive authorizes over OAuth, so Remix Studio only ever holds a revocable, scoped token — never an account password.
 

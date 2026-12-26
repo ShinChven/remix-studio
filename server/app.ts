@@ -214,7 +214,7 @@ export async function createApp(config: AppConfig) {
   });
   const exportManager = new ExportManager(repository, storage, exportStorage, userRepository, prisma);
   const deliveryManager = new DeliveryManager(repository, exportStorage, prisma, storage);
-  const projectImportManager = new ProjectImportManager(repository, storage, exportStorage, userRepository, projectEvents);
+  const projectImportManager = new ProjectImportManager(repository, storage, exportStorage, userRepository, projectEvents, prisma);
   const postManager = new PostManager(prisma, storage, liveEvents);
   const mediaProcessingPoller = new MediaProcessingPoller(prisma, storage, liveEvents);
 

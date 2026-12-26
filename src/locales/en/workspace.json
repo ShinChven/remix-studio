@@ -93,11 +93,30 @@
   },
   "projectImports": {
     "title": "Project Bundles",
-    "description": "Upload a project bundle to bring a whole project back in.",
+    "description": "Upload a project bundle, or pick one from a connected drive, to bring a whole project back in.",
     "backToProjects": "Back to Projects",
     "dropzone": {
       "title": "Upload a bundle",
       "hint": "Drag a .zip bundle here, or pick one from your computer."
+    },
+    "drive": {
+      "title": "Import from a drive",
+      "description": "Pick a bundle from a drive connected on the Releases page.",
+      "empty": "No drives connected yet.",
+      "connect": "Connect a drive",
+      "reconnect": "Reconnect",
+      "browse": "Browse",
+      "loadError": "Failed to load your drives",
+      "dialogTitle": "Pick a project bundle",
+      "folderEmpty": "No .zip files here.",
+      "importOne": "Import",
+      "importAria": "Import {{name}}",
+      "loadMore": "Load more",
+      "listError": "Failed to list the drive",
+      "googleHint": "Google Drive only shows archives this app uploaded there. For any other bundle, download it and upload it here.",
+      "queued": "Importing \"{{name}}\" from your drive.",
+      "failed": "Failed to import from the drive",
+      "close": "Close"
     },
     "selectFile": "Import Project",
     "uploading": "Uploading {{percent}}%",
@@ -106,6 +125,7 @@
     "deleteRecord": "Delete import record",
     "status": {
       "queued": "Queued",
+      "downloading": "Downloading",
       "unpacking": "Unpacking",
       "imported": "Imported",
       "failed": "Failed"
@@ -123,6 +143,7 @@
     "confirmDelete": {
       "title": "Delete import record",
       "message": "Delete this import record? The uploaded bundle is removed. Projects already imported from it are not affected.",
+      "driveMessage": "Delete this import record? The bundle stays on your drive. Projects already imported from it are not affected.",
       "confirm": "Delete Record"
     }
   },
