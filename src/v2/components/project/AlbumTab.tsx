@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { albumOriginalUrl, imageDisplayUrl, startAlbumExport, startAutoTag, uploadAlbumFile, type AlbumExportVersion, type RawPurgeResult } from '../../../api';
+import { albumOriginalUrl, getProjectUltraHdrStatus, imageDisplayUrl, startAlbumExport, startAutoTag, uploadAlbumFile, type AlbumExportVersion, type RawPurgeResult } from '../../../api';
 import type { ProjectMediaType } from '../../../lib/project-media';
 import { copyText, resourceRef, startResourceChat } from '../../../lib/resource-ref';
 import { Button, Checkbox, Dialog, Icon, IconButton, LoadingIndicator, MenuDivider, MenuGroup, MenuItem, SubMenu, Text } from '../../../m3';
@@ -162,6 +162,7 @@ export function AlbumTab(props: AlbumTabProps) {
   const isText = projectType === 'text';
   const isVideo = projectType === 'video';
   const isAudio = projectType === 'audio';
+  const isImageAlbum = !isText && !isVideo && !isAudio;
   const mediaType: ProjectMediaType = isText ? 'text' : isVideo ? 'video' : isAudio ? 'audio' : 'image';
   // Video and audio would need frames or a transcript first.
   const canAutoTag = mediaType === 'image' || mediaType === 'text';
@@ -171,6 +172,10 @@ export function AlbumTab(props: AlbumTabProps) {
   const [compareOpen, setCompareOpen] = useState(false);
   const [exportItemIds, setExportItemIds] = useState<string[] | undefined>();
   const [exportOpen, setExportOpen] = useState(false);
+  /** Images with a ready gain map in the whole album, once looked up for an export that reaches past the loaded page. */
+  const [albumHdrReady, setAlbumHdrReady] = useState<number | null>(null);
+  const [hdrChecking, setHdrChecking] = useState(false);
+  const hdrCheckRef = useRef(0);
   const [transferAction, setTransferAction] = useState<AlbumTransferAction | null>(null);
   const [videoItem, setVideoItem] = useState<AlbumItem | null>(null);
   const [expandedAudio, setExpandedAudio] = useState<Set<string>>(new Set());
@@ -341,8 +346,25 @@ export function AlbumTab(props: AlbumTabProps) {
   };
 
   const openExport = (isAll: boolean) => {
-    setExportItemIds(isAll && useAllScope ? undefined : bulkIds);
+    const ids = isAll && useAllScope ? undefined : bulkIds;
+    setExportItemIds(ids);
     setExportOpen(true);
+    setAlbumHdrReady(null);
+    const check = ++hdrCheckRef.current;
+    const needsLookup = isImageAlbum && !ids && albumItems.length < total;
+    setHdrChecking(needsLookup);
+    if (!needsLookup) return;
+    getProjectUltraHdrStatus(projectId)
+      .then((status) => status.items.filter((item) => item.status === 'ready').length)
+      .catch((error) => {
+        console.warn('Failed to look up Ultra HDR images for the export', error);
+        return null;
+      })
+      .then((ready) => {
+        if (hdrCheckRef.current !== check) return;
+        setAlbumHdrReady(ready);
+        setHdrChecking(false);
+      });
   };
 
   const handleExport = async (packageName: string, version: AlbumExportVersion, includeUltraHdr?: boolean) => {
@@ -811,9 +833,10 @@ export function AlbumTab(props: AlbumTabProps) {
         itemCount={exportItemIds?.length ?? total}
         onClose={() => setExportOpen(false)}
         onSubmit={handleExport}
-        onWatermark={!isText && !isVideo && !isAudio ? handleWatermarkExport : undefined}
+        onWatermark={isImageAlbum ? handleWatermarkExport : undefined}
         includesPurged={albumItems.some((item) => item.rawPurgedAt && (!exportItemIds || exportItemIds.includes(item.id)))}
-        hdrReadyCount={!isText && !isVideo && !isAudio ? albumItems.filter((item) => item.hdr?.status === 'ready' && (!exportItemIds || exportItemIds.includes(item.id))).length : undefined}
+        hdrReadyCount={isImageAlbum ? albumHdrReady ?? albumItems.filter((item) => item.hdr?.status === 'ready' && (!exportItemIds || exportItemIds.includes(item.id))).length : undefined}
+        hdrChecking={hdrChecking}
       />
       {transferAction && (
         <AlbumTransferDialog

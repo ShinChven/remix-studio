@@ -10,7 +10,7 @@ From a project's final-results tab:
 2. Enter a package name.
 3. Choose the **raw** or **optimized** asset version where the modality supports both.
 4. For a project that makes images — an image project, a ComfyUI project with image output, or a Civitai image project — optionally open the watermark screen.
-5. When any selected image has an [Ultra HDR](/concepts/ultra-hdr) gain map, optionally switch on **Export Ultra HDR version**.
+5. When any image in the export has a ready [Ultra HDR](/concepts/ultra-hdr) gain map, on any page of the album, **Export Ultra HDR version** appears, switched on. Switch it off to export the images without HDR.
 6. Queue the export and follow it on **Exports**.
 
 The server verifies project ownership and resolves the selected album records. Before creating a task it estimates the ZIP size from the chosen asset versions and checks the user's storage quota.
