@@ -131,7 +131,7 @@ See [Selling Exports](/concepts/selling-exports).
 
 ## Failure and Recovery
 
-Export and delivery tasks store attempts, claim/heartbeat state, and error text. Worker loops can reclaim stale tasks after a process interruption. A failed task remains visible for diagnosis, and a failed export shows its reason on the Exports page (select it for the full message); create a new export or delivery after correcting the underlying storage, credential, or remote-service problem.
+Export and delivery tasks store attempts, claim/heartbeat state, and error text. Worker loops can reclaim stale tasks after a process interruption. A failed task remains visible for diagnosis, and a failed export shows its reason on the Exports page, naming the file when one file caused it (select it for the full message); create a new export or delivery after correcting the underlying storage, credential, or remote-service problem.
 
 Source album files must remain available until export processing completes. Deleting source objects while a task is running can cause the archive to fail.
 
