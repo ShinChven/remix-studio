@@ -131,6 +131,20 @@ class ExportCancelledError extends Error {
   }
 }
 
+/**
+ * What a failed export tells its user. Never blank: an unreachable host fails
+ * with an AggregateError whose own message is empty.
+ */
+function failureReason(err: any): string {
+  const nested = Array.isArray(err?.errors) ? err.errors.find((e: any) => e?.message)?.message : undefined;
+  return err?.message || nested || err?.code || err?.name || 'Unknown error';
+}
+
+/** Names the file an error came from, as it is called inside the archive. */
+function fileError(fileName: string, err: unknown): Error {
+  return new Error(`${fileName}: ${failureReason(err)}`, { cause: err });
+}
+
 type ExportAssetVersion = 'raw' | 'optimized';
 
 /**
@@ -540,11 +554,16 @@ export class ExportManager {
     // Every file added and every part uploaded counts as progress.
     let lastProgressAt = Date.now();
     const touch = () => { lastProgressAt = Date.now(); };
-    let stall: (err: Error) => void = () => {};
-    const stalled = new Promise<never>((_, reject) => { stall = reject; });
-    stalled.catch(() => {});
-    // Every wait below races this: it rejects when the task is deleted or stalls.
-    const aborted = Promise.race([cancelled, stalled]);
+    // Ends the build with the given reason; the first one wins.
+    let brokenBy: Error | undefined;
+    let fail: (err: Error) => void = () => {};
+    const broken = new Promise<never>((_, reject) => {
+      fail = (err) => { brokenBy ??= err; reject(err); };
+    });
+    broken.catch(() => {});
+    // Every wait below races this: it rejects when the task is deleted, stalls,
+    // runs over quota or its upload fails.
+    const aborted = Promise.race([cancelled, broken]);
     aborted.catch(() => {});
     const uploadAbort = new AbortController();
 
@@ -557,13 +576,15 @@ export class ExportManager {
     // Heartbeat timer
     const heartbeatInterval = setInterval(async () => {
       if (Date.now() - lastProgressAt > EXPORT_STALL_MS) {
-        stall(new Error(`Export stalled: nothing reached storage for ${EXPORT_STALL_MS / 60_000} minutes`));
+        fail(new Error(`Export stalled: nothing reached storage for ${EXPORT_STALL_MS / 60_000} minutes`));
       }
       const alive = await this.repository.heartbeatExportTask(taskId).catch(() => true);
       if (!alive) onDeleted();
     }, HEARTBEAT_INTERVAL_MS);
 
     let uploadPromise: Promise<void> | null = null;
+    // The file being added; an error `fail` did not raise is about this one.
+    let currentFile: string | undefined;
     try {
       // A project bundle is still meaningful with zero media files — the
       // manifest alone carries a text project's whole contents.
@@ -596,6 +617,9 @@ export class ExportManager {
       let bytesUploaded = 0;
 
       archive.on('error', (err) => passThrough.destroy(err));
+      // Once its upload has failed nothing else listens here, and an unheard
+      // stream error would end the process.
+      passThrough.on('error', () => {});
       archive.on('warning', (err) => console.warn(`[ExportManager] Archive warning for ${taskId}:`, err));
 
       archive.pipe(passThrough);
@@ -610,14 +634,16 @@ export class ExportManager {
         if (loaded > bytesUploaded) touch();
         bytesUploaded = loaded;
       }, uploadAbort.signal);
+      // The loop waits on the archive, not on the upload, so a refused upload
+      // has to stop it from here.
+      uploadPromise.catch(fail);
 
       // Quota byte counter on the passthrough
       let bytesWritten = 0;
       passThrough.on('data', (chunk: Buffer) => {
         bytesWritten += chunk.length;
         if (currentUsage + bytesWritten > limit) {
-          archive.abort();
-          passThrough.destroy(new Error('Storage quota exceeded at runtime'));
+          fail(new Error('Storage quota exceeded at runtime'));
         }
       });
 
@@ -683,6 +709,7 @@ export class ExportManager {
         // derive one from the key and de-duplicate it here once we know whether
         // the file was actually packaged as Ultra HDR and/or watermarked.
         const rawName = item.exportName || key.split('/').pop() || `file_${i + 1}.png`;
+        currentFile = rawName;
         const resolveEntryName = (opts: { hdr: boolean; watermarked: boolean }) => {
           let name = rawName;
           if (!item.exportName) {
@@ -704,7 +731,7 @@ export class ExportManager {
               ),
             ]),
             aborted,
-            new Promise<never>((_, rej) => setTimeout(() => rej(new Error(`Idle timeout reading ${key}`)), IDLE_TIMEOUT_MS)),
+            new Promise<never>((_, rej) => setTimeout(() => rej(new Error('Idle timeout reading the file')), IDLE_TIMEOUT_MS)),
           ]);
           const packaged = applyWatermarkHere
             ? await packageWatermarkedUltraHdr(sourceBuffer, gainMapBuffer, hdrRecord.gainMapMetadata, watermarkSettings!, `${taskId}:${key}`, maxDimension)
@@ -723,7 +750,7 @@ export class ExportManager {
           const sourceBuffer = await Promise.race([
             this.imageStorage.read(key),
             aborted,
-            new Promise<never>((_, rej) => setTimeout(() => rej(new Error(`Idle timeout reading ${key}`)), IDLE_TIMEOUT_MS)),
+            new Promise<never>((_, rej) => setTimeout(() => rej(new Error('Idle timeout reading the file')), IDLE_TIMEOUT_MS)),
           ]);
           // The gain map comes from the image without the watermark, so the
           // watermark is never read as a highlight to lift.
@@ -745,7 +772,7 @@ export class ExportManager {
           const sourceBuffer = await Promise.race([
             this.imageStorage.read(key),
             aborted,
-            new Promise<never>((_, rej) => setTimeout(() => rej(new Error(`Idle timeout reading ${key}`)), IDLE_TIMEOUT_MS)),
+            new Promise<never>((_, rej) => setTimeout(() => rej(new Error('Idle timeout reading the file')), IDLE_TIMEOUT_MS)),
           ]);
           const watermarkedBuffer = await applyPostWatermark(
             sourceBuffer,
@@ -768,7 +795,7 @@ export class ExportManager {
         const sourceStream = await Promise.race([
           this.imageStorage.readStream(key),
           aborted,
-          new Promise<never>((_, rej) => setTimeout(() => rej(new Error(`Idle timeout opening ${key}`)), IDLE_TIMEOUT_MS)),
+          new Promise<never>((_, rej) => setTimeout(() => rej(new Error('Idle timeout opening the file')), IDLE_TIMEOUT_MS)),
         ]);
 
         // Per-stream idle timeout: reset timer on every data event
@@ -776,9 +803,12 @@ export class ExportManager {
         const resetIdle = () => {
           if (idleTimer) clearTimeout(idleTimer);
           idleTimer = setTimeout(() => {
-            sourceStream.destroy(new Error(`Idle timeout reading ${key}`));
+            sourceStream.destroy(new Error('Idle timeout reading the file'));
           }, IDLE_TIMEOUT_MS);
         };
+        // Heard before the archive passes it on to the upload, which would
+        // report it without the file's name.
+        sourceStream.on('error', (err) => fail(fileError(rawName, err)));
         sourceStream.on('data', resetIdle);
         resetIdle();
         sourceStream.once('close', () => { if (idleTimer) clearTimeout(idleTimer); });
@@ -795,6 +825,7 @@ export class ExportManager {
         await progress({ status: 'processing', current: done });
       }
 
+      currentFile = undefined;
       if (isCancelled) throw new ExportCancelledError(taskId);
       archive.finalize();
       await Promise.race([uploadPromise, aborted]);
@@ -811,7 +842,10 @@ export class ExportManager {
         ...(maxDimension ? { maxDimension } : {}),
         ttl: TTL_30D(),
       });
-    } catch (err: any) {
+    } catch (caught: any) {
+      const err = currentFile && caught !== brokenBy && !(caught instanceof ExportCancelledError)
+        ? fileError(currentFile, caught)
+        : caught;
       clearInterval(heartbeatInterval);
       // Let an aborted upload finish unwinding before looking for leftovers,
       // but never wait on one that hangs.
@@ -835,7 +869,7 @@ export class ExportManager {
         await this.updateTask(userId, taskId, {
           status: 'failed',
           current: 0,
-          error: err.message,
+          error: failureReason(err),
           ttl: TTL_24H(),
         });
       }

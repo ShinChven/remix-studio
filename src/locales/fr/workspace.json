@@ -45,6 +45,12 @@
       "queued": "En attente",
       "failed": "Échoué"
     },
+    "errorDetails": {
+      "title": "Échec de l’export",
+      "open": "Afficher le message d’erreur complet",
+      "unknown": "Aucune raison n’a été enregistrée",
+      "close": "Fermer"
+    },
     "card": {
       "files": "{{count}} Fichiers",
       "download": "Télécharger le ZIP",

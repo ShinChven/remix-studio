@@ -212,8 +212,92 @@ describe('an export that stops moving', () => {
     await run(manager, t);
 
     expect(tasks.get(t.id).status).toBe('failed');
-    expect(tasks.get(t.id).error).toBe('read failed');
+    expect(tasks.get(t.id).error).toBe('0.png: read failed');
     expect(signals[0].aborted).toBe(true);
+  });
+});
+
+describe('the reason a failed export records', () => {
+  /** Runs a three-file export; also returns the rejections nothing handled, which would end the server. */
+  async function failedExport(
+    uploadStream: (key: string, stream: Readable) => Promise<void>,
+    { storageLimit = 1e12, readStream = () => Readable.from([Buffer.alloc(200_000)]), overrides = {} }: { storageLimit?: number; readStream?: (key: string) => Readable; overrides?: object } = {},
+  ) {
+    const tasks = new Map<string, any>();
+    const t = { ...task('task-reason', 3), ...overrides };
+    tasks.set(t.id, { ...t });
+    const storage = {
+      ...fakeExportStorage(),
+      // Ends when aborted, like the real one.
+      uploadStream: (key: string, stream: Readable, _type?: string, _progress?: unknown, signal?: AbortSignal) =>
+        Promise.race([
+          uploadStream(key, stream),
+          new Promise<never>((_, reject) => signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true })),
+        ]),
+    };
+    const manager = makeManager(tasks, storage, readStream);
+    (manager as any).userRepository = { findById: async () => ({ storageLimit }) };
+    const unhandled: unknown[] = [];
+    const onUnhandled = (err: unknown) => { unhandled.push(err); };
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      await run(manager, t);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+    return { saved: tasks.get(t.id), unhandled };
+  }
+
+  test('is the storage error when the upload is refused', async () => {
+    const { saved, unhandled } = await failedExport(async () => { throw new Error('Access Denied'); });
+    expect(saved).toMatchObject({ status: 'failed', error: 'Access Denied' });
+    expect(unhandled).toEqual([]);
+  });
+
+  test('is the quota when the archive outgrows it', async () => {
+    const { saved, unhandled } = await failedExport(fakeExportStorage().uploadStream, { storageLimit: 1000 });
+    expect(saved).toMatchObject({ status: 'failed', error: 'Storage quota exceeded at runtime' });
+    expect(unhandled).toEqual([]);
+  });
+
+  test('names the file that could not be opened', async () => {
+    const { saved, unhandled } = await failedExport(fakeExportStorage().uploadStream, {
+      readStream: (key) => {
+        if (key.endsWith('/1.png')) throw new Error('The specified key does not exist.');
+        return Readable.from([Buffer.alloc(1024)]);
+      },
+    });
+    expect(saved).toMatchObject({ status: 'failed', error: '1.png: The specified key does not exist.' });
+    expect(unhandled).toEqual([]);
+  });
+
+  test('names the file that broke off while it was read', async () => {
+    const { saved, unhandled } = await failedExport(fakeExportStorage().uploadStream, {
+      readStream: (key) =>
+        Readable.from((async function* () {
+          yield Buffer.alloc(1024);
+          if (key.endsWith('/2.png')) throw new Error('socket hang up');
+        })()),
+    });
+    expect(saved).toMatchObject({ status: 'failed', error: '2.png: socket hang up' });
+    expect(unhandled).toEqual([]);
+  });
+
+  test('names a file that cannot be watermarked, by its path in a bundle too', async () => {
+    const watermarkSettings = { enabled: true, text: 'W', opacity: 50 };
+    const watermarked = await failedExport(fakeExportStorage().uploadStream, { overrides: { watermarkSettings } });
+    expect(watermarked.saved.status).toBe('failed');
+    expect(watermarked.saved.error).toMatch(/^0\.png: ./);
+
+    const items = [{ id: 'a', imageUrl: `${USER}/img/a.png`, exportName: 'media/album/a.png' }];
+    const bundled = await failedExport(fakeExportStorage().uploadStream, { overrides: { items, bundleManifest: {} }, readStream: () => { throw new Error('gone'); } });
+    expect(bundled.saved.error).toBe('media/album/a.png: gone');
+  });
+
+  test('is never blank', async () => {
+    const { saved } = await failedExport(async () => { throw new AggregateError([new Error('connect ECONNREFUSED 127.0.0.1:9000')]); });
+    expect(saved).toMatchObject({ status: 'failed', error: 'connect ECONNREFUSED 127.0.0.1:9000' });
   });
 });
 

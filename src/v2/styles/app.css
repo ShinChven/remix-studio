@@ -2565,8 +2565,10 @@
   display: block;
   width: 100%;
   overflow: hidden;
-  padding: 4px 8px;
-  border: none;
+  padding: 0 8px;
+  /* Not padding: a clamped line's overflow would show through it. */
+  border: solid transparent;
+  border-width: 4px 0;
   border-radius: var(--md-sys-shape-corner-small);
   background: var(--md-sys-color-error-container);
   color: var(--md-sys-color-on-error-container);

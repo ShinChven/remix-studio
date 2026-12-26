@@ -55,6 +55,7 @@ export function Exports() {
   const [toRename, setToRename] = useState<ExportTask | null>(null);
   const [driveTask, setDriveTask] = useState<ExportTask | null>(null);
   const [driveId, setDriveId] = useState<string | null>(null);
+  const [selectedError, setSelectedError] = useState<string | null>(null);
   const [historyTask, setHistoryTask] = useState<ExportTask | null>(null);
   const [historyCache, setHistoryCache] = useState<Record<string, ReleaseHistoryItem[]>>({});
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -344,53 +345,66 @@ export function Exports() {
                       ) : undefined
                     }
                     detail={
-                      <span className="v2-task__meta">
-                        {/* The padding holds the arrow's place, so it never wraps to a line of its own. */}
-                        <Link to={to.to} className="v2-link pe-[18px] [overflow-wrap:anywhere]">
-                          {to.label}: {task.projectName}
-                          <Icon name="arrow_forward" size={14} className="m3-mirror-rtl absolute ms-1 mt-px" />
-                        </Link>
-                        <span>
-                          <Icon name="schedule" size={14} />
-                          {formatDateTime(task.createdAt)}
+                      <>
+                        <span className="v2-task__meta">
+                          {/* The padding holds the arrow's place, so it never wraps to a line of its own. */}
+                          <Link to={to.to} className="v2-link pe-[18px] [overflow-wrap:anywhere]">
+                            {to.label}: {task.projectName}
+                            <Icon name="arrow_forward" size={14} className="m3-mirror-rtl absolute ms-1 mt-px" />
+                          </Link>
+                          <span>
+                            <Icon name="schedule" size={14} />
+                            {formatDateTime(task.createdAt)}
+                          </span>
+                          {task.status === 'completed' && task.size ? (
+                            <span>
+                              <Icon name="hard_drive" size={14} />
+                              {formatBytes(task.size)}
+                            </span>
+                          ) : null}
+                          {task.status === 'completed' && (
+                            <span>
+                              <Icon name="list" size={14} />
+                              {t('exports.card.files', { count: task.total })}
+                            </span>
+                          )}
+                          {task.maxDimension ? (
+                            <span>
+                              <Icon name="photo_size_select_large" size={14} />
+                              {t('exports.card.maxSize', { size: task.maxDimension })}
+                            </span>
+                          ) : null}
+                          {(task.status === 'processing' || task.status === 'pending') && (
+                            <span className="v2-task__progress">
+                              <LinearProgress value={task.status === 'pending' || task.total <= 0 ? 0 : (task.current / task.total) * 100} aria-label={name} />
+                              {task.status === 'pending' ? t('exports.status.queued') : `${task.current}/${task.total}`}
+                            </span>
+                          )}
+                          {driveBusy && (
+                            <span className="v2-task__progress">
+                              <LinearProgress value={drive?.status === 'pending' ? 5 : driveProgress} className="v2-progress-success" aria-label="Drive" />
+                              {driveLabel(drive?.driveProvider || 'google-drive')}: {driveProgress}%
+                            </span>
+                          )}
+                          {gumroadBusy && (
+                            <span className="v2-task__progress">
+                              <LinearProgress value={gumroad?.status === 'pending' ? 5 : gumroadProgress} aria-label="Gumroad" />
+                              Gumroad: {gumroad?.phase ? gumroad.phase : `${gumroadProgress}%`}
+                            </span>
+                          )}
                         </span>
-                        {task.status === 'completed' && task.size ? (
-                          <span>
-                            <Icon name="hard_drive" size={14} />
-                            {formatBytes(task.size)}
-                          </span>
-                        ) : null}
-                        {task.status === 'completed' && (
-                          <span>
-                            <Icon name="list" size={14} />
-                            {t('exports.card.files', { count: task.total })}
-                          </span>
+                        {task.status === 'failed' && (
+                          <button
+                            type="button"
+                            className="v2-error-line m3-focus-ring mt-1"
+                            aria-haspopup="dialog"
+                            title={t('exports.errorDetails.open')}
+                            onClick={() => setSelectedError(task.error || t('exports.errorDetails.unknown'))}
+                          >
+                            {task.error || t('exports.errorDetails.unknown')}
+                          </button>
                         )}
-                        {task.maxDimension ? (
-                          <span>
-                            <Icon name="photo_size_select_large" size={14} />
-                            {t('exports.card.maxSize', { size: task.maxDimension })}
-                          </span>
-                        ) : null}
-                        {(task.status === 'processing' || task.status === 'pending') && (
-                          <span className="v2-task__progress">
-                            <LinearProgress value={task.status === 'pending' || task.total <= 0 ? 0 : (task.current / task.total) * 100} aria-label={name} />
-                            {task.status === 'pending' ? t('exports.status.queued') : `${task.current}/${task.total}`}
-                          </span>
-                        )}
-                        {driveBusy && (
-                          <span className="v2-task__progress">
-                            <LinearProgress value={drive?.status === 'pending' ? 5 : driveProgress} className="v2-progress-success" aria-label="Drive" />
-                            {driveLabel(drive?.driveProvider || 'google-drive')}: {driveProgress}%
-                          </span>
-                        )}
-                        {gumroadBusy && (
-                          <span className="v2-task__progress">
-                            <LinearProgress value={gumroad?.status === 'pending' ? 5 : gumroadProgress} aria-label="Gumroad" />
-                            Gumroad: {gumroad?.phase ? gumroad.phase : `${gumroadProgress}%`}
-                          </span>
-                        )}
-                      </span>
+                      </>
                     }
                     actions={
                       <>
@@ -498,6 +512,21 @@ export function Exports() {
             })}
           />
         </div>
+      </Dialog>
+
+      <Dialog
+        open={!!selectedError}
+        onClose={() => setSelectedError(null)}
+        icon="warning"
+        headline={t('exports.errorDetails.title')}
+        maxWidth={640}
+        actions={
+          <Button variant="filled" onClick={() => setSelectedError(null)} data-autofocus>
+            {t('exports.errorDetails.close')}
+          </Button>
+        }
+      >
+        <pre className="v2-error-text">{selectedError}</pre>
       </Dialog>
 
       {historyTask && (
