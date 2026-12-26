@@ -45,6 +45,12 @@
       "queued": "대기 중",
       "failed": "실패"
     },
+    "errorDetails": {
+      "title": "내보내기 실패",
+      "open": "전체 오류 메시지 보기",
+      "unknown": "기록된 실패 원인이 없습니다",
+      "close": "닫기"
+    },
     "card": {
       "files": "파일 {{count}}개",
       "download": "ZIP 다운로드",

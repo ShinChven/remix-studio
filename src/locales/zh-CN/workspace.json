@@ -45,6 +45,12 @@
       "queued": "队列中",
       "failed": "失败"
     },
+    "errorDetails": {
+      "title": "导出失败",
+      "open": "查看完整错误信息",
+      "unknown": "没有记录失败原因",
+      "close": "关闭"
+    },
     "card": {
       "files": "{{count}} 个文件",
       "download": "下载 ZIP",

@@ -45,6 +45,12 @@
       "queued": "Queued",
       "failed": "Failed"
     },
+    "errorDetails": {
+      "title": "Export failed",
+      "open": "Show full error message",
+      "unknown": "No reason was recorded",
+      "close": "Close"
+    },
     "card": {
       "files": "{{count}} Files",
       "download": "Download ZIP",
