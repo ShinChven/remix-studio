@@ -1,9 +1,10 @@
 import sharp from 'sharp';
 import { ZipArchive } from 'archiver';
-import { PassThrough } from 'node:stream';
+import { PassThrough, Readable } from 'node:stream';
 import { once } from 'node:events';
 import crypto from 'crypto';
 import { S3Storage } from '../storage/s3-storage';
+import { readFileResumable, readResumable } from '../storage/resumable-read';
 import { AlbumItem } from '../../src/types';
 import { IRepository } from '../db/repository';
 import { UserRepository } from '../auth/user-repository';
@@ -22,9 +23,6 @@ const TTL_30D = () => Math.floor(Date.now() / 1000) + 30 * 86400;
 
 /** Max concurrent export jobs running at the same time. */
 const MAX_CONCURRENT_EXPORTS = 1;
-
-/** Idle timeout per source stream — if no data for this long, abort. */
-const IDLE_TIMEOUT_MS = 20_000;
 
 /** Heartbeat interval for in-flight tasks. */
 const HEARTBEAT_INTERVAL_MS = 10_000;
@@ -565,7 +563,17 @@ export class ExportManager {
     // runs over quota or its upload fails.
     const aborted = Promise.race([cancelled, broken]);
     aborted.catch(() => {});
-    const uploadAbort = new AbortController();
+    // Stops the reads and the upload in flight.
+    const buildAbort = new AbortController();
+    // Waits for work unless the build ends first. The result stays out of the
+    // race: `aborted` lives as long as the build and would keep every one of
+    // them, whole images included, in memory until then.
+    const orAborted = async <T>(work: Promise<T>): Promise<T> => {
+      let result: T;
+      await Promise.race([work.then((value) => { result = value; }), aborted]);
+      return result!;
+    };
+    const readSource = (key: string) => orAborted(readFileResumable(this.imageStorage, key, { signal: buildAbort.signal }));
 
     const progress = async (updates: Partial<ExportTask>) => {
       touch();
@@ -626,14 +634,14 @@ export class ExportManager {
       aborted.catch((err) => {
         archive.abort();
         passThrough.destroy(err);
-        uploadAbort.abort();
+        buildAbort.abort(err);
       });
 
       // Run the S3 upload and the append loop concurrently
       uploadPromise = this.exportStorage.uploadStream(s3Key, passThrough, 'application/zip', (loaded) => {
         if (loaded > bytesUploaded) touch();
         bytesUploaded = loaded;
-      }, uploadAbort.signal);
+      }, buildAbort.signal);
       // The loop waits on the archive, not on the upload, so a refused upload
       // has to stop it from here.
       uploadPromise.catch(fail);
@@ -722,16 +730,10 @@ export class ExportManager {
         };
 
         if (hdrRecord) {
-          const [sourceBuffer, gainMapBuffer] = await Promise.race([
-            Promise.all([
-              this.imageStorage.read(key),
-              // Each source has the gain map made from it, at its own size.
-              this.imageStorage.read(
-                key === item.optimizedUrl && hdrRecord.optGainMapKey ? hdrRecord.optGainMapKey : hdrRecord.gainMapKey,
-              ),
-            ]),
-            aborted,
-            new Promise<never>((_, rej) => setTimeout(() => rej(new Error('Idle timeout reading the file')), IDLE_TIMEOUT_MS)),
+          const [sourceBuffer, gainMapBuffer] = await Promise.all([
+            readSource(key),
+            // Each source has the gain map made from it, at its own size.
+            readSource(key === item.optimizedUrl && hdrRecord.optGainMapKey ? hdrRecord.optGainMapKey : hdrRecord.gainMapKey),
           ]);
           const packaged = applyWatermarkHere
             ? await packageWatermarkedUltraHdr(sourceBuffer, gainMapBuffer, hdrRecord.gainMapMetadata, watermarkSettings!, `${taskId}:${key}`, maxDimension)
@@ -747,14 +749,10 @@ export class ExportManager {
         }
 
         if (makeGainMap) {
-          const sourceBuffer = await Promise.race([
-            this.imageStorage.read(key),
-            aborted,
-            new Promise<never>((_, rej) => setTimeout(() => rej(new Error('Idle timeout reading the file')), IDLE_TIMEOUT_MS)),
-          ]);
+          const sourceBuffer = await readSource(key);
           // The gain map comes from the image without the watermark, so the
           // watermark is never read as a highlight to lift.
-          const gm = await Promise.race([generateGainMapFromBuffer(sourceBuffer, makeGainMap), aborted]);
+          const gm = await orAborted(generateGainMapFromBuffer(sourceBuffer, makeGainMap));
           const packaged = applyWatermarkHere
             ? await packageWatermarkedUltraHdr(sourceBuffer, gm.gainMapBuffer, gm.metadata, watermarkSettings!, `${taskId}:${key}`, maxDimension)
             : { buffer: await packageUltraHdrBuffer(sourceBuffer, gm.gainMapBuffer, gm.metadata), packagedAsHdr: true };
@@ -769,11 +767,7 @@ export class ExportManager {
         }
 
         if (applyWatermarkHere) {
-          const sourceBuffer = await Promise.race([
-            this.imageStorage.read(key),
-            aborted,
-            new Promise<never>((_, rej) => setTimeout(() => rej(new Error('Idle timeout reading the file')), IDLE_TIMEOUT_MS)),
-          ]);
+          const sourceBuffer = await readSource(key);
           const watermarkedBuffer = await applyPostWatermark(
             sourceBuffer,
             watermarkSettings,
@@ -791,35 +785,15 @@ export class ExportManager {
 
         if (watermarkEnabled) skippedWatermarkCount++;
 
-        // Idle-timeout wrapper around the S3 read stream
-        const sourceStream = await Promise.race([
-          this.imageStorage.readStream(key),
-          aborted,
-          new Promise<never>((_, rej) => setTimeout(() => rej(new Error('Idle timeout opening the file')), IDLE_TIMEOUT_MS)),
-        ]);
-
-        // Per-stream idle timeout: reset timer on every data event
-        let idleTimer: ReturnType<typeof setTimeout> | null = null;
-        const resetIdle = () => {
-          if (idleTimer) clearTimeout(idleTimer);
-          idleTimer = setTimeout(() => {
-            sourceStream.destroy(new Error('Idle timeout reading the file'));
-          }, IDLE_TIMEOUT_MS);
-        };
+        const sourceStream = Readable.from(readResumable(this.imageStorage, key, { signal: buildAbort.signal }));
         // Heard before the archive passes it on to the upload, which would
         // report it without the file's name.
         sourceStream.on('error', (err) => fail(fileError(rawName, err)));
-        sourceStream.on('data', resetIdle);
-        resetIdle();
-        sourceStream.once('close', () => { if (idleTimer) clearTimeout(idleTimer); });
-        // No error: nothing listens on the source once the archive is aborted.
-        aborted.catch(() => sourceStream.destroy());
 
         const name = resolveEntryName({ hdr: false, watermarked: false });
         const entryPromise = once(archive, 'entry');
-        archive.append(sourceStream as any, { name });
+        archive.append(sourceStream, { name });
         await Promise.race([entryPromise, aborted]);
-        if (idleTimer) clearTimeout(idleTimer);
 
         done++;
         await progress({ status: 'processing', current: done });
@@ -850,7 +824,7 @@ export class ExportManager {
       // Let an aborted upload finish unwinding before looking for leftovers,
       // but never wait on one that hangs.
       if (uploadPromise) {
-        uploadAbort.abort();
+        buildAbort.abort(err);
         await Promise.race([
           uploadPromise.catch(() => {}),
           new Promise<void>((resolve) => setTimeout(resolve, UPLOAD_UNWIND_MS).unref?.()),

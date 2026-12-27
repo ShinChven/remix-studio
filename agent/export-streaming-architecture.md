@@ -346,13 +346,23 @@ Until at least one of these fires, the single-process model stays.
 
 ## 6. Timeouts
 
-The existing 30-second hard timeout per image (`export-manager.ts:90-93`) does not work
-for streaming — a slow 50 MB file can legitimately take longer. Replace with an
-**idle timeout**:
+Every source file is read through `server/storage/resumable-read.ts`, whether it is
+streamed into the archive or read whole (watermark, Ultra HDR):
 
-- Reset a timer on every `data` event from the in-flight source stream.
-- If no data for 20 seconds → destroy the stream, `archive.abort()`, mark task failed.
-- This covers stuck S3 connections without punishing slow but healthy transfers.
+- **Idle, not total.** A read has stalled when *storage* sends nothing for 20 seconds. A
+  slow file that keeps moving is healthy, however long it takes.
+- **Only waiting on storage counts.** The timer runs while the next chunk is awaited, not
+  while the archive is too full to take one. Do not time `data` events on the source
+  instead: a slow archive upload pauses them through backpressure, and healthy files then
+  fail with "Idle timeout reading …".
+- **Resume before failing.** A read that stalls or breaks reopens the file from the byte it
+  reached (`Range`), up to three times. Storage's own answers (404, 403) fail at once.
+- A build that gets no file into the archive and no part to storage for 5 minutes fails as
+  stalled (`EXPORT_STALL_MS`), which is what catches a hung upload.
+
+Never put a file's buffer in a `Promise.race` against the build's `aborted` promise: that
+promise lives as long as the build, and keeps every raced value in memory until then. Use
+`orAborted` in `export-manager.ts`.
 
 ---
 
