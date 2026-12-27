@@ -112,11 +112,19 @@ export class S3Storage implements IStorage {
     return Buffer.from(bytes);
   }
 
-  /** Return the S3 object body as a Node.js Readable stream (no buffering). */
-  async readStream(key: string): Promise<Readable> {
+  /**
+   * Return the S3 object body as a Node.js Readable stream (no buffering).
+   * `start` skips that many bytes, to pick up a read that broke off.
+   */
+  async readStream(key: string, opts: { start?: number; signal?: AbortSignal } = {}): Promise<Readable> {
     const result = await this.client.send(
-      new GetObjectCommand({ Bucket: this.bucket, Key: key })
+      new GetObjectCommand({ Bucket: this.bucket, Key: key, ...(opts.start ? { Range: `bytes=${opts.start}-` } : {}) }),
+      { abortSignal: opts.signal },
     );
+    if (opts.start && !result.ContentRange) {
+      (result.Body as unknown as Readable).destroy();
+      throw new Error('Storage ignored the requested byte range');
+    }
     // AWS SDK v3 body is a web ReadableStream; cast to Node Readable
     return result.Body as unknown as Readable;
   }

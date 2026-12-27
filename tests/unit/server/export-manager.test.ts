@@ -119,7 +119,8 @@ describe('deleting an export while it builds', () => {
     const manager = makeManager(tasks, storage, () => endless);
 
     const done = run(manager, t);
-    await vi.waitFor(() => expect(endless.listenerCount('data')).toBeGreaterThan(0));
+    // Its first bytes are taken: the read is under way.
+    await vi.waitFor(() => expect(endless.readableLength).toBe(0));
     tasks.delete(t.id);
     await vi.advanceTimersByTimeAsync(10_000);
     await done;
@@ -201,13 +202,46 @@ describe('an export that stops moving', () => {
     expect([...storage.objects.keys()]).toEqual([]);
   });
 
+  test('a slow upload is not taken for a file that stopped', async () => {
+    const tasks = new Map<string, any>();
+    const t = task('task-slow-upload', 3);
+    tasks.set(t.id, { ...t });
+    const storage = fakeExportStorage();
+    let paused: () => void;
+    const isPaused = new Promise<void>((resolve) => { paused = resolve; });
+    let resume: () => void = () => {};
+    const resumed = new Promise<void>((resolve) => { resume = resolve; });
+    let size = 0;
+    storage.uploadStream = async (key, stream) => {
+      for await (const chunk of stream) {
+        // One part takes far longer than a read may stay quiet.
+        if (size === 0) { paused(); await resumed; }
+        size += chunk.length;
+      }
+      storage.objects.set(key, { size, lastModified: new Date() });
+    };
+    const file = 4 * 1024 * 1024;
+    const manager = makeManager(tasks, storage, () => Readable.from(Array.from({ length: 64 }, () => Buffer.alloc(file / 64))));
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const done = run(manager, t);
+    await isPaused;
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    expect(tasks.get(t.id).status).toBe('processing');
+    resume();
+    await done;
+
+    expect(tasks.get(t.id)).toMatchObject({ status: 'completed', current: 3 });
+    expect(size).toBeGreaterThan(3 * file);
+  });
+
   test('a file that cannot be read fails the export without waiting on its upload', async () => {
     const tasks = new Map<string, any>();
     const t = task('task-unreadable', 2);
     tasks.set(t.id, { ...t });
     const storage = fakeExportStorage();
     const signals = stuckUpload(storage);
-    const manager = makeManager(tasks, storage, () => { throw new Error('read failed'); });
+    const manager = makeManager(tasks, storage, () => { throw Object.assign(new Error('read failed'), { $metadata: { httpStatusCode: 403 } }); });
 
     await run(manager, t);
 
@@ -218,6 +252,9 @@ describe('an export that stops moving', () => {
 });
 
 describe('the reason a failed export records', () => {
+  /** What storage answers for a file that is not there. */
+  const missing = () => Object.assign(new Error('The specified key does not exist.'), { $metadata: { httpStatusCode: 404 } });
+
   /** Runs a three-file export; also returns the rejections nothing handled, which would end the server. */
   async function failedExport(
     uploadStream: (key: string, stream: Readable) => Promise<void>,
@@ -264,7 +301,7 @@ describe('the reason a failed export records', () => {
   test('names the file that could not be opened', async () => {
     const { saved, unhandled } = await failedExport(fakeExportStorage().uploadStream, {
       readStream: (key) => {
-        if (key.endsWith('/1.png')) throw new Error('The specified key does not exist.');
+        if (key.endsWith('/1.png')) throw missing();
         return Readable.from([Buffer.alloc(1024)]);
       },
     });
@@ -272,14 +309,19 @@ describe('the reason a failed export records', () => {
     expect(unhandled).toEqual([]);
   });
 
-  test('names the file that broke off while it was read', async () => {
+  test('names the file that kept breaking off while it was read', async () => {
+    // Skips the pauses between its retries.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const clock = setInterval(() => { vi.advanceTimersByTime(1_000); }, 1);
+    let reads = 0;
     const { saved, unhandled } = await failedExport(fakeExportStorage().uploadStream, {
       readStream: (key) =>
         Readable.from((async function* () {
           yield Buffer.alloc(1024);
-          if (key.endsWith('/2.png')) throw new Error('socket hang up');
+          if (key.endsWith('/2.png')) { reads++; throw new Error('socket hang up'); }
         })()),
-    });
+    }).finally(() => clearInterval(clock));
+    expect(reads).toBe(4);
     expect(saved).toMatchObject({ status: 'failed', error: '2.png: socket hang up' });
     expect(unhandled).toEqual([]);
   });
@@ -291,8 +333,8 @@ describe('the reason a failed export records', () => {
     expect(watermarked.saved.error).toMatch(/^0\.png: ./);
 
     const items = [{ id: 'a', imageUrl: `${USER}/img/a.png`, exportName: 'media/album/a.png' }];
-    const bundled = await failedExport(fakeExportStorage().uploadStream, { overrides: { items, bundleManifest: {} }, readStream: () => { throw new Error('gone'); } });
-    expect(bundled.saved.error).toBe('media/album/a.png: gone');
+    const bundled = await failedExport(fakeExportStorage().uploadStream, { overrides: { items, bundleManifest: {} }, readStream: () => { throw missing(); } });
+    expect(bundled.saved.error).toBe('media/album/a.png: The specified key does not exist.');
   });
 
   test('is never blank', async () => {
