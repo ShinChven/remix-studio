@@ -1,6 +1,15 @@
 import type { PrismaClient } from '@prisma/client';
 import { encrypt, decrypt } from '../../utils/crypto';
-import type { DriveProfile, DriveSession, DriveTokenSet } from './index';
+import {
+  DriveAuthError,
+  DriveFactory,
+  DriveNotFoundError,
+  type DriveProfile,
+  type DriveSession,
+  type DriveTokenRefreshHandler,
+  type DriveTokenSet,
+  type IDriveProvider,
+} from './index';
 
 /** A connection as exposed to the client — never carries secrets. */
 export interface PublicDriveConnection {
@@ -159,4 +168,48 @@ export async function markDriveConnectionExpired(
   await prisma.driveConnection
     .update({ where: { id: connectionId }, data: { status: 'expired' } })
     .catch(() => {});
+}
+
+export interface OpenDriveConnection {
+  provider: IDriveProvider;
+  session: DriveSession;
+  onTokenRefresh: DriveTokenRefreshHandler;
+}
+
+/**
+ * Run `use` against one of the user's drives, saving the secrets it rotates and
+ * marking the connection expired when its authorization no longer works.
+ */
+export async function withDriveConnection<T>(
+  prisma: PrismaClient,
+  userId: string,
+  connectionId: string,
+  use: (drive: OpenDriveConnection) => Promise<T>,
+): Promise<T> {
+  const connection = await loadDriveConnection(prisma, userId, connectionId);
+  if (!connection) throw new DriveNotFoundError('That drive is no longer connected.');
+  try {
+    return await use({
+      provider: DriveFactory.getProvider(connection.provider),
+      session: connection.session,
+      onTokenRefresh: (tokens) => saveRefreshedTokens(prisma, connection.id, tokens),
+    });
+  } catch (error) {
+    if (error instanceof DriveAuthError) await markDriveConnectionExpired(prisma, connection.id);
+    throw error;
+  }
+}
+
+/**
+ * How a failed drive call is answered. Never 401: the client takes that as its
+ * own session having ended.
+ */
+export function driveErrorAnswer(error: unknown): { status: 404 | 409 | 502; message: string } {
+  if (error instanceof DriveAuthError) return { status: 409, message: error.message };
+  if (error instanceof DriveNotFoundError) return { status: 404, message: error.message };
+  // fetch reports every network failure as a bare TypeError.
+  if (error instanceof TypeError || !(error instanceof Error)) {
+    return { status: 502, message: 'Could not reach the drive. Please try again.' };
+  }
+  return { status: 502, message: error.message };
 }

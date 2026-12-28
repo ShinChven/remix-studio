@@ -4,9 +4,14 @@ import crypto from 'crypto';
 import { PrismaClient } from '@prisma/client';
 import { authMiddleware, JwtPayload, signFlowToken, verifyFlowToken } from '../auth/auth';
 import { StoreFactory } from '../services/store';
-import { DriveFactory, isDriveProviderId } from '../services/drive';
+import { DriveFactory, isDriveItemId, isDriveProviderId } from '../services/drive';
 import { GOOGLE_DRIVE_CALLBACK_PATH } from '../services/drive/google-drive';
-import { listDriveConnections, upsertDriveConnection } from '../services/drive/connections';
+import {
+  driveErrorAnswer,
+  listDriveConnections,
+  upsertDriveConnection,
+  withDriveConnection,
+} from '../services/drive/connections';
 import { encrypt, decrypt } from '../utils/crypto';
 
 /** Where every connect/disconnect flow lands the browser afterwards. */
@@ -178,6 +183,28 @@ export function createReleaseRouter(prisma: PrismaClient) {
     handleDriveCallback(c, c.req.param('provider')),
   );
   router.get(GOOGLE_DRIVE_CALLBACK_PATH, (c) => handleDriveCallback(c, 'google-drive'));
+
+  /** Zip archives on a connected drive, and the folders to look for more in, to import a bundle from. */
+  router.get('/api/releases/drives/:id/files', authMiddleware, async (c) => {
+    const user = c.get('user') as JwtPayload;
+    const folderId = c.req.query('folderId') || undefined;
+    const cursor = c.req.query('cursor') || undefined;
+    if (folderId && !isDriveItemId(folderId)) return c.json({ error: 'Invalid folder' }, 400);
+
+    try {
+      const result = await withDriveConnection(
+        prisma,
+        user.userId,
+        c.req.param('id'),
+        ({ provider, session, onTokenRefresh }) => provider.list(session, { folderId, cursor, onTokenRefresh }),
+      );
+      return c.json(result);
+    } catch (error) {
+      console.error('[Releases] drive files', error);
+      const { status, message } = driveErrorAnswer(error);
+      return c.json({ error: message }, status);
+    }
+  });
 
   router.delete('/api/releases/drives/:id', authMiddleware, async (c) => {
     const user = c.get('user') as JwtPayload;

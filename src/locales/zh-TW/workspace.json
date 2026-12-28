@@ -93,11 +93,30 @@
   },
   "projectImports": {
     "title": "專案套件",
-    "description": "上傳專案套件即可將整個專案匯入回來。",
+    "description": "上傳專案套件，或從已連接的雲端硬碟中選擇，即可將整個專案匯入回來。",
     "backToProjects": "返回專案",
     "dropzone": {
       "title": "上傳專案套件",
       "hint": "將 .zip 專案套件拖曳至此，或從電腦中選擇。"
+    },
+    "drive": {
+      "title": "從雲端硬碟匯入",
+      "description": "從「發佈」頁面已連接的雲端硬碟中選擇專案套件。",
+      "empty": "尚未連接任何雲端硬碟。",
+      "connect": "連接雲端硬碟",
+      "reconnect": "重新連接",
+      "browse": "瀏覽",
+      "loadError": "載入雲端硬碟清單失敗",
+      "dialogTitle": "選擇專案套件",
+      "folderEmpty": "這裡沒有 .zip 檔案。",
+      "importOne": "匯入",
+      "importAria": "匯入 {{name}}",
+      "loadMore": "載入更多",
+      "listError": "讀取雲端硬碟檔案失敗",
+      "googleHint": "Google 雲端硬碟僅顯示由本應用程式上傳的壓縮檔。其他專案套件請先下載，再於此處上傳。",
+      "queued": "正在從雲端硬碟匯入「{{name}}」。",
+      "failed": "從雲端硬碟匯入失敗",
+      "close": "關閉"
     },
     "selectFile": "匯入專案",
     "uploading": "上傳中 {{percent}}%",
@@ -106,6 +125,7 @@
     "deleteRecord": "刪除匯入紀錄",
     "status": {
       "queued": "排隊中",
+      "downloading": "下載中",
       "unpacking": "解壓中",
       "imported": "已匯入",
       "failed": "失敗"
@@ -123,6 +143,7 @@
     "confirmDelete": {
       "title": "刪除匯入記錄",
       "message": "確定要刪除此匯入記錄嗎？上傳的封存檔將被移除。已匯入的專案不受影響。",
+      "driveMessage": "確定要刪除此匯入記錄嗎？專案套件仍會保留在您的雲端硬碟中。已匯入的專案不受影響。",
       "confirm": "刪除記錄"
     }
   },

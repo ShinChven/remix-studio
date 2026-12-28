@@ -31,6 +31,8 @@ import { previewRawPurge, purgeRawImages, RawPurgeError, type RawPurgeScope } fr
 import { ProjectAssetsService } from '../services/project-assets';
 import { ReferenceThumbnails } from '../services/media-variants';
 import { mapWithConcurrency } from '../utils/concurrency';
+import { isDriveItemId } from '../services/drive';
+import { driveErrorAnswer, withDriveConnection } from '../services/drive/connections';
 import { checkStorageLimit } from '../utils/storage-check';
 import { normalizeWorkflowForStorage, stripToKey } from '../utils/storage-keys';
 import { ForeignFileError } from '../utils/storage-ownership';
@@ -2986,6 +2988,66 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
       // Never leave a half-written archive eating the user's quota.
       await exportStorage.delete(s3Key).catch(() => {});
       return c.json({ error: 'Failed to upload project bundle' }, 500);
+    }
+  });
+
+  /**
+   * POST /api/project-imports/from-drive
+   *
+   * Import a bundle that sits on one of the user's connected drives. Only its
+   * name and size are read here; ProjectImportManager downloads it straight
+   * from the drive, so the archive is never copied into storage.
+   */
+  router.post('/api/project-imports/from-drive', authMiddleware, async (c) => {
+    const user = c.get('user') as JwtPayload;
+    const body = await c.req.json().catch(() => ({} as any));
+    const driveConnectionId = typeof body?.driveConnectionId === 'string' ? body.driveConnectionId : '';
+    const driveFileId = body?.fileId;
+    if (!driveConnectionId || !isDriveItemId(driveFileId)) {
+      return c.json({ error: 'Pick a file on a connected drive.' }, 400);
+    }
+
+    let file: { name: string; size: number };
+    try {
+      file = await withDriveConnection(prisma, user.userId, driveConnectionId, ({ provider, session, onTokenRefresh }) =>
+        provider.openFile(session, driveFileId, onTokenRefresh)
+      );
+    } catch (e) {
+      console.error('[POST /api/project-imports/from-drive]', e);
+      const { status, message } = driveErrorAnswer(e);
+      return c.json({ error: message }, status);
+    }
+
+    try {
+      // Bundled media is stored already compressed, so the archive's size is a
+      // fair estimate; the worker checks the unpacked size before writing.
+      const { allowed, currentUsage, limit } = await checkStorageLimit(
+        user.userId,
+        file.size,
+        userRepository,
+        storage,
+        exportStorage,
+        repository
+      );
+      if (!allowed) {
+        return c.json({
+          error: `Storage limit exceeded. Cannot import project. Remaining: ${((limit - currentUsage) / (1024 * 1024)).toFixed(1)}MB. Required: ~${(file.size / (1024 * 1024)).toFixed(1)}MB.`,
+        }, 403);
+      }
+
+      const taskId = randomUUID();
+      await projectImportManager.enqueue({
+        userId: user.userId,
+        taskId,
+        fileName: file.name.slice(0, 255),
+        size: file.size,
+        driveConnectionId,
+        driveFileId,
+      });
+      return c.json({ taskId });
+    } catch (e) {
+      console.error('[POST /api/project-imports/from-drive]', e);
+      return c.json({ error: 'Failed to start the import' }, 500);
     }
   });
 

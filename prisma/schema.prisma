@@ -611,16 +611,26 @@ model ProjectImportTask {
   error       String?   @db.Text
   createdAt   DateTime  @default(now())
   expiresAt   DateTime?
+
+  // Set when the bundle is fetched from a connected drive instead of uploaded.
+  // `driveFileId` marks such an import; the connection goes null if removed.
+  driveConnectionId String?
+  driveFileId       String?
+  // Bytes fetched from the drive so far, out of `size`.
+  bytesDownloaded   BigInt?
+
   // Queue fields
   claimedAt   DateTime?
   workerId    String?
   heartbeatAt DateTime?
   attempts    Int       @default(0)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  driveConnection DriveConnection? @relation(fields: [driveConnectionId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([status, createdAt])
+  @@index([driveConnectionId])
 }
 
 model DeliveryTask {
@@ -1042,9 +1052,9 @@ model Store {
   @@index([userId, status])
 }
 
-/// A cloud drive a user can release finished exports to. Several connections
-/// per provider are allowed, so one account can hold e.g. two Google Drives
-/// and a OneDrive side by side.
+/// A cloud drive a user can release finished exports to and import project
+/// bundles from. Several connections per provider are allowed, so one account
+/// can hold e.g. two Google Drives and a OneDrive side by side.
 model DriveConnection {
   id           String    @id @default(uuid())
   userId       String
@@ -1064,6 +1074,7 @@ model DriveConnection {
 
   user          User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   deliveryTasks DeliveryTask[]
+  importTasks   ProjectImportTask[]
   uploadHistory StoreUploadHistory[]
 
   @@unique([userId, provider, accountId])

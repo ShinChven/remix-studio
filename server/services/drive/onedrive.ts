@@ -2,8 +2,15 @@ import type { Readable } from 'node:stream';
 import { chunkReadable, toFetchBody } from '../../utils/stream-chunks';
 import {
   DriveAuthError,
+  DriveNotFoundError,
+  driveResponseError,
   type DriveConnectResult,
+  type DriveEntry,
+  type DriveFileHandle,
+  type DriveListInput,
+  type DriveListResult,
   type DriveSession,
+  type DriveTokenRefreshHandler,
   type DriveUploadInput,
   type DriveUploadResult,
   type IDriveProvider,
@@ -15,6 +22,10 @@ const SCOPE = 'offline_access User.Read Files.ReadWrite';
 // Microsoft Graph requires every chunk except the last to be a multiple of
 // 320 KiB. 25 × 320 KiB ≈ 7.8 MB.
 const UPLOAD_CHUNK_SIZE = 320 * 1024 * 25;
+
+const LIST_PAGE_SIZE = 200;
+/** Pages read for one listing before handing the rest back as a cursor. */
+const MAX_LIST_PAGES = 5;
 
 export const ONEDRIVE_CALLBACK_PATH = '/api/releases/drives/onedrive/callback';
 
@@ -37,6 +48,38 @@ function nextExpectedStart(ranges: unknown): number | null {
   const first = String(ranges[0]);
   const start = Number(first.split('-')[0]);
   return Number.isFinite(start) ? start : null;
+}
+
+/** The paging token inside a listing's `@odata.nextLink`, so the client never holds a URL we would call. */
+function skipToken(nextLink: string | undefined): string | null {
+  if (!nextLink) return null;
+  for (const [key, value] of new URL(nextLink).searchParams) {
+    if (key.toLowerCase() === '$skiptoken') return value;
+  }
+  return null;
+}
+
+interface GraphItem {
+  id: string;
+  name: string;
+  size?: number;
+  lastModifiedDateTime?: string;
+  file?: unknown;
+  folder?: unknown;
+  /** Set on shortcuts to someone else's drive, whose contents need another endpoint. */
+  remoteItem?: unknown;
+  '@microsoft.graph.downloadUrl'?: string;
+}
+
+function toEntry(item: GraphItem): DriveEntry | null {
+  if (item.remoteItem) return null;
+  if (item.folder) {
+    return { id: item.id, name: item.name, kind: 'folder', modifiedAt: item.lastModifiedDateTime };
+  }
+  if (item.file && /\.zip$/i.test(item.name)) {
+    return { id: item.id, name: item.name, kind: 'file', size: item.size, modifiedAt: item.lastModifiedDateTime };
+  }
+  return null;
 }
 
 export class OneDriveProvider implements IDriveProvider {
@@ -135,24 +178,29 @@ export class OneDriveProvider implements IDriveProvider {
     };
   }
 
-  async upload(session: DriveSession, input: DriveUploadInput): Promise<DriveUploadResult> {
+  /**
+   * Microsoft rotates the refresh token on every exchange, so the new one is
+   * handed back to the caller before it is put to use.
+   */
+  private async accessToken(session: DriveSession, onTokenRefresh?: DriveTokenRefreshHandler): Promise<string> {
     if (!session.refreshToken) {
       throw new DriveAuthError('This OneDrive connection has no refresh token. Please reconnect it.');
     }
-
-    // Microsoft rotates the refresh token on every exchange, so hand the new one
-    // back to the caller before spending time on the upload itself.
     const refreshed = await this.requestToken({
       refresh_token: session.refreshToken,
       grant_type: 'refresh_token',
     });
-    await input.onTokenRefresh?.({
+    await onTokenRefresh?.({
       accessToken: refreshed.access_token,
       refreshToken: refreshed.refresh_token ?? session.refreshToken,
       expiresAt: refreshed.expires_in ? new Date(Date.now() + refreshed.expires_in * 1000) : undefined,
       scopes: refreshed.scope ? refreshed.scope.split(' ') : undefined,
     });
-    const accessToken = refreshed.access_token;
+    return refreshed.access_token;
+  }
+
+  async upload(session: DriveSession, input: DriveUploadInput): Promise<DriveUploadResult> {
+    const accessToken = await this.accessToken(session, input.onTokenRefresh);
 
     const encodedName = encodeURIComponent(input.fileName);
     const target = session.folderId
@@ -226,5 +274,57 @@ export class OneDriveProvider implements IDriveProvider {
     }
 
     return { fileId: completed.id, url: completed.webUrl ?? null };
+  }
+
+  async list(session: DriveSession, input: DriveListInput): Promise<DriveListResult> {
+    const accessToken = await this.accessToken(session, input.onTokenRefresh);
+    const parent = input.folderId ? `items/${encodeURIComponent(input.folderId)}` : 'root';
+
+    const entries: DriveEntry[] = [];
+    let cursor: string | null = input.cursor ?? null;
+    // Graph cannot filter by file name, so a page may hold nothing to show;
+    // read on instead of answering with an empty page.
+    for (let page = 0; page < MAX_LIST_PAGES; page++) {
+      const query = [`$top=${LIST_PAGE_SIZE}`, '$select=id,name,size,lastModifiedDateTime,file,folder,remoteItem'];
+      if (cursor) query.push(`$skiptoken=${encodeURIComponent(cursor)}`);
+
+      const res = await fetch(`${GRAPH_BASE}/me/drive/${parent}/children?${query.join('&')}`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (!res.ok) throw await driveResponseError(res, this.label, 'file listing');
+
+      const data = (await res.json()) as { value?: GraphItem[]; '@odata.nextLink'?: string };
+      for (const item of data.value ?? []) {
+        const entry = toEntry(item);
+        if (entry) entries.push(entry);
+      }
+      cursor = skipToken(data['@odata.nextLink']);
+      if (!cursor || entries.length > 0) break;
+    }
+    return { entries, nextCursor: cursor };
+  }
+
+  async openFile(
+    session: DriveSession,
+    fileId: string,
+    onTokenRefresh?: DriveTokenRefreshHandler,
+  ): Promise<DriveFileHandle> {
+    const accessToken = await this.accessToken(session, onTokenRefresh);
+    const res = await fetch(`${GRAPH_BASE}/me/drive/items/${encodeURIComponent(fileId)}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    if (!res.ok) throw await driveResponseError(res, this.label, 'file lookup');
+
+    const item = (await res.json()) as GraphItem;
+    const downloadUrl = item['@microsoft.graph.downloadUrl'];
+    if (!item.file || !downloadUrl) throw new DriveNotFoundError('That OneDrive item is not a downloadable file.');
+
+    return {
+      id: item.id,
+      name: item.name,
+      size: Number(item.size ?? 0),
+      // The link is pre-authorized; Graph rejects a bearer token sent with it.
+      read: (start, signal) => fetch(downloadUrl, { headers: { Range: `bytes=${start}-` }, signal }),
+    };
   }
 }

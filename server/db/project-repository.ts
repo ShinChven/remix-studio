@@ -2105,6 +2105,7 @@ export class ProjectRepository {
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip,
         take: limit,
+        include: { driveConnection: { select: { provider: true } } },
       }),
     ]);
 
@@ -2122,7 +2123,10 @@ export class ProjectRepository {
   }
 
   async getProjectImportTask(userId: string, taskId: string): Promise<any | undefined> {
-    const t = await this.prisma.projectImportTask.findFirst({ where: { id: taskId, userId } });
+    const t = await this.prisma.projectImportTask.findFirst({
+      where: { id: taskId, userId },
+      include: { driveConnection: { select: { provider: true } } },
+    });
     if (!t) return undefined;
     return this.mapProjectImportTask(t);
   }
@@ -2137,6 +2141,7 @@ export class ProjectRepository {
       total: data.total ?? 0,
       size: data.size != null ? BigInt(data.size) : null,
       s3Key: data.s3Key ?? null,
+      bytesDownloaded: data.bytesDownloaded != null ? BigInt(data.bytesDownloaded) : null,
       error: data.error ?? null,
       expiresAt: data.expiresAt ? new Date(data.expiresAt) : null,
     };
@@ -2146,6 +2151,10 @@ export class ProjectRepository {
       create: {
         id: taskId,
         userId,
+        // Where the bundle comes from never changes, and the connection may be
+        // removed mid-import, so updates leave both alone.
+        driveConnectionId: data.driveConnectionId ?? null,
+        driveFileId: data.driveFileId ?? null,
         createdAt: data.createdAt ? new Date(data.createdAt) : new Date(),
         ...payload,
       },
@@ -2991,6 +3000,10 @@ export class ProjectRepository {
       total: t.total ?? 0,
       size: t.size != null ? Number(t.size) : undefined,
       s3Key: t.s3Key ?? undefined,
+      driveConnectionId: t.driveConnectionId ?? undefined,
+      driveFileId: t.driveFileId ?? undefined,
+      driveProvider: t.driveConnection?.provider ?? undefined,
+      bytesDownloaded: t.bytesDownloaded != null ? Number(t.bytesDownloaded) : undefined,
       error: t.error ?? undefined,
       createdAt: t.createdAt instanceof Date ? t.createdAt.getTime() : t.createdAt,
       expiresAt: t.expiresAt ? (t.expiresAt instanceof Date ? t.expiresAt.getTime() : t.expiresAt) : undefined,

@@ -2,7 +2,11 @@ import type { Readable } from 'node:stream';
 import { chunkReadable, toFetchBody } from '../../utils/stream-chunks';
 import {
   DriveAuthError,
+  driveResponseError,
   type DriveConnectResult,
+  type DriveFileHandle,
+  type DriveListInput,
+  type DriveListResult,
   type DriveSession,
   type DriveUploadInput,
   type DriveUploadResult,
@@ -13,6 +17,13 @@ const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const USERINFO_URL = 'https://www.googleapis.com/oauth2/v3/userinfo';
 const UPLOAD_URL = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable';
+const FILES_URL = 'https://www.googleapis.com/drive/v3/files';
+const ZIP_MIMES = ['application/zip', 'application/x-zip-compressed', 'application/x-zip'];
+const LIST_PAGE_SIZE = 50;
+/**
+ * `drive.file` only reaches files this app put there itself, which covers every
+ * bundle released from Remix Studio without asking to read the whole drive.
+ */
 const SCOPE = 'https://www.googleapis.com/auth/drive.file openid email profile';
 
 const UPLOAD_CHUNK_SIZE = 8 * 1024 * 1024;
@@ -232,5 +243,59 @@ export class GoogleDriveProvider implements IDriveProvider {
 
     const file = (await finalResponse.json()) as { id: string };
     return { fileId: file.id, url: `https://drive.google.com/file/d/${file.id}/view` };
+  }
+
+  /**
+   * A flat list of every zip the app can see, wherever it was moved to:
+   * with `drive.file` the folders themselves are out of sight, so there is
+   * nothing to browse and `folderId` does not apply.
+   */
+  async list(session: DriveSession, input: DriveListInput): Promise<DriveListResult> {
+    const accessToken = await this.accessToken(session);
+    const params = new URLSearchParams({
+      q: `trashed = false and (${ZIP_MIMES.map((mime) => `mimeType = '${mime}'`).join(' or ')})`,
+      orderBy: 'modifiedTime desc',
+      pageSize: String(LIST_PAGE_SIZE),
+      fields: 'nextPageToken,files(id,name,size,modifiedTime)',
+    });
+    if (input.cursor) params.set('pageToken', input.cursor);
+
+    const res = await fetch(`${FILES_URL}?${params.toString()}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    if (!res.ok) throw await driveResponseError(res, this.label, 'file listing');
+
+    const data = (await res.json()) as {
+      nextPageToken?: string;
+      files?: Array<{ id: string; name: string; size?: string; modifiedTime?: string }>;
+    };
+    return {
+      entries: (data.files ?? []).map((file) => ({
+        id: file.id,
+        name: file.name,
+        kind: 'file',
+        size: file.size != null ? Number(file.size) : undefined,
+        modifiedAt: file.modifiedTime,
+      })),
+      nextCursor: data.nextPageToken ?? null,
+    };
+  }
+
+  async openFile(session: DriveSession, fileId: string): Promise<DriveFileHandle> {
+    const accessToken = await this.accessToken(session);
+    const url = `${FILES_URL}/${encodeURIComponent(fileId)}`;
+    const headers = { Authorization: `Bearer ${accessToken}` };
+
+    const res = await fetch(`${url}?fields=id,name,size`, { headers });
+    if (!res.ok) throw await driveResponseError(res, this.label, 'file lookup');
+    const file = (await res.json()) as { id: string; name: string; size?: string };
+
+    return {
+      id: file.id,
+      name: file.name,
+      size: Number(file.size ?? 0),
+      read: (start, signal) =>
+        fetch(`${url}?alt=media`, { headers: { ...headers, Range: `bytes=${start}-` }, signal }),
+    };
   }
 }

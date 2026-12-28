@@ -93,11 +93,30 @@
   },
   "projectImports": {
     "title": "项目包",
-    "description": "上传项目包即可将整个项目导入回来。",
+    "description": "上传项目包，或从已连接的网盘中选择，即可将整个项目导入回来。",
     "backToProjects": "返回项目",
     "dropzone": {
       "title": "上传项目包",
       "hint": "将 .zip 项目包拖到此处，或从电脑中选择。"
+    },
+    "drive": {
+      "title": "从网盘导入",
+      "description": "从“发布”页面已连接的网盘中选择项目包。",
+      "empty": "尚未连接任何网盘。",
+      "connect": "连接网盘",
+      "reconnect": "重新连接",
+      "browse": "浏览",
+      "loadError": "加载网盘列表失败",
+      "dialogTitle": "选择项目包",
+      "folderEmpty": "此处没有 .zip 文件。",
+      "importOne": "导入",
+      "importAria": "导入 {{name}}",
+      "loadMore": "加载更多",
+      "listError": "读取网盘文件失败",
+      "googleHint": "Google 云端硬盘仅显示由本应用上传的压缩包。其他项目包请先下载，再在此处上传。",
+      "queued": "正在从网盘导入“{{name}}”。",
+      "failed": "从网盘导入失败",
+      "close": "关闭"
     },
     "selectFile": "导入项目",
     "uploading": "上传中 {{percent}}%",
@@ -106,6 +125,7 @@
     "deleteRecord": "删除导入记录",
     "status": {
       "queued": "排队中",
+      "downloading": "下载中",
       "unpacking": "解包中",
       "imported": "已导入",
       "failed": "失败"
@@ -123,6 +143,7 @@
     "confirmDelete": {
       "title": "删除导入记录",
       "message": "确定要删除此导入记录吗？上传的压缩包将被移除。已导入的项目不受影响。",
+      "driveMessage": "确定要删除此导入记录吗？项目包仍保留在您的网盘中。已导入的项目不受影响。",
       "confirm": "删除记录"
     }
   },

@@ -118,7 +118,7 @@ The redirect URL is `${APP_URL}/api/stores/gumroad/callback`.
 
 ### Drives
 
-Google Drive reuses the Google OAuth application configured above; add `${APP_URL}/api/auth/google-drive/callback` as an authorized redirect URI.
+Google Drive reuses the Google OAuth application configured above; add `${APP_URL}/api/auth/google-drive/callback` as an authorized redirect URI. It requests the `drive.file` scope, which covers only files the app itself uploaded; two installations see each other's project bundles in the same Google Drive only if their OAuth clients belong to the same Google Cloud project.
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
