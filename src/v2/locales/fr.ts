@@ -729,6 +729,17 @@ const messages: V2Messages = {
       start: "Mettez-le en ligne :",
       service: "Sur un Mac, « remix-runner service install » le démarre aussi à chaque ouverture de session.",
       done: "Terminé",
+      where: "Où il s’exécute",
+      computer: "Votre ordinateur",
+      colab: {
+        needsHttps: "Colab ne peut pas atteindre cette adresse. Ouvrez d’abord Remix Studio à son adresse https publique.",
+        gpu: "Ouvrez un nouveau notebook. Dans Exécution, puis Modifier le type d’exécution, choisissez un GPU L4 ou A100 et une RAM élevée. Un T4 est trop petit.",
+        open: "Ouvrir Colab",
+        secrets: "Ouvrez Secrets, l’icône de clé à gauche. Ajoutez les trois valeurs ci-dessus sous ces noms et activez l’accès au notebook pour chacune.",
+        run: "Collez ceci dans une cellule et exécutez-la. Le runner est en ligne tant que la cellule tourne :",
+        copy: "Copier le code",
+        note: "Nécessite des unités de calcul payantes, même quand aucune image n’est générée. Chaque nouvelle session retélécharge le modèle, environ 47,5 Go. La prise en charge de NVIDIA est expérimentale.",
+      },
     },
     admin: {
       title: "Réglages du serveur pour les runners",

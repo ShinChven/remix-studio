@@ -729,6 +729,17 @@ const messages: V2Messages = {
       start: "上线：",
       service: "在 Mac 上，“remix-runner service install”还可以让它在每次登录时自动启动。",
       done: "完成",
+      where: "运行位置",
+      computer: "你的电脑",
+      colab: {
+        needsHttps: "Colab 无法访问此地址。请先用公开的 https 地址打开 Remix Studio。",
+        gpu: "新建一个笔记本。在“运行时”的“更改运行时类型”中选择 L4 或 A100 GPU，并启用高 RAM。T4 显存不够。",
+        open: "打开 Colab",
+        secrets: "打开左侧钥匙图标的“密钥”。用这些名称添加上面的三个值，并分别开启笔记本访问权限。",
+        run: "将以下代码粘贴到一个单元格并运行。单元格运行期间，运行器保持在线：",
+        copy: "复制代码",
+        note: "需要付费计算单元，不生成图片时也会消耗。每个新会话都会重新下载模型，约 47.5 GB。NVIDIA 支持为实验性功能。",
+      },
     },
     admin: {
       title: "运行器的服务器设置",
