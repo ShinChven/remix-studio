@@ -177,6 +177,12 @@ export class S3Storage implements IStorage {
     }
   }
 
+  /** Size and version of an object. Throws when it is missing. */
+  async stat(key: string): Promise<{ size: number; etag: string }> {
+    const result = await this.client.send(new HeadObjectCommand({ Bucket: this.bucket, Key: key }));
+    return { size: result.ContentLength ?? 0, etag: result.ETag ?? '' };
+  }
+
   async exists(key: string): Promise<boolean> {
     try {
       await this.client.send(

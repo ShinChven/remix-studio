@@ -19,6 +19,7 @@ import { useToast } from '../../ui/useToast';
 import { AutoTagDialog } from '../AutoTagDialog';
 import { AutoTagProgress } from '../AutoTagProgress';
 import { TagDialog } from '../TagDialog';
+import { ImageDimensions } from './ImageDimensions';
 import { AlbumBatchTagDialog, AlbumDetailDialog, ExportPackageDialog, TextAlbumCompareDialog, TextAlbumDetailDialog, type AlbumBatchTagMode } from './AlbumDialogs';
 import { AlbumTransferDialog, albumFilename, type AlbumTransferAction } from './AlbumTransferDialog';
 import { RemixDialog, type RemixDefaults } from './RemixDialog';
@@ -589,6 +590,7 @@ export function AlbumTab(props: AlbumTabProps) {
       item.createdAt ? { label: t('v2.project.created'), value: new Date(item.createdAt).toLocaleString(uiLocale()) } : null,
       item.aspectRatio ? { label: t('projectViewer.settings.aspectRatio'), value: item.aspectRatio } : null,
       item.resolution || item.quality ? { label: item.resolution ? t('projectViewer.settings.resolution') : t('projectViewer.settings.quality'), value: item.resolution || item.quality } : null,
+      mediaType === 'image' && item.imageUrl ? { label: t('v2.project.dimensions'), value: <ImageDimensions key={item.id} projectId={projectId} item={item} /> } : null,
       item.duration != null ? { label: t('v2.project.duration'), value: `${item.duration}s` } : null,
       item.format ? { label: t('projectViewer.settings.format'), value: item.format.toUpperCase() } : null,
       item.size || item.optimizedSize || item.thumbnailSize

@@ -5,7 +5,8 @@ import { encrypt, decrypt } from '../utils/crypto';
 
 function toPublic(record: any, usage?: ProviderUsageSummary): Provider {
   const providerType = record.type as ProviderType;
-  const customAliases: CustomModelAlias[] = Array.isArray(record.models) ? record.models : [];
+  // A Remix Runner provider keeps its models in this column, not custom variants.
+  const customAliases: CustomModelAlias[] = providerType !== 'RemixRunner' && Array.isArray(record.models) ? record.models : [];
   const modelSettings = parseProviderModelSettings(record.modelSettings);
   const models = getProviderRecordModels(record);
 
@@ -105,6 +106,9 @@ export class ProviderRepository {
   }
 
   async deleteProvider(userId: string, providerId: string): Promise<void> {
+    if (await this.prisma.runner.count({ where: { providerId, userId } }) > 0) {
+      throw new Error('Remove your runners before deleting this provider');
+    }
     const result = await this.prisma.provider.deleteMany({ where: { id: providerId, userId } });
     if (result.count === 0) {
       throw new Error('Provider not found');

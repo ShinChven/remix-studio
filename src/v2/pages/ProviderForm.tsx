@@ -128,6 +128,10 @@ export function ProviderForm() {
     (async () => {
       try {
         const p = await fetchProvider(id!);
+        if (p.type === 'RemixRunner') {
+          navigate('/connected-apps?tab=runners', { replace: true });
+          return;
+        }
         setName(p.name);
         setSavedName(p.name);
         setType(p.type);

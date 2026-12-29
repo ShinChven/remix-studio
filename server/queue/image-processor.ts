@@ -1,8 +1,8 @@
 import { S3Storage } from '../storage/s3-storage';
 import { UserRepository } from '../auth/user-repository';
 import { ProjectRepository } from '../db/project-repository';
-import { Job, AlbumItem } from '../../src/types';
-import { generateThumbnail, generateOptimized } from '../utils/image-utils';
+import { Job, AlbumItem, AlbumItemRunner } from '../../src/types';
+import { generateThumbnail, generateOptimized, imageDimensions } from '../utils/image-utils';
 import { getUserStorageUsage } from '../utils/storage-check';
 import { formatError } from '../utils/error-handler';
 import type { ProjectEventPublisher } from '../live/project-live-hub';
@@ -22,6 +22,8 @@ export interface ProcessCompletedImageParams {
   // Further images from the same job (e.g. decomposed layers), each saved as
   // its own album item next to the main one.
   additionalImages?: Buffer[];
+  /** The Remix Runner that made it. */
+  runner?: AlbumItemRunner;
 }
 
 interface StoredImage {
@@ -31,6 +33,8 @@ interface StoredImage {
   optimizedUrl: string;
   format: string;
   size: number;
+  width: number;
+  height: number;
   thumbnailSize: number;
   optimizedSize: number;
 }
@@ -46,7 +50,7 @@ export class ImageProcessor {
   ) {}
 
   async processCompletedImage(params: ProcessCompletedImageParams) {
-    const { userId, projectId, job, imageBytes, additionalImages = [], format, quality, aspectRatio, modelConfigId, providerId } = params;
+    const { userId, projectId, job, imageBytes, additionalImages = [], format, quality, aspectRatio, modelConfigId, providerId, runner } = params;
     
     try {
       // 1. Save to storage
@@ -100,9 +104,12 @@ export class ImageProcessor {
         quality: quality || job.quality,
         format: image.format as any,
         size: image.size,
+        width: image.width,
+        height: image.height,
         optimizedSize: image.optimizedSize,
         thumbnailSize: image.thumbnailSize,
         createdAt: createdAt + i,
+        ...(runner ? { runner } : {}),
         ...(job.civitaiParams ? { civitaiParams: job.civitaiParams } : {}),
       }));
       for (const albumItem of albumItems) {
@@ -190,6 +197,7 @@ export class ImageProcessor {
       optimizedUrl,
       format: targetFormat,
       size: finalBytes.length,
+      ...(await imageDimensions(finalBytes)),
       thumbnailSize: thumbBuffer.length,
       optimizedSize: optBuffer.length,
     };

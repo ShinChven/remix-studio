@@ -220,6 +220,14 @@ function payloadJson(value: unknown): unknown {
   return value === Prisma.DbNull || value === Prisma.JsonNull ? null : value;
 }
 
+/**
+ * A job being worked on by a cloud provider stays until it finishes. One on the
+ * user's own runner can go at any time: its task goes with it, and the runner stops.
+ */
+const DELETABLE_JOB = {
+  OR: [{ status: { not: 'processing' } }, { provider: { is: { type: 'RemixRunner' } } }],
+} satisfies Prisma.JobWhereInput;
+
 export class ProjectRepository {
   constructor(private prisma: PrismaClient, private ownership: StorageOwnership) {}
 
@@ -953,7 +961,7 @@ export class ProjectRepository {
 
   async deleteProjectJob(userId: string, projectId: string, jobId: string): Promise<void> {
     await this.prisma.job.deleteMany({
-      where: { id: jobId, projectId, userId, status: { not: 'processing' } },
+      where: { id: jobId, projectId, userId, ...DELETABLE_JOB },
     });
   }
 
@@ -962,7 +970,7 @@ export class ProjectRepository {
     if (ids.length === 0) return 0;
 
     const result = await this.prisma.job.deleteMany({
-      where: { id: { in: ids }, projectId, userId, status: { not: 'processing' } },
+      where: { id: { in: ids }, projectId, userId, ...DELETABLE_JOB },
     });
     return result.count;
   }
@@ -1007,6 +1015,9 @@ export class ProjectRepository {
       thumbnailSize: (item as any).thumbnailSize != null ? BigInt((item as any).thumbnailSize) : null,
       // Left out when unknown, so a save that never read the column keeps it.
       rawPurgedAt: typeof item.rawPurgedAt === 'number' ? new Date(item.rawPurgedAt) : undefined,
+      runner: item.runner ? (item.runner as unknown as Prisma.InputJsonValue) : undefined,
+      width: item.width,
+      height: item.height,
       createdAt: item.createdAt ? new Date(item.createdAt) : new Date(),
     };
 
@@ -1125,6 +1136,9 @@ export class ProjectRepository {
           format: 'jpeg',
           optimizedUrl: null,
           optimizedSize: null,
+          // Those of the original. The kept copy may be smaller.
+          width: null,
+          height: null,
           rawPurgedAt: new Date(),
         },
       });
@@ -1275,6 +1289,11 @@ export class ProjectRepository {
     const item = await this.prisma.albumItem.findFirst({ where: { id: itemId, projectId, userId }, include: { hdr: true } });
     if (!item) return null;
     return this.mapAlbumItem(item);
+  }
+
+  /** Save the pixel size of an image that had none, while the item still holds that file. */
+  async setAlbumItemDimensions(userId: string, projectId: string, itemId: string, imageUrl: string, size: { width: number; height: number }): Promise<void> {
+    await this.prisma.albumItem.updateMany({ where: { id: itemId, projectId, userId, imageUrl }, data: size });
   }
 
   /** Replace one album item's tag list. Returns the item as it now stands. */
@@ -1776,6 +1795,9 @@ export class ProjectRepository {
         resolution: item.resolution ?? null,
         civitaiParams: (item.civitaiParams as Prisma.InputJsonValue | null) ?? Prisma.DbNull,
         rawPurgedAt: item.rawPurgedAt ?? null,
+        runner: (item.runner as Prisma.InputJsonValue | null) ?? Prisma.DbNull,
+        width: item.width,
+        height: item.height,
         hdr: item.hdr ? (trashedHdrSnapshot(item.hdr) as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
         createdAt: item.createdAt,
         deletedAt: new Date(),
@@ -1844,6 +1866,9 @@ export class ProjectRepository {
         resolution: trashItem.resolution ?? null,
         civitaiParams: (trashItem.civitaiParams as Prisma.InputJsonValue | null) ?? Prisma.DbNull,
         rawPurgedAt: trashItem.rawPurgedAt ?? null,
+        runner: (trashItem.runner as Prisma.InputJsonValue | null) ?? Prisma.DbNull,
+        width: trashItem.width,
+        height: trashItem.height,
         createdAt: trashItem.createdAt,
       } as any,
     });
@@ -3026,6 +3051,9 @@ export class ProjectRepository {
       optimizedSize: a.optimizedSize != null ? Number(a.optimizedSize) : undefined,
       thumbnailSize: a.thumbnailSize != null ? Number(a.thumbnailSize) : undefined,
       rawPurgedAt: a.rawPurgedAt instanceof Date ? a.rawPurgedAt.getTime() : undefined,
+      ...(a.runner ? { runner: a.runner as AlbumItem['runner'] } : {}),
+      width: a.width ?? undefined,
+      height: a.height ?? undefined,
       createdAt: a.createdAt instanceof Date ? a.createdAt.getTime() : a.createdAt,
       hdr: a.hdr
         ? {

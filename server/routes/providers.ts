@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { authMiddleware, JwtPayload } from '../auth/auth';
 import { ProviderRepository } from '../db/provider-repository';
 import type { ProviderType, CustomModelAlias, ProviderModelSettings } from '../../src/types';
-import { PROVIDER_MODELS_MAP, isDeploymentIdRequiredProvider, parseProviderModelSettings, resolveCustomModels } from '../../src/types';
+import { PROVIDER_MODELS_MAP, getProviderRecordModels, isDeploymentIdRequiredProvider, parseProviderModelSettings, resolveCustomModels } from '../../src/types';
 import crypto from 'crypto';
 import { assertSafeProviderApiUrl } from '../utils/url-safety';
 import { listProviderModels } from '../services/provider-model-lister';
@@ -161,7 +161,7 @@ export function createProviderRouter(repo: ProviderRepository) {
 
       if (typeof body?.name === 'string') updates.name = body.name.trim();
       if (body?.type !== undefined) {
-        if (!VALID_TYPES.includes(body.type)) return c.json({ error: `type must be one of: ${VALID_TYPES.join(', ')}` }, 400);
+        if (!VALID_TYPES.includes(body.type) && body.type !== 'RemixRunner') return c.json({ error: `type must be one of: ${VALID_TYPES.join(', ')}` }, 400);
         updates.type = body.type;
       }
       if (typeof body?.apiKey === 'string' && body.apiKey.trim()) {
@@ -184,6 +184,12 @@ export function createProviderRouter(repo: ProviderRepository) {
       const currentProvider = await repo.getProvider(user.userId, providerId);
       const effectiveType = (updates.type ?? body?.type ?? currentProvider?.type) as ProviderType | undefined;
       if (!currentProvider || !effectiveType) return c.json({ error: 'Provider not found' }, 404);
+      if (effectiveType === 'RemixRunner' || currentProvider.type === 'RemixRunner') {
+        // Its models come from the runners, and it has no key or address: only the name is the user's.
+        if (effectiveType !== currentProvider.type) return c.json({ error: 'The type of this provider cannot be changed' }, 400);
+        if (updates.name) await repo.updateProvider(user.userId, providerId, { name: updates.name });
+        return c.json({ success: true });
+      }
       if (effectiveType === 'AzureFoundry') {
         const effectiveApiUrl = updates.apiUrl !== undefined ? updates.apiUrl : currentProvider.apiUrl;
         if (!effectiveApiUrl) return c.json({ error: 'apiUrl is required for AzureFoundry' }, 400);
@@ -224,6 +230,9 @@ export function createProviderRouter(repo: ProviderRepository) {
       if (!provider) return c.json({ error: 'Provider not found' }, 404);
 
       const providerType = provider.type as ProviderType;
+      if (providerType === 'RemixRunner') {
+        return c.json({ models: getProviderRecordModels(provider).map(({ id, name, category }) => ({ id, name, category, supported: true })) });
+      }
 
       if (providerType === 'RunningHub' || providerType === 'KlingAI' || providerType === 'BytePlus' || providerType === 'Replicate' || providerType === 'BlackForestLabs' || providerType === 'APIMart' || providerType === 'AzureFoundry' || providerType === 'OpenRouter') {
         const result = await listProviderModels(providerType, '', provider.apiUrl);
@@ -358,6 +367,7 @@ export function createProviderRouter(repo: ProviderRepository) {
       return c.json({ success: true });
     } catch (e: any) {
       if (e?.message === 'Provider not found') return c.json({ error: 'Provider not found' }, 404);
+      if (e?.message?.startsWith('Remove your runners')) return c.json({ error: e.message }, 409);
       console.error('[DELETE /api/providers/:id]', e);
       return c.json({ error: 'Failed to delete provider' }, 500);
     }

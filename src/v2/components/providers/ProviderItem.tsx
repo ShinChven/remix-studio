@@ -78,7 +78,7 @@ export function ProviderItem({ provider, selected, selecting, onToggleSelect, on
       title={
         <span className="v2-provider__title-wrap">
           <span className="v2-provider__name">{provider.name}</span>
-          {ready && (
+          {ready && provider.type !== 'RemixRunner' && (
             <span className="v2-provider__ready" title={provider.type === 'KlingAI' ? t('providers.providerCard.credentialsStored') : t('providers.providerCard.keyStored')}>
               <Icon name="verified" size={16} filled aria-label={t('providers.providerCard.keyStored')} />
             </span>
@@ -112,7 +112,8 @@ export function ProviderItem({ provider, selected, selecting, onToggleSelect, on
           children: (
             <span className="v2-erow__value">
               <Icon name="speed" size={16} aria-hidden />
-              <ParallelStepper value={provider.concurrency || 1} onChange={onConcurrencyChange} name={provider.name} />
+              {/* Each runner sets its own. */}
+              {provider.type === 'RemixRunner' ? '–' : <ParallelStepper value={provider.concurrency || 1} onChange={onConcurrencyChange} name={provider.name} />}
             </span>
           ),
         },

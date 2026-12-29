@@ -1,7 +1,7 @@
 import { S3Storage } from '../storage/s3-storage';
 import { UserRepository } from '../auth/user-repository';
 import { ProjectRepository } from '../db/project-repository';
-import { Job, AlbumItem } from '../../src/types';
+import { Job, AlbumItem, AlbumItemRunner } from '../../src/types';
 import { generateThumbnail, generateOptimized } from '../utils/image-utils';
 import { extractFirstFramePng, probeVideo } from '../utils/video-utils';
 import { getUserStorageUsage } from '../utils/storage-check';
@@ -19,6 +19,8 @@ export interface ProcessCompletedVideoParams {
   duration?: number;
   modelConfigId?: string;
   providerId?: string;
+  /** The Remix Runner that made it. */
+  runner?: AlbumItemRunner;
 }
 
 /**
@@ -51,6 +53,7 @@ export class VideoProcessor {
       duration,
       modelConfigId,
       providerId,
+      runner,
     } = params;
 
     try {
@@ -122,6 +125,7 @@ export class VideoProcessor {
         optimizedSize: optBuffer.length,
         thumbnailSize: thumbBuffer.length,
         createdAt: Date.now(),
+        ...(runner ? { runner } : {}),
         ...(job.civitaiParams ? { civitaiParams: job.civitaiParams } : {}),
       };
       await this.projectRepo.addAlbumItem(userId, projectId, albumItem);

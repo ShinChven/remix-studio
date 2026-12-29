@@ -12,7 +12,9 @@ import {
   CivitaiGenerationConfig,
   Job,
   ProviderType,
+  Project,
   ProjectType,
+  RunnerJobStatus,
   ModelConfig,
   PROVIDER_MODELS_MAP,
   parseAudioProjectConfig,
@@ -35,6 +37,7 @@ import { VideoProcessor } from './video-processor';
 import { AudioProcessor } from './audio-processor';
 import { DetachedPoller } from './detached-poller';
 import type { ComfyUIRunner } from './comfyui-runner';
+import type { RunnerJobs } from '../runners/runner-jobs';
 import {
   CIVITAI_MAX_ROLLED_SEED,
   civitaiImageToImageSize,
@@ -167,14 +170,25 @@ function toMonitorProjectType(value: string | null | undefined): ProjectType {
   return value === 'text' || value === 'video' || value === 'audio' ? value : 'image';
 }
 
-function toQueueState(job: { id: string; status: string; taskId: string | null }, queuedJobIds: ReadonlyMap<string, string>): QueueMonitorJob['queueState'] {
+function toQueueState(
+  job: { id: string; status: string; taskId: string | null },
+  queuedJobIds: ReadonlyMap<string, string>,
+  runnerJobs: ReadonlyMap<string, RunnerJobStatus>,
+): QueueMonitorJob['queueState'] {
   if (job.status === 'failed') return 'failed';
+  const runner = runnerJobs.get(job.id);
+  if (runner) return runner.state === 'running' ? 'running' : runner.state === 'queued' ? 'queued' : 'waiting';
   if (queuedJobIds.has(job.id)) return 'queued';
   if (job.status === 'processing') return job.taskId ? 'detached' : 'running';
   return 'waiting';
 }
 
-function toMonitorJob(row: MonitorJobRow, providers: MonitorProvider[], queuedJobIds: ReadonlyMap<string, string>): QueueMonitorJob {
+function toMonitorJob(
+  row: MonitorJobRow,
+  providers: MonitorProvider[],
+  queuedJobIds: ReadonlyMap<string, string>,
+  runnerJobs: ReadonlyMap<string, RunnerJobStatus>,
+): QueueMonitorJob {
   const providerId = row.providerId || row.project.providerId || undefined;
   const provider = providerId ? providers.find((candidate) => candidate.id === providerId) : undefined;
   const modelConfigId = row.modelConfigId ?? undefined;
@@ -196,7 +210,8 @@ function toMonitorJob(row: MonitorJobRow, providers: MonitorProvider[], queuedJo
     modelName: (modelConfigId ? provider?.models.find((model) => model.id === modelConfigId)?.name : undefined) ?? civitaiModelName,
     prompt: row.prompt,
     status: row.status as QueueMonitorJob['status'],
-    queueState: toQueueState(row, queuedJobIds),
+    queueState: toQueueState(row, queuedJobIds, runnerJobs),
+    runner: runnerJobs.get(row.id),
     createdAt: row.createdAt.getTime(),
     taskId: row.taskId ?? undefined,
     error: row.error ?? undefined,
@@ -221,6 +236,8 @@ export class QueueManager {
   private processingLoops: Map<string, boolean> = new Map();
   // ComfyUI projects have no provider; their jobs are handed to this runner.
   private comfyRunner?: ComfyUIRunner;
+  // Jobs for the user's own machines go to the runner queue.
+  private runnerJobs?: RunnerJobs;
 
   constructor(
     private prisma: PrismaClient,
@@ -239,6 +256,10 @@ export class QueueManager {
 
   public setComfyRunner(runner: ComfyUIRunner) {
     this.comfyRunner = runner;
+  }
+
+  public setRunnerJobs(runnerJobs: RunnerJobs) {
+    this.runnerJobs = runnerJobs;
   }
 
   // Expose poller method if explicitly requested (e.g. from routes)
@@ -281,6 +302,7 @@ export class QueueManager {
       select: MONITOR_PROJECT_SELECT,
     });
     const projectById = new Map(projectRows.map((project) => [project.id, project]));
+    const runnerJobs = await this.getRunnerJobStatuses(userId, providers);
 
     const all = newMonitorGroup();
     const byProject = new Map<string, MonitorGroup>();
@@ -295,7 +317,7 @@ export class QueueManager {
       return [all, projectGroup, ...(providerId ? [monitorGroup(byProvider, providerId)] : [])];
     };
     for (const row of activeRows) {
-      const state = toQueueState(row, this.queuedJobIds);
+      const state = toQueueState(row, this.queuedJobIds, runnerJobs);
       for (const group of groupsOf(row)) {
         if (row.status === 'pending') group.pendingJobs++;
         else group.processingJobs++;
@@ -316,16 +338,19 @@ export class QueueManager {
 
     const groups = view === 'projects' ? byProject : byProvider;
     const jobsByGroup = includeJobs
-      ? await this.getMonitorFirstPages(userId, view, groups, providers)
+      ? await this.getMonitorFirstPages(userId, view, groups, providers, runnerJobs)
       : new Map<string, QueueMonitorJob[]>();
     const countsOf = ({ pendingJobs, processingJobs, failedJobs, queuedJobs, waitingJobs, runningJobs, detachedJobs }: MonitorGroup) =>
       ({ pendingJobs, processingJobs, failedJobs, queuedJobs, waitingJobs, runningJobs, detachedJobs });
+
+    const activeSlotsOf = (provider: MonitorProvider) =>
+      provider.type === 'RemixRunner' ? byProvider.get(provider.id)?.runningJobs ?? 0 : this.activeJobs.get(provider.id) || 0;
 
     const totals = {
       projects: byProject.size,
       providers: providers.length,
       ...countsOf(all),
-      activeSlots: providers.reduce((total, provider) => total + (this.activeJobs.get(provider.id) || 0), 0),
+      activeSlots: providers.reduce((total, provider) => total + activeSlotsOf(provider), 0),
       concurrency: providers.reduce((total, provider) => total + provider.concurrency, 0),
     };
 
@@ -352,7 +377,7 @@ export class QueueManager {
     };
 
     const buildProviderRows = (): QueueMonitorProvider[] => providers.map((provider) => {
-      const activeSlots = this.activeJobs.get(provider.id) || 0;
+      const activeSlots = activeSlotsOf(provider);
       return {
         id: provider.id,
         name: provider.name,
@@ -361,7 +386,7 @@ export class QueueManager {
         activeSlots,
         availableSlots: Math.max(0, provider.concurrency - activeSlots),
         ...countsOf(byProvider.get(provider.id) ?? newMonitorGroup()),
-        queuedJobs: queuedProviderCounts.get(provider.id) || 0,
+        ...(provider.type === 'RemixRunner' ? {} : { queuedJobs: queuedProviderCounts.get(provider.id) || 0 }),
         jobs: jobsByGroup.get(provider.id) ?? [],
       };
     }).sort((a, b) => {
@@ -409,21 +434,29 @@ export class QueueManager {
         take: QUEUE_MONITOR_PAGE_SIZE - rows.length,
       }));
     }
-    return { items: rows.map((row) => toMonitorJob(row, providers, this.queuedJobIds)), total, page: current, pages };
+    const runnerJobs = await this.getRunnerJobStatuses(userId, providers);
+    return { items: rows.map((row) => toMonitorJob(row, providers, this.queuedJobIds, runnerJobs)), total, page: current, pages };
   }
 
   private async getMonitorProviders(userId: string): Promise<MonitorProvider[]> {
     const records = await this.prisma.provider.findMany({
       where: { userId },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      include: { runners: { where: { sessionId: { not: null }, pauseReason: null, disabled: false }, select: { slots: true } } },
     });
     return records.map((provider) => ({
       id: provider.id,
       name: provider.name,
       type: provider.type as ProviderType,
-      concurrency: provider.concurrency || 1,
+      // A runner pool runs as many jobs at once as its online machines have slots.
+      concurrency: provider.type === 'RemixRunner' ? provider.runners.reduce((total, runner) => total + runner.slots, 0) : provider.concurrency || 1,
       models: getAllProviderRecordModels(provider),
     }));
+  }
+
+  private async getRunnerJobStatuses(userId: string, providers: MonitorProvider[]): Promise<ReadonlyMap<string, RunnerJobStatus>> {
+    if (!this.runnerJobs || !providers.some((provider) => provider.type === 'RemixRunner')) return new Map();
+    return this.runnerJobs.statuses(userId);
   }
 
   /** The first page of every group's jobs, in the order `getMonitorJobs` continues. */
@@ -432,6 +465,7 @@ export class QueueManager {
     view: QueueMonitorView,
     groups: Map<string, MonitorGroup>,
     providers: MonitorProvider[],
+    runnerJobs: ReadonlyMap<string, RunnerJobStatus>,
   ): Promise<Map<string, QueueMonitorJob[]>> {
     const idsByGroup = new Map(Array.from(groups, ([groupId, group]) => [groupId, [...group.activeIds]]));
 
@@ -457,7 +491,7 @@ export class QueueManager {
       where: { userId, id: { in: Array.from(idsByGroup.values()).flat() } },
       select: MONITOR_JOB_SELECT,
     });
-    const jobById = new Map(rows.map((row) => [row.id, toMonitorJob(row, providers, this.queuedJobIds)]));
+    const jobById = new Map(rows.map((row) => [row.id, toMonitorJob(row, providers, this.queuedJobIds, runnerJobs)]));
     return new Map(Array.from(idsByGroup, ([groupId, ids]) =>
       [groupId, ids.flatMap((id) => jobById.get(id) ?? [])]));
   }
@@ -547,29 +581,7 @@ export class QueueManager {
       return;
     }
 
-    for (const job of jobsToRun) {
-      const providerId = job.providerId || project.providerId;
-      if (!providerId) continue;
-
-      this.enqueue(
-        userId,
-        project.id,
-        job,
-        providerId,
-        job.aspectRatio || project.aspectRatio,
-        job.quality || project.quality,
-        (job as any).background || (project as any).background,
-        job.format || project.format,
-        job.modelConfigId,
-        (project as any).type || 'image',
-        (project as any).systemPrompt,
-        (project as any).temperature,
-        (project as any).maxTokens,
-        job.duration || project.duration,
-        job.resolution || project.resolution,
-        job.sound || project.sound,
-      );
-    }
+    await this.enqueueJobs(userId, project, jobsToRun);
   }
 
   async enqueueProjectJobs(userId: string, projectId: string, jobIds: string[]) {
@@ -596,9 +608,36 @@ export class QueueManager {
       return;
     }
 
-    for (const job of jobsToRun) {
+    await this.enqueueJobs(userId, project, jobsToRun);
+  }
+
+  private async enqueueJobs(userId: string, project: Project, jobs: Job[]) {
+    const providerIds = Array.from(new Set(jobs.map((job) => job.providerId || project.providerId).filter((id): id is string => !!id)));
+    const runnerProviders = new Set((await this.prisma.provider.findMany({
+      where: { userId, id: { in: providerIds }, type: 'RemixRunner' },
+      select: { id: true },
+    })).map((provider) => provider.id));
+
+    for (const job of jobs) {
       const providerId = job.providerId || project.providerId;
       if (!providerId) continue;
+
+      if (runnerProviders.has(providerId)) {
+        // Waiting and balancing between machines happen in the runner queue.
+        void this.runnerJobs?.enqueue({
+          userId,
+          projectId: project.id,
+          job,
+          projectType: project.type || 'image',
+          aspectRatio: job.aspectRatio || project.aspectRatio,
+          quality: job.quality || project.quality,
+          format: job.format || project.format,
+          modelConfigId: job.modelConfigId || project.modelConfigId,
+          duration: job.duration || project.duration,
+          resolution: job.resolution || project.resolution,
+        }, providerId);
+        continue;
+      }
 
       this.enqueue(
         userId,
@@ -1363,6 +1402,7 @@ export class QueueManager {
    * started). Best effort: a failure is logged and the deletion goes ahead.
    */
   public async cancelRemoteTasks(userId: string, projectId: string) {
+    await this.runnerJobs?.cancelProject(userId, projectId);
     const rows = await this.prisma.job.findMany({
       where: { userId, projectId, status: 'processing', taskId: { not: null }, providerId: { not: null } },
       select: { id: true, taskId: true, providerId: true },
@@ -1475,7 +1515,7 @@ export class QueueManager {
       where: {
         status: { in: ['pending', 'processing'] },
       },
-      include: { project: { select: { type: true } } },
+      include: { project: { select: { type: true } }, provider: { select: { type: true } } },
     });
 
     for (const item of jobs) {
@@ -1486,6 +1526,8 @@ export class QueueManager {
       if (job.status === 'processing' && job.taskId && item.project?.type === 'comfyui') {
         pollingCount++;
         this.comfyRunner?.adopt(userId, projectId, job.id, job.taskId);
+      } else if (job.status === 'processing' && job.taskId && item.provider?.type === 'RemixRunner') {
+        // Its runner still holds it, or its lease ends and the runner queue gives it to another.
       } else if (job.status === 'processing' && job.taskId) {
         pollingCount++;
         // Reserve a concurrency slot for in-flight detached jobs so the limit is

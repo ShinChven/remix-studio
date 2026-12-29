@@ -18,6 +18,7 @@
     "test": "vitest run --project unit",
     "test:watch": "vitest --project unit",
     "test:integration": "vitest run --project integration",
+    "test:runner-load": "tsx tests/load/runners.ts",
     "test:e2e": "playwright test",
     "test:all": "npm run lint && npm test && npm run test:integration && npm run test:e2e",
     "test:coverage": "vitest run --coverage",

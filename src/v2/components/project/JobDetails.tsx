@@ -5,6 +5,10 @@ import { imageDisplayUrl } from '../../../api';
 import { civitaiModelPageUrl, civitaiResourceLabel, civitaiSchedulerLabel, civitaiVideoEngine, isCivitaiEmbedding, isCivitaiVideo } from '../../../lib/civitai';
 import { Text } from '../../../m3';
 import type { CivitaiGenerationConfig, Job } from '../../../types';
+import { RunnerJobLog } from '../runners/RunnerJobLog';
+
+/** Runner models are the only ones whose id names a version: "model@version". */
+const isRunnerJob = (job: Job) => job.modelConfigId?.includes('@') ?? false;
 
 export type OpenLightbox = (data: { images: string[]; index: number }) => void;
 
@@ -97,7 +101,7 @@ export function CivitaiParamsTable({ params, sourceCount }: { params?: CivitaiGe
 }
 
 /** Everything an expanded job shows: prompt, submitted values, references, result, error and metadata. */
-export function JobDetails({ job, onLightbox, showResultText, showError, showMetadata }: { job: Job; onLightbox: OpenLightbox; showResultText?: boolean; showError?: boolean; showMetadata?: boolean }) {
+export function JobDetails({ job, onLightbox, showResultText, showError, showMetadata, showLog }: { job: Job; onLightbox: OpenLightbox; showResultText?: boolean; showError?: boolean; showMetadata?: boolean; showLog?: boolean }) {
   const { t } = useTranslation();
   const meta = [job.aspectRatio, job.quality, job.format, job.size ? `${(job.size / 1024).toFixed(1)} KB` : null, job.updatedAt || job.createdAt ? new Date(job.updatedAt || job.createdAt || 0).toLocaleString(uiLocale()) : null].filter(Boolean) as string[];
   return (
@@ -155,6 +159,7 @@ export function JobDetails({ job, onLightbox, showResultText, showError, showMet
           <pre className="v2-error-text">{job.error || t('projectViewer.queue.unknownError')}</pre>
         </DetailBlock>
       )}
+      {showLog && isRunnerJob(job) && <RunnerJobLog jobId={job.id} />}
       {showMetadata && meta.length > 0 && (
         <DetailBlock label={t('projectViewer.completed.metadata')}>
           <Text as="div" variant="body-small" className="v2-detail-meta">

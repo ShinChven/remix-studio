@@ -184,6 +184,8 @@ export class DetachedPoller {
           taskId: { not: null },
           // ComfyUI jobs have no provider and are polled by ComfyUIRunner.
           project: { type: { not: 'comfyui' } },
+          // The user's own runners report back themselves (see server/runners).
+          NOT: { provider: { is: { type: 'RemixRunner' } } },
         },
         include: {
           project: { select: { type: true } },

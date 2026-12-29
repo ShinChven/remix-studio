@@ -4,7 +4,8 @@ import { PrismaClient } from '@prisma/client';
 import crypto from 'crypto';
 import { authMiddleware, getSessionUser, type JwtPayload } from '../auth/auth';
 import { renderAuthorizePage } from './authorize-page';
-import { DEFAULT_SCOPE, formatScopes, OPEN_API_SCOPES, parseScopeParam, SCOPES, scopesFromStored, sortScopes, type Scope } from '../auth/scopes';
+import { DEFAULT_SCOPE, formatScopes, OPEN_API_SCOPES, parseScopeParam, SCOPES, scopesFromStored, sortScopes, type PublicScope, type Scope } from '../auth/scopes';
+import { handleClientCredentialsGrant } from '../runners/credentials';
 
 type Variables = { user: JwtPayload };
 
@@ -102,7 +103,7 @@ export function createOAuthRouter(prisma: PrismaClient) {
       token_endpoint: `${baseUrl}/token`,
       registration_endpoint: `${baseUrl}/register`,
       response_types_supported: ['code'],
-      grant_types_supported: ['authorization_code', 'refresh_token'],
+      grant_types_supported: ['authorization_code', 'refresh_token', 'client_credentials'],
       token_endpoint_auth_methods_supported: ['client_secret_basic', 'client_secret_post', 'none'],
       code_challenge_methods_supported: ['S256'],
       scopes_supported: SCOPES,
@@ -160,6 +161,9 @@ export function createOAuthRouter(prisma: PrismaClient) {
 
       const clientId = generateSecureToken(16);
       const grantTypes = body.grant_types ?? ['authorization_code'];
+      if (Array.isArray(grantTypes) && grantTypes.includes('client_credentials')) {
+        return c.json({ error: 'invalid_client_metadata', error_description: 'client_credentials is only for Remix Runners, which are added in Connected apps' }, 400);
+      }
       const responseTypes = body.response_types ?? ['code'];
       const tokenEndpointAuthMethod = body.token_endpoint_auth_method ?? 'client_secret_basic';
       const clientName = body.client_name ?? null;
@@ -229,7 +233,7 @@ export function createOAuthRouter(prisma: PrismaClient) {
     }
 
     // Verify client
-    const client = await prisma.oAuthClient.findUnique({ where: { clientId } });
+    const client = await prisma.oAuthClient.findUnique({ where: { clientId, runner: null } });
     if (!client) {
       return c.json({ error: 'invalid_client', error_description: 'Unknown client_id' }, 400);
     }
@@ -288,7 +292,7 @@ export function createOAuthRouter(prisma: PrismaClient) {
     }
 
     // Verify client
-    const client = await prisma.oAuthClient.findUnique({ where: { clientId } });
+    const client = await prisma.oAuthClient.findUnique({ where: { clientId, runner: null } });
     if (!client) {
       return c.json({ error: 'invalid_client' }, 400);
     }
@@ -382,6 +386,8 @@ export function createOAuthRouter(prisma: PrismaClient) {
       return handleAuthorizationCodeGrant(c, prisma, clientId, clientSecret, params);
     } else if (grantType === 'refresh_token') {
       return handleRefreshTokenGrant(c, prisma, clientId, clientSecret, params);
+    } else if (grantType === 'client_credentials') {
+      return handleClientCredentialsGrant(c, prisma, clientId, clientSecret);
     } else {
       return c.json({ error: 'unsupported_grant_type' }, 400);
     }
@@ -397,6 +403,8 @@ export function createOAuthRouter(prisma: PrismaClient) {
 
       const clients = await prisma.oAuthClient.findMany({
         where: {
+          // Runner credentials are managed in Connected apps.
+          runner: null,
           OR: [
             { createdByUserId: user.userId },
             {
@@ -483,7 +491,7 @@ export function createOAuthRouter(prisma: PrismaClient) {
       }
 
       const client = await prisma.oAuthClient.findUnique({
-        where: { clientId },
+        where: { clientId, runner: null },
         select: { id: true, createdByUserId: true },
       });
 
@@ -596,7 +604,7 @@ export function createOAuthRouter(prisma: PrismaClient) {
       }
 
       // Without a scope list the token is for MCP, as every token was before scopes.
-      let scopes: Scope[] = [DEFAULT_SCOPE];
+      let scopes: PublicScope[] = [DEFAULT_SCOPE];
       if (body?.scopes !== undefined) {
         if (!Array.isArray(body.scopes) || body.scopes.length === 0 || body.scopes.some((scope: unknown) => typeof scope !== 'string' || !/^\S+$/.test(scope))) {
           return c.json({ error: 'scopes must be a non-empty list of scope names' }, 400);

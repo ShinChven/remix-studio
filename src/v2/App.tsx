@@ -194,6 +194,7 @@ function AppRoutes() {
           <Route path="provider/:id" element={<ProviderProfile />} />
           <Route path="provider/:id/edit" element={<ProviderForm />} />
           <Route path="provider/:id/custom-models" element={<ProviderCustomModels />} />
+          <Route path="runners" element={<Navigate to="/connected-apps?tab=runners" replace />} />
           <Route path="connected-apps" element={<ConnectedApps />} />
           <Route path="exports" element={<Exports />} />
           <Route path="exports/releases" element={<Releases />} />

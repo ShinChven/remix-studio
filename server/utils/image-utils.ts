@@ -40,3 +40,10 @@ export async function generateOptimized(buffer: Buffer): Promise<Buffer> {
     .jpeg({ quality: 90 })
     .toBuffer();
 }
+
+/** An image's size as it is shown, after its EXIF rotation. */
+export async function imageDimensions(bytes: Buffer): Promise<{ width: number; height: number }> {
+  const { width, height, orientation = 1 } = await sharp(bytes).metadata();
+  if (!width || !height) throw new Error('The image has no size');
+  return orientation >= 5 ? { width: height, height: width } : { width, height };
+}

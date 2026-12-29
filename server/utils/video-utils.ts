@@ -139,3 +139,18 @@ export async function transcodeToMp4(videoBytes: Buffer, inputExt: string): Prom
     await safeUnlink(output);
   }
 }
+
+/** The exact length of a video or audio file in seconds, or undefined when ffprobe cannot tell. */
+export async function probeMediaSeconds(bytes: Buffer): Promise<number | undefined> {
+  const input = await writeTempVideo(bytes);
+  try {
+    const seconds = await new Promise<number>((resolve, reject) => {
+      ffmpeg.ffprobe(input, (err, metadata) => (err ? reject(err) : resolve(Number(metadata.format?.duration))));
+    });
+    return Number.isFinite(seconds) && seconds > 0 ? seconds : undefined;
+  } catch {
+    return undefined;
+  } finally {
+    await safeUnlink(input);
+  }
+}

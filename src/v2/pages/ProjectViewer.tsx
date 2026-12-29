@@ -74,6 +74,7 @@ import { MediaPicker, type UniversalPickedItem } from '../components/MediaPicker
 import { ProjectFormDialog } from '../components/ProjectFormDialog';
 import { AlbumTab } from '../components/project/AlbumTab';
 import type { RemixDefaults } from '../components/project/RemixDialog';
+import { useRunnerJobs } from '../components/runners/useRunnerJobs';
 import { CompletedTab, DraftsTab, QueueTab } from '../components/project/JobTabs';
 import { LibraryPreviewDialog } from '../components/project/LibraryPreviewDialog';
 import { LibrarySelectionDialog } from '../components/project/LibrarySelectionDialog';
@@ -374,6 +375,8 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
   const [previewingWorkflowItemId, setPreviewingWorkflowItemId] = useState<string | null>(null);
   const [reuseConfigSourceId, setReuseConfigSourceId] = useState<string | null>(null);
   const [providers, setProviders] = useState<Provider[]>([]);
+  const runnerJobs = useRunnerJobs(localProject.id, localJobs, providers);
+  const updateRunnerJob = runnerJobs.update;
   const [selectedProviderId, setSelectedProviderId] = useState<string>(project.providerId || '');
   const [selectedModelId, setSelectedModelId] = useState<string>('');
   const [isSettingsCollapsed, setIsSettingsCollapsed] = useState(true);
@@ -1201,6 +1204,10 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
         if (disposed || socket !== ws) return;
         try {
           const data = JSON.parse(event.data);
+          if (data?.type === 'job.progress' && data.projectId === localProject.id) {
+            updateRunnerJob(data.status);
+            return;
+          }
           if (data?.type !== 'project.changed' || data.projectId !== localProject.id) return;
           if (data.reason === 'notes.changed') {
             if (data.origin !== LIVE_CLIENT_ID) {
@@ -1259,7 +1266,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
         socket.close();
       }
     };
-  }, [localProject.id, scheduleProjectLiveRefresh, scheduleProjectDefinitionRefresh]);
+  }, [localProject.id, scheduleProjectLiveRefresh, scheduleProjectDefinitionRefresh, updateRunnerJob]);
 
   // Without the live connection, running jobs are checked on a timer instead.
   usePolling(runProjectLiveRefresh, isProcessing && !isProjectLiveConnected ? 10000 : false);
@@ -2738,6 +2745,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
               nav={sectionNav}
               clearQueueSelection={clearQueueSelection}
               queueJobs={queueJobs}
+              runnerJobs={runnerJobs.statuses}
               selectedQueueIds={selectedQueueIds}
               toggleSelectAllQueue={toggleSelectAllQueue}
               toggleQueueSelection={toggleQueueSelection}

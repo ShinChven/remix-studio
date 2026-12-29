@@ -167,6 +167,15 @@ function AlbumPromptContent({ projectId, item }: { projectId: string; item: Albu
       )}
       <Text variant="body-medium" className="v2-album-detail__prompt-text">{item.prompt || t('v2.project.albumDetails.emptyPrompt')}</Text>
       <CivitaiParamsTable params={item.civitaiParams} sourceCount={images.length} />
+      {item.runner && (
+        <ParamTable
+          label={t('v2.runners.job.params')}
+          rows={[
+            { label: t('v2.runners.job.runner'), value: item.runner.name },
+            ...(item.runner.seed !== undefined ? [{ label: t('v2.runners.job.seed'), value: item.runner.seed }] : []),
+          ]}
+        />
+      )}
     </>
   );
 }

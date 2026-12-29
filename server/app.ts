@@ -57,6 +57,13 @@ import { VideoProcessor } from './queue/video-processor';
 import { AudioProcessor } from './queue/audio-processor';
 import { DetachedPoller } from './queue/detached-poller';
 import { ComfyUIRunner } from './queue/comfyui-runner';
+import { RunnerJobs } from './runners/runner-jobs';
+import { RunnerService } from './runners/runner-service';
+import { RunnerSettingsStore } from './runners/settings';
+import { RunnerTaskFiles } from './runners/task-files';
+import { RunnerTaskQueue } from './runners/task-queue';
+import { createRunnerApiRouter } from './routes/runner-api';
+import { createRunnersRouter } from './routes/runners';
 import { ProjectLiveHub } from './live/project-live-hub';
 import { ProjectCompletionNotifier } from './live/project-completion-notifier';
 import { BatchCompletionWatcher } from './live/batch-completion-watcher';
@@ -201,6 +208,19 @@ export async function createApp(config: AppConfig) {
   const queueManager = new QueueManager(prisma, providerRepository, projectRepository, storage, imageProcessor, textProcessor, videoProcessor, audioProcessor, detachedPoller, projectEvents);
   const comfyUIRunner = new ComfyUIRunner(projectRepository, storage, imageProcessor, videoProcessor, projectEvents);
   queueManager.setComfyRunner(comfyUIRunner);
+
+  // === Remix Runner: the user's own machines ===
+  const runnerSettings = new RunnerSettingsStore(prisma);
+  const runnerFiles = new RunnerTaskFiles(prisma, storage);
+  const runnerJobs = new RunnerJobs(prisma, providerRepository, projectRepository, storage, runnerFiles, runnerSettings, imageProcessor, videoProcessor, projectEvents,
+    (userId, projectId, status) => projectLiveHub.publishJobProgress(userId, projectId, status));
+  const runnerQueue = new RunnerTaskQueue(prisma, runnerSettings, {
+    onTaskChange: (task, change) => runnerJobs.onTaskChange(task, change),
+    onRunnerChange: (userId) => liveEvents.publishChange(userId, { resource: 'runner', action: 'updated' }),
+  });
+  runnerJobs.setQueue(runnerQueue);
+  queueManager.setRunnerJobs(runnerJobs);
+  const runnerService = new RunnerService(prisma, runnerQueue, runnerJobs, runnerSettings, runnerFiles, liveEvents);
   // Release the QueueManager concurrency slot when DetachedPoller finalizes a job.
   // Without this, async providers (e.g. KlingAI) would hold their slots forever.
   detachedPoller.setOnJobFinalize((providerId, jobId) => queueManager.releaseSlot(providerId, jobId));
@@ -291,6 +311,8 @@ export async function createApp(config: AppConfig) {
   app.route('/', createVideoRouter(storage, exportStorage, repository, userRepository));
   app.route('/', createAudioRouter(storage, exportStorage, repository, userRepository));
   app.route('/', createProviderRouter(providerRepository));
+  app.route('/', createRunnersRouter(runnerService));
+  app.route('/', createRunnerApiRouter({ prisma, storage, service: runnerService }));
   app.route('/', createComfyUIRouter());
   app.route('/', createCivitaiRouter(providerRepository));
   app.route('/', createGenerateRouter(providerRepository));
@@ -423,6 +445,7 @@ export async function createApp(config: AppConfig) {
     if (backgroundStarted) return;
     backgroundStarted = true;
     comfyUIRunner.start();
+    runnerService.start();
     exportManager.startWorkerLoop();
     deliveryManager.startWorkerLoop();
     projectImportManager.startWorkerLoop();
@@ -495,6 +518,7 @@ export async function createApp(config: AppConfig) {
     for (const timer of timers) clearInterval(timer);
     detachedPoller.stop();
     comfyUIRunner.stop();
+    runnerService.stop();
     exportManager.stopWorkerLoop();
     deliveryManager.stopWorkerLoop();
     projectImportManager.stopWorkerLoop();
@@ -517,6 +541,7 @@ export async function createApp(config: AppConfig) {
     projectRepository,
     assistantRepo,
     queueManager,
+    runnerService,
     dlnaService,
     /** What the MCP tools and the assistant run with. */
     toolDeps,

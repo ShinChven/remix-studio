@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type DragEvent, type RefObject } from 'rea
 import { useTranslation } from 'react-i18next';
 import { civitaiModelItems, civitaiVideoEngine, isCivitaiVideo } from '../../../lib/civitai';
 import { Button, Icon, IconButton, LoadingIndicator, MenuDivider, MenuItem, Ripple, Text } from '../../../m3';
-import { PROVIDER_MODELS_MAP, resolveCustomModels, type Library, type Project, type Provider, type ProviderType, type WorkflowItem } from '../../../types';
+import { getAllProviderModels, type Library, type Project, type Provider, type WorkflowItem } from '../../../types';
 import { uiLocale } from '../../lib/format';
 import { CivitaiModelStep } from './CivitaiModelStep';
 import { CivitaiSettingsPanel } from './CivitaiSettings';
@@ -100,8 +100,7 @@ export function WorkflowPanel(props: WorkflowPanelProps) {
   };
 
   const providerRecord = providers.find((p) => p.id === props.selectedProviderId);
-  const providerType = providerRecord?.type as ProviderType;
-  const allModels = [...(PROVIDER_MODELS_MAP[providerType] || []), ...resolveCustomModels(providerType, Array.isArray(providerRecord?.customModels) ? providerRecord.customModels : [])];
+  const allModels = providerRecord ? getAllProviderModels(providerRecord) : [];
   const model = allModels.find((m) => m.id === props.selectedModelId);
   const supportsImageInput = localProject.type !== 'audio' || model?.options.supportsReferenceImages === true;
   const items = localProject.workflow || [];

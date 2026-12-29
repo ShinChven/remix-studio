@@ -30,9 +30,11 @@ export const SERVICES: Record<ProviderType, ServiceMeta> = {
   APIMart: { label: 'APIMart', shape: 'sunny', tone: 'primary' },
   AzureFoundry: { label: 'Azure Foundry', shape: 'gem', tone: 'primary' },
   OpenRouter: { label: 'OpenRouter', shape: 'clover-8', tone: 'secondary' },
+  RemixRunner: { label: 'Remix Runner', shape: 'cookie-9', tone: 'tertiary' },
 };
 
-export const SERVICE_TYPES = Object.keys(SERVICES) as ProviderType[];
+/** Services the new-provider form offers. The Remix Runner provider comes with the user's first runner. */
+export const SERVICE_TYPES: ProviderType[] = (Object.keys(SERVICES) as ProviderType[]).filter((type) => type !== 'RemixRunner');
 
 /** Where each service hands out API keys. */
 export const KEY_PAGES: Record<ProviderType, string> = {
@@ -53,6 +55,7 @@ export const KEY_PAGES: Record<ProviderType, string> = {
   APIMart: 'https://apimart.ai/console/token',
   AzureFoundry: 'https://ai.azure.com',
   OpenRouter: 'https://openrouter.ai/keys',
+  RemixRunner: '',
 };
 
 export function serviceMeta(type: string): ServiceMeta {
@@ -66,6 +69,8 @@ export function activeShape(shape: MaterialShapeName): MaterialShapeName {
 
 /** Kling AI requires an access key + secret; Azure Foundry requires a key + resource URL; others take one key. */
 export function providerHasCredentials(provider: Provider) {
+  // The credentials belong to the runners, not to the provider.
+  if (provider.type === 'RemixRunner') return true;
   if (provider.type === 'KlingAI') return provider.hasKey && provider.hasSecret;
   if (provider.type === 'AzureFoundry') return provider.hasKey && Boolean(provider.apiUrl);
   return provider.hasKey;

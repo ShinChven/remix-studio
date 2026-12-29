@@ -2,6 +2,7 @@ import type { IncomingMessage, Server as HttpServer } from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { UserRepository } from '../auth/user-repository';
 import type { IRepository } from '../db/repository';
+import type { RunnerJobStatus } from '../../src/types';
 import { currentLiveOrigin } from './live-origin';
 import {
   authenticateLiveRequest,
@@ -50,6 +51,13 @@ export interface ProjectLiveEvent {
   /** Live client id of the browser tab whose request caused the change. */
   origin?: string;
   at: number;
+}
+
+/** Progress of one job on a runner. Pages show it as it is, without reloading the project. */
+export interface JobProgressEvent {
+  type: 'job.progress';
+  projectId: string;
+  status: RunnerJobStatus;
 }
 
 export interface ProjectEventPublisher {
@@ -140,16 +148,18 @@ export class ProjectLiveHub implements ProjectEventPublisher {
 
   notifyProjectChanged(event: Omit<ProjectLiveEvent, 'type' | 'at' | 'origin'> & { userId: string }) {
     const { userId, ...payload } = event;
-    const sockets = this.socketsByProject.get(this.subscriptionKey(userId, event.projectId));
+    this.send(userId, event.projectId, { type: 'project.changed', ...payload, origin: currentLiveOrigin(), at: Date.now() });
+  }
+
+  publishJobProgress(userId: string, projectId: string, status: RunnerJobStatus) {
+    this.send(userId, projectId, { type: 'job.progress', projectId, status });
+  }
+
+  private send(userId: string, projectId: string, event: ProjectLiveEvent | JobProgressEvent) {
+    const sockets = this.socketsByProject.get(this.subscriptionKey(userId, projectId));
     if (!sockets || sockets.size === 0) return;
 
-    const message = JSON.stringify({
-      type: 'project.changed',
-      ...payload,
-      origin: currentLiveOrigin(),
-      at: Date.now(),
-    } satisfies ProjectLiveEvent);
-
+    const message = JSON.stringify(event);
     for (const ws of sockets) {
       if (ws.readyState === WebSocket.OPEN) {
         ws.send(message);
