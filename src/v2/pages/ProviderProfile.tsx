@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   deleteProvider,
   fetchOpenRouterCatalog,
@@ -356,6 +356,8 @@ export function ProviderProfile() {
       </Page>
     );
   }
+
+  if (provider.type === 'RemixRunner') return <Navigate to="/runners" replace />;
 
   const ready = providerHasCredentials(provider);
   const editHref = `/provider/${provider.id}/edit`;

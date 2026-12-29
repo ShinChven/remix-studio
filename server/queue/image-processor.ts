@@ -1,7 +1,7 @@
 import { S3Storage } from '../storage/s3-storage';
 import { UserRepository } from '../auth/user-repository';
 import { ProjectRepository } from '../db/project-repository';
-import { Job, AlbumItem } from '../../src/types';
+import { Job, AlbumItem, AlbumItemRunner } from '../../src/types';
 import { generateThumbnail, generateOptimized } from '../utils/image-utils';
 import { getUserStorageUsage } from '../utils/storage-check';
 import { formatError } from '../utils/error-handler';
@@ -22,6 +22,8 @@ export interface ProcessCompletedImageParams {
   // Further images from the same job (e.g. decomposed layers), each saved as
   // its own album item next to the main one.
   additionalImages?: Buffer[];
+  /** The Remix Runner that made it. */
+  runner?: AlbumItemRunner;
 }
 
 interface StoredImage {
@@ -46,7 +48,7 @@ export class ImageProcessor {
   ) {}
 
   async processCompletedImage(params: ProcessCompletedImageParams) {
-    const { userId, projectId, job, imageBytes, additionalImages = [], format, quality, aspectRatio, modelConfigId, providerId } = params;
+    const { userId, projectId, job, imageBytes, additionalImages = [], format, quality, aspectRatio, modelConfigId, providerId, runner } = params;
     
     try {
       // 1. Save to storage
@@ -103,6 +105,7 @@ export class ImageProcessor {
         optimizedSize: image.optimizedSize,
         thumbnailSize: image.thumbnailSize,
         createdAt: createdAt + i,
+        ...(runner ? { runner } : {}),
         ...(job.civitaiParams ? { civitaiParams: job.civitaiParams } : {}),
       }));
       for (const albumItem of albumItems) {

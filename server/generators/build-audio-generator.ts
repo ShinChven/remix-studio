@@ -33,6 +33,7 @@ export function buildAudioGenerator(
     case 'BytePlus':
     case 'Replicate':
     case 'BlackForestLabs':
+    case 'RemixRunner':
     case 'Alibabacloud':
     case 'Kimi':
     case 'OpenRouter':

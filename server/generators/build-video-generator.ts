@@ -49,6 +49,8 @@ export function buildVideoGenerator(
       return new ReplicateVideoGenerator(apiKey, safeApiUrl);
     case 'MiniMax':
       return new MiniMaxVideoGenerator(apiKey, safeApiUrl);
+    case 'RemixRunner':
+      throw new Error('Remix Runner jobs run through the runner queue');
     case 'BlackForestLabs':
       throw new Error(`Provider type 'BlackForestLabs' does not support video generation`);
     case 'Alibabacloud':

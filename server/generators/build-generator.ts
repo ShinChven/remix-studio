@@ -46,6 +46,8 @@ export function buildGenerator(
       return new BytePlusGenerator(apiKey, safeApiUrl);
     case 'Replicate':
       return new ReplicateGenerator(apiKey, safeApiUrl);
+    case 'RemixRunner':
+      throw new Error('Remix Runner jobs run through the runner queue');
     case 'BlackForestLabs':
       return new BlackForestLabsGenerator(apiKey, safeApiUrl);
     case 'MiniMax':

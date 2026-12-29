@@ -1,6 +1,6 @@
 import { LIVE_CLIENT_HEADER, LIVE_CLIENT_ID } from './lib/live';
 import { isHdrDisplaySupported } from './lib/ultra-hdr-compositor';
-import { AlbumItem, AppData, AutoTagRunStatus, AutoTagScope, AutoTagSettings, CivitaiResource, CivitaiSearchResult, InviteCode, Library, LibraryItem, PasskeySummary, Project, ProjectImportTask, Provider, ProviderModelSettings, ProviderType, SecuritySettings, User, UserDetail, UserRole, UserStatus, UserSummary, TrashItem, TrashedProject, ExportTask, StorageAnalysis, PaginatedResult, PromptLimitMeta, CustomModelAlias, QueueMonitorJobPage, QueueMonitorStatus, QueueMonitorView } from './types';
+import { AlbumItem, AppData, AutoTagRunStatus, AutoTagScope, AutoTagSettings, CivitaiResource, CivitaiSearchResult, InviteCode, Library, LibraryItem, PasskeySummary, Project, ProjectImportTask, Provider, ProviderModelSettings, ProviderType, SecuritySettings, User, UserDetail, UserRole, UserStatus, UserSummary, TrashItem, TrashedProject, ExportTask, StorageAnalysis, PaginatedResult, PromptLimitMeta, CustomModelAlias, QueueMonitorJobPage, QueueMonitorStatus, QueueMonitorView, RunnerJobStatus, RunnerOverview, RunnerServerSettings } from './types';
 
 function getHeaders(isJson = true): HeadersInit {
   const headers: Record<string, string> = {};
@@ -4366,4 +4366,47 @@ export async function retryFailedUltraHdr(projectId?: string): Promise<{ retried
     body: JSON.stringify({ projectId }),
   });
   return handleResponse(res, 'Failed to retry Ultra HDR tasks');
+}
+
+// ── Remix Runner: the user's own machines ──
+
+export interface RunnerCredential {
+  id: string;
+  clientId: string;
+  /** Shown once: the server keeps only a hash. */
+  clientSecret: string;
+}
+
+export interface RunnerLogLine {
+  attempt: number;
+  level: 'info' | 'warning' | 'error';
+  message: string;
+  time: number;
+  runnerName?: string;
+}
+
+async function runnerRequest<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await apiFetch(path, { method, headers: getHeaders(body !== undefined), body: body === undefined ? undefined : JSON.stringify(body) });
+  return handleResponse<T>(res, 'The runner request failed');
+}
+
+const runnerPath = (id: string, action = '') => `/api/runners/${encodeURIComponent(id)}${action}`;
+
+export const fetchRunners = () => runnerRequest<RunnerOverview>('GET', '/api/runners');
+export const addRunner = (name: string) => runnerRequest<RunnerCredential>('POST', '/api/runners', { name });
+export const renameRunner = (id: string, name: string) => runnerRequest<void>('PATCH', runnerPath(id), { name });
+export const pauseRunner = (id: string) => runnerRequest<void>('POST', runnerPath(id, '/pause'));
+export const resumeRunner = (id: string) => runnerRequest<void>('POST', runnerPath(id, '/resume'));
+export const rotateRunnerSecret = (id: string) => runnerRequest<RunnerCredential>('POST', runnerPath(id, '/rotate-secret'));
+export const removeRunner = (id: string) => runnerRequest<void>('DELETE', runnerPath(id));
+export const saveRunnerWait = (waitMinutes: number) => runnerRequest<void>('PUT', '/api/runners/settings', { waitMinutes });
+export const fetchRunnerSettings = () => runnerRequest<RunnerServerSettings>('GET', '/api/admin/runner-settings');
+export const saveRunnerSettings = (settings: RunnerServerSettings) => runnerRequest<RunnerServerSettings>('PUT', '/api/admin/runner-settings', settings);
+
+export async function fetchRunnerJobs(projectId: string): Promise<RunnerJobStatus[]> {
+  return (await runnerRequest<{ jobs: RunnerJobStatus[] }>('GET', `/api/runners/jobs?projectId=${encodeURIComponent(projectId)}`)).jobs;
+}
+
+export async function fetchRunnerJobLogs(jobId: string): Promise<RunnerLogLine[]> {
+  return (await runnerRequest<{ logs: RunnerLogLine[] }>('GET', `/api/runners/jobs/${encodeURIComponent(jobId)}/logs`)).logs;
 }

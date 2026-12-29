@@ -1,0 +1,38 @@
+# Remix Runner
+
+Users can run models on their own machines. A separate program, Remix Runner (Python), signs in, asks
+for jobs, and uploads the results. The server never connects to a runner.
+
+## Where things are
+
+| Part | Place |
+|---|---|
+| Messages, checked with zod | `server/runners/protocol.ts` (Python twin: `protocol.py` in the runner) |
+| Queue: sessions, claims, leases, retries, sweeps | `server/runners/task-queue.ts` |
+| Job to task and back, saving to the album | `server/runners/runner-jobs.ts` |
+| Reference files for a task | `server/runners/task-files.ts` |
+| Sign-in (`client_credentials`) | `server/runners/credentials.ts`, called from `server/routes/oauth.ts` |
+| Runner API, `/api/runner/v1` | `server/routes/runner-api.ts` |
+| User and admin API | `server/routes/runners.ts`, `server/runners/runner-service.ts` |
+| Pages | `src/v2/pages/Runners.tsx`, `src/v2/components/runners/` |
+
+## Rules
+
+- **All state is in PostgreSQL** (`Runner`, `RunnerTask`, `RunnerTaskLog`). A restart loses nothing.
+  Only waiting claims live in memory, and they do not poll the database.
+- **A user's jobs go only to that user's runners.** Every query filters by `userId`. Anything else
+  answers "not found".
+- **Every claim raises `attempt`.** Calls with an older attempt get `410 Gone`, so a runner that comes
+  back late cannot overwrite a newer result.
+- The token scope `runner:work` opens only `/api/runner/v1`, never `/mcp` or `/api/open`.
+- Prompts, tokens and secrets are never logged. Secrets and tokens are stored as hashes.
+- Each user has one provider of type `RemixRunner`, made with their first runner. Its models are what
+  the runners report, not `PROVIDER_MODELS_MAP`. Use `getAllProviderModels` to include them.
+- A model is `<id>@<version>`. Two versions are two models, and a job runs only on a runner with its own.
+- Results are saved two at a time, because making thumbnails needs the whole image in memory.
+
+## Tests
+
+`tests/integration/runners.test.ts` uses fake runners against the real API.
+`npm run test:runner-load` simulates 500 runners and a server restart, in about 90 seconds. Start with
+a fresh storage container: S3Mock slows down a lot as files pile up.

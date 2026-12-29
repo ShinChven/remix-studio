@@ -87,7 +87,7 @@ import {
   resolveSupportedOption,
 } from '../../src/types';
 import type { ProjectJobCounts, ProjectViewResult, ProjectWorkflowStep, PostViewResult } from '../../src/mcp-apps/shared/contracts';
-import type { AlbumItem, CivitaiBinding, CivitaiGenerationConfig, CivitaiResource, CivitaiVideoEngine, CivitaiVideoSettings, CustomModelAlias, ModelConfig, Project, ProviderModelSettings, ProviderType, WorkflowItem } from '../../src/types';
+import type { AlbumItem, CivitaiBinding, CivitaiGenerationConfig, CivitaiResource, CivitaiVideoEngine, CivitaiVideoSettings, CustomModelAlias, ModelConfig, Project, Provider, ProviderModelSettings, ProviderType, WorkflowItem } from '../../src/types';
 import { VISUAL_PROJECT_TYPES } from '../../src/lib/project-media';
 
 const MODEL_CATEGORY_VALUES = ['text', 'image', 'audio', 'video'] as const;
@@ -604,6 +604,11 @@ function findCatalogModel(modelConfigId: string): ModelConfig | undefined {
     if (match) return match;
   }
   return undefined;
+}
+
+/** Look a model up on the provider that will run it, whose list may be its own (Remix Runner), then in the catalog. */
+function findProviderModel(provider: Provider | null, modelConfigId: string): ModelConfig | undefined {
+  return (provider ? getProviderRecordModels(provider) : []).find((m) => m.id === modelConfigId) ?? findCatalogModel(modelConfigId);
 }
 
 /**
@@ -2720,7 +2725,7 @@ Staged files are kept for 24 hours and count toward the storage quota until then
               hasKey: p.hasKey,
               hasSecret: Boolean(p.hasSecret),
               enabledModelCount: p.models.length,
-              catalogModelCount: (PROVIDER_MODELS_MAP[p.type] || []).length,
+              catalogModelCount: p.type === 'RemixRunner' ? p.models.length : (PROVIDER_MODELS_MAP[p.type] || []).length,
               manualModelActivation: isManualModelActivationProvider(p.type),
               modelSettings: p.modelSettings ?? {},
               customModels: p.customModels ?? [],
@@ -2835,6 +2840,10 @@ Staged files are kept for 24 hours and count toward the storage quota until then
         return { text: JSON.stringify({ error: 'name is required.' }), isError: true };
       }
 
+      if (type === 'RemixRunner') {
+        return { text: JSON.stringify({ error: 'Remix Runner needs no provider setup. The user adds a runner on the Runners page (/runners), which creates the provider.' }), isError: true };
+      }
+
       const trimmedUrl = apiUrl?.trim() || undefined;
       if (type === 'AzureFoundry' && !trimmedUrl) {
         return { text: JSON.stringify({ error: 'apiUrl (Azure Foundry resource endpoint) is required for AzureFoundry.' }), isError: true };
@@ -2929,6 +2938,9 @@ Staged files are kept for 24 hours and count toward the storage quota until then
       }
 
       const providerType = existing.type as ProviderType;
+      if (providerType === 'RemixRunner' && [apiUrl, concurrency, rawModelSettings, rawCustomModels].some((value) => value !== undefined)) {
+        return { text: JSON.stringify({ error: 'Only the name of a Remix Runner provider can be changed. Its models come from the user\'s runners.' }), isError: true };
+      }
       const hasStoredCredentials = Boolean(existing.apiKeyEncrypted) || Boolean(existing.apiSecretEncrypted);
 
       // Security guardrail: never allow an agent to redirect apiUrl on an already-keyed provider.
@@ -3427,7 +3439,7 @@ Recommended workflow:
       }
 
       const optionError = unsupportedOptionError(
-        modelConfigId ? findCatalogModel(modelConfigId) : undefined,
+        modelConfigId ? findProviderModel(providerRecord, modelConfigId) : undefined,
         { aspectRatio, quality, resolution },
       );
       if (optionError) {
@@ -3749,8 +3761,8 @@ Important workflow behavior:
         return { text: JSON.stringify({ error: 'civitaiSettings only applies to Civitai projects.' }), isError: true };
       }
 
+      let providerRecord: Awaited<ReturnType<ProviderRepository['getPublicProvider']>> | null = null;
       if (effectiveType !== 'civitai' && (providerId || modelConfigId || type)) {
-        let providerRecord = null;
         if (effectiveProviderId) {
           providerRecord = await providerRepository.getPublicProvider(userId, effectiveProviderId);
           if (!providerRecord) {
@@ -3818,7 +3830,7 @@ Important workflow behavior:
       // not offer would reach its API unchanged. Reject what the caller passed
       // and carry the rest over only where the new model offers it — the same
       // reconciliation the project viewer does on a model change.
-      const effectiveModel = effectiveModelConfigId ? findCatalogModel(effectiveModelConfigId) : undefined;
+      const effectiveModel = effectiveModelConfigId ? findProviderModel(providerRecord, effectiveModelConfigId) : undefined;
       const optionError = unsupportedOptionError(effectiveModel, { aspectRatio, quality, resolution });
       if (optionError) {
         return { text: JSON.stringify({ error: optionError }), isError: true };

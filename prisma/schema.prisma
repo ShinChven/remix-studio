@@ -52,6 +52,11 @@ model User {
   assistantSetting        AssistantSetting?
   assistantSkills         AssistantSkill[]
   assistantMemories       AssistantMemory[]
+  runners                 Runner[]
+  runnerTasks             RunnerTask[]
+  mediaFingerprints       MediaFingerprint[]
+  // Minutes a job waits for a runner that supports its model before it fails.
+  runnerWaitMinutes       Int                      @default(120)
   stores                  Store[]
   ultraHdrPresets         UltraHdrPreset[]
   driveConnections        DriveConnection[]
@@ -163,6 +168,8 @@ model Provider {
   jobs            Job[]
   autoTagSettings AutoTagSetting[]
   uploadCache     ProviderUploadCache[]
+  runners         Runner[]
+  runnerTasks     RunnerTask[]
 
   @@index([userId])
 }
@@ -235,13 +242,13 @@ model ProjectGroup {
 }
 
 model Project {
-  id                String   @id @default(uuid())
+  id                String    @id @default(uuid())
   userId            String
   groupId           String?
   name              String
-  description       String?  @db.Text
-  type              String   @default("image") // "image", "text", "video", "audio", "comfyui" or "civitai"
-  status            String   @default("active") // "active" or "archived"
+  description       String?   @db.Text
+  type              String    @default("image") // "image", "text", "video", "audio", "comfyui" or "civitai"
+  status            String    @default("active") // "active" or "archived"
   providerId        String?
   aspectRatio       String?
   quality           String?
@@ -250,7 +257,7 @@ model Project {
   modelConfigId     String?
   prefix            String?
   background        String?
-  systemPrompt      String?  @db.Text
+  systemPrompt      String?   @db.Text
   temperature       Float?
   maxTokens         Int?
   // Video generation defaults
@@ -267,9 +274,9 @@ model Project {
   // Civitai projects: checkpoint, resources and parameters (CivitaiGenerationConfig)
   civitaiConfig     Json?
   // Ultra HDR workflow auto-generation settings (image projects)
-  hdrEnabled        Boolean  @default(false)
+  hdrEnabled        Boolean   @default(false)
   hdrDefaultParams  Json?
-  createdAt         DateTime @default(now())
+  createdAt         DateTime  @default(now())
   // Set while the project sits in the recycle bin; its rows and files stay put until it is restored or purged.
   deletedAt         DateTime?
 
@@ -297,7 +304,7 @@ model ProjectNote {
   content         String   @db.Text
   pinned          Boolean  @default(false)
   source          String   @default("manual") // "manual" | "assistant" | "mcp"
-  updatedBySource String?  // "manual" | "assistant" | "mcp"
+  updatedBySource String? // "manual" | "assistant" | "mcp"
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -350,9 +357,10 @@ model Job {
   createdAt        DateTime @default(now())
   updatedAt        DateTime @default(now()) @updatedAt
 
-  project  Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  provider Provider? @relation(fields: [providerId], references: [id], onDelete: SetNull)
-  batch    JobBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  project     Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  provider    Provider?    @relation(fields: [providerId], references: [id], onDelete: SetNull)
+  runnerTasks RunnerTask[]
+  batch       JobBatch?    @relation(fields: [batchId], references: [id], onDelete: SetNull)
 
   @@index([projectId])
   @@index([userId, status])
@@ -406,13 +414,13 @@ model WorkflowItem {
 }
 
 model AlbumItem {
-  id            String   @id @default(uuid())
+  id            String    @id @default(uuid())
   projectId     String
   userId        String
   jobId         String?
   batchId       String?
-  prompt        String?  @db.Text
-  textContent   String?  @db.Text
+  prompt        String?   @db.Text
+  textContent   String?   @db.Text
   imageContexts Json? // String[]
   videoContexts Json? // String[]
   audioContexts Json? // String[]
@@ -436,7 +444,8 @@ model AlbumItem {
   // Set once the full-size original is deleted: imageUrl then holds the
   // optimized copy and optimizedUrl is empty.
   rawPurgedAt   DateTime?
-  createdAt     DateTime @default(now())
+  runner        Json? // AlbumItemRunner: the Remix Runner that made it, and its seed
+  createdAt     DateTime  @default(now())
 
   project Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
   batch   JobBatch?     @relation(fields: [batchId], references: [id], onDelete: SetNull)
@@ -499,13 +508,13 @@ model AlbumItemHdr {
 }
 
 model TrashItem {
-  id            String   @id @default(uuid())
+  id            String    @id @default(uuid())
   userId        String
   projectId     String
   projectName   String
   jobId         String?
-  prompt        String?  @db.Text
-  textContent   String?  @db.Text
+  prompt        String?   @db.Text
+  textContent   String?   @db.Text
   imageContexts Json? // String[]
   videoContexts Json? // String[]
   audioContexts Json? // String[]
@@ -527,8 +536,8 @@ model TrashItem {
   civitaiParams Json?
   rawPurgedAt   DateTime?
   hdr           Json? // The item's Ultra HDR row when it was trashed, put back on restore
-  createdAt     DateTime @default(now())
-  deletedAt     DateTime @default(now())
+  createdAt     DateTime  @default(now())
+  deletedAt     DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -749,6 +758,8 @@ model OAuthClient {
   createdBy          User?                    @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
   authorizationCodes OAuthAuthorizationCode[]
   accessTokens       OAuthAccessToken[]
+  // Set only for the credential of a Remix Runner.
+  runner             Runner?
 
   @@index([createdByUserId])
 }
@@ -1365,4 +1376,120 @@ model StagedUpload {
 
   @@index([userId])
   @@index([expiresAt])
+}
+
+// === Remix Runner: image models on the user's own machines ===
+
+/// One machine registered to one user, with a credential of its own. It is
+/// online while it has a session and was seen within the lease time.
+model Runner {
+  id             String    @id @default(uuid())
+  userId         String
+  providerId     String
+  clientId       String    @unique
+  name           String
+  // Set while paused: by its owner ('owner') or after failing several jobs ('failures').
+  pauseReason    String?
+  disabled       Boolean   @default(false) // by the admin
+  // Different jobs it failed in a row; a success empties the list.
+  failedJobIds   String[]  @default([])
+  lastError      String?   @db.Text
+  installationId String?
+  version        String?
+  updateNeeded   Boolean   @default(false)
+  hardware       Json?
+  models         Json      @default("[]") // the manifest it last sent
+  modelKeys      String[]  @default([]) // "model@version" of each entry in `models`
+  slots          Int       @default(1)
+  sessionId      String?   @unique
+  lastSeenAt     DateTime?
+  idleSince      DateTime  @default(now())
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider Provider     @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  client   OAuthClient  @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+  tasks    RunnerTask[]
+
+  @@index([userId])
+  @@index([providerId])
+}
+
+/// A job waiting for, running on, or finished by a runner. This table is the queue.
+model RunnerTask {
+  id             String    @id @default(uuid())
+  userId         String
+  jobId          String
+  projectId      String
+  providerId     String
+  modelKey       String // "model@version"
+  modelName      String
+  request        Json // RunnerTaskRequest: prompt, options, inputs, output
+  state          String    @default("queued") // queued | running | completed | failed | cancelled
+  // Goes up with every claim, so a runner that comes back late cannot overwrite a newer attempt.
+  attempt        Int       @default(0)
+  failures       Int       @default(0)
+  triedRunnerIds String[]  @default([])
+  // The runner of the current or latest attempt.
+  runnerId       String?
+  runnerName     String?
+  claimedAt      DateTime?
+  leaseExpiresAt DateTime?
+  // When this task last lost every runner that could take it; null while one is available.
+  noRunnerSince  DateTime?
+  progress       Json? // RunnerProgress
+  outputKey      String?
+  outputMimeType String?
+  result         Json? // seed, size and stage timings
+  savedAt        DateTime?
+  error          String?   @db.Text
+  finishedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job      Job             @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  provider Provider        @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  runner   Runner?         @relation(fields: [runnerId], references: [id], onDelete: SetNull)
+  logs     RunnerTaskLog[]
+
+  @@index([userId, state, modelKey, createdAt])
+  @@index([state, leaseExpiresAt])
+  @@index([jobId])
+  @@index([runnerId, state])
+  @@index([providerId])
+  @@index([finishedAt])
+}
+
+model RunnerTaskLog {
+  taskId  String
+  attempt Int
+  seq     Int
+  level   String // info | warning | error
+  message String   @db.Text
+  time    DateTime
+
+  task RunnerTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, attempt, seq])
+  @@index([time])
+}
+
+/// What a stored reference file holds, worked out once per file. The etag
+/// tells whether the file was replaced since.
+model MediaFingerprint {
+  key             String   @id
+  userId          String
+  etag            String
+  sha256          String
+  bytes           Int
+  mimeType        String
+  durationSeconds Float?
+  createdAt       DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
 }

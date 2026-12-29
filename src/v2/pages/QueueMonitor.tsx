@@ -1,3 +1,4 @@
+import { jobStatusText } from '../components/runners/runnerStatus';
 import { uiLocale } from '../lib/format';
 import type { TFunction } from 'i18next';
 import { useEffect, useState } from 'react';
@@ -62,7 +63,7 @@ function JobRow({ job, showProject, showProvider }: { job: QueueMonitorJob; show
       meta={
         <>
           <span className="v2-queue-row__state" data-tone={tone}>
-            {t(`queueMonitor.states.${job.queueState}`)}
+            {job.runner ? jobStatusText(t, job.runner) : t(`queueMonitor.states.${job.queueState}`)}
           </span>
           {showProject && (
             <>

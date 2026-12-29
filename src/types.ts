@@ -233,7 +233,21 @@ export interface ModelConfig {
     supportsReferenceVideo?: boolean;
     supportsReferenceAudio?: boolean;
   };
+  /** Remix Runner models: which reference files the model accepts. A type left out is not accepted. */
+  inputLimits?: ModelInputLimits;
 }
+
+export type ModelInputType = 'image' | 'video' | 'audio';
+
+export interface ModelInputLimit {
+  maxFiles: number;
+  roles: string[];
+  minSeconds?: number;
+  maxSeconds?: number;
+  maxTotalSeconds?: number;
+}
+
+export type ModelInputLimits = { maxFiles: number } & Partial<Record<ModelInputType, ModelInputLimit>>;
 
 export interface PromptLimitMeta {
   value: number;
@@ -462,6 +476,9 @@ const NANO_BANANA_3_GOOGLE_OPTIONS: ModelConfig['options'] = {
 };
 
 export const PROVIDER_MODELS_MAP: Record<ProviderType, ModelConfig[]> = {
+  // Remix Runner models come from the user's own runners and are saved on the
+  // provider; read them through getProviderRecordModels().
+  RemixRunner: [],
   GoogleAI: [
     {
       id: 'google-gemini-helium-text',
@@ -3931,6 +3948,11 @@ export function isProviderModelEnabled(
   return override?.enabled !== false;
 }
 
+/** The models a Remix Runner provider record holds: what its runners offer. */
+function runnerProviderModels(models: unknown): ModelConfig[] {
+  return Array.isArray(models) ? (models as ModelConfig[]).filter((model) => typeof model?.id === 'string' && !!model.options) : [];
+}
+
 /**
  * Full catalog of bundled + custom models for a provider record, with any
  * saved deploymentId applied, regardless of enabled/disabled state.
@@ -3941,6 +3963,7 @@ export function getAllProviderRecordModels(providerRecord: {
   modelSettings?: unknown;
 }): ModelConfig[] {
   const providerType = providerRecord.type as ProviderType;
+  if (providerType === 'RemixRunner') return runnerProviderModels(providerRecord.models);
   const settings = parseProviderModelSettings(providerRecord.modelSettings);
   const baseModels = (PROVIDER_MODELS_MAP[providerType] || []).map((model) => {
     const deploymentId = settings[model.id]?.deploymentId?.trim();
@@ -3953,6 +3976,11 @@ export function getAllProviderRecordModels(providerRecord: {
   return [...baseModels, ...resolveCustomModels(providerType, customAliases)];
 }
 
+/** Every model of a provider as the API returns it, disabled ones included. */
+export function getAllProviderModels(provider: Pick<Provider, 'type' | 'models' | 'customModels' | 'modelSettings'>): ModelConfig[] {
+  return getAllProviderRecordModels({ ...provider, models: provider.type === 'RemixRunner' ? provider.models : provider.customModels });
+}
+
 /** A provider record's enabled bundled models plus enabled custom variants saved on it. */
 export function getProviderRecordModels(providerRecord: {
   type: string;
@@ -3960,6 +3988,7 @@ export function getProviderRecordModels(providerRecord: {
   modelSettings?: unknown;
 }): ModelConfig[] {
   const providerType = providerRecord.type as ProviderType;
+  if (providerType === 'RemixRunner') return runnerProviderModels(providerRecord.models);
   const settings = parseProviderModelSettings(providerRecord.modelSettings);
   const baseModels = (PROVIDER_MODELS_MAP[providerType] || [])
     .filter((model) => isProviderModelEnabled(providerType, model.id, settings))
@@ -4105,6 +4134,11 @@ export type JobConfiguration = Pick<
   workflowReconstructed?: boolean;
 };
 
+export interface AlbumItemRunner {
+  name: string;
+  seed?: number;
+}
+
 export interface AlbumItem {
   id: string;
   jobId: string;
@@ -4139,6 +4173,8 @@ export interface AlbumItem {
    * optimized copy, and `optimizedUrl` is empty.
    */
   rawPurgedAt?: number;
+  /** The Remix Runner that made this, and the seed it used. */
+  runner?: AlbumItemRunner;
   /** Optional Ultra HDR gain map state for this album image. */
   hdr?: AlbumItemHdrInfo;
 }
@@ -4401,7 +4437,7 @@ export interface Project {
   civitaiConfig?: CivitaiGenerationConfig;
 }
 
-export type ProviderType = 'GoogleAI' | 'VertexAI' | 'RunningHub' | 'KlingAI' | 'OpenAI' | 'Grok' | 'Claude' | 'BytePlus' | 'Replicate' | 'BlackForestLabs' | 'Alibabacloud' | 'Kimi' | 'MiniMax' | 'Civitai' | 'APIMart' | 'AzureFoundry' | 'OpenRouter';
+export type ProviderType = 'GoogleAI' | 'VertexAI' | 'RunningHub' | 'KlingAI' | 'OpenAI' | 'Grok' | 'Claude' | 'BytePlus' | 'Replicate' | 'BlackForestLabs' | 'Alibabacloud' | 'Kimi' | 'MiniMax' | 'Civitai' | 'APIMart' | 'AzureFoundry' | 'OpenRouter' | 'RemixRunner';
 
 export interface ProviderModelOverride {
   enabled: boolean;
@@ -4442,6 +4478,56 @@ export interface Provider {
   usage?: ProviderUsageSummary;
 }
 
+export type RunnerStage = 'inputs' | 'text' | 'references' | 'denoise' | 'decode' | 'upload';
+
+/** What a Remix Runner job is doing: waiting its turn, waiting for a suitable runner, or running. */
+export interface RunnerJobStatus {
+  jobId: string;
+  state: 'queued' | 'waiting_for_runner' | 'running';
+  /** waiting_for_runner: when the job gives up. */
+  deadlineAt?: number;
+  runnerName?: string;
+  stage?: RunnerStage;
+  step?: number;
+  total?: number;
+}
+
+export type RunnerState = 'idle' | 'busy' | 'paused' | 'paused_failures' | 'update_needed' | 'disabled' | 'offline';
+
+/** One of the user's machines, as the Runners page shows it. */
+export interface RunnerInfo {
+  id: string;
+  name: string;
+  clientId: string;
+  state: RunnerState;
+  online: boolean;
+  version?: string;
+  hardware?: { platform: string; device: string; memoryGb: number };
+  models: { key: string; name: string }[];
+  currentJobs: (RunnerJobStatus & { projectId: string; projectName: string })[];
+  lastError?: string;
+  lastSeenAt?: number;
+  createdAt: number;
+}
+
+export interface RunnerOverview {
+  runners: RunnerInfo[];
+  maxRunners: number;
+  minVersion: string;
+  waitMinutes: number;
+  waitingJobs: number;
+}
+
+/** Server-wide runner settings, changed by the admin. */
+export interface RunnerServerSettings {
+  heartbeatSeconds: number;
+  leaseSeconds: number;
+  claimWaitSeconds: number;
+  maxRunnersPerUser: number;
+  maxWaitingJobsPerUser: number;
+  minRunnerVersion: string;
+}
+
 export type QueueMonitorView = 'projects' | 'providers';
 export type QueueMonitorJobQueueState = 'queued' | 'waiting' | 'running' | 'detached' | 'failed';
 
@@ -4460,6 +4546,8 @@ export interface QueueMonitorJob {
   queueState: QueueMonitorJobQueueState;
   createdAt: number;
   taskId?: string;
+  /** Remix Runner jobs: where the job is in the runner queue. */
+  runner?: RunnerJobStatus;
   error?: string;
   // Generation options
   aspectRatio?: string;

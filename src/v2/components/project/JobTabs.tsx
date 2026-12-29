@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { imageDisplayUrl } from '../../../api';
 import { Button, Icon, IconButton, LinearProgress, LoadingIndicator, Text } from '../../../m3';
-import type { AlbumItem, Job, ProjectType } from '../../../types';
+import type { AlbumItem, Job, ProjectType, RunnerJobStatus } from '../../../types';
+import { jobStatusText } from '../runners/runnerStatus';
 import { EmptyState } from '../../ui/Page';
 import { PagedFooter } from '../../ui/PagedFooter';
 import { JobDetails, type OpenLightbox } from './JobDetails';
@@ -236,6 +237,8 @@ function DraftsCanvas({ albumItems = [], onSwitchToAlbum, projectType = 'image',
 
 export interface QueueTabProps extends CommonProps {
   queueJobs: Job[];
+  /** Where jobs on the user's own runners stand, by job id. */
+  runnerJobs?: ReadonlyMap<string, RunnerJobStatus>;
   selectedQueueIds: ReadonlySet<string>;
   toggleSelectAllQueue: () => void;
   clearQueueSelection: () => void;
@@ -290,6 +293,7 @@ export function QueueTab(props: QueueTabProps) {
           name="queue"
           items={queueJobs}
           renderRow={(task) => {
+            const runnerJob = task.status === 'failed' ? undefined : props.runnerJobs?.get(task.id);
             const tone = task.status === 'failed' ? 'error' : task.status === 'processing' ? 'running' : 'neutral';
             return (
               <JobRow
@@ -304,7 +308,7 @@ export function QueueTab(props: QueueTabProps) {
                 onToggleExpand={props.toggleJobExpand}
                 onToggleSelect={(id, shift) => props.toggleQueueSelection(id, shift, scopeIds)}
                 onReuse={props.onReuse}
-                status={task.status === 'processing' ? t('projectViewer.queue.running') : task.status === 'failed' ? t('projectViewer.queue.failed') : t('projectViewer.queue.queued')}
+                status={runnerJob ? jobStatusText(t, runnerJob) : task.status === 'processing' ? t('projectViewer.queue.running') : task.status === 'failed' ? t('projectViewer.queue.failed') : t('projectViewer.queue.queued')}
                 actionButtons={
                   <>
                     <IconButton icon="delete" size="xs" label={t('projectViewer.common.deleteJob')} tooltip onClick={() => props.setJobToDeleteId(task.id)} />
@@ -321,7 +325,7 @@ export function QueueTab(props: QueueTabProps) {
                     )}
                   </>
                 }
-                expandedContent={<JobDetails job={task} onLightbox={props.setLightboxData} showError />}
+                expandedContent={<JobDetails job={task} onLightbox={props.setLightboxData} showError showLog />}
               />
             );
           }}

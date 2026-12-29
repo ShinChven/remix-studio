@@ -220,6 +220,14 @@ function payloadJson(value: unknown): unknown {
   return value === Prisma.DbNull || value === Prisma.JsonNull ? null : value;
 }
 
+/**
+ * A job being worked on by a cloud provider stays until it finishes. One on the
+ * user's own runner can go at any time: its task goes with it, and the runner stops.
+ */
+const DELETABLE_JOB = {
+  OR: [{ status: { not: 'processing' } }, { provider: { is: { type: 'RemixRunner' } } }],
+} satisfies Prisma.JobWhereInput;
+
 export class ProjectRepository {
   constructor(private prisma: PrismaClient, private ownership: StorageOwnership) {}
 
@@ -953,7 +961,7 @@ export class ProjectRepository {
 
   async deleteProjectJob(userId: string, projectId: string, jobId: string): Promise<void> {
     await this.prisma.job.deleteMany({
-      where: { id: jobId, projectId, userId, status: { not: 'processing' } },
+      where: { id: jobId, projectId, userId, ...DELETABLE_JOB },
     });
   }
 
@@ -962,7 +970,7 @@ export class ProjectRepository {
     if (ids.length === 0) return 0;
 
     const result = await this.prisma.job.deleteMany({
-      where: { id: { in: ids }, projectId, userId, status: { not: 'processing' } },
+      where: { id: { in: ids }, projectId, userId, ...DELETABLE_JOB },
     });
     return result.count;
   }
@@ -1007,6 +1015,7 @@ export class ProjectRepository {
       thumbnailSize: (item as any).thumbnailSize != null ? BigInt((item as any).thumbnailSize) : null,
       // Left out when unknown, so a save that never read the column keeps it.
       rawPurgedAt: typeof item.rawPurgedAt === 'number' ? new Date(item.rawPurgedAt) : undefined,
+      runner: item.runner ? (item.runner as unknown as Prisma.InputJsonValue) : undefined,
       createdAt: item.createdAt ? new Date(item.createdAt) : new Date(),
     };
 
@@ -3026,6 +3035,7 @@ export class ProjectRepository {
       optimizedSize: a.optimizedSize != null ? Number(a.optimizedSize) : undefined,
       thumbnailSize: a.thumbnailSize != null ? Number(a.thumbnailSize) : undefined,
       rawPurgedAt: a.rawPurgedAt instanceof Date ? a.rawPurgedAt.getTime() : undefined,
+      ...(a.runner ? { runner: a.runner as AlbumItem['runner'] } : {}),
       createdAt: a.createdAt instanceof Date ? a.createdAt.getTime() : a.createdAt,
       hdr: a.hdr
         ? {
