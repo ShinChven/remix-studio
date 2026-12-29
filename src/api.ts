@@ -907,6 +907,12 @@ export async function fetchAlbumItemInputs(projectId: string, itemId: string, si
   return handleResponse<AlbumItemInputs>(res, 'Failed to get album inputs');
 }
 
+/** An image's size in pixels, for items that do not have it yet. */
+export async function fetchAlbumItemDimensions(projectId: string, itemId: string, signal?: AbortSignal): Promise<{ width: number; height: number }> {
+  const res = await apiFetch(`/api/projects/${encodeURIComponent(projectId)}/album/${encodeURIComponent(itemId)}/dimensions`, { headers: getHeaders(false), signal });
+  return handleResponse<{ width: number; height: number }>(res, 'Failed to read the image size');
+}
+
 export async function deleteProjectJob(id: string, jobId: string): Promise<void> {
   const res = await apiFetch(`/api/projects/${id}/jobs/${jobId}`, {
     method: 'DELETE',

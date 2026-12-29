@@ -129,7 +129,7 @@ export function ProviderForm() {
       try {
         const p = await fetchProvider(id!);
         if (p.type === 'RemixRunner') {
-          navigate('/runners', { replace: true });
+          navigate('/connected-apps?tab=runners', { replace: true });
           return;
         }
         setName(p.name);

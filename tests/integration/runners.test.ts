@@ -163,6 +163,38 @@ describe('a job on a runner', () => {
     expect(item.runner).toMatchObject({ name: 'video-box' });
   });
 
+  test('records the real size of an image, and reads it for older ones', async () => {
+    const { user, api } = await newUser();
+    const runner = await FakeRunner.online(ctx, api, 'studio-mac');
+    const projectId = await startJobs(user, api);
+    const wide = await sharp({ create: { width: 96, height: 54, channels: 3, background: '#336699' } }).png().toBuffer();
+    await runner.finish((await runner.claim())!, wide);
+    const [item] = await albumWith(projectId, 1);
+    expect(item).toMatchObject({ width: 96, height: 54 });
+
+    await ctx.prisma.albumItem.update({ where: { id: item.id }, data: { width: null, height: null } });
+    const read = await api.get(`/api/projects/${projectId}/album/${item.id}/dimensions`);
+    expect(read.body).toEqual({ width: 96, height: 54 });
+    expect(await ctx.prisma.albumItem.findUnique({ where: { id: item.id } })).toMatchObject({ width: 96, height: 54 });
+    const { api: stranger } = await newUser();
+    expect((await stranger.get(`/api/projects/${projectId}/album/${item.id}/dimensions`)).status).toBe(404);
+  });
+
+  test('an image keeps its runner, seed and size through the recycle bin', async () => {
+    const { user, api } = await newUser();
+    const runner = await FakeRunner.online(ctx, api, 'studio-mac');
+    const projectId = await startJobs(user, api);
+    await runner.finish((await runner.claim())!, PNG);
+    const [before] = await albumWith(projectId, 1);
+    const kept = { runner: before.runner, width: before.width, height: before.height };
+    expect(before.runner).toBeTruthy();
+    const trashed = await api.post(`/api/projects/${projectId}/album/${before.id}/trash`, {});
+    expect(trashed.status, trashed.text).toBeLessThan(300);
+    const restored = await api.post(`/api/trash/${before.id}/restore`, {});
+    expect(restored.status, restored.text).toBeLessThan(300);
+    expect(await ctx.prisma.albumItem.findUnique({ where: { id: before.id } })).toMatchObject(kept);
+  });
+
   test('refuses a damaged upload and completing without a file', async () => {
     const { user, api } = await newUser();
     const runner = await FakeRunner.online(ctx, api, 'studio-mac');
@@ -244,6 +276,8 @@ describe('sharing work between runners', () => {
     const int8 = await FakeRunner.online(ctx, api, 'int8');
     const bf16 = await FakeRunner.online(ctx, api, 'bf16', [OTHER_VERSION]);
     const models = (await api.get(`/api/providers/${await providerOf(user)}`)).body.models;
+    const [listed] = (await api.get('/api/runners')).body.runners[0].models;
+    expect(listed).toMatchObject({ key: expect.stringContaining('@'), aspectRatios: expect.any(Array), qualities: expect.any(Array), inputs: { image: expect.any(Number) } });
     expect(models.map((model: any) => model.id).sort()).toEqual(['minimax-h3-image@bf16', 'minimax-h3-image@int8']);
     await startJobs(user, api, 1, { model: modelKey(OTHER_VERSION) });
     expect(await int8.claim()).toBeNull();
@@ -699,7 +733,7 @@ async function makeClips(): Promise<{ mp4: Buffer; m4a: Buffer }> {
   const { mkdtemp, readFile, rm } = await import('node:fs/promises');
   const { tmpdir } = await import('node:os');
   const path = await import('node:path');
-  const ffmpeg = process.env.FFMPEG_PATH || 'ffmpeg';
+  const ffmpeg = (await import('ffmpeg-static')).default as unknown as string;
   const dir = await mkdtemp(path.join(tmpdir(), 'runner-test-'));
   try {
     const run = (...args: string[]) => execFileSync(ffmpeg, ['-v', 'error', '-y', ...args]);

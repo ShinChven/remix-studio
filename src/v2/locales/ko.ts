@@ -97,7 +97,6 @@ const messages: V2Messages = {
     account: '계정',
     users: '사용자',
     connectedApps: "연결된 앱",
-    runners: "러너",
     signOut: '로그아웃',
     create: {
       textProject: '텍스트 프로젝트 만들기…',
@@ -253,6 +252,7 @@ const messages: V2Messages = {
     filename: '파일 이름',
     created: '생성일',
     duration: '길이',
+    dimensions: '이미지 크기',
     fileSizes: '파일 크기',
     replaceFile: '파일 교체',
     editImage: '이미지 편집',
@@ -670,6 +670,20 @@ const messages: V2Messages = {
     confirmRotateMessage: "이전 시크릿은 즉시 작동을 멈춥니다. 다시 등록할 때까지 러너는 오프라인이 되고 현재 작업은 대기열로 돌아갑니다.",
     confirmRemove: "‘{{name}}’을(를) 삭제할까요?",
     confirmRemoveMessage: "이 컴퓨터는 더 이상 연결할 수 없으며 현재 작업은 대기열로 돌아갑니다. 컴퓨터의 파일은 그대로 남습니다.",
+    models: {
+      count_one: "모델 {{count}}개",
+      count_other: "모델 {{count}}개",
+      sizes: "크기: {{list}}",
+      ratios: "화면 비율: {{list}}",
+      references: "참조 파일: {{list}}",
+      none: "없음",
+      image_one: "이미지 최대 {{count}}개",
+      image_other: "이미지 최대 {{count}}개",
+      video_one: "동영상 최대 {{count}}개",
+      video_other: "동영상 최대 {{count}}개",
+      audio_one: "오디오 최대 {{count}}개",
+      audio_other: "오디오 최대 {{count}}개",
+    },
     states: {
       idle: "대기 중",
       busy: "작업 중",
@@ -2052,8 +2066,9 @@ const messages: V2Messages = {
   },
   connectedApps: {
     title: "연결된 앱",
-    description: "MCP 또는 오픈 API로 Remix Studio 계정을 사용하는 프로그램과, 이들이 로그인에 쓰는 토큰입니다.",
+    description: "Remix Studio 계정을 사용하는 프로그램과 컴퓨터, 그리고 이들이 로그인에 쓰는 토큰입니다.",
     tabs: {
+      runners: "러너",
       guide: "연결",
       tools: "MCP 도구",
       apps: "승인된 앱",

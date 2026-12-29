@@ -1,4 +1,4 @@
-import type { ModelConfig, ModelInputLimit, ModelInputLimits, ModelInputType } from '../../src/types';
+import type { ModelConfig, ModelInputLimit, ModelInputLimits, ModelInputType, RunnerModel } from '../../src/types';
 import type { ModelManifest } from './protocol';
 
 export const modelKeyOf = (model: { id: string; version: string }) => `${model.id}@${model.version}`;
@@ -9,6 +9,19 @@ export function splitModelKey(key: string): { model: string; version: string } |
 }
 
 const INPUT_TYPES: ModelInputType[] = ['image', 'video', 'audio'];
+
+/** What the Runners list shows about one model of one runner. */
+export function describeModel(manifest: ModelManifest): RunnerModel {
+  const { options, inputLimits } = manifest;
+  return {
+    key: modelKeyOf(manifest),
+    name: manifest.name,
+    aspectRatios: options.aspectRatios,
+    qualities: options.qualities,
+    resolutions: options.resolutions ?? [],
+    inputs: Object.fromEntries(INPUT_TYPES.flatMap((type) => (inputLimits[type] ? [[type, inputLimits[type].maxFiles]] : []))),
+  };
+}
 
 function intersect<T>(lists: T[][]): T[] {
   return lists[0].filter((value) => lists.every((list) => list.includes(value)));

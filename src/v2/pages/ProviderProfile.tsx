@@ -357,7 +357,7 @@ export function ProviderProfile() {
     );
   }
 
-  if (provider.type === 'RemixRunner') return <Navigate to="/runners" replace />;
+  if (provider.type === 'RemixRunner') return <Navigate to="/connected-apps?tab=runners" replace />;
 
   const ready = providerHasCredentials(provider);
   const editHref = `/provider/${provider.id}/edit`;

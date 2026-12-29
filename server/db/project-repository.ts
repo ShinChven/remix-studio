@@ -1016,6 +1016,8 @@ export class ProjectRepository {
       // Left out when unknown, so a save that never read the column keeps it.
       rawPurgedAt: typeof item.rawPurgedAt === 'number' ? new Date(item.rawPurgedAt) : undefined,
       runner: item.runner ? (item.runner as unknown as Prisma.InputJsonValue) : undefined,
+      width: item.width,
+      height: item.height,
       createdAt: item.createdAt ? new Date(item.createdAt) : new Date(),
     };
 
@@ -1134,6 +1136,9 @@ export class ProjectRepository {
           format: 'jpeg',
           optimizedUrl: null,
           optimizedSize: null,
+          // Those of the original. The kept copy may be smaller.
+          width: null,
+          height: null,
           rawPurgedAt: new Date(),
         },
       });
@@ -1284,6 +1289,11 @@ export class ProjectRepository {
     const item = await this.prisma.albumItem.findFirst({ where: { id: itemId, projectId, userId }, include: { hdr: true } });
     if (!item) return null;
     return this.mapAlbumItem(item);
+  }
+
+  /** Save the pixel size of an image that had none, while the item still holds that file. */
+  async setAlbumItemDimensions(userId: string, projectId: string, itemId: string, imageUrl: string, size: { width: number; height: number }): Promise<void> {
+    await this.prisma.albumItem.updateMany({ where: { id: itemId, projectId, userId, imageUrl }, data: size });
   }
 
   /** Replace one album item's tag list. Returns the item as it now stands. */
@@ -1785,6 +1795,9 @@ export class ProjectRepository {
         resolution: item.resolution ?? null,
         civitaiParams: (item.civitaiParams as Prisma.InputJsonValue | null) ?? Prisma.DbNull,
         rawPurgedAt: item.rawPurgedAt ?? null,
+        runner: (item.runner as Prisma.InputJsonValue | null) ?? Prisma.DbNull,
+        width: item.width,
+        height: item.height,
         hdr: item.hdr ? (trashedHdrSnapshot(item.hdr) as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
         createdAt: item.createdAt,
         deletedAt: new Date(),
@@ -1853,6 +1866,9 @@ export class ProjectRepository {
         resolution: trashItem.resolution ?? null,
         civitaiParams: (trashItem.civitaiParams as Prisma.InputJsonValue | null) ?? Prisma.DbNull,
         rawPurgedAt: trashItem.rawPurgedAt ?? null,
+        runner: (trashItem.runner as Prisma.InputJsonValue | null) ?? Prisma.DbNull,
+        width: trashItem.width,
+        height: trashItem.height,
         createdAt: trashItem.createdAt,
       } as any,
     });
@@ -3036,6 +3052,8 @@ export class ProjectRepository {
       thumbnailSize: a.thumbnailSize != null ? Number(a.thumbnailSize) : undefined,
       rawPurgedAt: a.rawPurgedAt instanceof Date ? a.rawPurgedAt.getTime() : undefined,
       ...(a.runner ? { runner: a.runner as AlbumItem['runner'] } : {}),
+      width: a.width ?? undefined,
+      height: a.height ?? undefined,
       createdAt: a.createdAt instanceof Date ? a.createdAt.getTime() : a.createdAt,
       hdr: a.hdr
         ? {

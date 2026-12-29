@@ -106,7 +106,7 @@ export function Providers() {
 
   const copy = (text: string) => void copyText(text, t('v2.providers.copied'));
 
-  const openProvider = (provider: Provider) => navigate(provider.type === 'RemixRunner' ? '/runners' : `/provider/${provider.id}`);
+  const openProvider = (provider: Provider) => navigate(provider.type === 'RemixRunner' ? '/connected-apps?tab=runners' : `/provider/${provider.id}`);
 
   const itemMenu = (provider: Provider): ActionMenuItem[] => {
     const ready = providerHasCredentials(provider);

@@ -96,7 +96,6 @@ const en = {
     account: 'Account',
     users: 'Users',
     connectedApps: "Connected apps",
-    runners: "Runners",
     signOut: 'Sign out',
     create: {
       textProject: 'Create text project…',
@@ -252,6 +251,7 @@ const en = {
     filename: 'Filename',
     created: 'Created',
     duration: 'Duration',
+    dimensions: 'Dimensions',
     fileSizes: 'File sizes',
     replaceFile: 'Replace file',
     editImage: 'Edit image',
@@ -669,6 +669,20 @@ const en = {
     confirmRotateMessage: "The old secret stops working at once. The runner goes offline until you register it again, and its current job returns to the queue.",
     confirmRemove: "Remove “{{name}}”?",
     confirmRemoveMessage: "The machine can no longer connect, and its current job returns to the queue. Files on the machine stay.",
+    models: {
+      count_one: "{{count}} model",
+      count_other: "{{count}} models",
+      sizes: "Sizes: {{list}}",
+      ratios: "Aspect ratios: {{list}}",
+      references: "Reference files: {{list}}",
+      none: "none",
+      image_one: "up to {{count}} image",
+      image_other: "up to {{count}} images",
+      video_one: "up to {{count}} video",
+      video_other: "up to {{count}} videos",
+      audio_one: "up to {{count}} audio file",
+      audio_other: "up to {{count}} audio files",
+    },
     states: {
       idle: "Idle",
       busy: "Working",
@@ -2051,8 +2065,9 @@ const en = {
   },
   connectedApps: {
     title: "Connected apps",
-    description: "Programs that work with your Remix Studio account through MCP or the open API, and the tokens they sign in with.",
+    description: "Programs and computers that work with your Remix Studio account, and the tokens they sign in with.",
     tabs: {
+      runners: "Runners",
       guide: "Connect",
       tools: "MCP tools",
       apps: "Authorized apps",

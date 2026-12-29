@@ -2,7 +2,7 @@ import { S3Storage } from '../storage/s3-storage';
 import { UserRepository } from '../auth/user-repository';
 import { ProjectRepository } from '../db/project-repository';
 import { Job, AlbumItem, AlbumItemRunner } from '../../src/types';
-import { generateThumbnail, generateOptimized } from '../utils/image-utils';
+import { generateThumbnail, generateOptimized, imageDimensions } from '../utils/image-utils';
 import { getUserStorageUsage } from '../utils/storage-check';
 import { formatError } from '../utils/error-handler';
 import type { ProjectEventPublisher } from '../live/project-live-hub';
@@ -33,6 +33,8 @@ interface StoredImage {
   optimizedUrl: string;
   format: string;
   size: number;
+  width: number;
+  height: number;
   thumbnailSize: number;
   optimizedSize: number;
 }
@@ -102,6 +104,8 @@ export class ImageProcessor {
         quality: quality || job.quality,
         format: image.format as any,
         size: image.size,
+        width: image.width,
+        height: image.height,
         optimizedSize: image.optimizedSize,
         thumbnailSize: image.thumbnailSize,
         createdAt: createdAt + i,
@@ -193,6 +197,7 @@ export class ImageProcessor {
       optimizedUrl,
       format: targetFormat,
       size: finalBytes.length,
+      ...(await imageDimensions(finalBytes)),
       thumbnailSize: thumbBuffer.length,
       optimizedSize: optBuffer.length,
     };

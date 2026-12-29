@@ -3,7 +3,7 @@ import type { RunnerInfo, RunnerOverview, RunnerState } from '../../src/types';
 import { RUNNER_SCOPE } from '../auth/scopes';
 import type { LiveEventPublisher } from '../live/user-live-hub';
 import { hashSecret, newSecret } from './credentials';
-import { combineManifests, isOlderVersion, modelKeyOf, splitModelKey } from './models';
+import { combineManifests, describeModel, isOlderVersion, modelKeyOf, splitModelKey } from './models';
 import type { ModelManifest } from './protocol';
 import { toJobStatus, type RunnerJobs } from './runner-jobs';
 import type { RunnerSettingsStore } from './settings';
@@ -77,7 +77,7 @@ export class RunnerService {
           online,
           version: runner.version ?? undefined,
           hardware: (runner.hardware as RunnerInfo['hardware'] | null) ?? undefined,
-          models: (runner.models as unknown as ModelManifest[]).map((model) => ({ key: modelKeyOf(model), name: model.name })),
+          models: (runner.models as unknown as ModelManifest[]).map(describeModel),
           currentJobs: tasks.map((task) => ({ ...toJobStatus(task), projectId: task.projectId, projectName: task.job.project.name })),
           lastError: runner.lastError ?? undefined,
           lastSeenAt: runner.lastSeenAt?.getTime(),

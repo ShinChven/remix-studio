@@ -11,6 +11,7 @@ const PAGES = [
   { path: '/assistant', heading: 'What do you have in mind?' },
   { path: '/providers', heading: 'Providers' },
   { path: '/connected-apps', heading: 'Connected apps' },
+  { path: '/connected-apps?tab=runners', heading: 'Connected apps' },
   { path: '/connected-apps?tab=tools', heading: 'Connected apps' },
   { path: '/connected-apps?tab=apps', heading: 'Connected apps' },
   { path: '/connected-apps?tab=tokens', heading: 'Connected apps' },

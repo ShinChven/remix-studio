@@ -34,6 +34,7 @@ import { mapWithConcurrency } from '../utils/concurrency';
 import { isDriveItemId } from '../services/drive';
 import { driveErrorAnswer, withDriveConnection } from '../services/drive/connections';
 import { checkStorageLimit } from '../utils/storage-check';
+import { imageDimensions } from '../utils/image-utils';
 import { normalizeWorkflowForStorage, stripToKey } from '../utils/storage-keys';
 import { ForeignFileError } from '../utils/storage-ownership';
 import { copyFilesToLibrary } from '../services/library-copies';
@@ -850,6 +851,25 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
     } catch (e) {
       console.error('[GET /api/projects/:id/album/:itemId/inputs]', e);
       return c.json({ error: 'Failed to get album inputs' }, 500);
+    }
+  });
+
+  // Images saved before their size was recorded: read it from the file once, and keep it.
+  router.get('/api/projects/:id/album/:itemId/dimensions', authMiddleware, async (c) => {
+    try {
+      const { userId } = c.get('user') as JwtPayload;
+      const { id: projectId, itemId } = c.req.param();
+      const item = await repository.getAlbumItem(userId, projectId, itemId);
+      if (!item) return c.json({ error: 'Album item not found' }, 404);
+      if (item.width && item.height) return c.json({ width: item.width, height: item.height });
+      const key = stripToKey(item.imageUrl, storage.getBucketName());
+      if (!key || !/\.(png|jpe?g|webp)$/i.test(key)) return c.json({ error: 'This item is not an image' }, 400);
+      const size = await imageDimensions(await storage.read(key));
+      await repository.setAlbumItemDimensions(userId, projectId, itemId, item.imageUrl, size);
+      return c.json(size);
+    } catch (e) {
+      console.error('[GET /api/projects/:id/album/:itemId/dimensions]', e);
+      return c.json({ error: 'Failed to read the image size' }, 500);
     }
   });
 

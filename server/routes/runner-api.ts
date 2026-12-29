@@ -188,7 +188,7 @@ export function createRunnerApiRouter({ prisma, storage, service }: RunnerApiDep
   async function runnerNotice(runnerId: string) {
     const runner = await prisma.runner.findUnique({ where: { id: runnerId }, select: { pauseReason: true, updateNeeded: true } });
     if (runner?.updateNeeded) return { notice: `Update needed: this server accepts version ${(await settings.get()).minRunnerVersion} or newer.` };
-    if (runner?.pauseReason) return { notice: runner.pauseReason === 'failures' ? 'Paused after failing several jobs. Resume it on the Runners page.' : 'Paused on the Runners page.' };
+    if (runner?.pauseReason) return { notice: runner.pauseReason === 'failures' ? 'Paused after failing several jobs. Resume it in Connected apps.' : 'Paused in Connected apps.' };
     return {};
   }
 

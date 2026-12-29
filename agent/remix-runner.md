@@ -14,7 +14,7 @@ for jobs, and uploads the results. The server never connects to a runner.
 | Sign-in (`client_credentials`) | `server/runners/credentials.ts`, called from `server/routes/oauth.ts` |
 | Runner API, `/api/runner/v1` | `server/routes/runner-api.ts` |
 | User and admin API | `server/routes/runners.ts`, `server/runners/runner-service.ts` |
-| Pages | `src/v2/pages/Runners.tsx`, `src/v2/components/runners/` |
+| Pages | `src/v2/components/runners/`, shown as the Runners tab of `src/v2/pages/ConnectedApps.tsx` |
 
 ## Rules
 

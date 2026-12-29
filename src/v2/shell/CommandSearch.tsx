@@ -64,7 +64,7 @@ const SETTINGS: Array<{ key: string; icon: string; to: string; keywords: string;
   { key: 'assistantProviders', icon: 'smart_toy', to: '/assistant/settings?tab=providers', keywords: 'chat model ai' },
   { key: 'assistantSkills', icon: 'auto_awesome', to: '/assistant/settings?tab=skills', keywords: 'ai prompt' },
   { key: 'assistantTools', icon: 'build', to: '/assistant/settings?tab=tools', keywords: 'ai' },
-  { key: 'runners', icon: 'memory', to: '/runners', keywords: 'runner local machine mac gpu own computer' },
+  { key: 'runners', icon: 'memory', to: '/connected-apps?tab=runners', keywords: 'runner local machine mac gpu own computer' },
   { key: 'mcp', icon: 'cable', to: '/connected-apps', keywords: 'mcp connector server token api oauth scope' },
   { key: 'users', icon: 'group', to: '/admin/users', keywords: 'admin members', adminOnly: true },
   { key: 'invites', icon: 'mail', to: '/admin/invites', keywords: 'admin invitation', adminOnly: true },

@@ -97,7 +97,6 @@ const messages: V2Messages = {
     account: 'Compte',
     users: 'Utilisateurs',
     connectedApps: "Applications connectées",
-    runners: "Runners",
     signOut: 'Se déconnecter',
     create: {
       textProject: 'Créer un projet texte…',
@@ -253,6 +252,7 @@ const messages: V2Messages = {
     filename: 'Nom de fichier',
     created: 'Créé le',
     duration: 'Durée',
+    dimensions: 'Dimensions',
     fileSizes: 'Tailles de fichier',
     replaceFile: 'Remplacer le fichier',
     editImage: 'Modifier l’image',
@@ -670,6 +670,20 @@ const messages: V2Messages = {
     confirmRotateMessage: "L’ancien secret cesse aussitôt de fonctionner. Le runner reste hors ligne jusqu’à ce que vous l’enregistriez à nouveau, et sa tâche en cours retourne dans la file.",
     confirmRemove: "Supprimer « {{name}} » ?",
     confirmRemoveMessage: "La machine ne pourra plus se connecter et sa tâche en cours retourne dans la file. Les fichiers de la machine sont conservés.",
+    models: {
+      count_one: "{{count}} modèle",
+      count_other: "{{count}} modèles",
+      sizes: "Tailles : {{list}}",
+      ratios: "Formats d’image : {{list}}",
+      references: "Fichiers de référence : {{list}}",
+      none: "aucun",
+      image_one: "{{count}} image au maximum",
+      image_other: "{{count}} images au maximum",
+      video_one: "{{count}} vidéo au maximum",
+      video_other: "{{count}} vidéos au maximum",
+      audio_one: "{{count}} fichier audio au maximum",
+      audio_other: "{{count}} fichiers audio au maximum",
+    },
     states: {
       idle: "Inactif",
       busy: "Au travail",
@@ -2052,8 +2066,9 @@ const messages: V2Messages = {
   },
   connectedApps: {
     title: "Applications connectées",
-    description: "Les programmes qui utilisent votre compte Remix Studio via MCP ou l’API ouverte, et les jetons avec lesquels ils se connectent.",
+    description: "Les programmes et ordinateurs qui utilisent votre compte Remix Studio, et les jetons avec lesquels ils se connectent.",
     tabs: {
+      runners: "Runners",
       guide: "Connexion",
       tools: "Outils MCP",
       apps: "Applications autorisées",

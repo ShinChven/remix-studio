@@ -445,6 +445,8 @@ model AlbumItem {
   // optimized copy and optimizedUrl is empty.
   rawPurgedAt   DateTime?
   runner        Json? // AlbumItemRunner: the Remix Runner that made it, and its seed
+  width         Int? // of the file in imageUrl, in pixels; null until known
+  height        Int?
   createdAt     DateTime  @default(now())
 
   project Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
@@ -535,6 +537,9 @@ model TrashItem {
   resolution    String?
   civitaiParams Json?
   rawPurgedAt   DateTime?
+  runner        Json? // AlbumItemRunner
+  width         Int?
+  height        Int?
   hdr           Json? // The item's Ultra HDR row when it was trashed, put back on restore
   createdAt     DateTime  @default(now())
   deletedAt     DateTime  @default(now())

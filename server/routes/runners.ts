@@ -8,7 +8,7 @@ type Variables = { user: JwtPayload };
 const nameSchema = z.object({ name: z.string().trim().min(1).max(100).regex(/^\P{Cc}*$/u) });
 const waitSchema = z.object({ waitMinutes: z.number().int().min(1).max(7 * 24 * 60) });
 
-/** The Runners page: the signed-in user's own machines. Admins also change the server-wide settings. */
+/** The Runners tab of Connected apps: the signed-in user's own machines. Admins also change the server-wide settings. */
 export function createRunnersRouter(service: RunnerService) {
   const router = new Hono<{ Variables: Variables }>();
   const userId = (c: Context<{ Variables: Variables }>) => c.get('user').userId;

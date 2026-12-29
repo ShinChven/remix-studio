@@ -164,6 +164,9 @@ export class PrismaRepository implements IRepository {
   // === Album CRUD ===
   getAllProjectAlbumItems(userId: string, projectId: string) { return this.projects.getAllProjectAlbumItems(userId, projectId); }
   getAlbumItem(userId: string, projectId: string, itemId: string) { return this.projects.getAlbumItem(userId, projectId, itemId); }
+  setAlbumItemDimensions(userId: string, projectId: string, itemId: string, imageUrl: string, size: { width: number; height: number }) {
+    return this.projects.setAlbumItemDimensions(userId, projectId, itemId, imageUrl, size);
+  }
   addAlbumItem(userId: string, projectId: string, item: AlbumItem) { return this.projects.addAlbumItem(userId, projectId, item); }
   saveAlbumItemHdr(userId: string, projectId: string, albumItemId: string, hdr: SaveAlbumItemHdrInput) {
     return this.projects.saveAlbumItemHdr(userId, projectId, albumItemId, hdr);

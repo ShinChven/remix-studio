@@ -4162,6 +4162,9 @@ export interface AlbumItem {
   size?: number; // Size in bytes
   optimizedSize?: number; // Size in bytes
   thumbnailSize?: number; // Size in bytes
+  /** Of the image in `imageUrl`, in pixels. Unset until it is known. */
+  width?: number;
+  height?: number;
   createdAt: number;
   // Video-specific
   duration?: number; // seconds
@@ -4495,6 +4498,17 @@ export interface RunnerJobStatus {
 export type RunnerState = 'idle' | 'busy' | 'paused' | 'paused_failures' | 'update_needed' | 'disabled' | 'offline';
 
 /** One of the user's machines, as the Runners page shows it. */
+/** A model a runner offers, and what it supports. */
+export interface RunnerModel {
+  key: string;
+  name: string;
+  aspectRatios: string[];
+  qualities: string[];
+  resolutions: string[];
+  /** Reference files it accepts, by type. */
+  inputs: Partial<Record<ModelInputType, number>>;
+}
+
 export interface RunnerInfo {
   id: string;
   name: string;
@@ -4503,7 +4517,7 @@ export interface RunnerInfo {
   online: boolean;
   version?: string;
   hardware?: { platform: string; device: string; memoryGb: number };
-  models: { key: string; name: string }[];
+  models: RunnerModel[];
   currentJobs: (RunnerJobStatus & { projectId: string; projectName: string })[];
   lastError?: string;
   lastSeenAt?: number;

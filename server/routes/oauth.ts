@@ -162,7 +162,7 @@ export function createOAuthRouter(prisma: PrismaClient) {
       const clientId = generateSecureToken(16);
       const grantTypes = body.grant_types ?? ['authorization_code'];
       if (Array.isArray(grantTypes) && grantTypes.includes('client_credentials')) {
-        return c.json({ error: 'invalid_client_metadata', error_description: 'client_credentials is only for Remix Runners, which are added on the Runners page' }, 400);
+        return c.json({ error: 'invalid_client_metadata', error_description: 'client_credentials is only for Remix Runners, which are added in Connected apps' }, 400);
       }
       const responseTypes = body.response_types ?? ['code'];
       const tokenEndpointAuthMethod = body.token_endpoint_auth_method ?? 'client_secret_basic';
@@ -403,7 +403,7 @@ export function createOAuthRouter(prisma: PrismaClient) {
 
       const clients = await prisma.oAuthClient.findMany({
         where: {
-          // Runner credentials are managed on the Runners page.
+          // Runner credentials are managed in Connected apps.
           runner: null,
           OR: [
             { createdByUserId: user.userId },

@@ -97,7 +97,6 @@ const messages: V2Messages = {
     account: 'アカウント',
     users: 'ユーザー',
     connectedApps: "接続済みアプリ",
-    runners: "ランナー",
     signOut: 'サインアウト',
     create: {
       textProject: 'テキストプロジェクトを作成…',
@@ -253,6 +252,7 @@ const messages: V2Messages = {
     filename: 'ファイル名',
     created: '作成日時',
     duration: '長さ',
+    dimensions: '寸法',
     fileSizes: 'ファイルサイズ',
     replaceFile: 'ファイルを差し替え',
     editImage: '画像を編集',
@@ -670,6 +670,20 @@ const messages: V2Messages = {
     confirmRotateMessage: "古いシークレットはすぐに使えなくなります。再登録するまでランナーはオフラインになり、実行中のジョブはキューに戻ります。",
     confirmRemove: "「{{name}}」を削除しますか？",
     confirmRemoveMessage: "このマシンは接続できなくなり、実行中のジョブはキューに戻ります。マシン上のファイルは残ります。",
+    models: {
+      count_one: "{{count}} 個のモデル",
+      count_other: "{{count}} 個のモデル",
+      sizes: "サイズ：{{list}}",
+      ratios: "アスペクト比：{{list}}",
+      references: "参照ファイル：{{list}}",
+      none: "なし",
+      image_one: "画像 {{count}} 枚まで",
+      image_other: "画像 {{count}} 枚まで",
+      video_one: "動画 {{count}} 本まで",
+      video_other: "動画 {{count}} 本まで",
+      audio_one: "音声 {{count}} 個まで",
+      audio_other: "音声 {{count}} 個まで",
+    },
     states: {
       idle: "待機中",
       busy: "実行中",
@@ -2052,8 +2066,9 @@ const messages: V2Messages = {
   },
   connectedApps: {
     title: "接続済みアプリ",
-    description: "MCP またはオープン API を通じて Remix Studio アカウントを使うプログラムと、そのサインインに使うトークンです。",
+    description: "Remix Studio アカウントを使うプログラムとコンピューター、およびそのサインインに使うトークンです。",
     tabs: {
+      runners: "ランナー",
       guide: "接続",
       tools: "MCP ツール",
       apps: "承認済みアプリ",

@@ -2841,7 +2841,7 @@ Staged files are kept for 24 hours and count toward the storage quota until then
       }
 
       if (type === 'RemixRunner') {
-        return { text: JSON.stringify({ error: 'Remix Runner needs no provider setup. The user adds a runner on the Runners page (/runners), which creates the provider.' }), isError: true };
+        return { text: JSON.stringify({ error: 'Remix Runner needs no provider setup. The user adds a runner in Connected apps, on the Runners tab (/connected-apps?tab=runners), which creates the provider.' }), isError: true };
       }
 
       const trimmedUrl = apiUrl?.trim() || undefined;

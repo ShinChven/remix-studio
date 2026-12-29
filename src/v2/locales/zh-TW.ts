@@ -97,7 +97,6 @@ const messages: V2Messages = {
     account: '帳戶',
     users: '使用者',
     connectedApps: "已連結的應用程式",
-    runners: "執行器",
     signOut: '登出',
     create: {
       textProject: '建立文字專案…',
@@ -253,6 +252,7 @@ const messages: V2Messages = {
     filename: '檔案名稱',
     created: '建立時間',
     duration: '長度',
+    dimensions: '圖片尺寸',
     fileSizes: '檔案大小',
     replaceFile: '取代檔案',
     editImage: '編輯圖片',
@@ -670,6 +670,20 @@ const messages: V2Messages = {
     confirmRotateMessage: "舊密鑰會立即失效。重新註冊之前執行器會保持離線，目前的工作會回到佇列。",
     confirmRemove: "移除「{{name}}」？",
     confirmRemoveMessage: "這台機器將無法再連線，目前的工作會回到佇列。機器上的檔案會保留。",
+    models: {
+      count_one: "{{count}} 個模型",
+      count_other: "{{count}} 個模型",
+      sizes: "尺寸：{{list}}",
+      ratios: "長寬比：{{list}}",
+      references: "參考檔案：{{list}}",
+      none: "無",
+      image_one: "最多 {{count}} 張圖片",
+      image_other: "最多 {{count}} 張圖片",
+      video_one: "最多 {{count}} 部影片",
+      video_other: "最多 {{count}} 部影片",
+      audio_one: "最多 {{count}} 個音訊",
+      audio_other: "最多 {{count}} 個音訊",
+    },
     states: {
       idle: "閒置",
       busy: "工作中",
@@ -2052,8 +2066,9 @@ const messages: V2Messages = {
   },
   connectedApps: {
     title: "已連結的應用程式",
-    description: "透過 MCP 或開放 API 使用你 Remix Studio 帳戶的程式，以及它們登入所用的權杖。",
+    description: "使用你 Remix Studio 帳戶的程式和電腦，以及它們登入所用的權杖。",
     tabs: {
+      runners: "執行器",
       guide: "連結",
       tools: "MCP 工具",
       apps: "已授權的應用程式",

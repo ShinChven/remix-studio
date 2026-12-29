@@ -104,6 +104,7 @@ export interface IRepository {
   // === Album CRUD ===
   getAllProjectAlbumItems(userId: string, projectId: string): Promise<AlbumItem[]>;
   getAlbumItem(userId: string, projectId: string, itemId: string): Promise<AlbumItem | null>;
+  setAlbumItemDimensions(userId: string, projectId: string, itemId: string, imageUrl: string, size: { width: number; height: number }): Promise<void>;
   addAlbumItem(userId: string, projectId: string, item: AlbumItem): Promise<void>;
   saveAlbumItemHdr(userId: string, projectId: string, albumItemId: string, hdr: SaveAlbumItemHdrInput): Promise<void>;
   updateAlbumItemFiles(

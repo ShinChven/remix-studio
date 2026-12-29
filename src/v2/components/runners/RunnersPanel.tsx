@@ -1,25 +1,26 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { addRunner, fetchRunners, pauseRunner, removeRunner, renameRunner, resumeRunner, rotateRunnerSecret, saveRunnerWait, type RunnerCredential } from '../../api';
-import { useAuth } from '../app/auth';
-import { Button, Icon, Select } from '../../m3';
-import type { RunnerInfo } from '../../types';
-import { RUNNER_STATES, stageText, waitText } from '../components/runners/runnerStatus';
-import { RunnerServerSettings } from '../components/runners/RunnerServerSettings';
-import { RunnerSetupDialog } from '../components/runners/RunnerSetupDialog';
-import { relativeTime } from '../components/users/userMeta';
-import { errorText } from '../lib/errors';
-import { useAction } from '../lib/useAction';
-import { useAsyncData } from '../lib/useAsyncData';
-import { ActionMenu } from '../ui/ActionMenu';
-import { ConfirmDialog } from '../ui/ConfirmDialog';
-import { EmptyState, ErrorState, LoadingState, Page, PageHeader, Section } from '../ui/Page';
-import { PromptDialog } from '../ui/PromptDialog';
-import { Row, RowList, RowTitle } from '../ui/Rows';
-import { StatusPill } from '../ui/Stat';
+import { addRunner, fetchRunners, pauseRunner, removeRunner, renameRunner, resumeRunner, rotateRunnerSecret, saveRunnerWait, type RunnerCredential } from '../../../api';
+import { useAuth } from '../../app/auth';
+import { Button, Icon, Select } from '../../../m3';
+import type { RunnerInfo } from '../../../types';
+import { RUNNER_STATES, stageText, waitText } from './runnerStatus';
+import { RunnerModels } from './RunnerModels';
+import { RunnerServerSettings } from './RunnerServerSettings';
+import { RunnerSetupDialog } from './RunnerSetupDialog';
+import { relativeTime } from '../users/userMeta';
+import { errorText } from '../../lib/errors';
+import { useAction } from '../../lib/useAction';
+import { useAsyncData } from '../../lib/useAsyncData';
+import { ActionMenu } from '../../ui/ActionMenu';
+import { ConfirmDialog } from '../../ui/ConfirmDialog';
+import { EmptyState, ErrorState, LoadingState, Section } from '../../ui/Page';
+import { PromptDialog } from '../../ui/PromptDialog';
+import { Row, RowList, RowTitle } from '../../ui/Rows';
+import { StatusPill } from '../../ui/Stat';
 
-/** Steps of running jobs move on without a change event, so the page also looks by itself. */
+/** Steps of running jobs move on without a change event, so this also looks by itself. */
 const BUSY_REFRESH_MS = 5_000;
 const IDLE_REFRESH_MS = 30_000;
 const WAIT_CHOICES = [15, 30, 60, 120, 240, 480, 1440];
@@ -27,7 +28,7 @@ const WAIT_CHOICES = [15, 30, 60, 120, 240, 480, 1440];
 type Pending = { kind: 'rename' | 'rotate' | 'remove'; runner: RunnerInfo };
 
 /** The user's own machines that run models for them: add, watch and manage them. */
-export function Runners() {
+export function RunnersPanel() {
   const { t, i18n } = useTranslation();
   const action = useAction();
   const isAdmin = useAuth().user?.role === 'admin';
@@ -47,7 +48,7 @@ export function Runners() {
     }, options);
 
   if (overview.error && !overview.data) {
-    return <Page width="default"><ErrorState message={errorText(overview.error, t('v2.common.loadFailed'))} onRetry={() => void overview.reload()} retryLabel={t('v2.common.retry')} /></Page>;
+    return <ErrorState message={errorText(overview.error, t('v2.common.loadFailed'))} onRetry={() => void overview.reload()} retryLabel={t('v2.common.retry')} />;
   }
   if (!overview.data) return <LoadingState minHeight={400} />;
   const { runners, maxRunners, minVersion, waitMinutes, waitingJobs } = overview.data;
@@ -64,10 +65,9 @@ export function Runners() {
   };
 
   return (
-    <Page width="default">
-      <PageHeader size="large" title={t('v2.runners.title')} description={t('v2.runners.description')} actions={runners.length > 0 && addButton} />
-
-      <div className="flex flex-col gap-4">
+    <>
+      <Section variant="plain" title={t('v2.runners.title')} description={t('v2.runners.description')} actions={runners.length > 0 && addButton}>
+        <div className="flex flex-col gap-4">
         {runners.length === 0 ? (
           <EmptyState icon="memory" title={t('v2.runners.empty')} description={t('v2.runners.emptyHint')} action={addButton} />
         ) : (
@@ -88,7 +88,6 @@ export function Runners() {
                   meta={
                     <>
                       {runner.hardware && <span>{runner.hardware.device}, {runner.hardware.memoryGb} GB</span>}
-                      {runner.models.map((model) => <span key={model.key} className="v2-info-chip">{model.name}</span>)}
                       {runner.online && runner.models.length === 0 && <span className="v2-info-chip" data-tone="warning">{t('v2.runners.noModels')}</span>}
                       {runner.version && <span>v{runner.version}</span>}
                       {!runner.online && <span>{runner.lastSeenAt ? t('v2.runners.lastSeen', { time: relativeTime(runner.lastSeenAt, i18n.language) }) : t('v2.runners.neverSeen')}</span>}
@@ -107,6 +106,7 @@ export function Runners() {
                     />
                   }
                 >
+                  <RunnerModels models={runner.models} />
                   {runner.currentJobs.map((job) => (
                     <div key={job.jobId} className="v2-row__meta">
                       <Link to={`/project/${job.projectId}`} className="v2-link">{job.projectName}</Link>
@@ -138,7 +138,8 @@ export function Runners() {
           </Section>
         )}
         {isAdmin && <RunnerServerSettings />}
-      </div>
+        </div>
+      </Section>
 
       <PromptDialog
         open={adding}
@@ -190,6 +191,6 @@ export function Runners() {
         }}
       />
       <RunnerSetupDialog credential={credential} isNew={credential?.isNew ?? false} onClose={() => setCredential(null)} />
-    </Page>
+    </>
   );
 }

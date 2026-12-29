@@ -97,7 +97,6 @@ const messages: V2Messages = {
     account: '账户',
     users: '用户',
     connectedApps: "已连接的应用",
-    runners: "运行器",
     signOut: '退出登录',
     create: {
       textProject: '创建文本项目…',
@@ -253,6 +252,7 @@ const messages: V2Messages = {
     filename: '文件名',
     created: '创建时间',
     duration: '时长',
+    dimensions: '图片尺寸',
     fileSizes: '文件大小',
     replaceFile: '替换文件',
     editImage: '编辑图片',
@@ -670,6 +670,20 @@ const messages: V2Messages = {
     confirmRotateMessage: "旧密钥会立即失效。重新注册之前运行器将处于离线状态，当前任务会回到队列。",
     confirmRemove: "移除“{{name}}”？",
     confirmRemoveMessage: "这台机器将无法再连接，当前任务会回到队列。机器上的文件会保留。",
+    models: {
+      count_one: "{{count}} 个模型",
+      count_other: "{{count}} 个模型",
+      sizes: "尺寸：{{list}}",
+      ratios: "宽高比：{{list}}",
+      references: "参考文件：{{list}}",
+      none: "无",
+      image_one: "最多 {{count}} 张图片",
+      image_other: "最多 {{count}} 张图片",
+      video_one: "最多 {{count}} 个视频",
+      video_other: "最多 {{count}} 个视频",
+      audio_one: "最多 {{count}} 个音频",
+      audio_other: "最多 {{count}} 个音频",
+    },
     states: {
       idle: "空闲",
       busy: "工作中",
@@ -2052,8 +2066,9 @@ const messages: V2Messages = {
   },
   connectedApps: {
     title: "已连接的应用",
-    description: "通过 MCP 或开放 API 使用你 Remix Studio 账户的程序，以及它们登录所用的令牌。",
+    description: "使用你 Remix Studio 账户的程序和电脑，以及它们登录所用的令牌。",
     tabs: {
+      runners: "运行器",
       guide: "连接",
       tools: "MCP 工具",
       apps: "已授权的应用",
