@@ -141,6 +141,7 @@ function contentTypeFor(filename: string): string {
 export class ProjectImportManager {
   private readonly workerId = crypto.randomUUID();
   private running = 0;
+  private workerActive = false;
   private loopTimer: ReturnType<typeof setTimeout> | null = null;
   private reaperTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -185,17 +186,27 @@ export class ProjectImportManager {
   // ─── Worker loop ──────────────────────────────────────────────────────────
 
   startWorkerLoop(): void {
+    this.workerActive = true;
     this.scheduleLoop(0);
+    if (this.reaperTimer) clearInterval(this.reaperTimer);
     this.reaperTimer = setInterval(() => this.reap(), REAPER_INTERVAL_MS);
     console.log(`[ProjectImportManager] Worker loop started (worker=${this.workerId})`);
   }
 
   stopWorkerLoop(): void {
-    if (this.loopTimer) clearTimeout(this.loopTimer);
-    if (this.reaperTimer) clearInterval(this.reaperTimer);
+    this.workerActive = false;
+    if (this.loopTimer) {
+      clearTimeout(this.loopTimer);
+      this.loopTimer = null;
+    }
+    if (this.reaperTimer) {
+      clearInterval(this.reaperTimer);
+      this.reaperTimer = null;
+    }
   }
 
   private scheduleLoop(delayMs: number): void {
+    if (!this.workerActive) return;
     if (this.loopTimer) clearTimeout(this.loopTimer);
     this.loopTimer = setTimeout(() => this.loop(), delayMs);
   }

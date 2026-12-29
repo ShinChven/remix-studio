@@ -212,6 +212,7 @@ describe('projects', () => {
 
     const manager = new ProjectImportManager(ctx.repository, ctx.storage, ctx.exportStorage, ctx.userRepository);
     try {
+      manager.startWorkerLoop();
       await manager.enqueue({ userId: user.id, taskId, s3Key, size: zip.length });
       await expect.poll(async () => (await ctx.repository.getProjectImportTask(user.id, taskId))?.status, { timeout: 15_000 }).toBe('completed');
     } finally {
