@@ -60,6 +60,8 @@
       "watermarkedPartial": "已加浮水印 {{watermarked}}/{{total}}",
       "watermarkedHint": "ZIP 中已加浮水印的圖片檔名以 _watermark.jpg 結尾。",
       "watermarkedPartialHint": "僅對圖片檔案套用了浮水印（_watermark.jpg），非圖片檔案保持不變。",
+      "ultraHdr": "Ultra HDR",
+      "ultraHdrHint": "ZIP 中的靜態圖片會打包為 Ultra HDR JPEG（*_HDR.jpg）。",
       "maxSize": "最大 {{size}} px"
     },
     "pagination": "第 {{current}} / {{total}} 頁",

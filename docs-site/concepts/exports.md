@@ -40,7 +40,7 @@ When **optimized** is selected, the worker prefers the item's optimized object a
 
 With **Export Ultra HDR version** on, each still image goes into the ZIP as an Ultra HDR JPEG (`<base>_HDR.jpg`): the chosen version joined with its gain map, keeping the original's EXIF, colour profile and XMP. An image whose gain map is missing or was made from older settings gets one made from its saved settings during the export. Video, audio and text items go in unchanged. The **Ultra HDR** studio (in the Album overflow menu) and the `export_album_hdr` MCP tool start the same kind of export.
 
-A watermark and Ultra HDR combine in an export started with the `export_album_hdr` MCP tool and a watermark: the watermark is drawn on each image and held at no boost on its gain map, saving entries as `<base>_HDR_watermark.jpg` (or `<base>_watermark.jpg` if an image falls back to SDR because its gain map proportions mismatch). The web watermark screen exports plain JPEGs. See [Ultra HDR](/concepts/ultra-hdr#export-file-names).
+A watermark and Ultra HDR combine both in an export started from the web watermark screen (when **Export Ultra HDR version** is switched on), via `export_project_album`, or via the `export_album_hdr` MCP tool with a watermark: the watermark is drawn on each image and held at no boost on its gain map, saving entries as `<base>_HDR_watermark.jpg` (or `<base>_watermark.jpg` if an image falls back to SDR because its gain map proportions mismatch). See [Ultra HDR](/concepts/ultra-hdr#export-file-names).
 
 Thumbnails are previews and are not the source of a normal archive. Filename metadata is sanitized for the ZIP, and duplicate entry names are disambiguated.
 
@@ -71,8 +71,8 @@ Export one from the **Projects** page: open a project card's menu and choose **E
 
 | Path | Contents |
 | :--- | :--- |
-| `project.json` | Manifest: format version, project settings, workflow items, album items, and project notes (`groupId` is not exported) |
-| `media/…` | One entry per referenced storage object (originals, optimized, thumbnails) |
+| `project.json` | Manifest: format version, project settings (including Ultra HDR settings), workflow items, album items (including Ultra HDR parameters and status), and project notes (`groupId` is not exported) |
+| `media/…` | One entry per referenced storage object (originals, optimized, thumbnails, and Ultra HDR gain maps) |
 
 Every storage key inside the manifest is rewritten to its `media/…` path, so the archive is self-contained and carries nothing about the exporting installation's bucket layout. Files referenced more than once — a library image pinned in the workflow that is also an album item's context — are stored once and referenced by both.
 
@@ -85,8 +85,8 @@ On the **Projects** page, use the import button in the header (top right) to ope
 1. Reads and validates `project.json`, rejecting archives that are not project bundles or were written by a newer format version.
 2. Checks the unpacked media against the storage quota before writing anything.
 3. Creates a **new** project — the source project's id is never reused, so importing a bundle beside its original is safe.
-4. Uploads each referenced media file into the new project's storage prefix and rewrites every reference to the new key.
-5. Writes the workflow and album rows.
+4. Uploads each referenced media file into the new project's storage prefix (and any Ultra HDR gain maps into the account's gain map store) and rewrites every reference to the new key.
+5. Writes the workflow, album, and Ultra HDR rows (re-queueing any pending gain maps).
 
 Progress is shown per file on the import page, and the finished entry links straight to the imported project. Import tasks use the same claim/heartbeat/reap machinery as exports, so an interrupted worker's task is retried. The uploaded ZIP is deleted once the import finishes, whether it succeeded or failed.
 

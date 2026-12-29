@@ -246,7 +246,15 @@ export function summarizeToolEffect(
       const itemIds = Array.isArray(objectArgs.item_ids) ? objectArgs.item_ids : null;
       const scope = itemIds ? `${itemIds.length} selected item${itemIds.length === 1 ? '' : 's'}` : 'every item';
       const watermark = watermarkNote(objectArgs, 'none');
-      return `Export ${scope} from the album of project ${getLabel(objectArgs.project_id, 'project')} as a .zip${watermark === 'without a watermark' ? '' : `, ${watermark}`}.`;
+      const hdrNote = objectArgs.include_ultra_hdr === true
+        ? ' as Ultra HDR'
+        : objectArgs.include_ultra_hdr === false
+          ? ' without Ultra HDR'
+          : '';
+      const maxDimNote = typeof objectArgs.max_dimension === 'number' && watermark !== 'without a watermark'
+        ? `, max ${objectArgs.max_dimension}px`
+        : '';
+      return `Export ${scope} from the album of project ${getLabel(objectArgs.project_id, 'project')} as a .zip${hdrNote}${watermark === 'without a watermark' ? '' : `, ${watermark}`}${maxDimNote}.`;
     }
     case 'create_campaign':
       return `Create campaign named "${String(objectArgs.name ?? '')}".`;

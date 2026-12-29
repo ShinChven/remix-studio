@@ -173,6 +173,26 @@ export interface ProjectMergeResult {
   mergedNotes: number;
 }
 
+export interface SaveAlbumItemHdrInput {
+  preset?: string | null;
+  stops: number;
+  knee: number;
+  curve: number;
+  sat: number;
+  gainMapQuality: number;
+  gainMapScale: number;
+  paramsHash: string;
+  status: string;
+  gainMapKey?: string | null;
+  gainMapSize?: number | null;
+  optGainMapKey?: string | null;
+  optGainMapSize?: number | null;
+  gainMapMetadata?: unknown;
+  generatedHash?: string | null;
+  error?: string | null;
+  generatedAt?: number | null;
+}
+
 /** The source still has queued or running jobs, so it cannot be merged yet. */
 export class ProjectMergeBlockedError extends Error {
   constructor(public readonly pending: number, public readonly processing: number) {
@@ -1012,6 +1032,52 @@ export class ProjectRepository {
     });
   }
 
+  async saveAlbumItemHdr(
+    userId: string,
+    projectId: string,
+    albumItemId: string,
+    hdr: SaveAlbumItemHdrInput,
+  ): Promise<void> {
+    const owned = await this.prisma.albumItem.findFirst({
+      where: { id: albumItemId, projectId, userId },
+      select: { id: true },
+    });
+    if (!owned) {
+      throw new Error('Album item not found');
+    }
+
+    const data = {
+      preset: hdr.preset ?? null,
+      stops: hdr.stops,
+      knee: hdr.knee,
+      curve: hdr.curve,
+      sat: hdr.sat,
+      gainMapQuality: hdr.gainMapQuality,
+      gainMapScale: hdr.gainMapScale,
+      paramsHash: hdr.paramsHash,
+      status: hdr.status,
+      gainMapKey: hdr.gainMapKey ?? null,
+      gainMapSize: hdr.gainMapSize != null ? BigInt(hdr.gainMapSize) : null,
+      optGainMapKey: hdr.optGainMapKey ?? null,
+      optGainMapSize: hdr.optGainMapSize != null ? BigInt(hdr.optGainMapSize) : null,
+      gainMapMetadata: hdr.gainMapMetadata != null ? (hdr.gainMapMetadata as Prisma.InputJsonValue) : Prisma.DbNull,
+      generatedHash: hdr.generatedHash ?? null,
+      error: hdr.error ?? null,
+      generatedAt: hdr.generatedAt != null ? new Date(hdr.generatedAt) : null,
+    };
+
+    await this.prisma.albumItemHdr.upsert({
+      where: { albumItemId },
+      create: {
+        albumItemId,
+        projectId,
+        userId,
+        ...data,
+      },
+      update: data,
+    });
+  }
+
   /**
    * Point one album item at new storage keys, leaving every other column as
    * it stands. With `ifImageUrl`, only while the row still holds that key.
@@ -1206,7 +1272,7 @@ export class ProjectRepository {
   }
 
   async getAlbumItem(userId: string, projectId: string, itemId: string): Promise<AlbumItem | null> {
-    const item = await this.prisma.albumItem.findFirst({ where: { id: itemId, projectId, userId } });
+    const item = await this.prisma.albumItem.findFirst({ where: { id: itemId, projectId, userId }, include: { hdr: true } });
     if (!item) return null;
     return this.mapAlbumItem(item);
   }

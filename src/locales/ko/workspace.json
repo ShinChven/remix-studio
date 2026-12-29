@@ -60,6 +60,8 @@
       "watermarkedPartial": "{{watermarked}}/{{total}} 워터마크됨",
       "watermarkedHint": "ZIP 안의 워터마크 이미지 파일 이름에는 _watermark.jpg가 붙습니다.",
       "watermarkedPartialHint": "이미지 파일에만 워터마크가 적용되었습니다(_watermark.jpg). 이미지가 아닌 파일은 변경되지 않았습니다.",
+      "ultraHdr": "Ultra HDR",
+      "ultraHdrHint": "ZIP 안의 정지 이미지는 Ultra HDR JPEG(*_HDR.jpg)로 패키징됩니다.",
       "maxSize": "최대 {{size}} px"
     },
     "pagination": "{{total}}페이지 중 {{current}}페이지",

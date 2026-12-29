@@ -12,9 +12,21 @@
  * anything about the exporting installation's bucket layout.
  */
 
-import type { AlbumItem, CivitaiGenerationConfig, ComfyWorkflow, Project, ProjectNote, ProjectNoteSource, WorkflowItem } from '../../src/types';
+import type {
+  AlbumItem,
+  AlbumItemHdrInfo,
+  CivitaiGenerationConfig,
+  ComfyWorkflow,
+  Project,
+  ProjectNote,
+  ProjectNoteSource,
+  UltraHdrGainMapMetadata,
+  UltraHdrParams,
+  WorkflowItem,
+} from '../../src/types';
 import { normalizeComfyAddress, parseComfyWorkflow } from '../../src/lib/comfyWorkflow';
 import { sanitizeCivitaiConfig } from '../../src/lib/civitai';
+import { normalizeUltraHdrEncoding, normalizeUltraHdrLook } from '../../src/lib/ultra-hdr-params';
 
 export const PROJECT_BUNDLE_KIND = 'remix-studio-project';
 export const PROJECT_BUNDLE_VERSION = 1;
@@ -59,6 +71,8 @@ export interface ProjectBundleSettings {
   comfyUrl?: string;
   comfyWorkflow?: ComfyWorkflow;
   civitaiConfig?: CivitaiGenerationConfig;
+  hdrEnabled?: boolean;
+  hdrDefaultParams?: UltraHdrParams;
   createdAt?: number;
 }
 
@@ -188,17 +202,36 @@ export function buildProjectBundleManifest(input: {
     };
   });
 
-  const album: AlbumItem[] = input.album.map((item) => ({
-    ...item,
-    // The libraries don't travel with the bundle, so neither do references to them.
-    sourceItems: undefined,
-    imageUrl: media.rewrite(item.imageUrl, item.size) ?? item.imageUrl,
-    thumbnailUrl: media.rewrite(item.thumbnailUrl, item.thumbnailSize),
-    optimizedUrl: media.rewrite(item.optimizedUrl, item.optimizedSize),
-    imageContexts: rewriteContexts(item.imageContexts, media),
-    videoContexts: rewriteContexts(item.videoContexts, media),
-    audioContexts: rewriteContexts(item.audioContexts, media),
-  }));
+  const album: AlbumItem[] = input.album.map((item) => {
+    const imageUrl = media.rewrite(item.imageUrl, item.size) ?? item.imageUrl;
+    const thumbnailUrl = media.rewrite(item.thumbnailUrl, item.thumbnailSize);
+    const optimizedUrl = media.rewrite(item.optimizedUrl, item.optimizedSize);
+    const imageContexts = rewriteContexts(item.imageContexts, media);
+    const videoContexts = rewriteContexts(item.videoContexts, media);
+    const audioContexts = rewriteContexts(item.audioContexts, media);
+    let hdr: AlbumItemHdrInfo | undefined;
+    if (item.hdr) {
+      const gainMapUrl = media.rewrite(item.hdr.gainMapUrl, item.hdr.gainMapSize);
+      const optGainMapUrl = media.rewrite(item.hdr.optGainMapUrl, item.hdr.optGainMapSize);
+      hdr = {
+        ...item.hdr,
+        gainMapUrl: isBundleMediaPath(gainMapUrl) ? gainMapUrl : undefined,
+        optGainMapUrl: isBundleMediaPath(optGainMapUrl) ? optGainMapUrl : undefined,
+      };
+    }
+    return {
+      ...item,
+      // The libraries don't travel with the bundle, so neither do references to them.
+      sourceItems: undefined,
+      imageUrl,
+      thumbnailUrl,
+      optimizedUrl,
+      imageContexts,
+      videoContexts,
+      audioContexts,
+      ...(hdr ? { hdr } : {}),
+    };
+  });
 
   return {
     kind: PROJECT_BUNDLE_KIND,
@@ -229,6 +262,8 @@ export function buildProjectBundleManifest(input: {
       comfyWorkflow: project.comfyWorkflow,
       // comfyPassword stays out: bundles get handed around, a password shouldn't.
       civitaiConfig: project.civitaiConfig,
+      ...(typeof project.hdrEnabled === 'boolean' ? { hdrEnabled: project.hdrEnabled } : {}),
+      ...(project.hdrDefaultParams ? { hdrDefaultParams: project.hdrDefaultParams } : {}),
       createdAt: project.createdAt,
     },
     workflow,
@@ -271,6 +306,79 @@ function asStringArray(value: unknown): string[] | undefined {
   if (!Array.isArray(value)) return undefined;
   const items = value.filter((entry): entry is string => typeof entry === 'string' && entry.length > 0);
   return items.length > 0 ? items : undefined;
+}
+
+const VALID_HDR_STATUSES = new Set<AlbumItemHdrInfo['status']>(['pending', 'processing', 'ready', 'stale', 'failed']);
+
+function finiteNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+function nonNegInt(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : undefined;
+}
+
+function parseBundleUltraHdrParams(value: unknown): UltraHdrParams | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const raw = value as Record<string, unknown>;
+  const look = normalizeUltraHdrLook({
+    stops: finiteNumber(raw.stops),
+    knee: finiteNumber(raw.knee),
+    curve: finiteNumber(raw.curve),
+    sat: finiteNumber(raw.sat),
+  });
+  const encoding = normalizeUltraHdrEncoding({
+    gainMapQuality: finiteNumber(raw.gainMapQuality),
+    gainMapScale: finiteNumber(raw.gainMapScale),
+  });
+  const preset = typeof raw.preset === 'string' && raw.preset.trim() ? raw.preset.trim().slice(0, 128) : undefined;
+  return { ...(preset ? { preset } : {}), ...look, ...encoding };
+}
+
+function parseBundleGainMapMetadata(value: unknown): UltraHdrGainMapMetadata | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const raw = value as Record<string, unknown>;
+  const maxContentBoost = finiteNumber(raw.maxContentBoost);
+  const minContentBoost = finiteNumber(raw.minContentBoost);
+  const hdrCapacityMax = finiteNumber(raw.hdrCapacityMax);
+  const channels = raw.channels === 1 || raw.channels === 3 ? raw.channels : undefined;
+  if (maxContentBoost === undefined || minContentBoost === undefined || hdrCapacityMax === undefined || channels === undefined) {
+    return undefined;
+  }
+  return { maxContentBoost, minContentBoost, hdrCapacityMax, channels };
+}
+
+function parseBundleAlbumItemHdr(value: unknown): AlbumItemHdrInfo | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const raw = value as Record<string, unknown>;
+  const params = parseBundleUltraHdrParams(raw);
+  if (!params) return undefined;
+  const status: AlbumItemHdrInfo['status'] = VALID_HDR_STATUSES.has(raw.status as any)
+    ? (raw.status as AlbumItemHdrInfo['status'])
+    : 'stale';
+  const gainMapUrl = isBundleMediaPath(raw.gainMapUrl as string) ? (raw.gainMapUrl as string) : undefined;
+  const optGainMapUrl = isBundleMediaPath(raw.optGainMapUrl as string) ? (raw.optGainMapUrl as string) : undefined;
+  return {
+    id: typeof raw.id === 'string' ? raw.id : '',
+    albumItemId: typeof raw.albumItemId === 'string' ? raw.albumItemId : '',
+    ...(params.preset ? { preset: params.preset } : {}),
+    stops: params.stops,
+    knee: params.knee,
+    curve: params.curve,
+    sat: params.sat,
+    gainMapQuality: params.gainMapQuality,
+    gainMapScale: params.gainMapScale,
+    paramsHash: typeof raw.paramsHash === 'string' ? raw.paramsHash : '',
+    status,
+    ...(gainMapUrl ? { gainMapUrl } : {}),
+    ...(optGainMapUrl ? { optGainMapUrl } : {}),
+    ...(nonNegInt(raw.gainMapSize) !== undefined ? { gainMapSize: nonNegInt(raw.gainMapSize) } : {}),
+    ...(nonNegInt(raw.optGainMapSize) !== undefined ? { optGainMapSize: nonNegInt(raw.optGainMapSize) } : {}),
+    ...(parseBundleGainMapMetadata(raw.gainMapMetadata) ? { gainMapMetadata: parseBundleGainMapMetadata(raw.gainMapMetadata) } : {}),
+    ...(typeof raw.generatedHash === 'string' && raw.generatedHash ? { generatedHash: raw.generatedHash } : {}),
+    ...(typeof raw.error === 'string' && raw.error ? { error: raw.error.slice(0, 2000) } : {}),
+    ...(finiteNumber(raw.generatedAt) !== undefined ? { generatedAt: finiteNumber(raw.generatedAt) } : {}),
+  };
 }
 
 /**
@@ -366,16 +474,22 @@ export function parseProjectBundleManifest(raw: unknown): ProjectBundleManifest 
       comfyUrl: parseBundleComfyUrl(project.comfyUrl),
       comfyWorkflow: parseBundleComfyWorkflow(project.comfyWorkflow),
       civitaiConfig: sanitizeCivitaiConfig(project.civitaiConfig),
+      ...(typeof project.hdrEnabled === 'boolean' ? { hdrEnabled: project.hdrEnabled } : {}),
+      ...(parseBundleUltraHdrParams(project.hdrDefaultParams) ? { hdrDefaultParams: parseBundleUltraHdrParams(project.hdrDefaultParams) } : {}),
       createdAt: typeof project.createdAt === 'number' ? project.createdAt : undefined,
     },
     workflow: workflow.map((item: any) => ({
       ...item,
       selectedTags: asStringArray(item.selectedTags),
     })) as WorkflowItem[],
-    album: album.map((item: any) => ({
-      ...item,
-      tags: asStringArray(item.tags),
-    })) as AlbumItem[],
+    album: album.map((item: any) => {
+      const hdr = parseBundleAlbumItemHdr(item.hdr);
+      return {
+        ...item,
+        tags: asStringArray(item.tags),
+        hdr,
+      };
+    }) as AlbumItem[],
     ...(notes.length > 0 ? { notes } : {}),
     media,
   };

@@ -4,7 +4,7 @@ import { AppData, Library, LibraryItem, LibraryType, Project, ProjectStatus, Alb
 import type { AlbumItemSort } from '../../src/types';
 import { IRepository } from './repository';
 import { LibraryRepository } from './library-repository';
-import { ProjectRepository, type ProjectMergePlan } from './project-repository';
+import { ProjectRepository, type ProjectMergePlan, type SaveAlbumItemHdrInput } from './project-repository';
 import { ProjectGroupRepository, type ProjectGroupUpdateInput } from './project-group-repository';
 import { ProjectNoteRepository } from './project-note-repository';
 import type { ProjectNoteSource } from '../../src/types';
@@ -165,6 +165,9 @@ export class PrismaRepository implements IRepository {
   getAllProjectAlbumItems(userId: string, projectId: string) { return this.projects.getAllProjectAlbumItems(userId, projectId); }
   getAlbumItem(userId: string, projectId: string, itemId: string) { return this.projects.getAlbumItem(userId, projectId, itemId); }
   addAlbumItem(userId: string, projectId: string, item: AlbumItem) { return this.projects.addAlbumItem(userId, projectId, item); }
+  saveAlbumItemHdr(userId: string, projectId: string, albumItemId: string, hdr: SaveAlbumItemHdrInput) {
+    return this.projects.saveAlbumItemHdr(userId, projectId, albumItemId, hdr);
+  }
   updateAlbumItemFiles(
     userId: string,
     projectId: string,

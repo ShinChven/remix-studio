@@ -1,7 +1,7 @@
 import { AppData, Library, LibraryItem, LibraryType, Project, ProjectGroup, ProjectNote, ProjectNoteSource, ProjectStatus, AlbumItem, TrashItem, TrashedProject, Job } from '../../src/types';
 import type { ProjectGroupUpdateInput } from './project-group-repository';
 import type { AlbumItemSort } from '../../src/types';
-import type { ProjectMergePlan, ProjectMergeResult } from './project-repository';
+import type { ProjectMergePlan, ProjectMergeResult, SaveAlbumItemHdrInput } from './project-repository';
 
 export interface IRepository {
   // === Library CRUD ===
@@ -105,6 +105,7 @@ export interface IRepository {
   getAllProjectAlbumItems(userId: string, projectId: string): Promise<AlbumItem[]>;
   getAlbumItem(userId: string, projectId: string, itemId: string): Promise<AlbumItem | null>;
   addAlbumItem(userId: string, projectId: string, item: AlbumItem): Promise<void>;
+  saveAlbumItemHdr(userId: string, projectId: string, albumItemId: string, hdr: SaveAlbumItemHdrInput): Promise<void>;
   updateAlbumItemFiles(
     userId: string,
     projectId: string,

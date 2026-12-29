@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { fetchPostWatermarkSettings, fetchProject, fetchProjectAlbum, imageDisplayUrl, startAlbumExport, updatePostWatermarkSettings, type AlbumExportVersion, type PostWatermarkSettings } from '../../api';
 import { isWatermarkableAlbumItem, projectMediaType } from '../../lib/project-media';
-import { Button, Icon, Text, TextField } from '../../m3';
+import { Button, Icon, Switch, Text, TextField } from '../../m3';
 import type { AlbumItem, Project } from '../../types';
 import { DEFAULT_WATERMARK_SETTINGS, WatermarkSettingsPanel } from '../components/WatermarkSettingsPanel';
 import { EmptyState, LoadingState, Page, PageHeader, Section } from '../ui/Page';
@@ -15,8 +15,16 @@ import { errorText } from '../lib/errors';
 import { formatBytes } from '../lib/format';
 import { useGoBackTo } from '../lib/returnAddress';
 
-type LocationState = { itemIds?: string[]; packageName?: string; exportVersion?: AlbumExportVersion };
+type LocationState = { itemIds?: string[]; packageName?: string; exportVersion?: AlbumExportVersion; includeUltraHdr?: boolean };
 type ExportSizeOption = 'original' | '2048' | '1600' | '1024';
+
+export function readInitialHdrChoice(searchParams: URLSearchParams, state: LocationState | null): boolean | null {
+  if (typeof state?.includeUltraHdr === 'boolean') return state.includeUltraHdr;
+  const hdr = searchParams.get('hdr');
+  if (hdr === '1' || hdr === 'true') return true;
+  if (hdr === '0' || hdr === 'false') return false;
+  return null;
+}
 
 const defaultPackageName = (projectName?: string) => `${(projectName || 'Album').replace(/[^a-zA-Z0-9-_]/g, '_')}_watermark.zip`;
 const albumFilename = (item: AlbumItem) => decodeURIComponent((item.imageUrl || '').split('?')[0].split('/').pop() || '') || item.id;
@@ -54,6 +62,7 @@ export function ExportWatermark() {
   const [packageName, setPackageName] = useState(() => state?.packageName || searchParams.get('name') || '');
   const [version, setVersion] = useState<AlbumExportVersion>(() => ((state?.exportVersion || searchParams.get('version')) === 'optimized' ? 'optimized' : 'raw'));
   const [exportSize, setExportSize] = useState<ExportSizeOption>('original');
+  const [hdrChoice, setHdrChoice] = useState<boolean | null>(() => readInitialHdrChoice(searchParams, state));
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [savingWatermark, setSavingWatermark] = useState(false);
@@ -101,6 +110,8 @@ export function ExportWatermark() {
   }, [albumItems, scoped]);
   const watermarkableItems = useMemo(() => items.filter(isWatermarkableAlbumItem), [items]);
   const skippedCount = items.length - watermarkableItems.length;
+  const hdrReadyCount = useMemo(() => watermarkableItems.filter((item) => item.hdr?.status === 'ready').length, [watermarkableItems]);
+  const includeUltraHdr = hdrReadyCount > 0 && (hdrChoice ?? true);
   const firstImage = watermarkableItems[0];
   const sampleUrl = firstImage?.optimizedUrl || firstImage?.thumbnailUrl || firstImage?.imageUrl;
   const size = items.reduce((sum, item) => {
@@ -130,6 +141,7 @@ export function ExportWatermark() {
       setSavingWatermark(false);
       await startAlbumExport(id, scoped, packageName, version, {
         watermarkSettings: { ...watermark, enabled: true },
+        ...(includeUltraHdr ? { includeUltraHdr: true } : {}),
         ...(maxDimension ? { maxDimension } : {}),
       });
       toast.success(t('v2.watermark.exportQueued'));
@@ -213,6 +225,14 @@ export function ExportWatermark() {
               />
             </div>
           </div>
+          {hdrReadyCount > 0 && (
+            <Switch
+              label={t('ultraHdr.exportOptionLabel')}
+              supportingText={t('ultraHdr.exportOptionHint', { ready: hdrReadyCount, total: watermarkableItems.length })}
+              checked={includeUltraHdr}
+              onChange={() => setHdrChoice(!includeUltraHdr)}
+            />
+          )}
         </div>
         <WatermarkSettingsPanel
           settings={watermark}
@@ -221,7 +241,7 @@ export function ExportWatermark() {
           onChange={setWatermark}
           title={t('v2.watermark.exportSettingsTitle')}
           description={t('v2.watermark.exportSettingsDescription')}
-          statusText={validationHint ?? t('v2.watermark.exportOutputHint')}
+          statusText={validationHint ?? t(includeUltraHdr ? 'v2.watermark.exportOutputHintHdr' : 'v2.watermark.exportOutputHint')}
           showEnabledToggle={false}
           minOpacity={0.05}
         />

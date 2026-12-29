@@ -1787,6 +1787,7 @@ const messages: V2Messages = {
     exportSettingsDescription: 'ユーザーごとに保存し、この画像エクスポートに適用します。',
     exportStatus: 'エクスポート開始時に設定を保存します。',
     exportOutputHint: '元のアルバム画像は変更されません。透かし入り画像は ZIP 内で *_watermark.jpg として保存され、スタイル設定は開始時に保存されます。',
+    exportOutputHintHdr: '元のアルバム画像は変更されません。透かし入り Ultra HDR 画像は ZIP 内で *_HDR_watermark.jpg（SDR フォールバック時は *_watermark.jpg）として保存され、スタイル設定は開始時に保存されます。',
     startExport: 'エクスポートを開始',
     queueing: 'キューに追加中…',
     exportQueued: '透かし付きエクスポートをキューに追加しました',

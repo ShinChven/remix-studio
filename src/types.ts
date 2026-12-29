@@ -4625,6 +4625,7 @@ export interface ExportTask {
   size?: number;
   downloadUrl?: string;
   exportVersion?: 'raw' | 'optimized';
+  includeUltraHdr?: boolean;
   maxDimension?: number;
   watermarked?: boolean;
   watermarkedCount?: number;

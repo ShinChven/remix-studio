@@ -214,7 +214,7 @@ export async function createApp(config: AppConfig) {
   });
   const exportManager = new ExportManager(repository, storage, exportStorage, userRepository, prisma);
   const deliveryManager = new DeliveryManager(repository, exportStorage, prisma, storage);
-  const projectImportManager = new ProjectImportManager(repository, storage, exportStorage, userRepository, projectEvents, prisma);
+  const projectImportManager = new ProjectImportManager(repository, storage, exportStorage, userRepository, projectEvents, prisma, ultraHdrQueue);
   const postManager = new PostManager(prisma, storage, liveEvents);
   const mediaProcessingPoller = new MediaProcessingPoller(prisma, storage, liveEvents);
 
@@ -311,7 +311,7 @@ export async function createApp(config: AppConfig) {
   const autoTagQueue = new AutoTagQueue({ prisma, repository, storage, projectEvents, liveEvents });
   app.route('/', createAutoTagRouter(prisma, repository, autoTagQueue));
   app.route('/', createAlbumUploadRouter({ prisma, storage, exportStorage, repository, userRepository, ultraHdrQueue, projectEvents }));
-  app.route('/', createUltraHdrRouter(prisma, storage, ultraHdrQueue, exportManager, new UltraHdrPresetService(prisma, liveEvents), projectEvents));
+  app.route('/', createUltraHdrRouter(prisma, storage, ultraHdrQueue, exportManager, new UltraHdrPresetService(prisma, liveEvents), projectEvents, { repository, userRepository, exportStorage }));
 
   // === Media sharing: TV mode, WebDAV and DLNA ===
   const mediaCatalog = new MediaCatalog(prisma);

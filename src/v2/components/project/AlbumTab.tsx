@@ -379,7 +379,7 @@ export function AlbumTab(props: AlbumTabProps) {
     }
   };
 
-  const openWatermarkExport = (ids: string[] | undefined, packageName?: string, version: AlbumExportVersion = 'raw') => {
+  const openWatermarkExport = (ids: string[] | undefined, packageName?: string, version: AlbumExportVersion = 'raw', includeUltraHdr?: boolean) => {
     const params = new URLSearchParams();
     if (ids && ids.length > 0) {
       const scopeKey = `watermark-export:${projectId}:${Date.now()}`;
@@ -389,12 +389,13 @@ export function AlbumTab(props: AlbumTabProps) {
     }
     params.set('version', version);
     if (packageName) params.set('name', packageName);
+    if (includeUltraHdr !== undefined) params.set('hdr', includeUltraHdr ? '1' : '0');
     setExportOpen(false);
-    navigate(`/project/${projectId}/export-watermark?${params.toString()}`, { state: { itemIds: ids, packageName, exportVersion: version } });
+    navigate(`/project/${projectId}/export-watermark?${params.toString()}`, { state: { itemIds: ids, packageName, exportVersion: version, includeUltraHdr } });
   };
 
-  const handleWatermarkExport = (packageName: string, version: AlbumExportVersion) => {
-    openWatermarkExport(exportItemIds, packageName, version);
+  const handleWatermarkExport = (packageName: string, version: AlbumExportVersion, includeUltraHdr?: boolean) => {
+    openWatermarkExport(exportItemIds, packageName, version, includeUltraHdr);
   };
 
   const deleteItems = (items: AlbumItem[]) => {

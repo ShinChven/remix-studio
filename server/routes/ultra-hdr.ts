@@ -2,10 +2,13 @@ import { Hono } from 'hono';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { authMiddleware } from '../auth/auth';
 import type { S3Storage } from '../storage/s3-storage';
+import type { IRepository } from '../db/repository';
+import type { UserRepository } from '../auth/user-repository';
 import type { ExportManager } from '../queue/export-manager';
 import type { UltraHdrQueue } from '../queue/ultra-hdr-queue';
 import type { ProjectEventPublisher } from '../live/project-live-hub';
 import type { AppVariables } from '../app';
+import { ProjectExportError, startProjectAlbumExport } from '../services/project-export';
 import {
   DEFAULT_ULTRA_HDR_PARAMS,
   hashUltraHdrParams,
@@ -125,6 +128,7 @@ export function createUltraHdrRouter(
   exportManager: ExportManager,
   presets: UltraHdrPresetService,
   projectEvents?: ProjectEventPublisher,
+  exportStorageDeps?: { repository: IRepository; userRepository: UserRepository; exportStorage: S3Storage },
 ) {
   const router = new Hono<{ Variables: AppVariables }>();
 
@@ -711,6 +715,30 @@ export function createUltraHdrRouter(
       const packageName = typeof body.packageName === 'string' && body.packageName.trim()
         ? body.packageName.trim()
         : `${project.name} - Ultra HDR`;
+      const exportVersion: 'raw' | 'optimized' = body.exportVersion === 'optimized' ? 'optimized' : 'raw';
+
+      if (albumItemIds && albumItemIds.length === 0) {
+        return c.json({ error: 'No images available to export' }, 400);
+      }
+
+      if (exportStorageDeps) {
+        const { taskId } = await startProjectAlbumExport(
+          {
+            ...exportStorageDeps,
+            storage,
+            exportManager,
+          },
+          user.userId,
+          {
+            projectId: project.id,
+            itemIds: albumItemIds,
+            packageName,
+            exportVersion,
+            includeUltraHdr: true,
+          },
+        );
+        return c.json({ taskId });
+      }
 
       const dbItems = await prisma.albumItem.findMany({
         where: {
@@ -747,12 +775,13 @@ export function createUltraHdrRouter(
         exportItems,
         packageName,
         {
-          exportVersion: 'raw',
+          exportVersion,
           includeUltraHdr: true,
         },
       );
       return c.json({ taskId });
     } catch (e) {
+      if (e instanceof ProjectExportError) return c.json({ error: e.message }, e.status);
       console.error('[POST /api/projects/:projectId/hdr/export]', e);
       return c.json({ error: 'Failed to start Ultra HDR export' }, 500);
     }

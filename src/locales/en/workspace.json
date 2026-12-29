@@ -60,6 +60,8 @@
       "watermarkedPartial": "{{watermarked}}/{{total}} watermarked",
       "watermarkedHint": "Watermarked images inside the ZIP are saved with _watermark.jpg in their filename.",
       "watermarkedPartialHint": "Only image files were watermarked (_watermark.jpg); non-image files were kept unchanged.",
+      "ultraHdr": "Ultra HDR",
+      "ultraHdrHint": "Still images inside the ZIP are packaged as Ultra HDR JPEGs (*_HDR.jpg).",
       "maxSize": "Max {{size}} px"
     },
     "pagination": "Page {{current}} of {{total}}",
