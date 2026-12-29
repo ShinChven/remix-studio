@@ -729,6 +729,17 @@ const messages: V2Messages = {
       start: "온라인으로 전환하세요:",
       service: "Mac에서는 ‘remix-runner service install’로 로그인할 때마다 자동으로 시작할 수 있습니다.",
       done: "완료",
+      where: "실행 위치",
+      computer: "내 컴퓨터",
+      colab: {
+        needsHttps: "Colab에서 이 주소에 연결할 수 없습니다. 먼저 공개 https 주소로 Remix Studio를 여세요.",
+        gpu: "새 노트북을 여세요. 런타임의 런타임 유형 변경에서 L4 또는 A100 GPU와 고용량 RAM을 선택하세요. T4는 메모리가 부족합니다.",
+        open: "Colab 열기",
+        secrets: "왼쪽 열쇠 아이콘인 보안 비밀을 여세요. 위의 세 값을 이 이름으로 추가하고 각각 노트북 액세스를 켜세요.",
+        run: "이 코드를 셀 하나에 붙여넣고 실행하세요. 셀이 실행되는 동안 러너가 온라인 상태입니다:",
+        copy: "코드 복사",
+        note: "유료 컴퓨팅 단위가 필요하며, 이미지를 만들지 않을 때도 소모됩니다. 새 세션마다 모델(약 47.5GB)을 다시 다운로드합니다. NVIDIA 지원은 실험적입니다.",
+      },
     },
     admin: {
       title: "러너 서버 설정",

@@ -728,6 +728,17 @@ const en = {
       start: "Go online:",
       service: "On a Mac, “remix-runner service install” also starts it at every login.",
       done: "Done",
+      where: "Where it runs",
+      computer: "Your computer",
+      colab: {
+        needsHttps: "Colab cannot reach this address. Open Remix Studio at its public https address first.",
+        gpu: "Open a new notebook. Under Runtime, then Change runtime type, choose an L4 or A100 GPU and high RAM. A T4 is too small.",
+        open: "Open Colab",
+        secrets: "Open Secrets, the key icon on the left. Add the three values above under these names and switch on notebook access for each.",
+        run: "Paste this into one cell and run it. The runner is online while the cell runs:",
+        copy: "Copy the code",
+        note: "Needs paid compute units, also while no image is being made. Every new session downloads the model again, about 47.5 GB. NVIDIA support is experimental.",
+      },
     },
     admin: {
       title: "Server settings for runners",

@@ -729,6 +729,17 @@ const messages: V2Messages = {
       start: "上線：",
       service: "在 Mac 上，「remix-runner service install」還可以讓它在每次登入時自動啟動。",
       done: "完成",
+      where: "執行位置",
+      computer: "你的電腦",
+      colab: {
+        needsHttps: "Colab 無法存取此位址。請先用公開的 https 位址開啟 Remix Studio。",
+        gpu: "新增一個筆記本。在「執行階段」的「變更執行階段類型」中選擇 L4 或 A100 GPU，並啟用高 RAM。T4 顯示記憶體不足。",
+        open: "開啟 Colab",
+        secrets: "開啟左側鑰匙圖示的「密鑰」。用這些名稱新增上面的三個值，並分別開啟筆記本存取權。",
+        run: "將以下程式碼貼到一個儲存格並執行。儲存格執行期間，執行器會保持上線：",
+        copy: "複製程式碼",
+        note: "需要付費運算單元，不產生圖片時也會消耗。每個新工作階段都會重新下載模型，約 47.5 GB。NVIDIA 支援為實驗性功能。",
+      },
     },
     admin: {
       title: "執行器的伺服器設定",
