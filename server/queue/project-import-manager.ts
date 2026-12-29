@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import { Readable } from 'node:stream';
+import { Readable, Transform } from 'node:stream';
 import type { PrismaClient } from '@prisma/client';
 import yauzl from 'yauzl';
 import { S3Storage } from '../storage/s3-storage';
@@ -26,7 +26,9 @@ import { withDriveConnection } from '../services/drive/connections';
 import { downloadDriveFile } from '../services/drive/download';
 import { getUserStorageUsage } from '../utils/storage-check';
 import { isMediaType, jobFiles, workflowFiles } from '../utils/storage-ownership';
-import type { AlbumItem, Project, WorkflowItem } from '../../src/types';
+import { hashUltraHdrParams, normalizeUltraHdrParams } from '../services/ultra-hdr/constants';
+import { hdrOptGainMapKey, hdrRawGainMapKey, type UltraHdrQueue } from './ultra-hdr-queue';
+import type { AlbumItem, AlbumItemHdrInfo, Project, WorkflowItem } from '../../src/types';
 import {
   PROJECT_BUNDLE_MANIFEST_ENTRY,
   ProjectBundleError,
@@ -139,6 +141,7 @@ function contentTypeFor(filename: string): string {
 export class ProjectImportManager {
   private readonly workerId = crypto.randomUUID();
   private running = 0;
+  private workerActive = false;
   private loopTimer: ReturnType<typeof setTimeout> | null = null;
   private reaperTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -148,7 +151,8 @@ export class ProjectImportManager {
     private exportStorage: S3Storage,
     private userRepository: UserRepository,
     private projectEvents?: ProjectEventPublisher,
-    private prisma?: PrismaClient
+    private prisma?: PrismaClient,
+    private ultraHdrQueue?: UltraHdrQueue,
   ) {}
 
   // ─── Public API ───────────────────────────────────────────────────────────
@@ -182,17 +186,27 @@ export class ProjectImportManager {
   // ─── Worker loop ──────────────────────────────────────────────────────────
 
   startWorkerLoop(): void {
+    this.workerActive = true;
     this.scheduleLoop(0);
+    if (this.reaperTimer) clearInterval(this.reaperTimer);
     this.reaperTimer = setInterval(() => this.reap(), REAPER_INTERVAL_MS);
     console.log(`[ProjectImportManager] Worker loop started (worker=${this.workerId})`);
   }
 
   stopWorkerLoop(): void {
-    if (this.loopTimer) clearTimeout(this.loopTimer);
-    if (this.reaperTimer) clearInterval(this.reaperTimer);
+    this.workerActive = false;
+    if (this.loopTimer) {
+      clearTimeout(this.loopTimer);
+      this.loopTimer = null;
+    }
+    if (this.reaperTimer) {
+      clearInterval(this.reaperTimer);
+      this.reaperTimer = null;
+    }
   }
 
   private scheduleLoop(delayMs: number): void {
+    if (!this.workerActive) return;
     if (this.loopTimer) clearTimeout(this.loopTimer);
     this.loopTimer = setTimeout(() => this.loop(), delayMs);
   }
@@ -282,19 +296,49 @@ export class ProjectImportManager {
 
       // 2. Only media the manifest actually references gets unpacked, so a
       //    tampered archive cannot smuggle extra files into storage.
-      const wanted = this.collectReferencedPaths(manifest);
-      const mediaEntries: Array<{ bundlePath: string; entry: ZipEntry }> = [];
-      for (const bundlePath of wanted) {
+      const standardWanted = this.collectStandardPaths(manifest);
+      const hdrWanted = this.collectHdrPaths(manifest);
+      for (const bundlePath of new Set([...standardWanted, ...hdrWanted])) {
         if (!isSafeBundlePath(bundlePath)) {
           throw new ProjectBundleError(`Archive contains an unsafe path: ${bundlePath}`);
         }
+      }
+
+      const mediaEntries: Array<{ bundlePath: string; entry: ZipEntry }> = [];
+      for (const bundlePath of standardWanted) {
         const entry = entries.get(bundlePath);
         if (entry) mediaEntries.push({ bundlePath, entry });
         else console.warn(`[ProjectImportManager] ${taskId}: ${bundlePath} referenced but missing from the archive`);
       }
 
+      let hdrEntryCount = 0;
+      let hdrBytes = 0;
+      for (const item of manifest.album) {
+        if (!item.hdr) continue;
+        const rawPath = isBundleMediaPath(item.hdr.gainMapUrl) ? item.hdr.gainMapUrl : undefined;
+        const optPath = isBundleMediaPath(item.hdr.optGainMapUrl) ? item.hdr.optGainMapUrl : undefined;
+        const rawEntry = rawPath ? entries.get(rawPath) : undefined;
+        if (rawPath && !rawEntry) {
+          console.warn(`[ProjectImportManager] ${taskId}: ${rawPath} referenced but missing from the archive`);
+        }
+        if (rawEntry) {
+          hdrEntryCount++;
+          hdrBytes += rawEntry.uncompressedSize ?? 0;
+        }
+        if (optPath && optPath !== rawPath) {
+          const optEntry = entries.get(optPath);
+          if (!optEntry) {
+            console.warn(`[ProjectImportManager] ${taskId}: ${optPath} referenced but missing from the archive`);
+          } else {
+            hdrEntryCount++;
+            hdrBytes += optEntry.uncompressedSize ?? 0;
+          }
+        }
+      }
+
       // 3. Quota check against the uncompressed media, before writing anything.
-      const totalBytes = mediaEntries.reduce((sum, { entry }) => sum + (entry.uncompressedSize ?? 0), 0);
+      const totalFiles = mediaEntries.length + hdrEntryCount;
+      const totalBytes = mediaEntries.reduce((sum, { entry }) => sum + (entry.uncompressedSize ?? 0), 0) + hdrBytes;
       const user = await this.userRepository.findById(userId);
       const limit = user?.storageLimit ?? 5 * 1024 * 1024 * 1024;
       const currentUsage = await getUserStorageUsage(userId, this.imageStorage, this.exportStorage, this.repository);
@@ -307,7 +351,7 @@ export class ProjectImportManager {
       await this.updateTask(userId, taskId, {
         status: 'processing',
         current: 0,
-        total: mediaEntries.length,
+        total: totalFiles,
         projectName: manifest.project.name,
       });
 
@@ -346,7 +390,7 @@ export class ProjectImportManager {
         keyMap.set(bundlePath, candidate);
 
         done++;
-        if (done % 10 === 0 || done === mediaEntries.length) {
+        if (done % 10 === 0 || done === totalFiles) {
           await this.updateTask(userId, taskId, { current: done });
         }
       }
@@ -363,9 +407,22 @@ export class ProjectImportManager {
         await this.repository.updateProject(userId, projectId, { workflow });
       }
 
-      const album = this.remapAlbum(manifest.album, keyMap, foreign);
-      for (const item of album) {
+      const albumEntries = this.remapAlbum(manifest.album, keyMap, foreign);
+      let hasPendingHdr = false;
+      for (const { item, hdr } of albumEntries) {
         await this.repository.addAlbumItem(userId, projectId, item);
+        if (hdr) {
+          const uploaded = await this.restoreItemHdr(userId, projectId, item.id, hdr, zipFile, entries, () => {
+            done++;
+            if (done % 10 === 0 || done === totalFiles) {
+              void this.updateTask(userId, taskId, { current: done });
+            }
+          });
+          if (uploaded.pending) hasPendingHdr = true;
+        }
+      }
+      if (hasPendingHdr) {
+        this.ultraHdrQueue?.kick();
       }
 
       if (manifest.notes && manifest.notes.length > 0) {
@@ -386,8 +443,8 @@ export class ProjectImportManager {
 
       await this.updateTask(userId, taskId, {
         status: 'completed',
-        current: mediaEntries.length,
-        total: mediaEntries.length,
+        current: totalFiles,
+        total: totalFiles,
         projectId,
         projectName: manifest.project.name,
         expiresAt: TTL_7D(),
@@ -395,7 +452,7 @@ export class ProjectImportManager {
 
       console.log(
         `[ProjectImportManager] ${taskId}: imported "${manifest.project.name}" as ${projectId} ` +
-        `(${mediaEntries.length} files, ${album.length} album items)`
+        `(${totalFiles} files, ${albumEntries.length} album items)`
       );
     } catch (err: any) {
       console.error(`[ProjectImportManager] ${taskId} error:`, err);
@@ -450,8 +507,8 @@ export class ProjectImportManager {
     });
   }
 
-  /** Every bundle path the manifest points at, de-duplicated. */
-  private collectReferencedPaths(manifest: ProjectBundleManifest): string[] {
+  /** Every non-HDR bundle path the manifest points at, de-duplicated. */
+  private collectStandardPaths(manifest: ProjectBundleManifest): string[] {
     const paths = new Set<string>();
     const add = (value: unknown) => {
       if (isBundleMediaPath(value as string)) paths.add(value as string);
@@ -471,6 +528,109 @@ export class ProjectImportManager {
       item.audioContexts?.forEach(add);
     }
     return Array.from(paths);
+  }
+
+  /** Every Ultra HDR gain map bundle path the manifest points at, de-duplicated. */
+  private collectHdrPaths(manifest: ProjectBundleManifest): string[] {
+    const paths = new Set<string>();
+    const add = (value: unknown) => {
+      if (isBundleMediaPath(value as string)) paths.add(value as string);
+    };
+    for (const item of manifest.album) {
+      add(item.hdr?.gainMapUrl);
+      add(item.hdr?.optGainMapUrl);
+    }
+    return Array.from(paths);
+  }
+
+  private async uploadGainMapEntry(zipFile: ZipFile, entry: ZipEntry, key: string): Promise<number> {
+    const stream = await openEntryStream(zipFile, entry);
+    let size = 0;
+    const counter = new Transform({
+      transform(chunk: Buffer, _encoding, callback) {
+        size += chunk.length;
+        callback(null, chunk);
+      },
+    });
+    stream.on('error', (err) => counter.destroy(err));
+    await this.imageStorage.uploadStream(key, stream.pipe(counter), 'image/jpeg');
+    return size;
+  }
+
+  private async restoreItemHdr(
+    userId: string,
+    projectId: string,
+    albumItemId: string,
+    hdr: AlbumItemHdrInfo,
+    zipFile: ZipFile,
+    entries: Map<string, ZipEntry>,
+    onFileDone: () => void,
+  ): Promise<{ pending: boolean }> {
+    const rawPath = isBundleMediaPath(hdr.gainMapUrl) ? hdr.gainMapUrl : undefined;
+    const optPath = isBundleMediaPath(hdr.optGainMapUrl) ? hdr.optGainMapUrl : undefined;
+    const rawEntry = rawPath ? entries.get(rawPath) : undefined;
+    const optEntry = optPath && optPath !== rawPath ? entries.get(optPath) : undefined;
+
+    let gainMapKey: string | null = null;
+    let gainMapSize: number | null = null;
+    let optGainMapKey: string | null = null;
+    let optGainMapSize: number | null = null;
+    const uploadedKeys: string[] = [];
+
+    try {
+      if (rawEntry) {
+        gainMapKey = hdrRawGainMapKey(userId, albumItemId);
+        gainMapSize = await this.uploadGainMapEntry(zipFile, rawEntry, gainMapKey);
+        uploadedKeys.push(gainMapKey);
+        onFileDone();
+      }
+      if (optEntry && gainMapKey) {
+        optGainMapKey = hdrOptGainMapKey(userId, albumItemId);
+        optGainMapSize = await this.uploadGainMapEntry(zipFile, optEntry, optGainMapKey);
+        uploadedKeys.push(optGainMapKey);
+        onFileDone();
+      } else if (gainMapKey) {
+        optGainMapKey = gainMapKey;
+        optGainMapSize = gainMapSize;
+      }
+
+      const params = normalizeUltraHdrParams(hdr);
+      const paramsHash = hashUltraHdrParams(params);
+      const pending = hdr.status === 'pending' || hdr.status === 'processing';
+      const status = pending
+        ? 'pending'
+        : hdr.status === 'ready' && !gainMapKey
+          ? 'stale'
+          : hdr.status;
+
+      const generatedHash = gainMapKey
+        ? (hdr.generatedHash ?? (status === 'ready' ? paramsHash : null))
+        : null;
+
+      await this.repository.saveAlbumItemHdr(userId, projectId, albumItemId, {
+        preset: hdr.preset ?? params.preset ?? 'custom',
+        stops: params.stops,
+        knee: params.knee,
+        curve: params.curve,
+        sat: params.sat,
+        gainMapQuality: params.gainMapQuality,
+        gainMapScale: params.gainMapScale,
+        paramsHash,
+        status,
+        gainMapKey,
+        gainMapSize,
+        optGainMapKey,
+        optGainMapSize,
+        gainMapMetadata: gainMapKey ? hdr.gainMapMetadata ?? null : null,
+        generatedHash,
+        error: pending ? null : hdr.error ?? null,
+        generatedAt: gainMapKey ? hdr.generatedAt ?? null : null,
+      });
+      return { pending };
+    } catch (err) {
+      await Promise.allSettled(uploadedKeys.map((key) => this.imageStorage.delete(key)));
+      throw err;
+    }
   }
 
   /** Bundle path → new storage key. A file outside the account is dropped; anything else is left as it was. */
@@ -500,27 +660,31 @@ export class ProjectImportManager {
     }));
   }
 
-  private remapAlbum(items: AlbumItem[], keyMap: Map<string, string>, foreign: Set<string>): AlbumItem[] {
+  private remapAlbum(items: AlbumItem[], keyMap: Map<string, string>, foreign: Set<string>): Array<{ item: AlbumItem; hdr?: AlbumItemHdrInfo }> {
     return items
-      .map((item) => ({
-        ...item,
-        id: crypto.randomUUID(),
-        // The originating jobs aren't carried over, so the album item stands
-        // alone; keeping a dangling job id would only confuse "reuse".
-        jobId: '',
-        // Nor are the libraries, so the source items would point at nothing.
-        sourceItems: undefined,
-        imageUrl: this.remapValue(item.imageUrl, keyMap, foreign) ?? '',
-        thumbnailUrl: this.remapValue(item.thumbnailUrl, keyMap, foreign),
-        optimizedUrl: this.remapValue(item.optimizedUrl, keyMap, foreign),
-        imageContexts: this.remapContexts(item.imageContexts, keyMap, foreign),
-        videoContexts: this.remapContexts(item.videoContexts, keyMap, foreign),
-        audioContexts: this.remapContexts(item.audioContexts, keyMap, foreign),
-        createdAt: typeof item.createdAt === 'number' ? item.createdAt : Date.now(),
-      }))
+      .map((raw) => {
+        const { hdr, ...rest } = raw;
+        const item: AlbumItem = {
+          ...rest,
+          id: crypto.randomUUID(),
+          // The originating jobs aren't carried over, so the album item stands
+          // alone; keeping a dangling job id would only confuse "reuse".
+          jobId: '',
+          // Nor are the libraries, so the source items would point at nothing.
+          sourceItems: undefined,
+          imageUrl: this.remapValue(raw.imageUrl, keyMap, foreign) ?? '',
+          thumbnailUrl: this.remapValue(raw.thumbnailUrl, keyMap, foreign),
+          optimizedUrl: this.remapValue(raw.optimizedUrl, keyMap, foreign),
+          imageContexts: this.remapContexts(raw.imageContexts, keyMap, foreign),
+          videoContexts: this.remapContexts(raw.videoContexts, keyMap, foreign),
+          audioContexts: this.remapContexts(raw.audioContexts, keyMap, foreign),
+          createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : Date.now(),
+        };
+        return { item, hdr };
+      })
       // A media item whose file didn't make it into the archive would render
       // as a broken tile; text items legitimately have no file.
-      .filter((item) => Boolean(item.imageUrl) || Boolean(item.textContent));
+      .filter(({ item }) => Boolean(item.imageUrl) || Boolean(item.textContent));
   }
 
   private async updateTask(userId: string, taskId: string, updates: Record<string, unknown>): Promise<void> {

@@ -177,7 +177,7 @@ export interface ExportPackageDialogProps {
   itemCount: number;
   onClose: () => void;
   onSubmit: (packageName: string, version: AlbumExportVersion, includeUltraHdr?: boolean) => Promise<void> | void;
-  onWatermark?: (packageName: string, version: AlbumExportVersion) => void;
+  onWatermark?: (packageName: string, version: AlbumExportVersion, includeUltraHdr?: boolean) => void;
   /** Some items in the export kept only their optimized copy. */
   includesPurged?: boolean;
   /** How many images in the export have a ready gain map. The Ultra HDR switch shows, on, when there are any. */
@@ -230,7 +230,7 @@ export function ExportPackageDialog({ open, defaultValue, itemCount, onClose, on
             {t('projectViewer.common.cancel')}
           </Button>
           {onWatermark && (
-            <Button variant="tonal" icon="approval" disabled={busy} onClick={() => onWatermark(name.trim() || defaultValue, version)}>
+            <Button variant="tonal" icon="approval" disabled={busy} onClick={() => onWatermark(name.trim() || defaultValue, version, hdrReadyCount > 0 ? includeUltraHdr : undefined)}>
               {t('v2.watermark.withWatermark')}
             </Button>
           )}

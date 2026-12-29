@@ -328,20 +328,29 @@ export function Exports() {
                     badges={
                       task.sourceType === 'project-bundle' ? (
                         <StatusPill tone="tertiary">{t('projectImports.bundleBadge')}</StatusPill>
-                      ) : task.watermarked ? (
-                        <StatusPill
-                          tone="secondary"
-                          icon="approval"
-                          title={
-                            task.status === 'completed' && (task.skippedWatermarkCount ?? 0) > 0
-                              ? t('exports.card.watermarkedPartialHint')
-                              : t('exports.card.watermarkedHint')
-                          }
-                        >
-                          {task.status === 'completed' && (task.skippedWatermarkCount ?? 0) > 0
-                            ? t('exports.card.watermarkedPartial', { watermarked: task.watermarkedCount ?? 0, total: task.total })
-                            : t('exports.card.watermarked')}
-                        </StatusPill>
+                      ) : (task.includeUltraHdr || task.watermarked) ? (
+                        <>
+                          {task.includeUltraHdr && (
+                            <StatusPill tone="primary" icon="hdr_on" title={t('exports.card.ultraHdrHint')}>
+                              {t('exports.card.ultraHdr')}
+                            </StatusPill>
+                          )}
+                          {task.watermarked && (
+                            <StatusPill
+                              tone="secondary"
+                              icon="approval"
+                              title={
+                                task.status === 'completed' && (task.skippedWatermarkCount ?? 0) > 0
+                                  ? t('exports.card.watermarkedPartialHint')
+                                  : t('exports.card.watermarkedHint')
+                              }
+                            >
+                              {task.status === 'completed' && (task.skippedWatermarkCount ?? 0) > 0
+                                ? t('exports.card.watermarkedPartial', { watermarked: task.watermarkedCount ?? 0, total: task.total })
+                                : t('exports.card.watermarked')}
+                            </StatusPill>
+                          )}
+                        </>
                       ) : undefined
                     }
                     detail={

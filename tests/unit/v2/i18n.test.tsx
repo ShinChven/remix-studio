@@ -10,6 +10,7 @@ import { formatBytes, formatDate, formatDateTime, uiLocale } from '../../../src/
 import { m3Messages } from '../../../src/v2/lib/m3Messages';
 import { describeDiagnostics, type LoadedShare } from '../../../src/v2/lib/shareInbox';
 import { ExtensionImport } from '../../../src/v2/pages/ExtensionImport';
+import { readInitialHdrChoice } from '../../../src/v2/pages/ExportWatermark';
 import { SharePage } from '../../../src/v2/pages/SharePage';
 
 const date = new Date(2026, 10, 11, 14, 25);
@@ -41,7 +42,7 @@ for (const language of languages) test(`messages, formats and components in ${la
   assert.ok(confirmation.includes('Example'));
   assert.ok(!confirmation.includes('projects.deleteConfirmation'));
   assert.ok(!confirmation.includes('{{'));
-  for (const key of ['v2.projectList.deleteSuccess', 'v2.projectList.deleteFailed', 'v2.projectEditor.settings.steps', 'v2.projectEditor.settings.guidance', 'v2.library.startChat']) {
+  for (const key of ['v2.projectList.deleteSuccess', 'v2.projectList.deleteFailed', 'v2.projectEditor.settings.steps', 'v2.projectEditor.settings.guidance', 'v2.library.startChat', 'v2.watermark.exportOutputHintHdr', 'exports.card.ultraHdr', 'exports.card.ultraHdrHint']) {
     assert.equal(i18n.exists(key, { lng: language, fallbackLng: false }), true, `${language}: ${key}`);
   }
 
@@ -65,11 +66,15 @@ for (const language of languages) test(`messages, formats and components in ${la
   assert.equal(describeDiagnostics({ ...emptyShare, diagnostics: { bodyBytes: 0 } }, t), t('v2.share.diagnostics.emptyBody'));
 });
 
-test('command labels and empty dates', async () => {
+test('command labels, watermark HDR query state, and empty dates', async () => {
   await i18n.changeLanguage('zh-CN');
   const command = i18n.t('v2.shell.execute', { kind: i18n.t('v2.commandKinds.imageProject'), name: 'Example' });
   assert.ok(command.includes('图片项目'));
   assert.ok(!command.includes('image project'));
+  assert.equal(readInitialHdrChoice(new URLSearchParams('hdr=1'), null), true);
+  assert.equal(readInitialHdrChoice(new URLSearchParams('hdr=0'), null), false);
+  assert.equal(readInitialHdrChoice(new URLSearchParams('hdr=1'), { includeUltraHdr: false }), false);
+  assert.equal(readInitialHdrChoice(new URLSearchParams(), null), null);
   assert.equal(formatDate('invalid'), '');
   assert.equal(formatDateTime(undefined), '');
   assert.equal(formatDateTime(0), new Date(0).toLocaleString('zh-CN'));

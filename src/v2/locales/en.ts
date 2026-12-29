@@ -1786,6 +1786,7 @@ const en = {
     exportSettingsDescription: 'Saved per user and applied to this image export.',
     exportStatus: 'Settings save when export starts.',
     exportOutputHint: 'Source album items stay unchanged. Watermarked images are saved as *_watermark.jpg in the ZIP, and style settings save when export starts.',
+    exportOutputHintHdr: 'Source album items stay unchanged. Watermarked Ultra HDR images are saved as *_HDR_watermark.jpg in the ZIP (or *_watermark.jpg on SDR fallback), and style settings save when export starts.',
     startExport: 'Start Export',
     queueing: 'Queueing…',
     exportQueued: 'Watermark export queued',

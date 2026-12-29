@@ -4,18 +4,19 @@
  * by an agent is byte-for-byte the one the UI would have produced.
  */
 
-import type { AlbumItem } from '../../src/types';
+import type { AlbumItem, AlbumItemHdrInfo } from '../../src/types';
 import type { IRepository } from '../db/repository';
 import type { UserRepository } from '../auth/user-repository';
 import type { S3Storage } from '../storage/s3-storage';
 import type { ExportManager, ExportItem } from '../queue/export-manager';
-import { buildProjectBundleManifest } from './project-bundle';
+import { buildProjectBundleManifest, isBundleMediaPath } from './project-bundle';
 import { checkStorageLimit } from '../utils/storage-check';
 import { normalizeWorkflowForStorage, stripToKey } from '../utils/storage-keys';
 import type { PostWatermarkConfig } from '../utils/watermark';
 import { isWatermarkableAlbumItem, projectMediaType } from '../../src/lib/project-media';
 
 export type ExportAssetVersion = 'raw' | 'optimized';
+export type UltraHdrExportOption = boolean | 'auto';
 
 export interface ProjectExportDeps {
   repository: IRepository;
@@ -53,13 +54,13 @@ export async function startProjectAlbumExport(
     itemIds?: string[];
     packageName?: string;
     exportVersion?: ExportAssetVersion;
-    includeUltraHdr?: boolean;
+    includeUltraHdr?: UltraHdrExportOption;
     watermarkSettings?: PostWatermarkConfig;
     maxDimension?: number;
   }
 ): Promise<StartedProjectExport> {
   const { repository, userRepository, storage, exportStorage, exportManager } = deps;
-  const { projectId, itemIds, packageName, includeUltraHdr, watermarkSettings, maxDimension } = params;
+  const { projectId, itemIds, packageName, watermarkSettings, maxDimension } = params;
   const exportVersion: ExportAssetVersion = params.exportVersion === 'optimized' ? 'optimized' : 'raw';
   const watermarkText = Boolean(watermarkSettings?.enabled && watermarkSettings.text.trim());
   if (watermarkText && watermarkSettings!.opacity <= 0) {
@@ -85,6 +86,10 @@ export async function startProjectAlbumExport(
   const itemsToExport = itemIds ? albumPage.items.filter((item) => itemIds.includes(item.id)) : albumPage.items;
   if (itemsToExport.length === 0) throw new ProjectExportError('No items to export', 400);
 
+  const includeUltraHdr = params.includeUltraHdr === 'auto'
+    ? itemsToExport.some((item) => item.hdr?.status === 'ready')
+    : Boolean(params.includeUltraHdr);
+
   // Estimate the ZIP size using the selected asset version. Non-images in a
   // watermarked export keep their original file rather than an optimized poster.
   const estimatedSize = (
@@ -95,7 +100,11 @@ export async function startProjectAlbumExport(
           && (!watermarkEnabled || isWatermarkableAlbumItem(item));
         const key = useOptimized ? item.optimizedUrl! : item.imageUrl;
         const knownSize = useOptimized ? item.optimizedSize || item.size : item.size;
-        return knownSize || (await storage.getSize(key).catch(() => undefined)) || 5 * 1024 * 1024;
+        const baseSize = knownSize || (await storage.getSize(key).catch(() => undefined)) || 5 * 1024 * 1024;
+        const hdrSize = includeUltraHdr && item.hdr
+          ? (useOptimized ? (item.hdr.optGainMapSize ?? item.hdr.gainMapSize ?? 0) : (item.hdr.gainMapSize ?? 0))
+          : 0;
+        return baseSize + hdrSize;
       })
     )
   ).reduce((acc, size) => acc + size, 0);
@@ -154,6 +163,15 @@ export async function startProjectBundleExport(
     repository.getAllProjectNotes(userId, projectId),
   ]);
 
+  const stripHdrKeys = (hdr: AlbumItemHdrInfo | undefined): AlbumItemHdrInfo | undefined => {
+    if (!hdr) return undefined;
+    return {
+      ...hdr,
+      gainMapUrl: stripToKey(hdr.gainMapUrl, bucket),
+      optGainMapUrl: stripToKey(hdr.optGainMapUrl, bucket),
+    };
+  };
+
   // The manifest has to carry bare storage keys to resolve them to files,
   // so anything stored as a presigned URL is stripped back down first.
   const manifest = buildProjectBundleManifest({
@@ -167,6 +185,7 @@ export async function startProjectBundleExport(
       imageContexts: item.imageContexts?.map((v) => stripToKey(v, bucket) || v),
       videoContexts: item.videoContexts?.map((v) => stripToKey(v, bucket) || v),
       audioContexts: item.audioContexts?.map((v) => stripToKey(v, bucket) || v),
+      ...(item.hdr ? { hdr: stripHdrKeys(item.hdr) } : {}),
     })),
     notes,
   });
@@ -198,6 +217,24 @@ export async function startProjectBundleExport(
   // Keep the manifest honest about what the archive actually contains.
   const packedPaths = new Set(mediaItems.map((item) => item.exportName));
   manifest.media = manifest.media.filter((entry) => packedPaths.has(entry.path));
+  for (const item of manifest.album) {
+    if (!item.hdr) continue;
+    const rawMissing = isBundleMediaPath(item.hdr.gainMapUrl) && !packedPaths.has(item.hdr.gainMapUrl);
+    const optMissing = isBundleMediaPath(item.hdr.optGainMapUrl) && !packedPaths.has(item.hdr.optGainMapUrl);
+    if (rawMissing) {
+      item.hdr.gainMapUrl = undefined;
+      item.hdr.gainMapSize = undefined;
+      item.hdr.optGainMapUrl = undefined;
+      item.hdr.optGainMapSize = undefined;
+      item.hdr.generatedHash = undefined;
+      item.hdr.gainMapMetadata = undefined;
+      item.hdr.generatedAt = undefined;
+      if (item.hdr.status === 'ready') item.hdr.status = 'stale';
+    } else if (optMissing) {
+      item.hdr.optGainMapUrl = item.hdr.gainMapUrl;
+      item.hdr.optGainMapSize = item.hdr.gainMapSize;
+    }
+  }
 
   const { allowed, currentUsage, limit } = await checkStorageLimit(
     userId,

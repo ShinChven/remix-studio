@@ -1787,6 +1787,7 @@ const messages: V2Messages = {
     exportSettingsDescription: '사용자별로 저장되며 이번 이미지 내보내기에 적용됩니다.',
     exportStatus: '내보내기가 시작되면 설정이 저장됩니다.',
     exportOutputHint: '원본 앨범 항목은 변경되지 않습니다. 워터마크 이미지는 ZIP에 *_watermark.jpg로 저장되며, 시작 시 스타일 설정이 저장됩니다.',
+    exportOutputHintHdr: '원본 앨범 항목은 변경되지 않습니다. 워터마크 Ultra HDR 이미지는 ZIP에 *_HDR_watermark.jpg(SDR 폴백 시 *_watermark.jpg)로 저장되며, 시작 시 스타일 설정이 저장됩니다.',
     startExport: '내보내기 시작',
     queueing: '대기열에 추가 중…',
     exportQueued: '워터마크 내보내기를 대기열에 추가했습니다',

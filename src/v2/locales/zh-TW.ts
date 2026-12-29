@@ -1787,6 +1787,7 @@ const messages: V2Messages = {
     exportSettingsDescription: '依使用者儲存，並套用至此次圖片匯出。',
     exportStatus: '匯出開始時儲存設定。',
     exportOutputHint: '原相簿檔案不會被修改。已加浮水印的圖片在 ZIP 中命名為 *_watermark.jpg，樣式設定會在匯出開始時儲存。',
+    exportOutputHintHdr: '原相簿檔案不會被修改。已加浮水印的 Ultra HDR 圖片在 ZIP 中命名為 *_HDR_watermark.jpg（回退 SDR 時為 *_watermark.jpg），樣式設定會在匯出開始時儲存。',
     startExport: '開始匯出',
     queueing: '正在加入佇列…',
     exportQueued: '浮水印匯出已加入佇列',

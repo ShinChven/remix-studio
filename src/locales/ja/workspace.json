@@ -60,6 +60,8 @@
       "watermarkedPartial": "{{watermarked}}/{{total}} 透かし入り",
       "watermarkedHint": "ZIP 内の透かし入り画像はファイル名に _watermark.jpg が付きます。",
       "watermarkedPartialHint": "画像ファイルのみ透かしを適用しました（_watermark.jpg）。画像以外のファイルは変更されていません。",
+      "ultraHdr": "Ultra HDR",
+      "ultraHdrHint": "ZIP 内の静止画は Ultra HDR JPEG（*_HDR.jpg）として保存されます。",
       "maxSize": "最大 {{size}} px"
     },
     "pagination": "{{total}} ページ中 {{current}} ページ",

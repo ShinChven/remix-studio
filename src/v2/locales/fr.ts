@@ -1787,6 +1787,7 @@ const messages: V2Messages = {
     exportSettingsDescription: 'Enregistré par utilisateur et appliqué à cet export d’images.',
     exportStatus: 'Les paramètres sont enregistrés au début de l’export.',
     exportOutputHint: 'Les fichiers sources de l’album restent inchangés. Les images filigranées sont nommées *_watermark.jpg dans le ZIP et les réglages de style sont enregistrés au lancement.',
+    exportOutputHintHdr: 'Les fichiers sources de l’album restent inchangés. Les images Ultra HDR filigranées sont nommées *_HDR_watermark.jpg dans le ZIP (ou *_watermark.jpg en repli SDR), et les réglages de style sont enregistrés au lancement.',
     startExport: 'Lancer l’export',
     queueing: 'Mise en file…',
     exportQueued: 'Export avec filigrane mis en file',

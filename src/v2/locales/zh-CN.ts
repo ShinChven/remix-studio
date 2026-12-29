@@ -1787,6 +1787,7 @@ const messages: V2Messages = {
     exportSettingsDescription: '按用户保存，并应用于此次图片导出。',
     exportStatus: '导出开始时保存设置。',
     exportOutputHint: '原相册文件不会被修改。已加水印的图片在 ZIP 中命名为 *_watermark.jpg，样式设置会在导出开始时保存。',
+    exportOutputHintHdr: '原相册文件不会被修改。已加水印的 Ultra HDR 图片在 ZIP 中命名为 *_HDR_watermark.jpg（回退 SDR 时为 *_watermark.jpg），样式设置会在导出开始时保存。',
     startExport: '开始导出',
     queueing: '正在加入队列…',
     exportQueued: '水印导出已加入队列',

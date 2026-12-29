@@ -7,11 +7,17 @@ import type { UserRepository } from '../auth/user-repository';
 import type { ProviderRepository } from '../db/provider-repository';
 import type { S3Storage } from '../storage/s3-storage';
 import type { QueueManager } from '../queue/queue-manager';
-import type { ExportManager, ExportTask } from '../queue/export-manager';
+import type { ExportManager } from '../queue/export-manager';
 import type { UltraHdrQueue } from '../queue/ultra-hdr-queue';
 import { createUltraHdrTools } from './ultra-hdr-tools';
 import { createProjectGroupTools } from './project-group-tools';
 import { createProjectNoteTools } from './project-note-tools';
+import {
+  DEFAULT_EXPORT_WAIT_SECONDS,
+  describeExportTask,
+  MAX_EXPORT_WAIT_SECONDS,
+  waitForExportTask,
+} from './export-task-helpers';
 import {
   createCampaignMediaTools,
   mediaSourceSchema,
@@ -52,7 +58,7 @@ import {
   StorageLimitError,
   type ImportMediaInput,
 } from '../services/campaign-media';
-import type { PostWatermarkConfig } from '../utils/watermark';
+import { exportMaxDimensionSchema, type PostWatermarkConfig } from '../utils/watermark';
 import type { CampaignPostBatchQueue } from '../services/campaign-post-batch';
 import { composeDraftJobs } from '../services/draft-jobs';
 import { createJobBatch, getJobBatchSnapshot } from '../services/job-batches';
@@ -623,62 +629,6 @@ function unsupportedOptionError(
   return undefined;
 }
 
-const EXPORT_POLL_INTERVAL_MS = 2000;
-const DEFAULT_EXPORT_WAIT_SECONDS = 120;
-const MAX_EXPORT_WAIT_SECONDS = 600;
-
-/**
- * Archives are built by a background worker, so a tool call waits on the task
- * rather than owning the work. Returns as soon as the task settles, or when the
- * caller's wait budget runs out — whichever comes first.
- */
-async function waitForExportTask(
-  exportManager: ExportManager,
-  userId: string,
-  taskId: string,
-  waitSeconds: number,
-): Promise<ExportTask | undefined> {
-  const deadline = Date.now() + waitSeconds * 1000;
-  let task = await exportManager.getTask(userId, taskId);
-
-  while (task && (task.status === 'pending' || task.status === 'processing')) {
-    const remaining = deadline - Date.now();
-    if (remaining <= 0) break;
-    await new Promise((resolve) => setTimeout(resolve, Math.min(EXPORT_POLL_INTERVAL_MS, remaining)));
-    task = await exportManager.getTask(userId, taskId);
-  }
-
-  return task;
-}
-
-function describeExportTask(task: ExportTask, toolName: string, appUrls: AppUrlBuilder) {
-  const settled = task.status === 'completed' || task.status === 'failed';
-  return {
-    taskId: task.id,
-    status: task.status,
-    projectId: task.projectId ?? null,
-    projectUrl: task.projectId ? appUrls.project(task.projectId) : null,
-    projectName: task.projectName,
-    packageName: task.packageName ?? null,
-    filesArchived: task.current,
-    filesTotal: task.total,
-    watermarked: Boolean(task.watermarked),
-    ...(task.watermarkedCount !== undefined ? { watermarkedCount: task.watermarkedCount } : {}),
-    ...(task.skippedWatermarkCount ? { skippedWatermarkCount: task.skippedWatermarkCount } : {}),
-    ...(task.exportVersion ? { exportVersion: task.exportVersion } : {}),
-    ...(task.maxDimension ? { maxDimension: task.maxDimension } : {}),
-    size: task.size ?? null,
-    sizeFormatted: task.size ? formatSize(task.size) : null,
-    downloadUrl: task.downloadUrl ?? null,
-    error: task.error ?? null,
-    hint: task.status === 'completed'
-      ? 'downloadUrl is a temporary link (valid ~24h). The archive also stays in the user\'s exports list.'
-      : settled
-        ? 'The export did not produce an archive. Read "error" before retrying.'
-        : `Still building. Call ${toolName} again with task_id="${task.id}" to keep waiting — do not start a second export.`,
-  };
-}
-
 function toToolWorkflowItem(item: {
   id?: string;
   type: string;
@@ -741,6 +691,7 @@ function toToolAlbumItem<Text extends object>(item: AlbumItem, text: Text) {
     ...(item.resolution ? { resolution: item.resolution } : {}),
     size: item.size ?? null,
     sizeFormatted: item.size ? formatSize(item.size) : null,
+    ...(item.hdr ? { hdrStatus: item.hdr.status } : {}),
     // What a Civitai result was generated with: checkpoint or video engine, LoRAs, negative prompt, seed and settings.
     ...(item.civitaiParams ? { civitaiParams: item.civitaiParams } : {}),
     createdAt: item.createdAt,
@@ -2080,7 +2031,14 @@ For a single file, get_file_urls is cheaper — it needs no archive. To move a p
         .default('raw')
         .describe('Which asset variant to archive: "raw" originals (default) or "optimized" smaller variants where available. Items whose original was purged (rawPurgedAt set) have only their optimized copy, which both variants give.'),
       package_name: z.string().min(1).max(200).optional().describe('Optional archive filename (default "<project name>_Album.zip")'),
+      include_ultra_hdr: z
+        .boolean()
+        .optional()
+        .describe('Package still images as Ultra HDR JPEGs (*_HDR.jpg) using their saved settings or project defaults (generating missing gain maps on the fly). Omit to match the web UI default: enabled automatically when any image in the export has a ready gain map, otherwise off. Pass true to force Ultra HDR for all still images, or false for plain SDR files.'),
       ...watermarkInputShape('none', 'Image projects only; try it first with preview_watermark.', 'watermark_settings'),
+      max_dimension: exportMaxDimensionSchema
+        .optional()
+        .describe('Optional longest-edge size limit in px (256-8192) when exporting with a watermark. Never enlarges smaller images.'),
       task_id: z.string().min(1).optional().describe('Resume waiting on an export already started by this tool. When set, no new export is started and the other inputs are ignored.'),
       wait_seconds: z
         .number()
@@ -2093,11 +2051,13 @@ For a single file, get_file_urls is cheaper — it needs no archive. To move a p
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     category: 'mutate',
     handler: async (userId, input) => {
-      const { project_id, item_ids, export_version, package_name, task_id, wait_seconds } = input as {
+      const { project_id, item_ids, export_version, package_name, include_ultra_hdr, max_dimension, task_id, wait_seconds } = input as {
         project_id?: string;
         item_ids?: string[];
         export_version: 'raw' | 'optimized';
         package_name?: string;
+        include_ultra_hdr?: boolean;
+        max_dimension?: number;
         task_id?: string;
         wait_seconds: number;
       };
@@ -2119,7 +2079,9 @@ For a single file, get_file_urls is cheaper — it needs no archive. To move a p
             itemIds: item_ids?.length ? item_ids : undefined,
             packageName: package_name,
             exportVersion: export_version,
+            includeUltraHdr: include_ultra_hdr ?? 'auto',
             ...(watermarkSettings ? { watermarkSettings } : {}),
+            ...(max_dimension !== undefined ? { maxDimension: max_dimension } : {}),
           });
           taskId = started.taskId;
         } catch (e) {

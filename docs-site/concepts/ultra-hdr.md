@@ -85,7 +85,7 @@ Single-image downloads (`/api/projects/:projectId/hdr/items/:albumItemId/downloa
 
 ## Watermarks
 
-An Ultra HDR export can carry a watermark: pass `watermark` or `watermarkSettings` to `export_album_hdr`. The watermark is drawn on each image as in any watermarked export. The gain map is made from the image without the watermark, so the text is never read as a highlight, and then the same text is drawn on the gain map in black at the same opacity. Black on a gain map means no boost, so the watermark shows at the same brightness on an HDR screen as on an SDR one instead of glowing like a highlight.
+An Ultra HDR export can carry a watermark: switch **Export Ultra HDR version** on in the web watermark screen, or pass `watermark` / `watermarkSettings` to `export_project_album` (with Ultra HDR) or `export_album_hdr`. The watermark is drawn on each image as in any watermarked export. The gain map is made from the image without the watermark, so the text is never read as a highlight, and then the same text is drawn on the gain map in black at the same opacity. Black on a gain map means no boost, so the watermark shows at the same brightness on an HDR screen as on an SDR one instead of glowing like a highlight.
 
 A gain map is the image scaled evenly, and a watermark's size and margins follow the image's short edge, so drawing it at the gain map's own size lines it up with the image whatever the gain map's scale. An image whose stored gain map does not match its proportions goes into the ZIP watermarked without HDR (named `<base>_watermark.jpg`), and the server logs it.
 

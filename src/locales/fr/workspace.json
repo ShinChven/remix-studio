@@ -60,6 +60,8 @@
       "watermarkedPartial": "{{watermarked}}/{{total}} filigranés",
       "watermarkedHint": "Les images filigranées dans le ZIP portent le suffixe _watermark.jpg.",
       "watermarkedPartialHint": "Seules les images ont reçu un filigrane (_watermark.jpg) ; les autres fichiers sont restés inchangés.",
+      "ultraHdr": "Ultra HDR",
+      "ultraHdrHint": "Les images fixes dans le ZIP sont empaquetées en JPEG Ultra HDR (*_HDR.jpg).",
       "maxSize": "Max {{size}} px"
     },
     "pagination": "Page {{current}} sur {{total}}",

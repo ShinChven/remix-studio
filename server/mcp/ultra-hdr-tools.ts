@@ -14,9 +14,17 @@ import {
 } from '../services/ultra-hdr/constants';
 import { prepareVisualInspectionImage } from '../services/ultra-hdr/engine';
 import { builtInUltraHdrPresets, UltraHdrPresetError, UltraHdrPresetService } from '../services/ultra-hdr/presets';
-import { ProjectExportError, startProjectAlbumExport } from '../services/project-export';
+import { ProjectExportError, startProjectAlbumExport, type StartedProjectExport } from '../services/project-export';
 import { createCampaignMediaService } from '../services/campaign-media';
 import { watermarkInputShape, watermarkOptionFromInput } from './campaign-media-tools';
+import { exportMaxDimensionSchema } from '../utils/watermark';
+import { createAppUrlBuilder } from './app-urls';
+import {
+  DEFAULT_EXPORT_WAIT_SECONDS,
+  describeExportTask,
+  MAX_EXPORT_WAIT_SECONDS,
+  waitForExportTask,
+} from './export-task-helpers';
 import { savedUltraHdrParams } from '../services/ultra-hdr/saved-params';
 import { parseUltraHdrSettings, UltraHdrSettingsError } from '../services/ultra-hdr/settings-input';
 
@@ -60,6 +68,7 @@ export function createUltraHdrTools(deps: ToolDependencies): AssistantToolDefini
   const { prisma, storage, ultraHdrQueue, projectEvents } = deps;
   const presets = new UltraHdrPresetService(prisma, deps.liveEvents);
   const campaignMedia = createCampaignMediaService(deps);
+  const appUrls = createAppUrlBuilder(deps.appBaseUrl);
   const tools: AssistantToolDefinition[] = [];
 
   // 1. Update project-level workflow Ultra HDR auto-generation settings
@@ -354,48 +363,77 @@ export function createUltraHdrTools(deps: ToolDependencies): AssistantToolDefini
     name: 'export_album_hdr',
     title: 'Export Album as Ultra HDR ZIP',
     description:
-      'Start a background export task that packages the project album images as standard Ultra HDR .jpg files in a ZIP archive. Each image uses its saved Ultra HDR settings (set with update_album_hdr_params), or the project defaults when it has none: a stored gain map made with those settings is reused, and any image without one gets a gain map made during the export, so generating first is optional. Video and audio items are included unchanged.',
+      'Start a background export task that packages the project album images as standard Ultra HDR .jpg files in a ZIP archive. Each image uses its saved Ultra HDR settings (set with update_album_hdr_params), or the project defaults when it has none: a stored gain map made with those settings is reused, and any image without one gets a gain map made during the export, so generating first is optional. Video and audio items are included unchanged. Waits up to waitSeconds for completion and returns a temporary downloadUrl.',
     inputSchema: {
-      projectId: z.string().min(1).describe('Project ID'),
+      projectId: z.string().min(1).optional().describe('Project ID. Required unless taskId is given.'),
       itemIds: z.array(z.string().min(1)).optional().describe('Optional subset of albumItemIds; omit to export the entire album.'),
+      exportVersion: z.enum(['raw', 'optimized']).optional().default('raw').describe('Which asset variant to package with the gain map: "raw" originals (default) or "optimized" variants where available.'),
       packageName: z.string().optional().describe('Optional ZIP archive display name.'),
       ...watermarkInputShape('none', 'The watermark is drawn on each image and held at no boost on its gain map, so it shows at the same brightness on HDR and SDR screens. Try it first with preview_watermark.'),
+      maxDimension: exportMaxDimensionSchema.optional().describe('Optional longest-edge size limit in px (256-8192) when exporting with a watermark. Never enlarges smaller images.'),
+      taskId: z.string().min(1).optional().describe('Resume waiting on an export already started by this tool. When set, no new export is started.'),
+      waitSeconds: z
+        .number()
+        .int()
+        .min(0)
+        .max(MAX_EXPORT_WAIT_SECONDS)
+        .default(DEFAULT_EXPORT_WAIT_SECONDS)
+        .describe(`How long to wait for the archive before returning progress (default ${DEFAULT_EXPORT_WAIT_SECONDS}s, max ${MAX_EXPORT_WAIT_SECONDS}s)`),
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
     category: 'mutate',
     requiresConfirmation: false,
     handler: async (userId, input) => {
-      let watermarkSettings;
-      try {
-        watermarkSettings = await campaignMedia.resolveWatermarkOption(userId, watermarkOptionFromInput(input), 'none');
-      } catch (e: any) {
-        return { text: JSON.stringify({ error: e?.message || 'Invalid watermark settings' }), isError: true };
+      let taskId = typeof input.taskId === 'string' ? input.taskId.trim() : '';
+      let started: StartedProjectExport | undefined;
+      if (!taskId) {
+        const projectId = typeof input.projectId === 'string' ? input.projectId.trim() : '';
+        if (!projectId) {
+          return { text: JSON.stringify({ error: 'projectId is required unless taskId is provided.' }), isError: true };
+        }
+        let watermarkSettings;
+        try {
+          watermarkSettings = await campaignMedia.resolveWatermarkOption(userId, watermarkOptionFromInput(input), 'none');
+        } catch (e: any) {
+          return { text: JSON.stringify({ error: e?.message || 'Invalid watermark settings' }), isError: true };
+        }
+        try {
+          started = await startProjectAlbumExport(
+            {
+              repository: deps.repository,
+              userRepository: deps.userRepository,
+              storage: deps.storage,
+              exportStorage: deps.exportStorage,
+              exportManager: deps.exportManager,
+            },
+            userId,
+            {
+              projectId,
+              itemIds: input.itemIds,
+              packageName: input.packageName,
+              exportVersion: input.exportVersion === 'optimized' ? 'optimized' : 'raw',
+              includeUltraHdr: true,
+              ...(watermarkSettings ? { watermarkSettings } : {}),
+              ...(input.maxDimension !== undefined ? { maxDimension: input.maxDimension } : {}),
+            },
+          );
+          taskId = started.taskId;
+        } catch (e) {
+          if (e instanceof ProjectExportError) return { text: JSON.stringify({ error: e.message }), isError: true };
+          throw e;
+        }
       }
-      let started;
-      try {
-        started = await startProjectAlbumExport(
-          {
-            repository: deps.repository,
-            userRepository: deps.userRepository,
-            storage: deps.storage,
-            exportStorage: deps.exportStorage,
-            exportManager: deps.exportManager,
-          },
-          userId,
-          {
-            projectId: input.projectId,
-            itemIds: input.itemIds,
-            packageName: input.packageName,
-            exportVersion: 'raw',
-            includeUltraHdr: true,
-            ...(watermarkSettings ? { watermarkSettings } : {}),
-          },
-        );
-      } catch (e) {
-        if (e instanceof ProjectExportError) return { text: JSON.stringify({ error: e.message }), isError: true };
-        throw e;
+
+      const waitSeconds = typeof input.waitSeconds === 'number' ? input.waitSeconds : DEFAULT_EXPORT_WAIT_SECONDS;
+      const task = await waitForExportTask(deps.exportManager, userId, taskId, waitSeconds);
+      if (!task) {
+        return { text: JSON.stringify({ error: `Export task "${taskId}" not found.` }), isError: true };
       }
-      const payload = { ...started, watermarked: Boolean(watermarkSettings) };
+
+      const payload = {
+        ...describeExportTask(task, 'export_album_hdr', appUrls, 'taskId'),
+        ...(started ? { itemCount: started.itemCount, estimatedSize: started.estimatedSize } : {}),
+      };
       return { text: JSON.stringify(payload), structuredContent: payload };
     },
   });
