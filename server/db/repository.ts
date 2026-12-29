@@ -8,7 +8,7 @@ export interface IRepository {
   /** The values that name a stored file outside the account. */
   foreignFiles(userId: string, values: readonly unknown[]): Promise<string[]>;
 
-  getUserLibraries(userId: string, page?: number, limit?: number, q?: string, includeItems?: boolean, type?: LibraryType, nameOnly?: boolean): Promise<{ items: Library[], total: number, page: number, pages: number }>;
+  getUserLibraries(userId: string, page?: number, limit?: number, q?: string, includeItems?: boolean, type?: LibraryType, nameOnly?: boolean, excludeAgentBlocked?: boolean): Promise<{ items: Library[], total: number, page: number, pages: number }>;
   getLibrary(userId: string, libraryId: string): Promise<Library | null>;
   getLibraryType(userId: string, libraryId: string): Promise<LibraryType | null>;
   getLibrarySummary(userId: string, libraryId: string, includeItemCount?: boolean): Promise<Omit<Library, 'items'> | null>;
@@ -16,7 +16,7 @@ export interface IRepository {
   getLibraryItemRefs(userId: string, libraryIds: string[]): Promise<import('./library-repository').LibraryItemRefs[]>;
   getLibraryItemContents(userId: string, itemIds: string[]): Promise<Map<string, { content: string; title?: string }>>;
   createLibrary(userId: string, library: Omit<Library, 'items'>): Promise<void>;
-  updateLibrary(userId: string, libraryId: string, updates: { name?: string; description?: string | null; type?: string }): Promise<void>;
+  updateLibrary(userId: string, libraryId: string, updates: { name?: string; description?: string | null; type?: string; agentBlocked?: boolean }): Promise<void>;
   deleteLibrary(userId: string, libraryId: string): Promise<void>;
   setLibraryPinned(userId: string, libraryId: string, pinned: boolean): Promise<void>;
   countPinnedLibraries(userId: string): Promise<number>;
@@ -31,10 +31,10 @@ export interface IRepository {
   moveLibraryItems(userId: string, libraryId: string, destinationLibraryId: string, itemIds: string[]): Promise<number>;
 
   // === Library Search ===
-  searchLibraryItems(userId: string, query?: string, options?: { libraryId?: string; tags?: string[]; page?: number; limit?: number }): Promise<{ items: (LibraryItem & { libraryId: string; libraryName: string; libraryDescription?: string })[]; total: number; page: number; pages: number }>;
+  searchLibraryItems(userId: string, query?: string, options?: { libraryId?: string; tags?: string[]; page?: number; limit?: number; excludeAgentBlocked?: boolean }): Promise<{ items: (LibraryItem & { libraryId: string; libraryName: string; libraryDescription?: string })[]; total: number; page: number; pages: number }>;
 
   // === Project Group CRUD ===
-  listProjectGroups(userId: string, options?: { page?: number; limit?: number; q?: string }): Promise<{ items: ProjectGroup[]; total: number; page: number; pages: number }>;
+  listProjectGroups(userId: string, options?: { page?: number; limit?: number; q?: string; excludeAgentBlocked?: boolean }): Promise<{ items: ProjectGroup[]; total: number; page: number; pages: number }>;
   getProjectGroup(userId: string, groupId: string): Promise<ProjectGroup | null>;
   createProjectGroup(userId: string, input: { name: string; description?: string | null; projectIds?: string[] }): Promise<ProjectGroup>;
   updateProjectGroup(userId: string, groupId: string, input: ProjectGroupUpdateInput): Promise<{ group: ProjectGroup; affectedProjectIds: string[] }>;
@@ -51,7 +51,7 @@ export interface IRepository {
   deleteProjectNote(userId: string, projectId: string, noteId: string): Promise<boolean>;
 
   // === Project CRUD ===
-  getUserProjects(userId: string, page?: number, limit?: number, q?: string, status?: ProjectStatus | 'all', nameOnly?: boolean, summary?: boolean, groupId?: string): Promise<{ items: Project[], total: number, page: number, pages: number }>;
+  getUserProjects(userId: string, page?: number, limit?: number, q?: string, status?: ProjectStatus | 'all', nameOnly?: boolean, summary?: boolean, groupId?: string, excludeAgentBlocked?: boolean): Promise<{ items: Project[], total: number, page: number, pages: number }>;
   getProject(userId: string, projectId: string): Promise<Project | null>;
   getProjectWorkflow(userId: string, projectId: string): Promise<import('../../src/types').WorkflowItem[]>;
   getProjectWorkflowState(userId: string, projectId: string): Promise<{ items: import('../../src/types').WorkflowItem[]; workflowHash: string }>;

@@ -73,6 +73,8 @@ export interface ProjectBundleSettings {
   civitaiConfig?: CivitaiGenerationConfig;
   hdrEnabled?: boolean;
   hdrDefaultParams?: UltraHdrParams;
+  albumAgentBlocked?: boolean;
+  agentBlocked?: boolean;
   createdAt?: number;
 }
 
@@ -264,6 +266,8 @@ export function buildProjectBundleManifest(input: {
       civitaiConfig: project.civitaiConfig,
       ...(typeof project.hdrEnabled === 'boolean' ? { hdrEnabled: project.hdrEnabled } : {}),
       ...(project.hdrDefaultParams ? { hdrDefaultParams: project.hdrDefaultParams } : {}),
+      ...(project.albumAgentBlocked ? { albumAgentBlocked: true } : {}),
+      ...(project.agentBlocked ? { agentBlocked: true } : {}),
       createdAt: project.createdAt,
     },
     workflow,
@@ -476,6 +480,8 @@ export function parseProjectBundleManifest(raw: unknown): ProjectBundleManifest 
       civitaiConfig: sanitizeCivitaiConfig(project.civitaiConfig),
       ...(typeof project.hdrEnabled === 'boolean' ? { hdrEnabled: project.hdrEnabled } : {}),
       ...(parseBundleUltraHdrParams(project.hdrDefaultParams) ? { hdrDefaultParams: parseBundleUltraHdrParams(project.hdrDefaultParams) } : {}),
+      ...(project.albumAgentBlocked === true ? { albumAgentBlocked: true } : {}),
+      ...(project.agentBlocked === true ? { agentBlocked: true } : {}),
       createdAt: typeof project.createdAt === 'number' ? project.createdAt : undefined,
     },
     workflow: workflow.map((item: any) => ({

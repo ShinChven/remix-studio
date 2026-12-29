@@ -26,6 +26,8 @@ import {
   type WatermarkDownloadTarget,
 } from '../services/quick-watermark';
 import { createAppUrlBuilder } from './app-urls';
+import { agentBlockedResult } from './agent-access';
+import { findBlockedCampaignIds } from '../services/agent-access';
 import { buildContactSheet, CONTACT_SHEET_MAX_TILES } from '../utils/contact-sheet';
 import { prepareVisualInspectionImage } from '../services/ultra-hdr/engine';
 import { X_MAX_PHOTOS, THREADS_MAX_CAROUSEL_ITEMS } from '../services/social';
@@ -451,6 +453,10 @@ The posts are made in the background. The call waits up to wait_seconds (default
       };
 
       if (taskId) {
+        const known = postBatches.get(userId, taskId);
+        if (known && (await findBlockedCampaignIds(prisma, userId, { campaignIds: [known.campaignId] })).size > 0) {
+          return agentBlockedResult(`Campaign "${known.campaignId}"`);
+        }
         const task = await postBatches.wait(userId, taskId, wait_seconds * 1000);
         if (!task) return errorResult(`Task "${taskId}" not found. Finished tasks are kept for 30 minutes; list_posts shows the posts.`);
         const payload = describeCampaignPostBatch(task);

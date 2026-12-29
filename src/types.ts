@@ -188,6 +188,8 @@ export interface Library {
   createdAt?: number;
   updatedAt?: number;
   pinnedAt?: string | null;
+  /** The user closed this library to AI agents (the assistant and MCP clients). */
+  agentBlocked?: boolean;
 }
 
 export type ProjectType = 'image' | 'text' | 'video' | 'audio' | 'comfyui' | 'civitai';
@@ -4435,6 +4437,10 @@ export interface Project {
   /** Ultra HDR workflow auto-generation settings (image projects). */
   hdrEnabled?: boolean;
   hdrDefaultParams?: UltraHdrParams;
+  /** The user closed this project's album to AI agents; the project itself stays open to them. */
+  albumAgentBlocked?: boolean;
+  /** The user closed the whole project to AI agents. */
+  agentBlocked?: boolean;
   // Civitai projects: the checkpoint, resources and parameters drafted jobs
   // run with. The API token lives on the Civitai provider (`providerId`).
   civitaiConfig?: CivitaiGenerationConfig;

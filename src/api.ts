@@ -462,7 +462,7 @@ export async function fetchLibraryMatchCounts(filters: LibraryTagFilter[]): Prom
   return handleResponse<{ libraries: Library[]; counts: number[] }>(res, 'Failed to count library items');
 }
 
-export async function createLibrary(library: { id: string; name: string; description?: string; type: string }): Promise<void> {
+export async function createLibrary(library: { id: string; name: string; description?: string; type: string; agentBlocked?: boolean }): Promise<void> {
   const res = await apiFetch('/api/libraries', {
     method: 'POST',
     headers: getHeaders(),
@@ -474,7 +474,7 @@ export async function createLibrary(library: { id: string; name: string; descrip
   }
 }
 
-export async function updateLibrary(id: string, updates: { name?: string; description?: string; type?: string }): Promise<void> {
+export async function updateLibrary(id: string, updates: { name?: string; description?: string; type?: string; agentBlocked?: boolean }): Promise<void> {
   const res = await apiFetch(`/api/libraries/${id}`, {
     method: 'PUT',
     headers: getHeaders(),
@@ -3248,7 +3248,7 @@ export async function fetchCampaignHistory(page = 1, pageSize = 25, startDate?: 
   return handleResponse<any>(res, 'Failed to fetch campaign history');
 }
 
-export async function createCampaign(data: { name: string; description?: string; socialAccountIds?: string[] }): Promise<any> {
+export async function createCampaign(data: { name: string; description?: string; socialAccountIds?: string[]; agentBlocked?: boolean }): Promise<any> {
   const res = await apiFetch('/api/campaigns', {
     method: 'POST',
     headers: getHeaders(),
@@ -3302,7 +3302,7 @@ export async function fetchCampaignPostIds(
   return handleResponse<any>(res, 'Failed to fetch campaign post ids');
 }
 
-export async function updateCampaign(id: string, data: { name?: string; description?: string | null; socialAccountIds?: string[]; status?: string }): Promise<any> {
+export async function updateCampaign(id: string, data: { name?: string; description?: string | null; socialAccountIds?: string[]; status?: string; agentBlocked?: boolean }): Promise<any> {
   const res = await apiFetch(`/api/campaigns/${id}`, {
     method: 'PUT',
     headers: getHeaders(),

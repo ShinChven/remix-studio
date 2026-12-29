@@ -6,6 +6,7 @@ import { bearerChallenge, requestBaseUrl, resolveBearer } from '../auth/bearer';
 import { createAssistantToolDefinitions, AssistantToolDefinition, ToolDependencies } from './tool-definitions';
 import { getTransportInputSchema, resolveExternalToolCall } from './tool-confirmation';
 import { RESOURCE_REF_GUIDE } from './resource-refs';
+import { findBlockedStorageKeys } from '../services/agent-access';
 import { buildMcpAppResultMeta, getMcpAppToolMeta, registerMcpAppResources } from './apps/mcp-apps';
 
 type Variables = { mcpUserId: string };
@@ -45,7 +46,7 @@ function registerToolOnServer(server: McpServer, tool: AssistantToolDefinition, 
         ? result.structuredContent
         : undefined;
       const resultMeta = appMeta && !result.isError
-        ? await buildMcpAppResultMeta(tool.name, structuredContent, toolDeps.storage)
+        ? await buildMcpAppResultMeta(tool.name, structuredContent, toolDeps.storage, (keys) => findBlockedStorageKeys(toolDeps.prisma, userId, keys))
         : undefined;
       const content: Array<
         | { type: 'text'; text: string }

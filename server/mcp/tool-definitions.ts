@@ -10,6 +10,8 @@ import type { QueueManager } from '../queue/queue-manager';
 import type { ExportManager } from '../queue/export-manager';
 import type { UltraHdrQueue } from '../queue/ultra-hdr-queue';
 import { createUltraHdrTools } from './ultra-hdr-tools';
+import { idsInToolInput, withAgentAccess } from './agent-access';
+import { findBlockedAlbumIds, findBlockedProjectIds, findBlockedStorageKeys } from '../services/agent-access';
 import { createProjectGroupTools } from './project-group-tools';
 import { createProjectNoteTools } from './project-note-tools';
 import {
@@ -451,6 +453,9 @@ async function assertPostMediaSourceAllowed(
   }
 
   if (isInStorageFolder(`campaigns/${campaignId}`, source)) return source;
+  if ((await findBlockedStorageKeys(prisma, userId, [source])).size > 0) {
+    throw new Error('sourceUrl is a file the user has hidden from AI agents');
+  }
 
   const [libraryMatch, albumMatch, postMediaMatch] = await Promise.all([
     prisma.libraryItem.findFirst({
@@ -501,7 +506,9 @@ async function assertPostMediaSourceAllowed(
  * Batch ownership check for raw storage keys. A key passes only when it is
  * stored in the account and still referenced by a record the authenticated user
  * owns — library items, album items, job outputs, project workflow items, or
- * campaign post media.
+ * campaign post media — and none of those is hidden from AI agents. Files the
+ * workflow of `workflowProjectId` already holds pass regardless, so its steps
+ * can be saved again.
  * Returns the subset of `keys` that passed, so callers can report the rest as
  * denied.
  */
@@ -510,6 +517,7 @@ async function resolveOwnedStorageKeys(
   repository: IRepository,
   userId: string,
   keys: string[],
+  workflowProjectId?: string,
 ): Promise<Set<string>> {
   const named = [...new Set(keys.map((key) => key.trim()).filter((key) => key && isInternalStorageValue(key)))];
   const foreign = new Set(await repository.foreignFiles(userId, named));
@@ -517,7 +525,8 @@ async function resolveOwnedStorageKeys(
   if (candidates.length === 0) return new Set();
 
   const inList = { in: candidates };
-  const [libraryItems, albumItems, jobs, workflowItems, postMedia] = await Promise.all([
+  const [blocked, libraryItems, albumItems, jobs, workflowItems, postMedia] = await Promise.all([
+    findBlockedStorageKeys(prisma, userId, candidates),
     prisma.libraryItem.findMany({
       where: {
         library: { userId },
@@ -541,10 +550,10 @@ async function resolveOwnedStorageKeys(
     }),
     prisma.workflowItem.findMany({
       where: {
-        project: { userId },
+        project: { userId, agentBlocked: false },
         OR: [{ value: inList }, { thumbnailUrl: inList }, { optimizedUrl: inList }],
       },
-      select: { type: true, value: true, thumbnailUrl: true, optimizedUrl: true },
+      select: { projectId: true, type: true, value: true, thumbnailUrl: true, optimizedUrl: true },
     }),
     prisma.postMedia.findMany({
       where: {
@@ -559,8 +568,8 @@ async function resolveOwnedStorageKeys(
   // never asked for, so every value is re-checked against the requested set.
   const requested = new Set(candidates);
   const owned = new Set<string>();
-  const allow = (value?: string | null) => {
-    if (value && requested.has(value)) owned.add(value);
+  const allow = (value?: string | null, evenBlocked = false) => {
+    if (value && requested.has(value) && (evenBlocked || !blocked.has(value))) owned.add(value);
   };
   for (const item of libraryItems) {
     allow(item.content);
@@ -580,9 +589,10 @@ async function resolveOwnedStorageKeys(
   for (const item of workflowItems) {
     // A text item's value is prompt text, not a file, even if it happens to
     // match a key.
-    if (item.type === 'image' || item.type === 'video' || item.type === 'audio') allow(item.value);
-    allow(item.thumbnailUrl);
-    allow(item.optimizedUrl);
+    const alreadyInUse = item.projectId === workflowProjectId;
+    if (item.type === 'image' || item.type === 'video' || item.type === 'audio') allow(item.value, alreadyInUse);
+    allow(item.thumbnailUrl, alreadyInUse);
+    allow(item.optimizedUrl, alreadyInUse);
   }
   for (const media of postMedia) {
     allow(media.sourceUrl);
@@ -720,9 +730,10 @@ export function createAssistantToolDefinitions(deps: ToolDependencies): Assistan
 
   /** Draft / queue / done / album tallies for one project, shared by the job tools. */
   async function readProjectCounts(userId: string, projectId: string): Promise<ProjectJobCounts> {
-    const [statusCounts, album] = await Promise.all([
+    const [statusCounts, albumItems] = await Promise.all([
       repository.countProjectJobsByStatus(userId, projectId),
-      repository.getProjectAlbum(userId, projectId, { limit: 1 }),
+      findBlockedAlbumIds(prisma, userId, [projectId]).then(async (blocked) =>
+        blocked.size > 0 ? undefined : (await repository.getProjectAlbum(userId, projectId, { limit: 1 })).total),
     ]);
 
     return {
@@ -735,7 +746,7 @@ export function createAssistantToolDefinitions(deps: ToolDependencies): Assistan
       totalJobs:
         statusCounts.draft + statusCounts.pending + statusCounts.processing
         + statusCounts.completed + statusCounts.failed,
-      albumItems: album.total,
+      ...(albumItems === undefined ? {} : { albumItems }),
     };
   }
 
@@ -754,6 +765,11 @@ export function createAssistantToolDefinitions(deps: ToolDependencies): Assistan
     for (const step of steps) {
       if (!step.libraryId) continue;
       const library = libraries.get(step.libraryId);
+      if (library?.agentBlocked) {
+        // The step stays visible so the workflow can be edited around it; what the library holds does not.
+        step.libraryBlocked = true;
+        continue;
+      }
       step.libraryName = library?.name ?? null;
       step.libraryType = library?.type ?? null;
       step.libraryItemCount = library?.itemCount ?? null;
@@ -778,6 +794,7 @@ export function createAssistantToolDefinitions(deps: ToolDependencies): Assistan
       format: project.format ?? null,
       resolution: project.resolution ?? null,
       duration: project.duration ?? null,
+      ...(project.albumAgentBlocked ? { albumBlocked: true } : {}),
     };
   }
 
@@ -965,12 +982,12 @@ export function createAssistantToolDefinitions(deps: ToolDependencies): Assistan
     }
 
     if (keyFields.length > 0) {
-      const owned = await resolveOwnedStorageKeys(prisma, repository, userId, keyFields.map((entry) => entry.key));
+      const owned = await resolveOwnedStorageKeys(prisma, repository, userId, keyFields.map((entry) => entry.key), projectId);
       const denied = keyFields.filter((entry) => !owned.has(entry.key));
       if (denied.length > 0) {
         return {
           error: errorResult(
-            `Some workflow items point at files that are not in this account: ${denied
+            `Some workflow items point at files that are not in this account, or that the user has hidden from AI agents: ${denied
               .map((entry) => `workflowItems[${entry.index}].${entry.field} "${entry.key}"`)
               .join(', ')}. Use storage keys from get_project, get_library_items or get_album_items, or upload the file with create_upload and pass its uploadId.`,
           ),
@@ -1453,7 +1470,7 @@ export function createAssistantToolDefinitions(deps: ToolDependencies): Assistan
   tools.push({
     name: 'search_library_items',
     title: 'Search Library Items',
-    description: 'Search library items by keyword (matches content and title) and/or tags. Returns matching items with their library context, including the owning library\'s "libraryUrl" so results can be linked back to the app. Long content is truncated in the preview.',
+    description: 'Search library items by keyword (matches content and title) and/or tags. Returns matching items with their library context, including the owning library\'s "libraryUrl" so results can be linked back to the app. Long content is truncated in the preview. Libraries the user has hidden from AI agents are left out.',
     inputSchema: {
       query: z.string().optional().describe('Optional search keyword to match against item content and title'),
       library_id: z.string().optional().describe('Optional: limit search to a specific library'),
@@ -1476,6 +1493,7 @@ export function createAssistantToolDefinitions(deps: ToolDependencies): Assistan
         tags,
         page,
         limit,
+        excludeAgentBlocked: true,
       });
       const items = result.items.map((item) => {
         const preview = truncateContent(item.content ?? '');
@@ -1547,7 +1565,7 @@ export function createAssistantToolDefinitions(deps: ToolDependencies): Assistan
   tools.push({
     name: 'list_albums',
     title: 'List Albums',
-    description: 'List project albums for the authenticated user, with project descriptions, album item count, total album size, and the "projectUrl" that opens each project in Remix Studio. Defaults to active projects only — pass status="archived" or "all" to include archived.',
+    description: 'List project albums for the authenticated user, with project descriptions, album item count, total album size, and the "projectUrl" that opens each project in Remix Studio. Defaults to active projects only — pass status="archived" or "all" to include archived. "albumBlocked": true marks an album the user has hidden from AI agents: its project can still be used, but tools that reach the album refuse.',
     inputSchema: {
       status: z.enum(['active', 'archived', 'all']).default('active').describe('Project status filter (default "active")'),
       groupId: z.string().optional().describe('Optional project group ID filter, or "none" for ungrouped projects'),
@@ -1565,7 +1583,7 @@ export function createAssistantToolDefinitions(deps: ToolDependencies): Assistan
       };
       let projectsResult;
       try {
-        projectsResult = await repository.getUserProjects(userId, page, limit, undefined, status, false, false, groupId);
+        projectsResult = await repository.getUserProjects(userId, page, limit, undefined, status, false, false, groupId, true);
       } catch (e: any) {
         if (e?.code === 'group_not_found') {
           return { text: JSON.stringify({ error: `Project group "${groupId}" not found.` }), isError: true };
@@ -1585,9 +1603,13 @@ export function createAssistantToolDefinitions(deps: ToolDependencies): Assistan
           groupId: project.groupId ?? null,
           groupName: project.group?.name ?? null,
           projectStatus: project.status,
-          itemCount: stats.itemCount,
-          totalSize: stats.totalSize,
-          totalSizeFormatted: formatSize(stats.totalSize),
+          ...(project.albumAgentBlocked
+            ? { albumBlocked: true }
+            : {
+                itemCount: stats.itemCount,
+                totalSize: stats.totalSize,
+                totalSizeFormatted: formatSize(stats.totalSize),
+              }),
         };
       });
 
@@ -2157,7 +2179,7 @@ Set download=true to get a URL that saves as a file (Content-Disposition: attach
           .filter((key) => !owned.has(key))
           .map((key) => ({
             key,
-            reason: 'Not found among media owned by the authenticated user (library items, album items, job outputs, or campaign post media).',
+            reason: 'Not found among media owned by the authenticated user (library items, album items, job outputs, or campaign post media), or hidden by the user from AI agents.',
           })),
       ];
 
@@ -3036,7 +3058,7 @@ Staged files are kept for 24 hours and count toward the storage quota until then
   tools.push({
     name: 'list_libraries',
     title: 'List Libraries',
-    description: 'List libraries (text, image, audio, video) for the authenticated user. Returns library id, name, description, type, item count, and a "url" that opens the library in Remix Studio — show that url when presenting a library to the user. Use the library id as libraryId when composing workflow items of type *_from_library or *_library.',
+    description: 'List libraries (text, image, audio, video) for the authenticated user. Returns library id, name, description, type, item count, and a "url" that opens the library in Remix Studio — show that url when presenting a library to the user. Use the library id as libraryId when composing workflow items of type *_from_library or *_library. Libraries the user has hidden from AI agents are not listed.',
     inputSchema: {
       query: z.string().optional().describe('Optional: search libraries by name (case-insensitive)'),
       type: z.enum(['text', 'image', 'audio', 'video']).optional().describe('Optional: filter by library type'),
@@ -3052,7 +3074,7 @@ Staged files are kept for 24 hours and count toward the storage quota until then
         page: number;
         limit: number;
       };
-      const result = await repository.getUserLibraries(userId, page, limit, query, false, type as any);
+      const result = await repository.getUserLibraries(userId, page, limit, query, false, type as any, false, true);
       const libraries = result.items.map((lib) => ({
         id: lib.id,
         url: appUrls.library(lib.id),
@@ -4005,7 +4027,7 @@ Returned fields:
 - "drafts": jobs staged but not started — what draft_jobs creates and start_jobs consumes.
 - "pending" / "processing" / "queued": waiting to run, running now, and the sum of the two ("the queue").
 - "completed" / "failed": finished runs, successful and not.
-- "albumItems": results saved to the project album (a completed job leaves one behind, and album items also survive job cleanup, so this is usually the higher number).
+- "albumItems": results saved to the project album (a completed job leaves one behind, and album items also survive job cleanup, so this is usually the higher number). Left out when the user has hidden the album from AI agents.
 
 Also returns the project's "url" — show it when reporting progress so the user can open the queue.`,
     inputSchema: {
@@ -4102,7 +4124,8 @@ Returns "url" — the queue monitor page — so the user can open it.`,
       };
 
       if (breakdown === 'projects') {
-        const rows = status.projects || [];
+        const hidden = await findBlockedProjectIds(prisma, userId, { projectIds: (status.projects || []).map((project) => project.id) });
+        const rows = (status.projects || []).filter((project) => !hidden.has(project.id));
         response.projects = rows.slice(0, limit).map((project) => ({
           id: project.id,
           name: project.name,
@@ -4155,7 +4178,7 @@ Returns "url" — the queue monitor page — so the user can open it.`,
 Pick at most one scope — the two cannot be combined:
 - "projectId": only that project's failures.
 - "providerId": only failures on that provider's queue.
-- neither: every failed job in the account.
+- neither: every failed job in the account, except in projects the user has hidden from AI agents.
 
 Only jobs sitting in "failed" are removed. Drafts, queued, running, and completed jobs are untouched, and album items already saved by successful runs survive. A cleared failure is gone for good — it can no longer be retried — so read the counts with get_queue_status or get_project_job_counts and confirm the number with the user first.
 
@@ -4207,7 +4230,7 @@ Returns "url" — the project page when scoped to a project, otherwise the queue
         providerName = provider.name;
       }
 
-      const { cleared, resumedProjects } = await queueManager.clearFailedJobs(userId, { projectId, providerId });
+      const { cleared, resumedProjects } = await queueManager.clearFailedJobs(userId, { projectId, providerId }, { excludeAgentBlocked: true });
 
       const scope = projectId ? 'project' : providerId ? 'provider' : 'all';
       const scopeLabel = projectId
@@ -4725,7 +4748,7 @@ Returns a "batchId" that tracks this wave of jobs. Pass "autoResume: true" (with
   tools.push({
     name: 'list_campaigns',
     title: 'List Campaigns',
-    description: 'Returns the users social media campaigns, each with a "url" that opens it in Remix Studio — show that url when presenting a campaign to the user.',
+    description: 'Returns the users social media campaigns, each with a "url" that opens it in Remix Studio — show that url when presenting a campaign to the user. Campaigns the user has hidden from AI agents are not listed.',
     inputSchema: {
       status: z.enum(CAMPAIGN_STATUS_VALUES).optional().describe('Filter by status'),
     },
@@ -4733,7 +4756,7 @@ Returns a "batchId" that tracks this wave of jobs. Pass "autoResume: true" (with
     category: 'read',
     handler: async (userId, { status }) => {
       const rows = await prisma.campaign.findMany({
-        where: { userId, ...(status ? { status } : {}) },
+        where: { userId, agentBlocked: false, ...(status ? { status } : {}) },
         include: { socialAccounts: { select: SAFE_SOCIAL_ACCOUNT_SELECT }, _count: { select: { posts: true } } }
       });
       const campaigns = rows.map((campaign) => ({ ...campaign, url: appUrls.campaign(campaign.id) }));
@@ -5184,25 +5207,12 @@ Each entry carries the post's "url", its status and schedule, a short "textPrevi
   tools.push(...createProjectGroupTools(deps));
   tools.push(...createProjectNoteTools(deps));
 
-  return tools.map((tool) => withTrashedProjectsHidden(tool, repository));
+  return tools.map((tool) => withTrashedProjectsHidden(withAgentAccess(tool, deps), repository));
 }
 
 /** Every project id an input names, at any depth (`project_id`, `projectId`, and those of listed items). */
 export function projectIdsInToolInput(input: unknown): string[] {
-  const ids = new Set<string>();
-  const visit = (value: unknown, depth: number) => {
-    if (depth > 4 || value === null || typeof value !== 'object') return;
-    if (Array.isArray(value)) {
-      for (const entry of value) visit(entry, depth + 1);
-      return;
-    }
-    for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
-      if ((key === 'project_id' || key === 'projectId') && typeof entry === 'string' && entry) ids.add(entry);
-      else visit(entry, depth + 1);
-    }
-  };
-  visit(input, 0);
-  return [...ids];
+  return idsInToolInput(input, ['project_id', 'projectId']);
 }
 
 /**

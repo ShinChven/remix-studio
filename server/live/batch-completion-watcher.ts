@@ -171,8 +171,8 @@ export class BatchCompletionWatcher implements ProjectEventPublisher {
         autoResume: true,
         notifiedAt: null,
         conversationId: { not: null },
-        // A batch whose project went to the recycle bin is not reported as done.
-        project: { deletedAt: null },
+        // A batch whose project went to the recycle bin, or was closed to agents, is not reported as done.
+        project: { deletedAt: null, agentBlocked: false },
       },
       data: { notifiedAt: new Date() },
     });
@@ -206,6 +206,10 @@ function formatBatchResumeMessage(batch: JobBatchSnapshot): string {
 
   if (batch.resumeHint) {
     lines.push(`Next step note: ${batch.resumeHint}`);
+  }
+
+  if (batch.albumBlocked) {
+    lines.push('The user has hidden this project\'s album from AI agents, so its results are not listed and cannot be read.');
   }
 
   if (batch.items.length > 0) {

@@ -269,7 +269,7 @@ export function createLibraryRouter(
       if (id.length > 128 || name.length > 256) return c.json({ error: 'Field too long' }, 400);
       if (description && description.length > 2000) return c.json({ error: 'Description too long' }, 400);
 
-      await repository.createLibrary(user.userId, { id, name, description: description || undefined, type });
+      await repository.createLibrary(user.userId, { id, name, description: description || undefined, type, agentBlocked: body?.agentBlocked === true });
       liveEvents?.publishChange(user.userId, { resource: 'library', action: 'created', id });
       return c.json({ success: true }, 201);
     } catch (e) {
@@ -282,7 +282,7 @@ export function createLibraryRouter(
     try {
       const user = c.get('user') as JwtPayload;
       const body = await c.req.json();
-      const updates: { name?: string; description?: string | null; type?: string } = {};
+      const updates: { name?: string; description?: string | null; type?: string; agentBlocked?: boolean } = {};
       if (typeof body?.name === 'string') updates.name = body.name.trim();
       if (typeof body?.description === 'string') {
         const description = body.description.trim();
@@ -290,6 +290,7 @@ export function createLibraryRouter(
         updates.description = description || null;
       }
       if (typeof body?.type === 'string') updates.type = body.type.trim();
+      if (typeof body?.agentBlocked === 'boolean') updates.agentBlocked = body.agentBlocked;
 
       await repository.updateLibrary(user.userId, c.req.param('id'), updates);
       liveEvents?.publishChange(user.userId, { resource: 'library', action: 'updated', id: c.req.param('id') });
@@ -437,6 +438,7 @@ export function createLibraryRouter(
         name,
         description: sourceLibrary.description,
         type: sourceLibrary.type,
+        agentBlocked: sourceLibrary.agentBlocked,
       });
 
       if (duplicatedItems.length > 0) {

@@ -3,7 +3,7 @@ import { errorText } from '../lib/errors';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { createCampaign, fetchCampaign, fetchSocialAccounts, updateCampaign } from '../../api';
-import { Button, ChipSet, FilterChip, Icon, Ripple, Text, TextField } from '../../m3';
+import { Button, ChipSet, FilterChip, Icon, Ripple, Switch, Text, TextField } from '../../m3';
 import { AccountAvatar } from '../components/campaigns/AccountAvatar';
 import { PlatformIcon, platformLabel } from '../lib/platform';
 import { EmptyState, LoadingState, Page, PageHeader, Section } from '../ui/Page';
@@ -32,6 +32,7 @@ export function CampaignForm() {
   const isEditing = Boolean(id);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [agentBlocked, setAgentBlocked] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [accounts, setAccounts] = useState<SocialAccount[]>([]);
   const [loading, setLoading] = useState(true);
@@ -47,6 +48,7 @@ export function CampaignForm() {
         const campaign = await fetchCampaign(id);
         setName(campaign.name || '');
         setDescription(campaign.description || '');
+        setAgentBlocked(Boolean(campaign.agentBlocked));
         setSelected((campaign.socialAccounts || []).map((a: SocialAccount) => a.id));
       }
     } catch (error) {
@@ -101,7 +103,7 @@ export function CampaignForm() {
     }
     setSaving(true);
     try {
-      const data = { name: name.trim(), description: description.trim(), socialAccountIds: selected };
+      const data = { name: name.trim(), description: description.trim(), socialAccountIds: selected, agentBlocked };
       if (isEditing && id) {
         await updateCampaign(id, data);
         toast.success(t('v2.campaigns.form.updated'));
@@ -136,6 +138,7 @@ export function CampaignForm() {
             <div className="flex flex-col gap-3">
               <TextField variant="outlined" label={t('v2.campaigns.form.name')} placeholder={t('v2.campaigns.form.namePlaceholder')} value={name} onValueChange={setName} fullWidth required />
               <TextField variant="outlined" label={t('v2.campaigns.form.description')} placeholder={t('v2.campaigns.form.descriptionPlaceholder')} value={description} onValueChange={setDescription} multiline rows={4} maxRows={10} fullWidth />
+              <Switch label={t('v2.agentAccess.hide')} supportingText={t('v2.agentAccess.campaignHint')} checked={agentBlocked} onChange={(e) => setAgentBlocked(e.target.checked)} />
             </div>
           </Section>
           <div className="v2-campaign-form__actions">

@@ -22,7 +22,8 @@ export interface ProjectJobCounts {
   completed: number;
   failed: number;
   totalJobs: number;
-  albumItems: number;
+  /** Left out when the user hid the album from AI agents. */
+  albumItems?: number;
 }
 
 /** A Civitai model in a checkpoint or LoRA step. */
@@ -49,6 +50,8 @@ export interface ProjectWorkflowStep {
   libraryName?: string | null;
   libraryType?: string | null;
   libraryItemCount?: number | null;
+  /** The user hid this library from AI agents; its name, type and count are withheld. */
+  libraryBlocked?: boolean;
   selectedTags?: string[];
   disabled: boolean;
   /** Storage keys of a media step's previews. */
@@ -78,6 +81,8 @@ export interface ProjectViewResult {
   format?: string | null;
   resolution?: string | null;
   duration?: number | null;
+  /** The user hid the project's album from AI agents. */
+  albumBlocked?: boolean;
   counts?: ProjectJobCounts;
   /** Absent when the call did not read the workflow. */
   workflowItems?: ProjectWorkflowStep[];

@@ -32,7 +32,7 @@ export class PrismaRepository implements IRepository {
   foreignFiles(userId: string, values: readonly unknown[]) { return this.ownership.foreign(userId, values); }
 
   // === Library CRUD ===
-  getUserLibraries(userId: string, page?: number, limit?: number, q?: string, includeItems?: boolean, type?: LibraryType, nameOnly?: boolean) { return this.libraries.getUserLibraries(userId, page, limit, q, includeItems, type, nameOnly); }
+  getUserLibraries(userId: string, page?: number, limit?: number, q?: string, includeItems?: boolean, type?: LibraryType, nameOnly?: boolean, excludeAgentBlocked?: boolean) { return this.libraries.getUserLibraries(userId, page, limit, q, includeItems, type, nameOnly, excludeAgentBlocked); }
   getLibrary(userId: string, libraryId: string) { return this.libraries.getLibrary(userId, libraryId); }
   getLibraryType(userId: string, libraryId: string) { return this.libraries.getLibraryType(userId, libraryId); }
   getLibrarySummary(userId: string, libraryId: string, includeItemCount?: boolean) { return this.libraries.getLibrarySummary(userId, libraryId, includeItemCount); }
@@ -46,7 +46,7 @@ export class PrismaRepository implements IRepository {
   countPinnedLibraries(userId: string) { return this.libraries.countPinnedLibraries(userId); }
 
   // === Library Search ===
-  searchLibraryItems(userId: string, query?: string, options?: { libraryId?: string; tags?: string[]; page?: number; limit?: number }) { return this.libraries.searchLibraryItems(userId, query, options); }
+  searchLibraryItems(userId: string, query?: string, options?: { libraryId?: string; tags?: string[]; page?: number; limit?: number; excludeAgentBlocked?: boolean }) { return this.libraries.searchLibraryItems(userId, query, options); }
 
   // === Library Item CRUD ===
   getLibraryItems(userId: string, libraryId: string) { return this.libraries.getLibraryItems(userId, libraryId); }
@@ -58,7 +58,7 @@ export class PrismaRepository implements IRepository {
   moveLibraryItems(userId: string, libraryId: string, destinationLibraryId: string, itemIds: string[]) { return this.libraries.moveLibraryItems(userId, libraryId, destinationLibraryId, itemIds); }
 
   // === Project Group CRUD ===
-  listProjectGroups(userId: string, options?: { page?: number; limit?: number; q?: string }) {
+  listProjectGroups(userId: string, options?: { page?: number; limit?: number; q?: string; excludeAgentBlocked?: boolean }) {
     return this.projectGroups.listProjectGroups(userId, options);
   }
   getProjectGroup(userId: string, groupId: string) {
@@ -101,8 +101,8 @@ export class PrismaRepository implements IRepository {
   }
 
   // === Project CRUD ===
-  getUserProjects(userId: string, page?: number, limit?: number, q?: string, status?: ProjectStatus | 'all', nameOnly?: boolean, summary?: boolean, groupId?: string) {
-    return this.projects.getUserProjects(userId, page, limit, q, status, nameOnly, summary, groupId);
+  getUserProjects(userId: string, page?: number, limit?: number, q?: string, status?: ProjectStatus | 'all', nameOnly?: boolean, summary?: boolean, groupId?: string, excludeAgentBlocked?: boolean) {
+    return this.projects.getUserProjects(userId, page, limit, q, status, nameOnly, summary, groupId, excludeAgentBlocked);
   }
   getProject(userId: string, projectId: string) { return this.projects.getProject(userId, projectId); }
   getProjectWorkflow(userId: string, projectId: string) { return this.projects.getProjectWorkflow(userId, projectId); }

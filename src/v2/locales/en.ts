@@ -340,6 +340,16 @@ const en = {
     loadFailed: 'Failed to load project group.',
     saveFailed: 'Failed to save project group.',
   },
+  agentAccess: {
+    hide: 'Hide from AI agents',
+    hideProject: 'Hide project from AI agents',
+    hideAlbum: 'Hide album from AI agents',
+    libraryHint: 'The assistant and connected AI apps can’t see, search or change this library. Your own workflows can still use it.',
+    projectHint: 'The assistant and connected AI apps can’t see this project or anything in it, including its album, notes and jobs.',
+    albumHint: 'The assistant and connected AI apps can still work on this project, but can’t see or change its results.',
+    albumWithProject: 'Hidden along with the project.',
+    campaignHint: 'The assistant and connected AI apps can’t see or change this campaign or its posts. Scheduled posts still go out.',
+  },
   projectInfo: {
     projectId: 'Project ID',
     aiRef: 'AI reference',

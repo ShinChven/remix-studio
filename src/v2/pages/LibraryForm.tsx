@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { createLibrary, fetchLibrary, updateLibrary } from '../../api';
-import { Button, Icon, Text, TextField } from '../../m3';
+import { Button, Icon, Switch, Text, TextField } from '../../m3';
 import type { LibraryType } from '../../types';
 import { ChoiceTiles } from '../ui/ChoiceTiles';
 import { kindMeta } from '../ui/entityMeta';
@@ -23,6 +23,7 @@ export function LibraryForm() {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [type, setType] = useState<LibraryType>((searchParams.get('type') as LibraryType) || 'text');
+  const [agentBlocked, setAgentBlocked] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -32,6 +33,7 @@ export function LibraryForm() {
         setName(lib.name);
         setDescription(lib.description || '');
         setType(lib.type);
+        setAgentBlocked(Boolean(lib.agentBlocked));
       })
       .catch(() => goBackTo('/libraries'));
   }, [id, goBackTo]);
@@ -45,10 +47,10 @@ export function LibraryForm() {
       let targetId: string;
       if (isNew) {
         targetId = crypto.randomUUID();
-        await createLibrary({ id: targetId, name: name.trim(), description: trimmedDescription || undefined, type });
+        await createLibrary({ id: targetId, name: name.trim(), description: trimmedDescription || undefined, type, agentBlocked });
       } else {
         targetId = id!;
-        await updateLibrary(targetId, { name: name.trim(), description: trimmedDescription, type });
+        await updateLibrary(targetId, { name: name.trim(), description: trimmedDescription, type, agentBlocked });
       }
       goBackTo(`/library/${targetId}`);
     } catch (error) {
@@ -108,6 +110,7 @@ export function LibraryForm() {
               />
             </div>
           )}
+          <Switch label={t('v2.agentAccess.hide')} supportingText={t('v2.agentAccess.libraryHint')} checked={agentBlocked} onChange={(e) => setAgentBlocked(e.target.checked)} />
         </Section>
 
         <aside className="flex flex-col gap-4">

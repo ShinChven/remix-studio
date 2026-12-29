@@ -4,6 +4,7 @@ import { createProject, fetchAllProjectGroups, fetchProject, fetchProjectWorkflo
 import { Button, Dialog, Select, Text, TextField } from '../../m3';
 import type { CivitaiMediaType, Project, ProjectGroup, ProjectType, WorkflowItem } from '../../types';
 import { ChoiceTiles } from '../ui/ChoiceTiles';
+import { AgentAccessSwitches } from './project/AgentAccessSwitches';
 import { kindMeta } from '../ui/entityMeta';
 import { LoadingState, Section } from '../ui/Page';
 import { useToast } from '../ui/useToast';
@@ -41,6 +42,8 @@ export function ProjectFormDialog({ projectId, copyFromId, defaultGroupId, onClo
   const [groups, setGroups] = useState<ProjectGroup[]>([]);
   const [customId, setCustomId] = useState('');
   const [prefix, setPrefix] = useState('');
+  const [agentBlocked, setAgentBlocked] = useState(false);
+  const [albumAgentBlocked, setAlbumAgentBlocked] = useState(false);
   const [projectType, setProjectType] = useState<ProjectType>('image');
   const [civitaiMediaType, setCivitaiMediaType] = useState<CivitaiMediaType>('image');
   const [workflowToCopy, setWorkflowToCopy] = useState<WorkflowItem[]>([]);
@@ -60,6 +63,8 @@ export function ProjectFormDialog({ projectId, copyFromId, defaultGroupId, onClo
           setDescription(proj.description || '');
           setGroupId(proj.groupId || '');
           setPrefix(proj.prefix || '');
+          setAgentBlocked(Boolean(proj.agentBlocked));
+          setAlbumAgentBlocked(Boolean(proj.albumAgentBlocked));
           setProjectType(proj.type || 'image');
         } else if (copyFromId) {
           const [proj, workflow] = await Promise.all([fetchProject(copyFromId), fetchProjectWorkflow(copyFromId)]);
@@ -68,6 +73,8 @@ export function ProjectFormDialog({ projectId, copyFromId, defaultGroupId, onClo
           setDescription(proj.description || '');
           setGroupId(defaultGroupId ?? proj.groupId ?? '');
           setPrefix(proj.prefix || '');
+          setAgentBlocked(Boolean(proj.agentBlocked));
+          setAlbumAgentBlocked(Boolean(proj.albumAgentBlocked));
           setProjectType(proj.type || 'image');
           setWorkflowToCopy(workflow.map((item) => ({ ...item, id: crypto.randomUUID() })));
           setSourceProject(proj);
@@ -127,6 +134,8 @@ export function ProjectFormDialog({ projectId, copyFromId, defaultGroupId, onClo
           album: [],
           shuffle: sourceProject?.shuffle ?? false,
           prefix: trimmedPrefix,
+          agentBlocked,
+          albumAgentBlocked,
           ...(!sourceProject && projectType === 'civitai' && civitaiMediaType === 'video' && {
             civitaiConfig: { mediaType: 'video' },
             format: 'mp4',
@@ -156,7 +165,7 @@ export function ProjectFormDialog({ projectId, copyFromId, defaultGroupId, onClo
         } as Project);
       } else {
         targetId = projectId!;
-        await updateProject(targetId, { name: trimmedName, description: trimmedDescription, groupId: groupId || null, prefix: trimmedPrefix });
+        await updateProject(targetId, { name: trimmedName, description: trimmedDescription, groupId: groupId || null, prefix: trimmedPrefix, agentBlocked, albumAgentBlocked });
       }
       onSaved({ id: targetId, name: trimmedName, description: trimmedDescription, prefix: trimmedPrefix, isNew });
     } catch (error) {
@@ -291,6 +300,8 @@ export function ProjectFormDialog({ projectId, copyFromId, defaultGroupId, onClo
             ]}
             fullWidth
           />
+
+          <AgentAccessSwitches agentBlocked={agentBlocked} albumAgentBlocked={albumAgentBlocked} onAgentBlockedChange={setAgentBlocked} onAlbumAgentBlockedChange={setAlbumAgentBlocked} />
 
           <Section
             variant="tonal"

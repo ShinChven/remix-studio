@@ -223,6 +223,7 @@ The exact schemas are returned by MCP tool discovery. At the current source vers
 
 Important boundaries:
 
+- Libraries, projects, project albums and campaigns the user has [hidden from AI agents](/concepts/assistant#hiding-libraries-projects-and-campaigns) are out of reach. Hidden libraries, projects and campaigns are not listed, `list_albums` marks a hidden album with `albumBlocked`, and a call that names something hidden fails with the code `agent_access_blocked`.
 - `get_current_account` reports the account the token resolves to — the same account every other tool reads and writes. It never exposes secrets (no password hash, no token material) and cannot look up other users.
 - Prompt creation/deletion is for **text libraries**.
 - `update_library_item` can update text content only for a text library; batch updates change titles/tags only and accept at most 100 items.

@@ -192,14 +192,16 @@ model ProviderUploadCache {
 }
 
 model Library {
-  id          String    @id @default(uuid())
-  userId      String
-  name        String
-  description String?   @db.Text
-  type        String
-  pinnedAt    DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @default(now()) @updatedAt
+  id           String    @id @default(uuid())
+  userId       String
+  name         String
+  description  String?   @db.Text
+  type         String
+  pinnedAt     DateTime?
+  // The user closed this library to AI agents: the assistant and MCP clients.
+  agentBlocked Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @default(now()) @updatedAt
 
   user  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   items LibraryItem[]
@@ -276,6 +278,10 @@ model Project {
   // Ultra HDR workflow auto-generation settings (image projects)
   hdrEnabled        Boolean   @default(false)
   hdrDefaultParams  Json?
+  // The user closed this whole project to AI agents.
+  agentBlocked      Boolean   @default(false)
+  // The user closed only the project's album to AI agents.
+  albumAgentBlocked Boolean   @default(false)
   createdAt         DateTime  @default(now())
   // Set while the project sits in the recycle bin; its rows and files stay put until it is restored or purged.
   deletedAt         DateTime?
@@ -1098,13 +1104,15 @@ model DriveConnection {
 }
 
 model Campaign {
-  id          String   @id @default(uuid())
-  userId      String
-  name        String
-  description String?  @db.Text
-  status      String   @default("active") // "active", "completed", "archived"
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id           String   @id @default(uuid())
+  userId       String
+  name         String
+  description  String?  @db.Text
+  status       String   @default("active") // "active", "completed", "archived"
+  // The user closed this campaign and its posts to AI agents.
+  agentBlocked Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   posts          Post[]
