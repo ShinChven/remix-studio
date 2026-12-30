@@ -155,23 +155,27 @@ export function getMcpAppToolMeta(toolName: string): Record<string, unknown> | u
  * `_meta`, which hosts pass to the view but keep out of the model's context, so
  * the text result the model reads stays the same. The keys come from the
  * handler's own result for the authenticated user, so they need no further
- * ownership check.
+ * ownership check; `findHidden` names the ones to leave unsigned.
  */
 export async function buildMcpAppResultMeta(
   toolName: string,
   structuredContent: StructuredResult | undefined,
   storage: S3Storage,
+  findHidden?: (keys: string[]) => Promise<Set<string>>,
 ): Promise<Record<string, unknown> | undefined> {
   const extract = APP_TOOLS[toolName]?.mediaKeys;
   if (!extract || !structuredContent) return undefined;
 
-  const keys = [
+  const named = [
     ...new Set(
       extract(structuredContent).filter(
         (key): key is string => typeof key === 'string' && key.length > 0 && isInternalStorageValue(key),
       ),
     ),
   ].slice(0, MAX_MEDIA_URLS_PER_RESULT);
+  if (named.length === 0) return undefined;
+  const hidden = await findHidden?.(named);
+  const keys = named.filter((key) => !hidden?.has(key));
   if (keys.length === 0) return undefined;
 
   const entries = await Promise.all(

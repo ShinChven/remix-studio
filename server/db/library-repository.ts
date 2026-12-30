@@ -40,12 +40,15 @@ export class LibraryRepository {
     });
   }
 
-  async getUserLibraries(userId: string, page: number = 1, limit: number = 50, q?: string, includeItems: boolean = false, type?: LibraryType, nameOnly: boolean = false): Promise<{ items: Library[], total: number, page: number, pages: number }> {
+  async getUserLibraries(userId: string, page: number = 1, limit: number = 50, q?: string, includeItems: boolean = false, type?: LibraryType, nameOnly: boolean = false, excludeAgentBlocked: boolean = false): Promise<{ items: Library[], total: number, page: number, pages: number }> {
     const skip = (page - 1) * limit;
 
     const where: any = { userId };
     if (type) {
       where.type = type;
+    }
+    if (excludeAgentBlocked) {
+      where.agentBlocked = false;
     }
     if (q) {
       where.OR = nameOnly
@@ -93,6 +96,7 @@ export class LibraryRepository {
       createdAt: lib.createdAt instanceof Date ? lib.createdAt.getTime() : lib.createdAt,
       updatedAt: lib.updatedAt instanceof Date ? lib.updatedAt.getTime() : lib.updatedAt,
       pinnedAt: lib.pinnedAt ? lib.pinnedAt.toISOString() : null,
+      agentBlocked: lib.agentBlocked,
     }));
 
     return {
@@ -182,6 +186,7 @@ export class LibraryRepository {
       createdAt: lib.createdAt instanceof Date ? lib.createdAt.getTime() : lib.createdAt,
       updatedAt: lib.updatedAt instanceof Date ? lib.updatedAt.getTime() : lib.updatedAt,
       pinnedAt: lib.pinnedAt ? lib.pinnedAt.toISOString() : null,
+      agentBlocked: lib.agentBlocked,
     };
   }
 
@@ -203,6 +208,7 @@ export class LibraryRepository {
         createdAt: true,
         updatedAt: true,
         pinnedAt: true,
+        agentBlocked: true,
       },
     });
     if (!lib) return null;
@@ -220,16 +226,17 @@ export class LibraryRepository {
       createdAt: lib.createdAt.getTime(),
       updatedAt: lib.updatedAt.getTime(),
       pinnedAt: lib.pinnedAt ? lib.pinnedAt.toISOString() : null,
+      agentBlocked: lib.agentBlocked,
     };
   }
 
   async createLibrary(userId: string, library: Omit<Library, 'items'>): Promise<void> {
     await this.prisma.library.create({
-      data: { id: library.id, userId, name: library.name, description: library.description ?? null, type: library.type } as any,
+      data: { id: library.id, userId, name: library.name, description: library.description ?? null, type: library.type, agentBlocked: Boolean(library.agentBlocked) } as any,
     });
   }
 
-  async updateLibrary(userId: string, libraryId: string, updates: { name?: string; description?: string | null; type?: string }): Promise<void> {
+  async updateLibrary(userId: string, libraryId: string, updates: { name?: string; description?: string | null; type?: string; agentBlocked?: boolean }): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       const [library] = await tx.$queryRaw<Array<{ type: string }>>`
         SELECT "type" FROM "Library" WHERE "id" = ${libraryId} AND "userId" = ${userId} FOR UPDATE`;
@@ -591,13 +598,13 @@ export class LibraryRepository {
   async searchLibraryItems(
     userId: string,
     query?: string,
-    options: { libraryId?: string; tags?: string[]; page?: number; limit?: number } = {},
+    options: { libraryId?: string; tags?: string[]; page?: number; limit?: number; excludeAgentBlocked?: boolean } = {},
   ): Promise<{ items: (LibraryItem & { libraryId: string; libraryName: string; libraryDescription?: string })[]; total: number; page: number; pages: number }> {
     const page = options.page ?? 1;
     const limit = options.limit ?? 50;
     const skip = (page - 1) * limit;
 
-    const where: any = { library: { userId } };
+    const where: any = { library: { userId, ...(options.excludeAgentBlocked ? { agentBlocked: false } : {}) } };
     if (options.libraryId) where.libraryId = options.libraryId;
 
     // Text search across content, title

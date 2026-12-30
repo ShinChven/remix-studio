@@ -274,10 +274,10 @@ export class ProjectRepository {
    * plain list of names and album counts has no use for and which cost a scan
    * of every album, trash and export row the listed projects own.
    */
-  async getUserProjects(userId: string, page: number = 1, limit: number = 50, q?: string, status?: ProjectStatus | 'all', nameOnly: boolean = false, summary: boolean = false, groupId?: string): Promise<{ items: Project[], total: number, page: number, pages: number }> {
+  async getUserProjects(userId: string, page: number = 1, limit: number = 50, q?: string, status?: ProjectStatus | 'all', nameOnly: boolean = false, summary: boolean = false, groupId?: string, excludeAgentBlocked: boolean = false): Promise<{ items: Project[], total: number, page: number, pages: number }> {
     const skip = (page - 1) * limit;
 
-    const where: any = { userId, deletedAt: null };
+    const where: any = { userId, deletedAt: null, ...(excludeAgentBlocked ? { agentBlocked: false } : {}) };
     if (groupId === 'none') {
       where.groupId = null;
     } else if (groupId) {
@@ -339,6 +339,8 @@ export class ProjectRepository {
       group: p.group ? { id: p.group.id, name: p.group.name } : null,
       type: (p as any).type ?? 'image',
       status: ((p as any).status ?? 'active') as ProjectStatus,
+      albumAgentBlocked: p.albumAgentBlocked,
+      agentBlocked: p.agentBlocked,
       createdAt: p.createdAt.getTime(),
       workflow: [],
       jobs: [],
@@ -462,6 +464,8 @@ export class ProjectRepository {
       civitaiConfig: (p as any).civitaiConfig ?? undefined,
       hdrEnabled: Boolean((p as any).hdrEnabled),
       hdrDefaultParams: (p as any).hdrDefaultParams ?? undefined,
+      albumAgentBlocked: p.albumAgentBlocked,
+      agentBlocked: p.agentBlocked,
       jobs: [],
       workflow: [],
       album: [],
@@ -862,6 +866,8 @@ export class ProjectRepository {
         civitaiConfig: project.civitaiConfig ?? undefined,
         hdrEnabled: Boolean(project.hdrEnabled),
         hdrDefaultParams: project.hdrDefaultParams ?? undefined,
+        albumAgentBlocked: Boolean(project.albumAgentBlocked),
+        agentBlocked: Boolean(project.agentBlocked),
       } as any,
     });
 
@@ -903,6 +909,8 @@ export class ProjectRepository {
     if (updates.showDisabledItems !== undefined) data.showDisabledItems = updates.showDisabledItems ?? null;
     if (updates.comfyUrl !== undefined) data.comfyUrl = updates.comfyUrl ?? null;
     if (updates.hdrEnabled !== undefined) data.hdrEnabled = Boolean(updates.hdrEnabled);
+    if (updates.albumAgentBlocked !== undefined) data.albumAgentBlocked = Boolean(updates.albumAgentBlocked);
+    if (updates.agentBlocked !== undefined) data.agentBlocked = Boolean(updates.agentBlocked);
     if (updates.hdrDefaultParams !== undefined) {
       data.hdrDefaultParams = updates.hdrDefaultParams ? normalizeUltraHdrParams(updates.hdrDefaultParams) : Prisma.DbNull;
     }

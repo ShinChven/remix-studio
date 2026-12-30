@@ -321,12 +321,20 @@ export function createOpenApiRouter(deps: OpenApiDependencies) {
     };
   }
 
-  async function ownedLibrary(userId: string, libraryId: string) {
-    return prisma.library.findFirst({ where: { id: libraryId, userId }, select: { id: true, type: true, name: true } });
+  /**
+   * Which of the user's libraries and albums a token reaches. One that also
+   * drives the MCP tools belongs to an AI agent, so what the user blocked for
+   * agents is not found here either.
+   */
+  const libraryScope = ({ userId, scopes }: BearerPrincipal) => ({ userId, ...(scopes.has('mcp:tools') ? { agentBlocked: false } : {}) });
+  const albumScope = ({ userId, scopes }: BearerPrincipal) => ({ userId, deletedAt: null, ...(scopes.has('mcp:tools') ? { albumAgentBlocked: false, agentBlocked: false } : {}) });
+
+  async function ownedLibrary(principal: BearerPrincipal, libraryId: string) {
+    return prisma.library.findFirst({ where: { id: libraryId, ...libraryScope(principal) }, select: { id: true, type: true, name: true } });
   }
 
-  async function ownedProject(userId: string, projectId: string) {
-    return prisma.project.findFirst({ where: { id: projectId, userId, deletedAt: null }, select: { id: true, type: true, name: true, format: true } });
+  async function ownedProject(principal: BearerPrincipal, projectId: string) {
+    return prisma.project.findFirst({ where: { id: projectId, ...albumScope(principal) }, select: { id: true, type: true, name: true, format: true } });
   }
 
   async function quotaProblem(userId: string, bytes: number): Promise<string | null> {
@@ -372,7 +380,7 @@ export function createOpenApiRouter(deps: OpenApiDependencies) {
     const rows = await prisma.library.findMany({
       where: {
         AND: [
-          { userId: c.get('principal').userId },
+          libraryScope(c.get('principal')),
           query.type ? { type: query.type } : {},
           createdRange(query),
           pageWhere(cursor.cursor, query.order),
@@ -417,7 +425,7 @@ export function createOpenApiRouter(deps: OpenApiDependencies) {
     const blocked = guard(c, ['library:read'], 'read');
     if (blocked) return blocked;
     const row = await prisma.library.findFirst({
-      where: { id: c.req.param('libraryId'), userId: c.get('principal').userId },
+      where: { id: c.req.param('libraryId'), ...libraryScope(c.get('principal')) },
       select: { id: true, name: true, description: true, type: true, createdAt: true, updatedAt: true, _count: { select: { items: true } } },
     });
     if (!row) return apiError(c, 404, 'not_found', 'Library not found.');
@@ -433,7 +441,7 @@ export function createOpenApiRouter(deps: OpenApiDependencies) {
     const cursor = cursorOf(c, query.cursor);
     if ('response' in cursor) return cursor.response;
 
-    const library = await ownedLibrary(c.get('principal').userId, c.req.param('libraryId'));
+    const library = await ownedLibrary(c.get('principal'), c.req.param('libraryId'));
     if (!library) return apiError(c, 404, 'not_found', 'Library not found.');
 
     const tags = normalizedTags(query.tag);
@@ -461,7 +469,7 @@ export function createOpenApiRouter(deps: OpenApiDependencies) {
     const blocked = guard(c, ['library:write'], 'write');
     if (blocked) return blocked;
     const userId = c.get('principal').userId;
-    const library = await ownedLibrary(userId, c.req.param('libraryId'));
+    const library = await ownedLibrary(c.get('principal'), c.req.param('libraryId'));
     if (!library) return apiError(c, 404, 'not_found', 'Library not found.');
 
     const body = await readJson(c);
@@ -508,7 +516,7 @@ export function createOpenApiRouter(deps: OpenApiDependencies) {
   router.get('/api/open/libraries/:libraryId/items/:itemId', async (c) => {
     const blocked = guard(c, ['library:read'], 'read');
     if (blocked) return blocked;
-    const library = await ownedLibrary(c.get('principal').userId, c.req.param('libraryId'));
+    const library = await ownedLibrary(c.get('principal'), c.req.param('libraryId'));
     if (!library) return apiError(c, 404, 'not_found', 'Library not found.');
     const row = await prisma.libraryItem.findFirst({ where: { id: c.req.param('itemId'), libraryId: library.id }, select: libraryItemSelect() });
     if (!row) return apiError(c, 404, 'not_found', 'Library item not found.');
@@ -520,7 +528,7 @@ export function createOpenApiRouter(deps: OpenApiDependencies) {
     if (blocked) return blocked;
     const variant = VariantSchema.safeParse(c.req.param('variant'));
     if (!variant.success) return apiError(c, 404, 'not_found', 'The file variant is raw, opt or thumb.');
-    const library = await ownedLibrary(c.get('principal').userId, c.req.param('libraryId'));
+    const library = await ownedLibrary(c.get('principal'), c.req.param('libraryId'));
     if (!library) return apiError(c, 404, 'not_found', 'Library not found.');
     if (library.type === 'text') return apiError(c, 404, 'not_found', 'Text library items have no files.');
     const row = await prisma.libraryItem.findFirst({ where: { id: c.req.param('itemId'), libraryId: library.id }, select: libraryItemSelect() });
@@ -547,7 +555,7 @@ export function createOpenApiRouter(deps: OpenApiDependencies) {
     const rows = await prisma.project.findMany({
       where: {
         AND: [
-          { userId: c.get('principal').userId, deletedAt: null },
+          albumScope(c.get('principal')),
           query.type ? { type: query.type } : {},
           query.status ? { status: query.status } : {},
           createdRange(query),
@@ -594,7 +602,7 @@ export function createOpenApiRouter(deps: OpenApiDependencies) {
   router.get('/api/open/albums/:albumId', async (c) => {
     const blocked = guard(c, ['album:read'], 'read');
     if (blocked) return blocked;
-    const row = await prisma.project.findFirst({ where: { id: c.req.param('albumId'), userId: c.get('principal').userId, deletedAt: null }, select: albumSelect });
+    const row = await prisma.project.findFirst({ where: { id: c.req.param('albumId'), ...albumScope(c.get('principal')) }, select: albumSelect });
     if (!row) return apiError(c, 404, 'not_found', 'Album not found.');
     return c.json(serializeAlbum(row));
   });
@@ -609,7 +617,7 @@ export function createOpenApiRouter(deps: OpenApiDependencies) {
     if ('response' in cursor) return cursor.response;
 
     const userId = c.get('principal').userId;
-    const project = await ownedProject(userId, c.req.param('albumId'));
+    const project = await ownedProject(c.get('principal'), c.req.param('albumId'));
     if (!project) return apiError(c, 404, 'not_found', 'Album not found.');
 
     const tags = normalizedTags(query.tag);
@@ -637,7 +645,7 @@ export function createOpenApiRouter(deps: OpenApiDependencies) {
     const blocked = guard(c, ['album:write'], 'write');
     if (blocked) return blocked;
     const userId = c.get('principal').userId;
-    const project = await ownedProject(userId, c.req.param('albumId'));
+    const project = await ownedProject(c.get('principal'), c.req.param('albumId'));
     if (!project) return apiError(c, 404, 'not_found', 'Album not found.');
 
     const body = await readJson(c);
@@ -703,7 +711,7 @@ export function createOpenApiRouter(deps: OpenApiDependencies) {
     const blocked = guard(c, ['album:read'], 'read');
     if (blocked) return blocked;
     const userId = c.get('principal').userId;
-    const project = await ownedProject(userId, c.req.param('albumId'));
+    const project = await ownedProject(c.get('principal'), c.req.param('albumId'));
     if (!project) return apiError(c, 404, 'not_found', 'Album not found.');
     const row = await prisma.albumItem.findFirst({ where: { id: c.req.param('itemId'), projectId: project.id, userId }, select: albumItemSelect() });
     if (!row) return apiError(c, 404, 'not_found', 'Album item not found.');
@@ -716,7 +724,7 @@ export function createOpenApiRouter(deps: OpenApiDependencies) {
     const variant = VariantSchema.safeParse(c.req.param('variant'));
     if (!variant.success) return apiError(c, 404, 'not_found', 'The file variant is raw, opt or thumb.');
     const userId = c.get('principal').userId;
-    const project = await ownedProject(userId, c.req.param('albumId'));
+    const project = await ownedProject(c.get('principal'), c.req.param('albumId'));
     if (!project) return apiError(c, 404, 'not_found', 'Album not found.');
     const row = await prisma.albumItem.findFirst({ where: { id: c.req.param('itemId'), projectId: project.id, userId }, select: albumItemSelect() });
     if (!row) return apiError(c, 404, 'not_found', 'Album item not found.');

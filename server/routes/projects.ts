@@ -1188,6 +1188,8 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
         civitaiConfig: sanitizeCivitaiConfig(body.civitaiConfig),
         hdrEnabled: typeof body.hdrEnabled === 'boolean' ? body.hdrEnabled : undefined,
         hdrDefaultParams: body.hdrDefaultParams && typeof body.hdrDefaultParams === 'object' ? normalizeUltraHdrParams(body.hdrDefaultParams) : undefined,
+        albumAgentBlocked: body.albumAgentBlocked === true,
+        agentBlocked: body.agentBlocked === true,
       };
 
       await repository.createProject(user.userId, project);
@@ -1263,6 +1265,8 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
       if (typeof body?.lastQueueCount === 'number') updates.lastQueueCount = body.lastQueueCount;
       if (typeof body?.showDisabledItems === 'boolean') updates.showDisabledItems = body.showDisabledItems;
       if (typeof body?.hdrEnabled === 'boolean') updates.hdrEnabled = body.hdrEnabled;
+      if (typeof body?.albumAgentBlocked === 'boolean') updates.albumAgentBlocked = body.albumAgentBlocked;
+      if (typeof body?.agentBlocked === 'boolean') updates.agentBlocked = body.agentBlocked;
       if (body?.hdrDefaultParams === null) {
         // null clears the defaults back to the built-in ones.
         (updates as Record<string, unknown>).hdrDefaultParams = null;
@@ -1794,6 +1798,7 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
           name: newLibraryName,
           description: project.description,
           type: targetLibraryType,
+          agentBlocked: project.albumAgentBlocked || project.agentBlocked,
         });
       }
       if (newItems.length > 0) {
@@ -1892,6 +1897,8 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
       duration: sourceProject.duration,
       resolution: sourceProject.resolution,
       sound: sourceProject.sound,
+      albumAgentBlocked: sourceProject.albumAgentBlocked,
+      agentBlocked: sourceProject.agentBlocked,
     };
     try {
       await repository.createProject(userId, newProject);

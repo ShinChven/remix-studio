@@ -90,6 +90,7 @@ The Projects screen supports search, pagination, active/archived/all filters, an
 
 - Create, edit, and delete projects; a deleted project waits in the recycle bin until it is restored or deleted forever. Creating opens a dialog over the page you are on — full screen on a phone — so you stay on the list.
 - Open the unified **Project Info** dialog from a project card or project menu to view live stats (storage, counts, model summary), copy the Project ID or AI reference (safe over plain HTTP LAN too), and edit the project's name, description, group, and filename prefix inline with an unsaved-changes guard.
+- Keep the [assistant](/concepts/assistant#hiding-libraries-projects-and-campaigns) and [MCP](/integrations/mcp) clients out of a whole project, or only its album, with **Hide project from AI agents** and **Hide album from AI agents** in the **Project Info** dialog.
 - Organize projects into single-membership **Project Groups**: browse the **Groups** tab, see each project's clickable group badge on its card, filter by group (or ungrouped), and jump to groups from `Cmd/Ctrl+K` search.
 - Collapse the workflow pane (`W` shortcut) to view drafts, queue, done, and album results full width. The layout choice is remembered per project, and a shared project menu stays accessible in the results bar.
 - Archive a project to remove it from the default active view, then restore it later.

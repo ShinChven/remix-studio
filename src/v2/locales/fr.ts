@@ -341,6 +341,16 @@ const messages: V2Messages = {
     loadFailed: 'Échec du chargement du groupe.',
     saveFailed: 'Échec de l’enregistrement du groupe.',
   },
+  agentAccess: {
+    hide: 'Masquer aux agents IA',
+    hideProject: 'Masquer le projet aux agents IA',
+    hideAlbum: 'Masquer l’album aux agents IA',
+    libraryHint: 'L’assistant et les applications IA connectées ne peuvent ni voir, ni rechercher, ni modifier cette bibliothèque. Vos propres workflows peuvent toujours l’utiliser.',
+    projectHint: 'L’assistant et les applications IA connectées ne voient rien de ce projet, ni son album, ni ses notes, ni ses tâches.',
+    albumHint: 'L’assistant et les applications IA connectées peuvent toujours travailler sur ce projet, mais ne peuvent ni voir ni modifier ses résultats.',
+    albumWithProject: 'Masqué avec le projet.',
+    campaignHint: 'L’assistant et les applications IA connectées ne peuvent ni voir ni modifier cette campagne et ses publications. Les publications planifiées partent quand même.',
+  },
   projectInfo: {
     projectId: 'ID du projet',
     aiRef: 'Référence IA',

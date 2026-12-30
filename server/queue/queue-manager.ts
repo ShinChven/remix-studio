@@ -496,8 +496,13 @@ export class QueueManager {
       [groupId, ids.flatMap((id) => jobById.get(id) ?? [])]));
   }
 
-  public async clearFailedJobs(userId: string, scope: MonitorScope = {}): Promise<{ cleared: number; resumedProjects: number }> {
-    const where: Prisma.JobWhereInput = { userId, status: 'failed', ...monitorScopeWhere(scope) };
+  public async clearFailedJobs(userId: string, scope: MonitorScope = {}, { excludeAgentBlocked = false }: { excludeAgentBlocked?: boolean } = {}): Promise<{ cleared: number; resumedProjects: number }> {
+    const where: Prisma.JobWhereInput = {
+      userId,
+      status: 'failed',
+      ...monitorScopeWhere(scope),
+      ...(excludeAgentBlocked ? { AND: { project: { agentBlocked: false } } } : {}),
+    };
 
     const failedJobs = await this.prisma.job.findMany({
       where,

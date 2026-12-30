@@ -341,6 +341,16 @@ const messages: V2Messages = {
     loadFailed: '그룹을 불러오지 못했습니다.',
     saveFailed: '그룹을 저장하지 못했습니다.',
   },
+  agentAccess: {
+    hide: 'AI 에이전트에게 숨김',
+    hideProject: 'AI 에이전트에게 프로젝트 숨김',
+    hideAlbum: 'AI 에이전트에게 앨범 숨김',
+    libraryHint: '어시스턴트와 연결된 AI 앱이 이 라이브러리를 보거나 검색하거나 변경할 수 없습니다. 내 워크플로에서는 계속 사용할 수 있습니다.',
+    projectHint: '어시스턴트와 연결된 AI 앱이 앨범, 노트, 작업을 포함해 이 프로젝트의 어떤 내용도 볼 수 없습니다.',
+    albumHint: '어시스턴트와 연결된 AI 앱이 이 프로젝트를 계속 다룰 수 있지만, 생성 결과를 보거나 변경하진 못합니다.',
+    albumWithProject: '프로젝트와 함께 숨겨져 있습니다.',
+    campaignHint: '어시스턴트와 연결된 AI 앱이 이 캠페인과 게시물을 보거나 변경할 수 없습니다. 예약된 게시물은 그대로 게시됩니다.',
+  },
   projectInfo: {
     projectId: '프로젝트 ID',
     aiRef: 'AI 참조',

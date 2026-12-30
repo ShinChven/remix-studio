@@ -196,6 +196,15 @@ describe('project-bundle Ultra HDR manifest support', () => {
     });
   });
 
+  test('keeps a project or its album hidden from AI agents, and only when it was', () => {
+    const roundTrip = (project: Project) =>
+      parseProjectBundleManifest(JSON.parse(JSON.stringify(buildProjectBundleManifest({ project, workflow: [], album: [] })))).project;
+    expect(roundTrip(makeProject({ albumAgentBlocked: true })).albumAgentBlocked).toBe(true);
+    expect(roundTrip(makeProject({ agentBlocked: true })).agentBlocked).toBe(true);
+    expect(roundTrip(makeProject())).not.toHaveProperty('albumAgentBlocked');
+    expect(roundTrip(makeProject())).not.toHaveProperty('agentBlocked');
+  });
+
   test('drops non-bundle gain map URLs and clamps out-of-range values during parse', () => {
     const parsed = parseProjectBundleManifest({
       kind: PROJECT_BUNDLE_KIND,
@@ -623,7 +632,7 @@ describe('web & MCP export alignment', () => {
       exportStorage: {},
       exportManager,
       queueManager: {},
-      prisma: { postWatermarkSetting: { findUnique: async () => null } },
+      prisma: { postWatermarkSetting: { findUnique: async () => null }, project: { findMany: async () => [] } },
     };
 
     const tools = new Map(createAssistantToolDefinitions(deps).map((t) => [t.name, t]));

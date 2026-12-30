@@ -43,6 +43,8 @@ export interface JobBatchSnapshot {
   notifiedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** The user blocked the project's album for AI agents: `items` is empty and job prompts are left out. */
+  albumBlocked?: true;
   jobs: JobBatchJobEntry[];
   items: JobBatchAlbumEntry[];
 }
@@ -110,6 +112,7 @@ export async function createJobBatch(
   });
 }
 
+/** A batch as AI agents see it, with its results held back when the project's album is blocked for them. */
 export async function getJobBatchSnapshot(
   prisma: PrismaClient,
   userId: string,
@@ -119,10 +122,11 @@ export async function getJobBatchSnapshot(
   const batch = await prisma.jobBatch.findFirst({
     where: { id: batchId, userId },
     include: {
-      project: { select: { id: true, name: true, type: true } },
+      project: { select: { id: true, name: true, type: true, albumAgentBlocked: true, agentBlocked: true } },
     },
   });
   if (!batch) return null;
+  const albumBlocked = batch.project.albumAgentBlocked || batch.project.agentBlocked;
 
   const [jobs, albumItems] = await Promise.all([
     prisma.job.findMany({
@@ -190,15 +194,16 @@ export async function getJobBatchSnapshot(
     notifiedAt: batch.notifiedAt ? batch.notifiedAt.toISOString() : null,
     createdAt: batch.createdAt.toISOString(),
     updatedAt: batch.updatedAt.toISOString(),
+    ...(albumBlocked ? { albumBlocked } : {}),
     jobs: jobs.map((job) => ({
       id: job.id,
       status: job.status,
-      prompt: job.prompt.slice(0, 240),
+      prompt: albumBlocked ? '' : job.prompt.slice(0, 240),
       error: job.error ?? null,
       createdAt: job.createdAt.toISOString(),
       updatedAt: job.updatedAt.toISOString(),
     })),
-    items: albumItems.map((item) => ({
+    items: (albumBlocked ? [] : albumItems).map((item) => ({
       id: item.id,
       jobId: item.jobId,
       prompt: item.prompt ? item.prompt.slice(0, 240) : null,

@@ -48,6 +48,8 @@ function createTools() {
     updateProject: vi.fn(async () => ({})),
   };
   const prisma = {
+    campaign: { findMany: vi.fn(async () => []) },
+    project: { findMany: vi.fn(async () => []) },
     post: {
       findFirst: vi.fn(async () => ({
         id: 'post-1',

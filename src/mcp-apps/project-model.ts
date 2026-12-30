@@ -69,7 +69,7 @@ function toStepView(step: ProjectWorkflowStep, mediaUrls: Record<string, string>
     library: step.libraryId
       ? step.libraryName
         ? { name: step.libraryName, missing: false, itemCount: step.libraryItemCount ?? null }
-        : { name: t('missingLibrary'), missing: true, itemCount: null }
+        : { name: t(step.libraryBlocked ? 'blockedLibrary' : 'missingLibrary'), missing: true, itemCount: null }
       : undefined,
     tags: Array.isArray(step.selectedTags) ? step.selectedTags : [],
     text: !isMedia && !step.libraryId && step.value ? step.value : undefined,
@@ -107,7 +107,7 @@ export function toProjectView(
         { label: t('drafts'), value: counts.drafts },
         { label: t('queued'), value: counts.queued, tone: counts.queued > 0 ? 'info' : undefined },
         { label: t('completed'), value: counts.completed, tone: counts.completed > 0 ? 'success' : undefined },
-        { label: t('album'), value: counts.albumItems },
+        ...(counts.albumItems === undefined ? [] : [{ label: t('album'), value: counts.albumItems }]),
         ...(counts.failed > 0 ? [{ label: t('failed'), value: counts.failed, tone: 'danger' as const }] : []),
       ]
     : [];

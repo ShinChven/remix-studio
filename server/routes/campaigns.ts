@@ -361,6 +361,7 @@ export function createCampaignsRouter(prisma: PrismaClient, storage: S3Storage, 
     name: z.string().min(1),
     description: z.string().optional(),
     socialAccountIds: z.array(z.string()).optional(),
+    agentBlocked: z.boolean().optional(),
   });
 
   /** True when every id names a social account that belongs to `userId`. */
@@ -385,6 +386,7 @@ export function createCampaignsRouter(prisma: PrismaClient, storage: S3Storage, 
           userId: user.userId,
           name: data.name,
           description: data.description,
+          agentBlocked: data.agentBlocked,
           ...(data.socialAccountIds && data.socialAccountIds.length > 0 ? {
             socialAccounts: {
               connect: data.socialAccountIds.map(id => ({ id }))
@@ -442,6 +444,7 @@ export function createCampaignsRouter(prisma: PrismaClient, storage: S3Storage, 
     description: z.string().optional().nullable(),
     socialAccountIds: z.array(z.string()).optional(),
     status: z.string().optional(),
+    agentBlocked: z.boolean().optional(),
   });
 
   campaignsRouter.put('/api/campaigns/:id', authMiddleware, async (c) => {
@@ -469,6 +472,7 @@ export function createCampaignsRouter(prisma: PrismaClient, storage: S3Storage, 
           ...(data.name && { name: data.name }),
           ...(data.description !== undefined && { description: data.description }),
           ...(data.status && { status: data.status }),
+          ...(data.agentBlocked !== undefined && { agentBlocked: data.agentBlocked }),
           ...(data.socialAccountIds !== undefined ? {
             socialAccounts: {
               set: data.socialAccountIds.map(id => ({ id }))

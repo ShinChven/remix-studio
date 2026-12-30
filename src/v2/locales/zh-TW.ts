@@ -341,6 +341,16 @@ const messages: V2Messages = {
     loadFailed: '載入群組失敗。',
     saveFailed: '儲存群組失敗。',
   },
+  agentAccess: {
+    hide: '對 AI 智慧體隱藏',
+    hideProject: '對 AI 智慧體隱藏專案',
+    hideAlbum: '對 AI 智慧體隱藏相簿',
+    libraryHint: '助理和已連結的 AI 應用程式無法檢視、搜尋或變更此素材庫。你自己的工作流程仍可使用它。',
+    projectHint: '助理和已連結的 AI 應用程式無法檢視此專案及其中的任何內容，包括相簿、筆記和任務。',
+    albumHint: '助理和已連結的 AI 應用程式仍可處理此專案，但無法檢視或變更其生成結果。',
+    albumWithProject: '已隨專案一起隱藏。',
+    campaignHint: '助理和已連結的 AI 應用程式無法檢視或變更此活動及其貼文。已排程的貼文仍會發布。',
+  },
   projectInfo: {
     projectId: '專案 ID',
     aiRef: 'AI 引用',

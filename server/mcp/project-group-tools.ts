@@ -4,6 +4,7 @@ import {
   ProjectGroupNotFoundError,
   ProjectGroupValidationError,
 } from '../db/project-group-repository';
+import { findBlockedProjectIds } from '../services/agent-access';
 import { createAppUrlBuilder } from './app-urls';
 import type { AssistantToolDefinition, ToolDependencies } from './tool-definitions';
 
@@ -20,7 +21,7 @@ function errorResult(error: unknown, fallback: string) {
 }
 
 export function createProjectGroupTools(deps: ToolDependencies): AssistantToolDefinition[] {
-  const { repository, projectEvents, liveEvents, appBaseUrl } = deps;
+  const { repository, prisma, projectEvents, liveEvents, appBaseUrl } = deps;
   const appUrls = createAppUrlBuilder(appBaseUrl);
 
   return [
@@ -37,7 +38,7 @@ export function createProjectGroupTools(deps: ToolDependencies): AssistantToolDe
       category: 'read',
       handler: async (userId, input) => {
         const { q, page, limit } = input as { q?: string; page: number; limit: number };
-        const result = await repository.listProjectGroups(userId, { page, limit, q });
+        const result = await repository.listProjectGroups(userId, { page, limit, q, excludeAgentBlocked: true });
         const payload = {
           groups: result.items.map((g) => ({
             id: g.id,
@@ -124,12 +125,14 @@ export function createProjectGroupTools(deps: ToolDependencies): AssistantToolDe
           for (const projectId of affectedProjectIds) {
             projectEvents?.notifyProjectChanged({ userId, projectId, reason: 'project.updated' });
           }
+          const hidden = await findBlockedProjectIds(prisma, userId, { projectIds: group.projectIds ?? [] });
+          const projectIds = (group.projectIds ?? []).filter((id) => !hidden.has(id));
           const payload = {
             id: group.id,
             name: group.name,
             description: group.description ?? null,
-            projectIds: group.projectIds ?? [],
-            projectCount: group.projectCount,
+            projectIds,
+            projectCount: projectIds.length,
             url: appUrls.projectsByGroup(group.id),
           };
           return { text: JSON.stringify(payload, null, 2), structuredContent: payload };

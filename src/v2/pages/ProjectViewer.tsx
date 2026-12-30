@@ -2603,6 +2603,8 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
             groupId: patch.groupId,
             group: patch.group,
             prefix: patch.prefix,
+            agentBlocked: patch.agentBlocked,
+            albumAgentBlocked: patch.albumAgentBlocked,
           }));
         }}
         onOpenAssets={() => navigate(`/project/${project.id}/assets`)}

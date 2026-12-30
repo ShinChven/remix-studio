@@ -98,12 +98,13 @@ export class ProjectGroupRepository {
     userId: string,
     groups: Array<{ id: string; name: string; description: string | null; createdAt: Date; updatedAt: Date }>,
     includeProjectIds = false,
+    excludeAgentBlocked = false,
   ): Promise<ProjectGroup[]> {
     if (groups.length === 0) return [];
     const groupIds = groups.map((g) => g.id);
 
     const memberProjects = await this.prisma.project.findMany({
-      where: { userId, groupId: { in: groupIds }, deletedAt: null },
+      where: { userId, groupId: { in: groupIds }, deletedAt: null, ...(excludeAgentBlocked ? { agentBlocked: false } : {}) },
       select: { id: true, groupId: true, name: true, type: true, status: true, civitaiConfig: true, createdAt: true },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
@@ -179,7 +180,7 @@ export class ProjectGroupRepository {
 
   async listProjectGroups(
     userId: string,
-    options: { page?: number; limit?: number; q?: string } = {},
+    options: { page?: number; limit?: number; q?: string; excludeAgentBlocked?: boolean } = {},
   ): Promise<{ items: ProjectGroup[]; total: number; page: number; pages: number }> {
     const page = Math.max(1, Math.floor(options.page ?? 1));
     const limit = Math.min(100, Math.max(1, Math.floor(options.limit ?? 24)));
@@ -204,7 +205,7 @@ export class ProjectGroupRepository {
       }),
     ]);
 
-    const items = await this.hydrateGroups(userId, rows, false);
+    const items = await this.hydrateGroups(userId, rows, false, options.excludeAgentBlocked);
     return {
       items,
       total,

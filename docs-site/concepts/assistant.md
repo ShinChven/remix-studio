@@ -107,6 +107,32 @@ File-upload tools (`create_upload`, `add_files_to_library`, `create_posts_from_f
 
 Browse the full tool catalog and input schemas under **Assistant Settings → Tools**.
 
+## Hiding Libraries, Projects and Campaigns
+
+You can hide a library, a whole project, only a project's album, or a campaign from AI agents: the assistant, its agents, and every app connected over [MCP](/integrations/mcp).
+
+| What | Where the switch is |
+| :--- | :--- |
+| A library | **Hide from AI agents** in the library's settings |
+| A whole project | **Hide project from AI agents** in the **Project Info** dialog |
+| Only a project's album | **Hide album from AI agents** in the **Project Info** dialog |
+| A campaign and its posts | **Hide from AI agents** in the campaign's settings |
+
+While something is hidden:
+
+- Libraries, projects and campaigns are left out of agents' lists and searches.
+- A tool that names a hidden library, project, album, campaign or post is refused with the code `agent_access_blocked`, and changes nothing. That includes exports, watermarks, Ultra HDR and posts made from album items.
+- Its files get no download URL and cannot be added to a post or pinned in a workflow, even if the same file is also used somewhere agents can see.
+- A hidden project takes everything in it along: settings, workflow, notes, jobs and album. Agents cannot clear its failed jobs or disband the group it is in. Account-wide totals, such as storage and the queue, still count it.
+- Hiding only the album leaves the rest of the project open. Agents can still work with its settings, workflow, notes and jobs, but do not see how many items the album holds, and a generation batch reports its progress without prompts or results.
+- A workflow step that uses a hidden library stays visible to agents without the library's name or contents. They can edit the steps around it, and cannot add another or draft jobs while it is enabled.
+
+Only you can change the switch; no tool can. Your own pages, generation and publishing work as before. A duplicated library, a project duplicated with the setting left on, a library or project created from a hidden album, and an imported [project bundle](/concepts/exports#project-bundles) of a hidden project or album start out hidden too.
+
+::: warning
+Hiding something does not take back what an agent has already read. Text in earlier conversations stays there, download URLs already handed out work until they expire, and results made from a hidden library remain readable in an album that is not hidden.
+:::
+
 ## Confirmation and Approval Modes
 
 Tools are categorized as read, write, or destructive:

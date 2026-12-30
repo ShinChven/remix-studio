@@ -341,6 +341,16 @@ const messages: V2Messages = {
     loadFailed: '加载分组失败。',
     saveFailed: '保存分组失败。',
   },
+  agentAccess: {
+    hide: '对 AI 智能体隐藏',
+    hideProject: '对 AI 智能体隐藏项目',
+    hideAlbum: '对 AI 智能体隐藏相册',
+    libraryHint: '助手和已连接的 AI 应用无法查看、搜索或更改此素材库。你自己的工作流仍可使用它。',
+    projectHint: '助手和已连接的 AI 应用无法查看此项目及其中的任何内容，包括相册、笔记和任务。',
+    albumHint: '助手和已连接的 AI 应用仍可处理此项目，但无法查看或更改其生成结果。',
+    albumWithProject: '已随项目一起隐藏。',
+    campaignHint: '助手和已连接的 AI 应用无法查看或更改此活动及其帖子。已排期的帖子仍会发布。',
+  },
   projectInfo: {
     projectId: '项目 ID',
     aiRef: 'AI 引用',

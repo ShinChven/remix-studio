@@ -12,6 +12,7 @@ import { KindBadge } from '../../ui/KindBadge';
 import { LoadingState } from '../../ui/Page';
 import { StatusPill } from '../../ui/Stat';
 import { useToast } from '../../ui/useToast';
+import { AgentAccessSwitches } from './AgentAccessSwitches';
 
 export interface ProjectInfoPatch {
   name: string;
@@ -19,6 +20,8 @@ export interface ProjectInfoPatch {
   groupId: string | null;
   group: { id: string; name: string } | null;
   prefix: string;
+  agentBlocked: boolean;
+  albumAgentBlocked: boolean;
 }
 
 export interface ProjectInfoDialogProps {
@@ -67,6 +70,8 @@ export function ProjectInfoDialog({
   const [description, setDescription] = useState(project.description ?? '');
   const [groupId, setGroupId] = useState(project.groupId ?? '');
   const [prefix, setPrefix] = useState(project.prefix ?? '');
+  const [agentBlocked, setAgentBlocked] = useState(Boolean(project.agentBlocked));
+  const [albumAgentBlocked, setAlbumAgentBlocked] = useState(Boolean(project.albumAgentBlocked));
   const [showAdvanced, setShowAdvanced] = useState(Boolean(project.prefix));
   const [newGroupName, setNewGroupName] = useState('');
   const [creatingGroup, setCreatingGroup] = useState(false);
@@ -79,6 +84,8 @@ export function ProjectInfoDialog({
     description: base.description ?? '',
     groupId: base.groupId ?? '',
     prefix: base.prefix ?? '',
+    agentBlocked: Boolean(base.agentBlocked),
+    albumAgentBlocked: Boolean(base.albumAgentBlocked),
   };
 
   useEffect(() => {
@@ -96,6 +103,8 @@ export function ProjectInfoDialog({
         setDescription(proj.description ?? '');
         setGroupId(proj.groupId ?? '');
         setPrefix(proj.prefix ?? '');
+        setAgentBlocked(Boolean(proj.agentBlocked));
+        setAlbumAgentBlocked(Boolean(proj.albumAgentBlocked));
         setShowAdvanced(Boolean(proj.prefix));
       })
       .catch(() => {
@@ -105,6 +114,8 @@ export function ProjectInfoDialog({
         setDescription(project.description ?? '');
         setGroupId(project.groupId ?? '');
         setPrefix(project.prefix ?? '');
+        setAgentBlocked(Boolean(project.agentBlocked));
+        setAlbumAgentBlocked(Boolean(project.albumAgentBlocked));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -119,7 +130,9 @@ export function ProjectInfoDialog({
     name.trim() !== baseline.name.trim() ||
     description.trim() !== baseline.description.trim() ||
     groupId !== baseline.groupId ||
-    prefix.trim() !== baseline.prefix.trim();
+    prefix.trim() !== baseline.prefix.trim() ||
+    agentBlocked !== baseline.agentBlocked ||
+    albumAgentBlocked !== baseline.albumAgentBlocked;
 
   const requestClose = () => {
     if (saving) return;
@@ -163,6 +176,8 @@ export function ProjectInfoDialog({
         description: trimmedDescription,
         groupId: nextGroupId,
         prefix: trimmedPrefix,
+        agentBlocked,
+        albumAgentBlocked,
       });
       const matched = nextGroupId ? groups.find((g) => g.id === nextGroupId) : undefined;
       onSaved({
@@ -171,6 +186,8 @@ export function ProjectInfoDialog({
         groupId: nextGroupId,
         group: nextGroupId && matched ? { id: matched.id, name: matched.name } : nextGroupId && base.group?.id === nextGroupId ? base.group : null,
         prefix: trimmedPrefix,
+        agentBlocked,
+        albumAgentBlocked,
       });
       toast.success(t('v2.projectInfo.saved'));
       onClose();
@@ -204,6 +221,8 @@ export function ProjectInfoDialog({
     setDescription(baseline.description);
     setGroupId(baseline.groupId);
     setPrefix(baseline.prefix);
+    setAgentBlocked(baseline.agentBlocked);
+    setAlbumAgentBlocked(baseline.albumAgentBlocked);
   };
 
   const storageBytes = fresh?.totalSize ?? project.totalSize ?? 0;
@@ -323,6 +342,8 @@ export function ProjectInfoDialog({
                   </Button>
                 </div>
               </div>
+
+              <AgentAccessSwitches agentBlocked={agentBlocked} albumAgentBlocked={albumAgentBlocked} onAgentBlockedChange={setAgentBlocked} onAlbumAgentBlockedChange={setAlbumAgentBlocked} />
 
               <div>
                 <button
