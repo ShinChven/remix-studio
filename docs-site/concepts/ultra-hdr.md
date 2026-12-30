@@ -40,7 +40,8 @@ While a slider moves, the server renders a temporary preview from the optimized 
 
 | Preset | Peak boost | Threshold | Ramp | Color |
 | :--- | :--- | :--- | :--- | :--- |
-| Cinema natural (default) | 2.5 | 0.55 | 1.2 | 0.25 |
+| SoftHDR (default) | 1.5 | 0.66 | 1.2 | 0.6 |
+| Cinema natural | 2.5 | 0.55 | 1.2 | 0.25 |
 | Cinema dramatic | 3.0 | 0.55 | 1.2 | 0.25 |
 | Cinema portrait | 3.0 | 0.62 | 1.2 | 0.25 |
 | High impact | 3.5 | 0.55 | 1.2 | 0.25 |

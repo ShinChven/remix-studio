@@ -856,6 +856,7 @@
       "unset": "SDR のみ"
     },
     "presets": {
+      "soft_hdr": "SoftHDR",
       "cinema_natural": "シネマ ナチュラル",
       "cinema_dramatic": "シネマ ドラマチック",
       "cinema_portrait": "シネマ ポートレート",

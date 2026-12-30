@@ -856,6 +856,7 @@
       "unset": "僅 SDR"
     },
     "presets": {
+      "soft_hdr": "SoftHDR",
       "cinema_natural": "電影·自然",
       "cinema_dramatic": "電影·戲劇",
       "cinema_portrait": "電影·人像",

@@ -79,7 +79,7 @@ describe('Ultra HDR gain map quality and size', () => {
 
   it('reads stored rows and project defaults saved before it existed', () => {
     expect(ultraHdrParamsFromRow({ preset: 'mono', stops: 3, knee: 0.55, curve: 1.2, sat: 0 })).toMatchObject({ preset: 'mono', gainMapQuality: 100, gainMapScale: 1 });
-    expect(projectDefaultUltraHdrParams({ preset: 'cinema_natural', stops: 2.5, knee: 0.55, curve: 1.2, sat: 0.25 })).toEqual(DEFAULT_ULTRA_HDR_PARAMS);
+    expect(projectDefaultUltraHdrParams({ preset: 'soft_hdr', stops: 1.5, knee: 0.66, curve: 1.2, sat: 0.6 })).toEqual(DEFAULT_ULTRA_HDR_PARAMS);
     expect(projectDefaultUltraHdrParams(null)).toEqual(DEFAULT_ULTRA_HDR_PARAMS);
   });
 });
@@ -92,7 +92,7 @@ describe('Ultra HDR custom presets', () => {
     expect(normalizeUltraHdrParams({ preset: 'p-neon' }, { customPresets: [neon] })).toMatchObject({ preset: 'p-neon', stops: 3.2, knee: 0.47 });
     expect(normalizeUltraHdrParams({ preset: 'p-neon', knee: 0.5 }, { customPresets: [neon] })).toMatchObject({ preset: 'custom', stops: 3.2, knee: 0.5 });
     // Unknown ids fall back to the default look.
-    expect(normalizeUltraHdrParams({ preset: 'gone' }, { customPresets: [neon] })).toMatchObject({ preset: 'cinema_natural' });
+    expect(normalizeUltraHdrParams({ preset: 'gone' }, { customPresets: [neon] })).toMatchObject({ preset: 'soft_hdr' });
   });
 
   it('names a look by the preset it was picked from when two presets share it', () => {
@@ -123,7 +123,7 @@ describe('Ultra HDR custom presets', () => {
     const service = new UltraHdrPresetService(prisma, { publishChange: (userId, change) => events.push({ userId, ...change }) });
 
     const created = await service.create('u1', { name: '  Neon   night ', stops: 9, knee: 0.47 });
-    expect(created).toMatchObject({ name: 'Neon night', stops: 4, knee: 0.47, curve: 1.2, sat: 0.25 });
+    expect(created).toMatchObject({ name: 'Neon night', stops: 4, knee: 0.47, curve: 1.2, sat: 0.6 });
     await expect(service.create('u1', { name: '   ' })).rejects.toBeInstanceOf(UltraHdrPresetError);
 
     const renamed = await service.update('u1', created.id, { name: 'Neon', sat: 0.4 });

@@ -904,6 +904,7 @@
       "unset": "SDR uniquement"
     },
     "presets": {
+      "soft_hdr": "SoftHDR",
       "cinema_natural": "Cinéma naturel",
       "cinema_dramatic": "Cinéma dramatique",
       "cinema_portrait": "Cinéma portrait",

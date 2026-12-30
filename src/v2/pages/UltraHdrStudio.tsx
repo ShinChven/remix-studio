@@ -48,7 +48,7 @@ import { useHdrPresets } from '../components/ultra-hdr/useHdrPresets';
 import { ManageHdrPresetsDialog, SaveHdrPresetDialog } from '../components/ultra-hdr/HdrPresetDialogs';
 import { useGoBackTo } from '../lib/returnAddress';
 
-const QUAD_PRESETS: UltraHdrBuiltInPresetId[] = ['cinema_natural', 'cinema_dramatic', 'high_impact'];
+const QUAD_PRESETS: UltraHdrBuiltInPresetId[] = ['soft_hdr', 'cinema_natural', 'cinema_dramatic'];
 const MODE_KEY = 'v2.ultraHdr.mode';
 const LABELS_KEY = 'v2.ultraHdr.labels';
 const MODES: CompareMode[] = ['side', 'split', 'quad', 'single'];
