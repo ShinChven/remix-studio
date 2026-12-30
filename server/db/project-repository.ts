@@ -456,6 +456,7 @@ export class ProjectRepository {
       duration: (p as any).duration ?? undefined,
       resolution: (p as any).resolution ?? undefined,
       sound: (p as any).sound ?? undefined,
+      singleFrame: (p as any).singleFrame ?? undefined,
       lastQueueCount: (p as any).lastQueueCount ?? undefined,
       showDisabledItems: (p as any).showDisabledItems ?? undefined,
       comfyUrl: (p as any).comfyUrl ?? undefined,
@@ -596,6 +597,7 @@ export class ProjectRepository {
       duration: job.duration ?? null,
       resolution: job.resolution ?? null,
       sound: job.sound ?? null,
+      singleFrame: job.singleFrame ?? null,
       background: (job as any).background ?? null,
       filename: job.filename ?? null,
       tags: job.tags ?? null,
@@ -858,6 +860,7 @@ export class ProjectRepository {
         duration: project.duration ?? null,
         resolution: project.resolution ?? null,
         sound: project.sound ?? null,
+        singleFrame: project.singleFrame ?? null,
         lastQueueCount: project.lastQueueCount ?? null,
         showDisabledItems: project.showDisabledItems ?? null,
         comfyUrl: project.comfyUrl ?? null,
@@ -905,6 +908,7 @@ export class ProjectRepository {
     if (updates.duration !== undefined) data.duration = updates.duration ?? null;
     if (updates.resolution !== undefined) data.resolution = updates.resolution ?? null;
     if (updates.sound !== undefined) data.sound = updates.sound ?? null;
+    if (updates.singleFrame !== undefined) data.singleFrame = updates.singleFrame ?? null;
     if (updates.lastQueueCount !== undefined) data.lastQueueCount = updates.lastQueueCount ?? null;
     if (updates.showDisabledItems !== undefined) data.showDisabledItems = updates.showDisabledItems ?? null;
     if (updates.comfyUrl !== undefined) data.comfyUrl = updates.comfyUrl ?? null;
@@ -955,6 +959,7 @@ export class ProjectRepository {
     if (updates.duration !== undefined) data.duration = updates.duration ?? null;
     if (updates.resolution !== undefined) data.resolution = updates.resolution ?? null;
     if (updates.sound !== undefined) data.sound = updates.sound ?? null;
+    if (updates.singleFrame !== undefined) data.singleFrame = updates.singleFrame ?? null;
     if (updates.comfyInputs !== undefined) data.comfyInputs = updates.comfyInputs ?? Prisma.DbNull;
     if (updates.civitaiParams !== undefined) data.civitaiParams = updates.civitaiParams ?? Prisma.DbNull;
     if (updates.size !== undefined) data.size = updates.size != null ? BigInt(updates.size) : null;
@@ -2740,6 +2745,7 @@ export class ProjectRepository {
           duration: job.duration ?? null,
           resolution: job.resolution ?? null,
           sound: job.sound ?? null,
+          singleFrame: job.singleFrame ?? null,
           background: (job as any).background ?? null,
           filename: job.filename ?? null,
           providerId: job.providerId ?? null,
@@ -2813,6 +2819,7 @@ export class ProjectRepository {
           duration: job.duration ?? null,
           resolution: job.resolution ?? null,
           sound: job.sound ?? null,
+          singleFrame: job.singleFrame ?? null,
           background: (job as any).background ?? null,
           taskId: job.taskId ?? null,
           filename: job.filename ?? null,
@@ -2990,6 +2997,7 @@ export class ProjectRepository {
       duration: j.duration ?? undefined,
       resolution: j.resolution ?? undefined,
       sound: j.sound ?? undefined,
+      singleFrame: j.singleFrame ?? undefined,
       background: j.background ?? undefined,
       resultText: j.resultText ?? undefined,
       taskId: j.taskId ?? undefined,

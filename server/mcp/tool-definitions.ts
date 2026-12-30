@@ -3272,6 +3272,7 @@ Use this when you already have the item id, such as from a pasted \`library:<lib
         temperature: project.temperature ?? null,
         maxTokens: project.maxTokens ?? null,
         sound: project.sound ?? null,
+        singleFrame: project.singleFrame ?? null,
         ...(project.type === 'civitai' ? { civitaiSettings: civitaiConfigToSettings(project.civitaiConfig) } : {}),
         workflowItemCount: workflowItems.length,
         workflowItems,
@@ -3337,6 +3338,7 @@ Recommended workflow:
       duration: z.number().int().optional().describe('Video duration in seconds'),
       resolution: z.string().optional().describe('Video resolution (e.g. "720p", "1080p")'),
       sound: z.enum(['on', 'off']).optional().describe('Sound for video generation'),
+      singleFrame: z.enum(['start', 'end']).optional().describe('For a start and end frame model: which frame a single image is'),
       civitaiSettings: CIVITAI_SETTINGS_SCHEMA,
       workflowItems: z.array(z.object({
         itemType: z.enum(WORKFLOW_ITEM_TYPES).describe('Workflow item type'),
@@ -3352,7 +3354,7 @@ Recommended workflow:
     handler: async (userId, input) => {
       const {
         name, description, groupId, type, providerId, modelConfigId, aspectRatio, quality, format, shuffle, prefix,
-        systemPrompt, temperature, maxTokens, duration, resolution, sound, workflowItems, civitaiSettings,
+        systemPrompt, temperature, maxTokens, duration, resolution, sound, singleFrame, workflowItems, civitaiSettings,
       } = input as {
         name: string;
         description?: string;
@@ -3372,6 +3374,7 @@ Recommended workflow:
         duration?: number;
         resolution?: string;
         sound?: 'on' | 'off';
+        singleFrame?: 'start' | 'end';
         workflowItems: {
           itemType: (typeof WORKFLOW_ITEM_TYPES)[number];
           value?: string;
@@ -3588,6 +3591,7 @@ Recommended workflow:
         duration: duration ?? undefined,
         resolution: resolution || undefined,
         sound: sound || undefined,
+        singleFrame: singleFrame || undefined,
         civitaiConfig: type === 'civitai' && civitaiSettings ? sanitizeCivitaiConfig(civitaiSettingsToConfig(civitaiSettings)) : undefined,
       };
 
@@ -3653,6 +3657,7 @@ Important workflow behavior:
       duration: z.number().int().optional().describe('Update video duration'),
       resolution: z.string().optional().describe('Update video resolution'),
       sound: z.enum(['on', 'off']).optional().describe('Update video sound setting'),
+      singleFrame: z.enum(['start', 'end']).optional().describe('Update which frame a single image is'),
       civitaiSettings: CIVITAI_SETTINGS_SCHEMA.describe('Civitai projects: sampling settings to change; omitted fields keep their value.'),
       workflowItems: z.array(z.object({
         itemType: z.enum(WORKFLOW_ITEM_TYPES).describe('Workflow item type (Civitai projects also take "checkpoint", "lora", "negative_text" and "negative_text_library")'),
@@ -3674,7 +3679,7 @@ Important workflow behavior:
     handler: async (userId, input) => {
       const {
         projectId, name, description, groupId, status, type, providerId, modelConfigId, aspectRatio, quality, format,
-        shuffle, prefix, systemPrompt, temperature, maxTokens, duration, resolution, sound, workflowItems, civitaiSettings,
+        shuffle, prefix, systemPrompt, temperature, maxTokens, duration, resolution, sound, singleFrame, workflowItems, civitaiSettings,
         workflowHash, clearWorkflow,
       } = input as {
         workflowHash?: string;
@@ -3699,6 +3704,7 @@ Important workflow behavior:
         duration?: number;
         resolution?: string;
         sound?: 'on' | 'off';
+        singleFrame?: 'start' | 'end';
         workflowItems?: {
           id?: string;
           itemType: (typeof WORKFLOW_ITEM_TYPES)[number];
@@ -3746,6 +3752,7 @@ Important workflow behavior:
       if (duration !== undefined) updates.duration = duration;
       if (resolution !== undefined) updates.resolution = resolution;
       if (sound !== undefined) updates.sound = sound;
+      if (singleFrame !== undefined) updates.singleFrame = singleFrame;
 
       // Validate provider/model if changed
       const effectiveProviderId = providerId ?? existingProject.providerId;

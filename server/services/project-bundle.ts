@@ -67,6 +67,7 @@ export interface ProjectBundleSettings {
   duration?: number;
   resolution?: string;
   sound?: Project['sound'];
+  singleFrame?: Project['singleFrame'];
   showDisabledItems?: boolean;
   comfyUrl?: string;
   comfyWorkflow?: ComfyWorkflow;
@@ -259,6 +260,7 @@ export function buildProjectBundleManifest(input: {
       duration: project.duration,
       resolution: project.resolution,
       sound: project.sound,
+      singleFrame: project.singleFrame,
       showDisabledItems: project.showDisabledItems,
       comfyUrl: project.comfyUrl,
       comfyWorkflow: project.comfyWorkflow,
@@ -474,6 +476,7 @@ export function parseProjectBundleManifest(raw: unknown): ProjectBundleManifest 
       duration: typeof project.duration === 'number' ? project.duration : undefined,
       resolution: typeof project.resolution === 'string' ? project.resolution : undefined,
       sound: project.sound === 'on' || project.sound === 'off' ? project.sound : undefined,
+      singleFrame: project.singleFrame === 'start' || project.singleFrame === 'end' ? project.singleFrame : undefined,
       showDisabledItems: typeof project.showDisabledItems === 'boolean' ? project.showDisabledItems : undefined,
       comfyUrl: parseBundleComfyUrl(project.comfyUrl),
       comfyWorkflow: parseBundleComfyWorkflow(project.comfyWorkflow),

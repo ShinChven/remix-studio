@@ -76,6 +76,7 @@ export function buildJobSettings(project: Project, model: ModelConfig | undefine
       duration: project.duration || model?.options.durations?.[0] || 4,
       resolution: resolveSupportedOption(project.resolution, model?.options.resolutions) || '720p',
       sound: project.sound || 'on',
+      singleFrame: project.singleFrame || 'start',
       format: 'mp4',
     };
   }

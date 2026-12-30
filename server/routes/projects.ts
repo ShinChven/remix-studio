@@ -776,6 +776,7 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
         duration: job.duration,
         resolution: job.resolution,
         sound: job.sound,
+        singleFrame: job.singleFrame,
         civitaiParams: job.civitaiParams,
       });
     } catch (e) {
@@ -821,6 +822,7 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
         duration: job?.duration ?? item.duration,
         resolution: job?.resolution ?? item.resolution,
         sound: job?.sound,
+        singleFrame: job?.singleFrame,
         civitaiParams: job?.civitaiParams ?? item.civitaiParams,
       });
     } catch (e) {
@@ -1180,6 +1182,7 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
         duration: typeof body.duration === 'number' ? body.duration : undefined,
         resolution: typeof body.resolution === 'string' ? body.resolution : undefined,
         sound: body.sound === 'on' || body.sound === 'off' ? body.sound : undefined,
+        singleFrame: body.singleFrame === 'start' || body.singleFrame === 'end' ? body.singleFrame : undefined,
         lastQueueCount: typeof body.lastQueueCount === 'number' ? body.lastQueueCount : undefined,
         showDisabledItems: typeof body.showDisabledItems === 'boolean' ? body.showDisabledItems : undefined,
         comfyUrl: comfyFields.comfyUrl ?? undefined,
@@ -1262,6 +1265,7 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
       if (typeof body?.duration === 'number') updates.duration = body.duration;
       if (typeof body?.resolution === 'string') updates.resolution = body.resolution;
       if (body?.sound === 'on' || body?.sound === 'off') updates.sound = body.sound;
+      if (body?.singleFrame === 'start' || body?.singleFrame === 'end') updates.singleFrame = body.singleFrame;
       if (typeof body?.lastQueueCount === 'number') updates.lastQueueCount = body.lastQueueCount;
       if (typeof body?.showDisabledItems === 'boolean') updates.showDisabledItems = body.showDisabledItems;
       if (typeof body?.hdrEnabled === 'boolean') updates.hdrEnabled = body.hdrEnabled;
@@ -1897,6 +1901,7 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
       duration: sourceProject.duration,
       resolution: sourceProject.resolution,
       sound: sourceProject.sound,
+      singleFrame: sourceProject.singleFrame,
       albumAgentBlocked: sourceProject.albumAgentBlocked,
       agentBlocked: sourceProject.agentBlocked,
     };

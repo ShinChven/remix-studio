@@ -51,6 +51,8 @@ export function SettingsPanel(props: SettingsPanelProps) {
   const description = useModelDescriptions()[selectedModelId];
   const isText = localProject.type === 'text';
   const isVideo = localProject.type === 'video';
+  const frameRoles = model?.inputLimits?.image?.roles ?? [];
+  const takesFrames = frameRoles.includes('first_frame') && frameRoles.includes('last_frame') && !frameRoles.includes('reference');
   const isAudio = localProject.type === 'audio';
   const audioKind = resolveAudioGenerationKind(model);
   const audioConfig = isAudio ? parseAudioProjectConfig(localProject.systemPrompt, model) : DEFAULT_AUDIO_PROJECT_CONFIG;
@@ -105,6 +107,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
       <DockChip>{localProject.resolution || '720p'}</DockChip>
       <DockChip>{localProject.duration ?? 4}s</DockChip>
       {model?.options.sounds && model.options.sounds.length > 0 && <DockChip>{t('projectViewer.settings.soundValue', { value: localProject.sound || 'on' })}</DockChip>}
+      {takesFrames && localProject.singleFrame === 'end' && <DockChip>{t('projectViewer.settings.endFrame')}</DockChip>}
     </>
   ) : (
     <>
@@ -152,6 +155,18 @@ export function SettingsPanel(props: SettingsPanelProps) {
           <SettingField label={t('projectViewer.settings.durationSeconds')}>
             <ChoiceChips value={localProject.duration ?? (model?.options.durations?.[0] || 4)} onChange={(duration) => set({ duration })} options={(model?.options.durations || [4, 6, 8]).map((value) => ({ value, label: `${value}s` }))} />
           </SettingField>
+          {takesFrames && (
+            <SettingField label={t('projectViewer.settings.singleFrame')}>
+              <ChoiceChips
+                value={localProject.singleFrame || 'start'}
+                onChange={(singleFrame) => set({ singleFrame: singleFrame as 'start' | 'end' })}
+                options={[
+                  { value: 'start', label: t('projectViewer.settings.startFrame') },
+                  { value: 'end', label: t('projectViewer.settings.endFrame') },
+                ]}
+              />
+            </SettingField>
+          )}
           {model?.options.sounds && model.options.sounds.length > 0 && (
             <SettingField label={t('projectViewer.settings.sound')}>
               <ChoiceChips value={localProject.sound || 'on'} onChange={(sound) => set({ sound })} options={model.options.sounds.map((value) => ({ value }))} />

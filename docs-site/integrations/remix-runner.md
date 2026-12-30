@@ -86,10 +86,10 @@ A start and end frame model makes a video that opens on one picture and closes o
 
 1. Download the model on the Mac with `remix-runner models deploy minimax-h3-video@flash-frames-int8`, then restart the runner.
 2. In a **video** project, choose the provider **Remix Runner** and the model **MiniMax H3 Video Flash Start/End Frame**.
-3. Add your pictures to the workflow. The first image is the start frame and the second is the end frame. With one image, it is the start frame.
+3. Add your pictures to the workflow. The first image is the start frame and the second is the end frame. With one image, it is the start frame, or the end frame if you set **Use a single image as** to **End frame** in the project settings.
 4. Write what happens between them as the prompt, then generate. The video in the album opens on your first picture.
 
-A picture of another shape than the video is cropped around its middle. An end frame without a start frame cannot be chosen here. A job with three or more images, or with video or audio files, fails before it reaches the runner; remove the extra files and retry.
+A picture of another shape than the video is cropped around its middle. A job with three or more images, or with video or audio files, fails before it reaches the runner; remove the extra files and retry.
 
 The other video model, without **Start/End Frame** in its name, takes up to 9 images as references. It can open on a scene close to a reference, but it does not promise to.
 
