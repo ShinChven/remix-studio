@@ -54,6 +54,7 @@ model User {
   assistantMemories       AssistantMemory[]
   runners                 Runner[]
   runnerTasks             RunnerTask[]
+  runnerAuthorizations    RunnerAuthorization[]
   mediaFingerprints       MediaFingerprint[]
   // Minutes a job waits for a runner that supports its model before it fails.
   runnerWaitMinutes       Int                      @default(120)
@@ -1427,6 +1428,31 @@ model Runner {
 
   @@index([userId])
   @@index([providerId])
+}
+
+/// A runner that asked to be authorized from its command line. It holds the
+/// device code and shows a link with the request ID, where a signed-in user
+/// authorizes it. Deleted once the runner collects its credential.
+model RunnerAuthorization {
+  id             String   @id @default(uuid())
+  requestId      String   @unique
+  deviceCodeHash String   @unique
+  codeChallenge  String // PKCE, S256
+  status         String   @default("pending") // 'pending' | 'approved' | 'denied'
+  accessDays     Int? // how long the user lets it work; null means until removed
+  // What the machine says about itself: shown to the user, trusted for nothing.
+  name           String
+  version        String
+  hardware       Json
+  installationId String
+  userId         String? // who answered
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 /// A job waiting for, running on, or finished by a runner. This table is the queue.

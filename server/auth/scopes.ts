@@ -8,8 +8,9 @@
  *   A write scope does not include its read scope.
  *
  * - `runner:work` opens only the runner API at /api/runner/v1. It belongs to the
- *   credentials of the user's runners: no client can register for it or ask for
- *   it, and no personal access token can carry it, so it is not in SCOPES.
+ *   credentials of the user's runners, made when the user adds a runner or
+ *   authorizes one: no client can register for it or ask for it, and no personal
+ *   access token can carry it, so it is not in SCOPES.
  *
  * A request that names no scope gets `mcp:tools`, which is what every client
  * received before scopes existed.

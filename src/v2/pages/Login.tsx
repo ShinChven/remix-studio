@@ -13,7 +13,7 @@ import { BrandMark } from '../components/BrandMark';
 function isClientRoutablePath(url: string) {
   if (!url.startsWith('/')) return false;
   const pathname = new URL(url, window.location.origin).pathname;
-  if (pathname === '/authorize' || pathname === '/register' || pathname === '/token') return false;
+  if (pathname === '/authorize' || pathname.startsWith('/authorize/') || pathname === '/register' || pathname === '/token') return false;
   if (pathname.startsWith('/.well-known/') || pathname.startsWith('/mcp') || pathname.startsWith('/api/')) return false;
   return true;
 }
