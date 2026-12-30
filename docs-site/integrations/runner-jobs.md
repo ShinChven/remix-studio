@@ -8,10 +8,24 @@ Use Remix Runner when Studio should send a job to one of your computers. For a g
 
 ## Get a model into the picker
 
-1. Check the [Runner installation and hardware guide](https://github.com/ShinChven/remix-runner#readme). The companion currently offers MiniMax H3 Image. The Mac int8 build is the tested path. Mac bf16 and NVIDIA including Colab are experimental. Studio can accept video-capable runners, but installing this image model won't give you a video model.
+1. Check the [Runner installation and hardware guide](https://github.com/ShinChven/remix-runner#readme). It lists every version with the memory, graphics card and download it needs. [Choose a model](#choose-a-model) for the result you want: each one is installed on its own, so an image model won't give you a video model.
 2. Deploy a variant compatible with your machine. For example, on an Apple Silicon Mac with the MLX installation and sufficient memory and disk, run `remix-runner models deploy minimax-h3-image@int8`. The download is about 49 GB. Check `remix-runner models list` and activate the model if needed.
 3. [Authorize a runner](/integrations/remix-runner), then run `remix-runner start`. Under **Connected apps → Runners**, check **Access until**, last seen and the status. **Idle** means connected and free. **No model is ready** means there is still no model to take the job.
 4. Expand the model details. Check sizes, ratios and reference limits. Studio creates **Remix Runner** with your first runner. It uses the machine credentials, so it does not appear in the add-provider form. Several machines offering the same model version share the options they all support.
+
+## Choose a model
+
+| Model | Makes | Pictures it takes | State |
+| --- | --- | --- | --- |
+| MiniMax H3 Image | Images | Reference images | The Mac int8 version is the tested one. Mac bf16 and NVIDIA, including Colab, are experimental. |
+| MiniMax H3 Video | Videos with sound, 1 to 15 seconds | Up to 9 reference images, or a start and end frame in the versions named **Start/End Frame** | Experimental. The NVIDIA versions have not been run on a real graphics card. |
+| LTX-2.5 Video | Videos with sound, 1 to 20 seconds | A start frame, an end frame, both or none. No reference images. | Experimental. Only the Mac int4 version has been run, on small clips. |
+
+For a video, check two things before you download tens of gigabytes. The model has to fit your machine, and its license has to allow your use: MiniMax H3 Video and LTX-2.5 each have limits, which the [Runner guide](https://github.com/ShinChven/remix-runner#readme) sums up. For example, on a Mac with 48 GB of memory or more, `remix-runner models deploy ltx-2.5-video@int4` downloads about 26 GB. Restart the runner afterwards.
+
+In a **video** project, choose **Remix Runner** and the model, and begin with a short clip at 360p. The longest clip a Mac can make gets shorter as the picture gets larger. A clip over that limit fails with a message that names the longest length that works. Close other large apps first: on a Mac, LTX-2.5 does not check whether a clip fits in memory.
+
+To open or close a video on your own picture, see [Start and end frames](/integrations/remix-runner#start-and-end-frames).
 
 ## Follow one image
 
