@@ -72,6 +72,23 @@ To renew it, authorize it again on the same machine:
 
 It stays the same runner in your list. You can renew before access ends too, but the old secret stops working at once, so a job that is running goes back to the queue.
 
+## Start and end frames
+
+::: info Not in a release yet
+This needs a Remix Studio newer than 2.10.0, and a runner that has `minimax-h3-video@flash-frames-int8`, on a Mac with Apple Silicon.
+:::
+
+A start and end frame model makes a video that opens on one picture and closes on another. To use it:
+
+1. Download the model on the Mac with `remix-runner models deploy minimax-h3-video@flash-frames-int8`, then restart the runner.
+2. In a **video** project, choose the provider **Remix Runner** and the model **MiniMax H3 Video Flash Start/End Frame**.
+3. Add your pictures to the workflow. The first image is the start frame and the second is the end frame. With one image, it is the start frame.
+4. Write what happens between them as the prompt, then generate. The video in the album opens on your first picture.
+
+A picture of another shape than the video is cropped around its middle. An end frame without a start frame cannot be chosen here. A job with three or more images, or with video or audio files, fails before it reaches the runner; remove the extra files and retry.
+
+The other video model, without **Start/End Frame** in its name, takes up to 9 images as references. It can open on a scene close to a reference, but it does not promise to.
+
 ## Take access away
 
 In **Connected apps → Runners**, open the runner's menu:

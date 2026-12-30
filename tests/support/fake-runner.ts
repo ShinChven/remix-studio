@@ -34,6 +34,13 @@ export const VIDEO_MODEL: ModelManifest = {
   outputs: ['video'],
 };
 
+export const FRAMES_MODEL: ModelManifest = {
+  ...VIDEO_MODEL,
+  id: 'made-up-frames',
+  name: 'Made-up Start/End Video',
+  inputLimits: { maxFiles: 2, image: { maxFiles: 2, roles: ['first_frame', 'last_frame'] } },
+};
+
 export const modelKey = modelKeyOf;
 export const sha256 = (bytes: Buffer) => crypto.createHash('sha256').update(bytes).digest('hex');
 

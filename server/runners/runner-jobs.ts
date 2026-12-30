@@ -234,8 +234,11 @@ export class RunnerJobs {
     ];
     if (model) checkInputCounts(model, sources.map(({ type }) => type));
     const inputs: RunnerTaskRequest['inputs'] = [];
+    const frames = frameRoles(model);
     for (const [index, { type, source }] of sources.entries()) {
-      inputs.push({ index, type, role: 'reference', ...await this.files.describe(queued.userId, taskId, index, type, source) });
+      // Images come first, so their index is also their place among the frames.
+      const role = (type === 'image' && frames[index]) || 'reference';
+      inputs.push({ index, type, role, ...await this.files.describe(queued.userId, taskId, index, type, source) });
     }
     if (model) checkInputLengths(model, inputs);
     const request: RunnerTaskRequest = { prompt: job.prompt, options: settings, inputs, output: { type: output } };
@@ -285,11 +288,22 @@ export class RunnerJobs {
   }
 }
 
+/** A model made for a start and an end frame takes the images in that order instead of as references. */
+function frameRoles(model: ModelConfig | undefined): ('first_frame' | 'last_frame')[] {
+  const roles = model?.inputLimits?.image?.roles ?? [];
+  if (roles.includes('reference')) return [];
+  return (['first_frame', 'last_frame'] as const).filter((role) => roles.includes(role));
+}
+
 function checkInputCounts(model: ModelConfig, types: ModelInputType[]): void {
   const limits = model.inputLimits;
   if (!limits) return;
   for (const type of ['image', 'video', 'audio'] as const) {
     const count = types.filter((candidate) => candidate === type).length;
+    if (type === 'image' && frameRoles(model).length > 0) {
+      if (count > frameRoles(model).length) throw new Error(`${model.name} takes a start frame and an end frame: attach at most ${frameRoles(model).length} images.`);
+      continue;
+    }
     const limit = limits[type]?.roles.includes('reference') ? limits[type].maxFiles : 0;
     if (count > limit) throw new Error(limit === 0 ? `${model.name} does not accept reference ${type}s.` : `${model.name} accepts at most ${limit} reference ${type}s.`);
   }

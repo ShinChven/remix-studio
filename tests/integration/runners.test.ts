@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { resetRateLimit } from '../../server/utils/rate-limiter';
-import { FakeRunner, IMAGE_MODEL, VIDEO_MODEL, modelKey, sha256 } from '../support/fake-runner';
+import { FRAMES_MODEL, FakeRunner, IMAGE_MODEL, VIDEO_MODEL, modelKey, sha256 } from '../support/fake-runner';
 import { MOCK_PNG_BASE64 } from '../support/mock-provider.mjs';
 import { createTestApp, uid, type TestApp, type TestClient, type TestUser } from '../support/test-app';
 
@@ -132,6 +132,29 @@ describe('a job on a runner', () => {
     await albumWith(projectId, 1);
     // The same image again: its hash is known, so the stored file is not read.
     expect(await ctx.prisma.mediaFingerprint.count({ where: { key: keys[0] } })).toBe(1);
+  });
+
+  test('sends a start and end frame model its images as the first and last frame', async () => {
+    const { user, api } = await newUser();
+    const runner = await FakeRunner.online(ctx, api, 'frame-box', [FRAMES_MODEL]);
+    const keys = await Promise.all([0, 1, 2].map(async () => {
+      const key = `${user.id}/${uid('ref')}.png`;
+      await ctx.storage.save(key, PNG, 'image/png');
+      return key;
+    }));
+    const project = (count: number) => startJobs(user, api, 1, {
+      type: 'video',
+      model: modelKey(FRAMES_MODEL),
+      workflow: keys.slice(0, count).map((value) => ({ id: uid('wf'), type: 'image', value })),
+      settings: { duration: 2, resolution: '720p' },
+    });
+
+    const tooMany = await project(3);
+    expect((await jobsOf(tooMany))[0]).toMatchObject({ status: 'failed', error: 'Made-up Start/End Video takes a start frame and an end frame: attach at most 2 images.' });
+
+    await project(2);
+    const task = (await runner.claim())!;
+    expect(task.inputs.map((input) => input.role)).toEqual(['first_frame', 'last_frame']);
   });
 
   test('works the same for a video model with image, video and audio inputs', async () => {
