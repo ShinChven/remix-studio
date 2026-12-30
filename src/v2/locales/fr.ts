@@ -654,6 +654,7 @@ const messages: V2Messages = {
     emptyHint: "Installez Remix Runner sur un ordinateur disposant d’assez de mémoire, puis connectez-le ici.",
     add: "Ajouter un runner",
     addHint: "Donnez-lui un nom facile à reconnaître. Vous obtenez ensuite un ID client et un secret, qui n’expirent pas.",
+    guide: "Guide",
     name: "Nom",
     namePlaceholder: "Mac du studio",
     create: "Créer",

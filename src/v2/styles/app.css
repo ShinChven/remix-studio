@@ -299,6 +299,7 @@
 @media (max-width: 599.98px) {
   .v2-runner-places.m3-button-group > .m3-button { --_padding: 6px; flex: 1 1 auto; }
   .v2-runner-places > .m3-button > .m3-button__icon { display: none; }
+  .v2-runner-guide > .m3-button__label { display: none; }
 }
 
 /* ---------- Sections ---------- */
