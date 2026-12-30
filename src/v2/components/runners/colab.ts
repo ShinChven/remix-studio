@@ -8,21 +8,28 @@ export const COLAB_SECRETS = {
   secret: 'REMIX_RUNNER_CLIENT_SECRET',
 } as const;
 
+const INSTALL = `!pip install -q uv \\
+  && rm -rf /content/remix-runner \\
+  && git clone -q --depth 1 ${RUNNER_REPOSITORY}.git /content/remix-runner \\
+  && cd /content/remix-runner \\
+  && uv sync --extra cuda --no-dev \\
+  && uv run --no-sync remix-runner start`;
+const MODEL = '--deploy minimax-h3-image@int8-cuda --source huggingface';
+
 /**
- * One notebook cell that installs the runner, gets the model and goes online.
- * It holds no credential, so a shared notebook gives nothing away. Keep it the
- * same as the one in the Remix Runner README.
+ * One notebook cell that installs the runner and starts it. The model downloads
+ * while the runner shows a link and waits to be authorized. Keep both cells the
+ * same as the ones in the Remix Runner README.
  */
-export const COLAB_CELL = `import os
+export const colabCell = (server: string) => `${INSTALL} --server ${server} \\
+    ${MODEL}`;
+
+/** The same with a client ID and secret from Colab's Secrets. It holds no credential, so a shared notebook gives nothing away. */
+export const COLAB_SECRETS_CELL = `import os
 from google.colab import userdata
 
 for name in (${Object.values(COLAB_SECRETS).map((name) => `"${name}"`).join(', ')}):
     os.environ[name] = userdata.get(name)
 
-!pip install -q uv \\
-  && rm -rf /content/remix-runner \\
-  && git clone -q --depth 1 ${RUNNER_REPOSITORY}.git /content/remix-runner \\
-  && cd /content/remix-runner \\
-  && uv sync --extra cuda --no-dev \\
-  && uv run --no-sync remix-runner models deploy minimax-h3-image@int8-cuda --source huggingface \\
-  && uv run --no-sync remix-runner start`;
+${INSTALL} \\
+    ${MODEL}`;

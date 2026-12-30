@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { addRunner, fetchRunners, pauseRunner, removeRunner, renameRunner, resumeRunner, rotateRunnerSecret, saveRunnerWait, type RunnerCredential } from '../../../api';
+import { addRunner, fetchRunners, pauseRunner, removeRunner, renameRunner, resumeRunner, rotateRunnerSecret, saveRunnerWait } from '../../../api';
 import { useAuth } from '../../app/auth';
 import { Button, Icon, Select } from '../../../m3';
 import type { RunnerInfo } from '../../../types';
 import { RUNNER_STATES, stageText, waitText } from './runnerStatus';
 import { RunnerModels } from './RunnerModels';
 import { RunnerServerSettings } from './RunnerServerSettings';
-import { RunnerSetupDialog } from './RunnerSetupDialog';
+import { RunnerSetupDialog, type RunnerSetup } from './RunnerSetupDialog';
 import { relativeTime } from '../users/userMeta';
+import { formatDate } from '../../lib/format';
 import { errorText } from '../../lib/errors';
 import { useAction } from '../../lib/useAction';
 import { useAsyncData } from '../../lib/useAsyncData';
@@ -36,9 +37,9 @@ export function RunnersPanel() {
     live: (event) => event.resource === 'runner',
     pollMs: (data) => (data?.runners.some((runner) => runner.currentJobs.length > 0) ? BUSY_REFRESH_MS : IDLE_REFRESH_MS),
   });
-  const [adding, setAdding] = useState(false);
+  const [naming, setNaming] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
-  const [credential, setCredential] = useState<(RunnerCredential & { isNew: boolean }) | null>(null);
+  const [setup, setSetup] = useState<RunnerSetup | null>(null);
 
   /** Change something, then show the result. */
   const change = (work: () => Promise<unknown>, options: { success?: string; rethrow?: boolean } = {}) =>
@@ -53,12 +54,13 @@ export function RunnersPanel() {
   if (!overview.data) return <LoadingState minHeight={400} />;
   const { runners, maxRunners, minVersion, waitMinutes, waitingJobs } = overview.data;
   const addButton = (
-    <Button variant="filled" icon="add" disabled={runners.length >= maxRunners} onClick={() => setAdding(true)}>
+    <Button variant="filled" icon="add" disabled={runners.length >= maxRunners} onClick={() => setSetup({ place: 'computer', isNew: true })}>
       {t('v2.runners.add')}
     </Button>
   );
 
   const detail = (runner: RunnerInfo) => {
+    if (runner.state === 'expired') return t('v2.runners.expiredHint', { date: formatDate(runner.expiresAt!) });
     if (runner.state === 'update_needed') return t('v2.runners.updateHint', { version: minVersion });
     if (runner.state === 'paused_failures') return t('v2.runners.failuresHint', { error: runner.lastError ?? '' });
     return runner.lastError ? t('v2.runners.lastError', { error: runner.lastError }) : null;
@@ -90,6 +92,7 @@ export function RunnersPanel() {
                       {runner.hardware && <span>{runner.hardware.device}, {runner.hardware.memoryGb} GB</span>}
                       {runner.online && runner.models.length === 0 && <span className="v2-info-chip" data-tone="warning">{t('v2.runners.noModels')}</span>}
                       {runner.version && <span>v{runner.version}</span>}
+                      {runner.expiresAt && runner.state !== 'expired' && <span>{t('v2.runners.accessUntil', { date: formatDate(runner.expiresAt) })}</span>}
                       {!runner.online && <span>{runner.lastSeenAt ? t('v2.runners.lastSeen', { time: relativeTime(runner.lastSeenAt, i18n.language) }) : t('v2.runners.neverSeen')}</span>}
                     </>
                   }
@@ -142,7 +145,7 @@ export function RunnersPanel() {
       </Section>
 
       <PromptDialog
-        open={adding}
+        open={naming}
         icon="memory"
         title={t('v2.runners.add')}
         description={t('v2.runners.addHint')}
@@ -150,9 +153,12 @@ export function RunnersPanel() {
         placeholder={t('v2.runners.namePlaceholder')}
         confirmLabel={t('v2.runners.create')}
         maxLength={100}
-        onClose={() => setAdding(false)}
+        onClose={() => setNaming(false)}
         onConfirm={async (name) => {
-          await change(async () => setCredential({ ...(await addRunner(name)), isNew: true }), { rethrow: true });
+          await change(async () => {
+            const credential = await addRunner(name);
+            setSetup((current) => ({ place: current?.place ?? 'computer', isNew: true, credential }));
+          }, { rethrow: true });
         }}
       />
       <PromptDialog
@@ -176,7 +182,7 @@ export function RunnersPanel() {
         confirmLabel={t('v2.runners.rotate')}
         onClose={() => setPending(null)}
         onConfirm={async () => {
-          if (pending) await change(async () => setCredential({ ...(await rotateRunnerSecret(pending.runner.id)), isNew: false }));
+          if (pending) await change(async () => setSetup({ place: 'computer', isNew: false, credential: await rotateRunnerSecret(pending.runner.id) }));
         }}
       />
       <ConfirmDialog
@@ -190,7 +196,12 @@ export function RunnersPanel() {
           if (pending) await change(() => removeRunner(pending.runner.id), { success: t('v2.runners.removed', { name: pending.runner.name }) });
         }}
       />
-      <RunnerSetupDialog credential={credential} isNew={credential?.isNew ?? false} onClose={() => setCredential(null)} />
+      <RunnerSetupDialog
+        setup={naming ? null : setup}
+        onPlace={(place) => setSetup((current) => current && { ...current, place })}
+        onUseSecret={() => setNaming(true)}
+        onClose={() => setSetup(null)}
+      />
     </>
   );
 }

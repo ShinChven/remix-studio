@@ -3,11 +3,13 @@ import path from 'path';
 import { shapePath, type MaterialShapeName } from '../../src/m3/shapes/materialShapes';
 import { themeInitScript } from '../../src/m3/theme/initScript';
 import { formatScopes, SCOPE_DESCRIPTIONS, type Scope } from '../auth/scopes';
+import { ACCESS_DAYS, DEFAULT_ACCESS_DAYS, type WaitingRunner } from '../runners/authorizations';
 
 /**
- * The OAuth consent page at GET /authorize, in the v2 app's Material 3
- * Expressive look. It is plain HTML from the server rather than an SPA route,
- * so it works without the app bundle and keeps OAuth out of the client router.
+ * The OAuth consent pages at GET /authorize and, for runners, GET
+ * /authorize/runner, in the v2 app's Material 3 Expressive look. They are plain
+ * HTML from the server rather than SPA routes, so they work without the app
+ * bundle and keep OAuth out of the client router.
  *
  * Colors: the inline script applies the theme the v2 app cached in this
  * browser (mode and palette, under its storage key), so the page matches the
@@ -99,6 +101,7 @@ function initialOf(name: string): string {
 const ICON_CHECK = '<path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>';
 const ICON_LINK = '<path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"/>';
 const ICON_ERROR = '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>';
+const ICON_EXPAND = '<path d="M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z"/>';
 
 function icon(paths: string): string {
   return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
@@ -189,13 +192,20 @@ h1 { font: 500 1.75rem / 2.25rem var(--font); overflow-wrap: anywhere; }
 .account .label { color: var(--md-sys-color-on-surface-variant); font: 500 0.75rem / 1rem var(--font); }
 .account .email { font: 400 1rem / 1.5rem var(--font); overflow-wrap: anywhere; }
 
+form { display: flex; flex-direction: column; gap: inherit; }
+.field { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; padding: 8px 8px 8px 20px; border-radius: 28px; background: var(--md-sys-color-surface-container-high); font: 400 1rem / 1.5rem var(--font); }
+.field .picker { position: relative; flex: none; color: var(--md-sys-color-on-secondary-container); }
+.field .picker .icon { position: absolute; inset-block: 0; inset-inline-end: 12px; width: 20px; height: 20px; margin-block: auto; pointer-events: none; }
+.field select { appearance: none; height: 40px; padding-inline: 16px 40px; border: none; border-radius: 20px; background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); font: 500 0.875rem / 1.25rem var(--font); cursor: pointer; }
+.field select:focus-visible { outline: 3px solid var(--md-sys-color-primary); outline-offset: 2px; }
+
 .actions { display: flex; gap: 12px; }
-.actions button { flex: 1 1 0; min-width: 0; }
+.actions > * { flex: 1 1 0; min-width: 0; }
 @media (max-width: 419.98px) {
   .actions { flex-direction: column-reverse; }
-  .actions button { flex: none; }
+  .actions > * { flex: none; }
 }
-button {
+button, .button {
   position: relative;
   display: inline-flex;
   height: 56px;
@@ -206,20 +216,21 @@ button {
   border: none;
   border-radius: 28px;
   font: 500 1rem / 1.5rem var(--font);
+  text-decoration: none;
   cursor: pointer;
   overflow: hidden;
   -webkit-tap-highlight-color: transparent;
   transition: border-radius var(--spring-fast), box-shadow 200ms var(--ease-standard);
 }
-button::before { content: ""; position: absolute; inset: 0; background: currentColor; opacity: 0; transition: opacity 150ms var(--ease-standard); }
-button:hover::before { opacity: 0.08; }
-button:focus-visible { outline: 3px solid var(--md-sys-color-primary); outline-offset: 2px; }
+button::before, .button::before { content: ""; position: absolute; inset: 0; background: currentColor; opacity: 0; transition: opacity 150ms var(--ease-standard); }
+button:hover::before, .button:hover::before { opacity: 0.08; }
+button:focus-visible, .button:focus-visible { outline: 3px solid var(--md-sys-color-primary); outline-offset: 2px; }
 button:active:not([aria-disabled="true"]) { border-radius: 12px; }
 button:active:not([aria-disabled="true"])::before { opacity: 0.1; }
 .filled { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); font-weight: 700; }
 .filled:hover { box-shadow: 0 1px 2px 0 var(--shadow-key), 0 1px 3px 1px var(--shadow-ambient); }
 .outlined { background: transparent; color: var(--md-sys-color-on-surface-variant); box-shadow: inset 0 0 0 1px var(--md-sys-color-outline-variant); }
-button .label { position: relative; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+button .label, .button .label { position: relative; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Loading: the pressed button shows the indicator; both stop taking input. */
 button[aria-disabled="true"] { cursor: default; }
@@ -241,7 +252,7 @@ button[data-loading] .loader { display: block; animation: loader 1.4s linear inf
 }
 @media (prefers-reduced-motion: reduce) {
   .art svg, button[data-loading] .loader { animation: none; }
-  button { transition: none; }
+  button, .button { transition: none; }
 }
 `;
 
@@ -285,18 +296,15 @@ export interface AuthorizePageOptions {
   error?: string;
 }
 
-export function renderAuthorizePage(opts: AuthorizePageOptions): string {
-  const client = escHtml(opts.clientName);
-  const email = opts.loggedInEmail || 'Unknown';
-  const loader = `<svg class="loader" viewBox="0 0 1 1" aria-hidden="true"><path d="${shapePath('soft-burst')}"/></svg>`;
-
+/** The frame every authorize page shares: the background, the two avatars and the heading. */
+function renderPage(page: { title: string; name: string; heading: string; supporting: string; content: string }): string {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
-  <title>Connection request — Remix Studio</title>
+  <title>${escHtml(page.title)} — Remix Studio</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <style>${robotoFlexFontFace()}${STYLES}</style>
   <script>${themeInitScript(V2_THEME_STORAGE_KEY)}</script>
@@ -310,49 +318,131 @@ export function renderAuthorizePage(opts: AuthorizePageOptions): string {
 
   <main class="panel">
     <div class="pair" aria-hidden="true">
-      <div class="avatar">${shape('cookie-9', '')}<span>${escHtml(initialOf(opts.clientName))}</span></div>
+      <div class="avatar">${shape('cookie-9', '')}<span>${escHtml(initialOf(page.name))}</span></div>
       <div class="link">${icon(ICON_LINK)}</div>
       <img src="/favicon.svg" alt="" width="56" height="56">
     </div>
 
     <div class="heading">
-      <h1>Connection request</h1>
-      <p class="supporting"><strong>${client}</strong> would like to connect to your Remix Studio account.</p>
+      <h1>${escHtml(page.heading)}</h1>
+      <p class="supporting">${page.supporting}</p>
     </div>
 
-    ${opts.error ? `<div class="error" role="alert">${icon(ICON_ERROR)}<span>${escHtml(opts.error)}</span></div>` : ''}
+    ${page.content}
+  </main>
+</body>
+</html>`;
+}
 
-    <section class="permissions" aria-labelledby="permissions-title">
-      <h2 id="permissions-title">This application will be able to</h2>
+function renderError(message: string | undefined): string {
+  return message ? `<div class="error" role="alert">${icon(ICON_ERROR)}<span>${escHtml(message)}</span></div>` : '';
+}
+
+/** What is being allowed, one line each. `code` is the scope behind a line. */
+function renderPermissions(title: string, permissions: { text: string; code?: string }[]): string {
+  return `<section class="permissions" aria-labelledby="permissions-title">
+      <h2 id="permissions-title">${escHtml(title)}</h2>
       <ul>
-        ${opts.scopes.map((scope) => `<li>${icon(ICON_CHECK)}<span class="text"><span>${escHtml(SCOPE_DESCRIPTIONS[scope])}</span><code>${escHtml(scope)}</code></span></li>`).join('\n        ')}
+        ${permissions.map(({ text, code }) => `<li>${icon(ICON_CHECK)}<span class="text"><span>${escHtml(text)}</span>${code ? `<code>${escHtml(code)}</code>` : ''}</span></li>`).join('\n        ')}
       </ul>
-    </section>
+    </section>`;
+}
 
-    <div class="account">
+function renderAccount(loggedInEmail: string | null): string {
+  const email = loggedInEmail || 'Unknown';
+  return `<div class="account">
       <div class="avatar" aria-hidden="true">${escHtml(initialOf(email))}</div>
       <div class="text">
         <span class="label">Signed in as</span>
         <span class="email">${escHtml(email)}</span>
       </div>
-    </div>
+    </div>`;
+}
 
-    <form id="consent" method="POST" action="/authorize">
-      <input type="hidden" name="client_id" value="${escHtml(opts.clientId)}">
-      <input type="hidden" name="redirect_uri" value="${escHtml(opts.redirectUri)}">
-      <input type="hidden" name="state" value="${escHtml(opts.state)}">
-      <input type="hidden" name="code_challenge" value="${escHtml(opts.codeChallenge)}">
-      <input type="hidden" name="code_challenge_method" value="${escHtml(opts.codeChallengeMethod)}">
-      <input type="hidden" name="scope" value="${escHtml(formatScopes(opts.scopes))}">
+/** The form with both answers. The fields travel with it as hidden inputs; `choices` are what the user can set. */
+function renderConsentForm(action: string, approveLabel: string, fields: Record<string, string>, choices = ''): string {
+  const loader = `<svg class="loader" viewBox="0 0 1 1" aria-hidden="true"><path d="${shapePath('soft-burst')}"/></svg>`;
+  return `<form id="consent" method="POST" action="${escHtml(action)}">
+      ${Object.entries(fields).map(([name, value]) => `<input type="hidden" name="${escHtml(name)}" value="${escHtml(value)}">`).join('\n      ')}
+      ${choices}
       <div class="actions">
         <button type="submit" name="action" value="deny" class="outlined">${loader}<span class="label">Cancel</span></button>
-        <button type="submit" name="action" value="approve" class="filled">${loader}<span class="label">Authorize app</span></button>
+        <button type="submit" name="action" value="approve" class="filled">${loader}<span class="label">${escHtml(approveLabel)}</span></button>
       </div>
     </form>
+    <script>${SUBMIT_SCRIPT}</script>`;
+}
 
-    <p class="footnote">Only authorize applications you trust. You can revoke access at any time on the Connected apps page.</p>
-  </main>
-  <script>${SUBMIT_SCRIPT}</script>
-</body>
-</html>`;
+export function renderAuthorizePage(opts: AuthorizePageOptions): string {
+  return renderPage({
+    title: 'Connection request',
+    name: opts.clientName,
+    heading: 'Connection request',
+    supporting: `<strong>${escHtml(opts.clientName)}</strong> would like to connect to your Remix Studio account.`,
+    content: `${renderError(opts.error)}
+
+    ${renderPermissions('This application will be able to', opts.scopes.map((scope) => ({ text: SCOPE_DESCRIPTIONS[scope], code: scope })))}
+
+    ${renderAccount(opts.loggedInEmail)}
+
+    ${renderConsentForm('/authorize', 'Authorize app', {
+      client_id: opts.clientId,
+      redirect_uri: opts.redirectUri,
+      state: opts.state,
+      code_challenge: opts.codeChallenge,
+      code_challenge_method: opts.codeChallengeMethod,
+      scope: formatScopes(opts.scopes),
+    })}
+
+    <p class="footnote">Only authorize applications you trust. You can revoke access at any time on the Connected apps page.</p>`,
+  });
+}
+
+function renderAccessChoice(): string {
+  const options = ACCESS_DAYS.map((days) => `<option value="${days}"${days === DEFAULT_ACCESS_DAYS ? ' selected' : ''}>${days === 365 ? '1 year' : `${days} days`}</option>`);
+  return `<label class="field"><span>Access ends after</span><span class="picker"><select name="access_days">${options.join('')}<option value="never">Never</option></select>${icon(ICON_EXPAND)}</span></label>`;
+}
+
+/** The page behind the link a Remix Runner shows in its terminal. */
+export function renderRunnerAuthorizePage({ runner, requestId, loggedInEmail }: { runner: WaitingRunner; requestId: string; loggedInEmail: string | null }): string {
+  const name = runner.existing?.name ?? runner.name;
+  const machine = `${runner.hardware.device}, ${runner.hardware.memoryGb} GB`;
+  return renderPage({
+    title: 'Authorize runner',
+    name,
+    heading: 'Authorize runner',
+    supporting: runner.existing
+      ? `<strong>${escHtml(name)}</strong> (${escHtml(machine)}) would like to sign in to your account again. Its earlier sign-in stops working.`
+      : `<strong>${escHtml(name)}</strong> (${escHtml(machine)}) would like to make images and videos for your Remix Studio account.`,
+    content: `${renderError(runner.problem)}
+
+    ${renderPermissions('This runner will be able to', [
+      { text: 'Take jobs from your projects, with their prompts and reference files' },
+      { text: 'Save the images and videos it makes to your albums' },
+    ])}
+
+    ${renderAccount(loggedInEmail)}
+
+    ${renderConsentForm('/authorize/runner', 'Authorize', { request: requestId }, renderAccessChoice())}
+
+    <p class="footnote">Only authorize a runner you started yourself just now. It cannot open anything else in your account, and you can remove it at any time on the Connected apps page.</p>`,
+  });
+}
+
+const RUNNER_ANSWERS = {
+  approved: { heading: 'Runner authorized', text: (name: string) => `<strong>${name}</strong> can now make images and videos for you. Go back to its terminal. You can close this page.` },
+  denied: { heading: 'Request declined', text: (name: string) => `<strong>${name}</strong> was not connected. You can close this page.` },
+  expired: { heading: 'This link no longer works', text: () => 'It has expired or was already used. The runner shows a new one in its terminal while it waits. Otherwise run <strong>remix-runner register</strong> again.' },
+};
+
+/** What the user sees after answering, or when there is nothing left to answer. */
+export function renderRunnerAnswerPage(answer: keyof typeof RUNNER_ANSWERS, runnerName = 'Runner'): string {
+  const { heading, text } = RUNNER_ANSWERS[answer];
+  return renderPage({
+    title: heading,
+    name: runnerName,
+    heading,
+    supporting: text(escHtml(runnerName)),
+    content: '<div class="actions"><a class="button outlined" href="/connected-apps?tab=runners"><span class="label">Open Runners</span></a></div>',
+  });
 }

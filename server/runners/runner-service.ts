@@ -55,6 +55,7 @@ export class RunnerService {
         where: { userId },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         include: {
+          client: { select: { clientSecretExpiresAt: true } },
           tasks: {
             where: { state: 'running' },
             select: {
@@ -67,13 +68,13 @@ export class RunnerService {
       this.prisma.runnerTask.count({ where: { userId, state: 'queued' } }),
     ]);
     return {
-      runners: runners.map(({ tasks, ...runner }): RunnerInfo => {
+      runners: runners.map(({ tasks, client: { clientSecretExpiresAt: expiresAt }, ...runner }): RunnerInfo => {
         const online = isOnline(runner, settings.leaseSeconds);
         return {
           id: runner.id,
           name: runner.name,
           clientId: runner.clientId,
-          state: stateOf(runner, online, tasks.length > 0),
+          state: stateOf(runner, { online, busy: tasks.length > 0, expired: !!expiresAt && expiresAt <= new Date() }),
           online,
           version: runner.version ?? undefined,
           hardware: (runner.hardware as RunnerInfo['hardware'] | null) ?? undefined,
@@ -81,6 +82,7 @@ export class RunnerService {
           currentJobs: tasks.map((task) => ({ ...toJobStatus(task), projectId: task.projectId, projectName: task.job.project.name })),
           lastError: runner.lastError ?? undefined,
           lastSeenAt: runner.lastSeenAt?.getTime(),
+          expiresAt: expiresAt?.getTime(),
           createdAt: runner.createdAt.getTime(),
         };
       }),
@@ -91,7 +93,14 @@ export class RunnerService {
     };
   }
 
-  async add(userId: string, name: string): Promise<RunnerCredential> {
+  /** Why the user cannot add another runner, if so. */
+  async limitProblem(userId: string): Promise<string | undefined> {
+    const { maxRunnersPerUser } = await this.settings.get();
+    return await this.prisma.runner.count({ where: { userId } }) >= maxRunnersPerUser ? limitMessage(maxRunnersPerUser) : undefined;
+  }
+
+  /** Without `expiresAt` the credential works until the runner is removed. */
+  async add(userId: string, name: string, { installationId, expiresAt }: { installationId?: string; expiresAt?: Date | null } = {}): Promise<RunnerCredential> {
     const { maxRunnersPerUser } = await this.settings.get();
     const clientId = `runner_${newSecret(16)}`;
     const clientSecret = newSecret(32);
@@ -99,17 +108,17 @@ export class RunnerService {
       // Locks the user, so two requests at once can neither pass the limit nor create two providers.
       await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
       if (await tx.runner.count({ where: { userId } }) >= maxRunnersPerUser) {
-        throw new RunnerRequestError(409, `You can have at most ${maxRunnersPerUser} runners. Remove one first.`);
+        throw new RunnerRequestError(409, limitMessage(maxRunnersPerUser));
       }
       const provider = await tx.provider.findFirst({ where: { userId, type: 'RemixRunner' }, select: { id: true } })
         ?? await tx.provider.create({ data: { userId, name: PROVIDER_NAME, type: 'RemixRunner', models: [] }, select: { id: true } });
       await tx.oAuthClient.create({
         data: {
-          clientId, createdByUserId: userId, clientSecretHash: hashSecret(clientSecret), clientName: name,
+          clientId, createdByUserId: userId, clientSecretHash: hashSecret(clientSecret), clientSecretExpiresAt: expiresAt, clientName: name,
           redirectUris: [], responseTypes: [], grantTypes: ['client_credentials'], scope: RUNNER_SCOPE,
         },
       });
-      return (await tx.runner.create({ data: { userId, providerId: provider.id, clientId, name }, select: { id: true } })).id;
+      return (await tx.runner.create({ data: { userId, providerId: provider.id, clientId, name, installationId }, select: { id: true } })).id;
     });
     this.runnerChanged(userId, 'created');
     return { id, clientId, clientSecret };
@@ -134,12 +143,12 @@ export class RunnerService {
     await this.queue.runnerChanged(userId);
   }
 
-  /** The old secret and every token issued with it stop working at once. */
-  async rotateSecret(userId: string, id: string): Promise<RunnerCredential> {
+  /** The old secret and every token issued with it stop working at once. The new one gets an expiry of its own. */
+  async rotateSecret(userId: string, id: string, expiresAt: Date | null = null): Promise<RunnerCredential> {
     const { clientId } = await this.own(userId, id);
     const clientSecret = newSecret(32);
     await this.prisma.$transaction([
-      this.prisma.oAuthClient.update({ where: { clientId }, data: { clientSecretHash: hashSecret(clientSecret) } }),
+      this.prisma.oAuthClient.update({ where: { clientId }, data: { clientSecretHash: hashSecret(clientSecret), clientSecretExpiresAt: expiresAt } }),
       this.prisma.oAuthAccessToken.updateMany({ where: { clientId }, data: { revoked: true } }),
     ]);
     await this.queue.closeSession(id);
@@ -234,6 +243,7 @@ export class RunnerService {
 
   async cleanUp(now = Date.now()): Promise<void> {
     await this.prisma.oAuthAccessToken.deleteMany({ where: { client: { runner: { isNot: null } }, expiresAt: { lt: new Date(now) } } });
+    await this.prisma.runnerAuthorization.deleteMany({ where: { expiresAt: { lt: new Date(now) } } });
     await this.prisma.runnerTask.deleteMany({ where: { finishedAt: { lt: new Date(now - KEEP_TASKS_MS) } } });
     await this.prisma.runnerTaskLog.deleteMany({ where: { time: { lt: new Date(now - KEEP_TASKS_MS) } } });
     await this.files.cleanUp(now);
@@ -246,12 +256,15 @@ export class RunnerService {
   }
 }
 
-function isOnline(runner: Runner, leaseSeconds: number): boolean {
+const limitMessage = (max: number) => `You can have at most ${max} runners. Remove one first.`;
+
+export function isOnline(runner: Runner, leaseSeconds: number): boolean {
   return !!runner.sessionId && !!runner.lastSeenAt && Date.now() - runner.lastSeenAt.getTime() < leaseSeconds * 1000;
 }
 
-function stateOf(runner: Runner, online: boolean, busy: boolean): RunnerState {
+function stateOf(runner: Runner, { online, busy, expired }: { online: boolean; busy: boolean; expired: boolean }): RunnerState {
   if (runner.disabled) return 'disabled';
+  if (expired) return 'expired';
   if (runner.pauseReason) return runner.pauseReason === 'failures' ? 'paused_failures' : 'paused';
   if (!online) return 'offline';
   if (runner.updateNeeded) return 'update_needed';

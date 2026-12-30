@@ -8,6 +8,7 @@ export const RUNNER_STATES: Record<RunnerState, { tone: Tone; icon: string }> = 
   paused: { tone: 'warning', icon: 'pause' },
   paused_failures: { tone: 'error', icon: 'error' },
   update_needed: { tone: 'warning', icon: 'system_update_alt' },
+  expired: { tone: 'error', icon: 'timer_off' },
   disabled: { tone: 'error', icon: 'block' },
   offline: { tone: 'neutral', icon: 'cloud_off' },
 };

@@ -2,7 +2,8 @@
 // the album, with fake runners that use the real API.
 import crypto from 'node:crypto';
 import sharp from 'sharp';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import { resetRateLimit } from '../../server/utils/rate-limiter';
 import { FakeRunner, IMAGE_MODEL, VIDEO_MODEL, modelKey, sha256 } from '../support/fake-runner';
 import { MOCK_PNG_BASE64 } from '../support/mock-provider.mjs';
 import { createTestApp, uid, type TestApp, type TestClient, type TestUser } from '../support/test-app';
@@ -623,6 +624,287 @@ describe('credentials', () => {
     const client = await ctx.prisma.oAuthClient.findUniqueOrThrow({ where: { clientId: runner.clientId } });
     expect(client.clientSecretHash).toBe(sha256(Buffer.from(runner.clientSecret)));
     expect((await api.get('/api/runners')).text).not.toContain(runner.clientSecret);
+  });
+});
+
+describe('authorizing a runner from its command line', () => {
+  const DEVICE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code';
+
+  async function form(path: string, fields: Record<string, string>, headers: Record<string, string> = {}) {
+    const response = await ctx.app.request(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...headers },
+      body: new URLSearchParams(fields).toString(),
+    });
+    const text = await response.text();
+    return { status: response.status, headers: response.headers, text, body: text.startsWith('{') ? JSON.parse(text) : null };
+  }
+
+  const VERIFIER = crypto.randomBytes(32).toString('base64url');
+  const DAY_MS = 24 * 60 * 60 * 1000;
+
+  const requestFields = (changes: Record<string, string> = {}) => ({
+    client_id: 'remix-runner', runner_name: 'studio-mac', runner_version: '0.1.0', installation_id: uid('install'),
+    platform: 'macos-arm64', device: 'Apple M1 Max', memory_gb: '64',
+    code_challenge: crypto.createHash('sha256').update(VERIFIER).digest('base64url'), code_challenge_method: 'S256', ...changes,
+  });
+
+  async function start(changes: Record<string, string> = {}) {
+    const started = await form('/authorize/device', requestFields(changes));
+    expect(started.status, started.text).toBe(200);
+    const link = new URL(started.body.verification_uri_complete);
+    return { deviceCode: started.body.device_code as string, link, requestId: link.searchParams.get('request')! };
+  }
+
+  const collect = (deviceCode: string, changes: Record<string, string> = {}) =>
+    form('/token', { grant_type: DEVICE_GRANT, client_id: 'remix-runner', device_code: deviceCode, code_verifier: VERIFIER, ...changes });
+  const answer = (user: TestUser, requestId: string, action: string, accessDays?: string) =>
+    form('/authorize/runner', { request: requestId, action, ...(accessDays && { access_days: accessDays }) }, { Cookie: user.cookie });
+
+  /** Authorizes a machine from start to finish, and returns what it got. */
+  async function authorize(user: TestUser, changes: Record<string, string> = {}, accessDays?: string) {
+    const { deviceCode, requestId } = await start(changes);
+    expect((await answer(user, requestId, 'approve', accessDays)).status).toBe(200);
+    const collected = await collect(deviceCode);
+    expect(collected.status, collected.text).toBe(200);
+    return collected.body as { client_id: string; client_secret: string; access_token: string; client_secret_expires_at: number; runner_name: string };
+  }
+
+  async function tokenFor(runner: FakeRunner) {
+    const response = await runner.requestToken();
+    return { status: response.status, body: await response.json() as { error?: string; error_description?: string; expires_in: number } };
+  }
+
+  const clientRow = (clientId: string) => ctx.prisma.oAuthClient.findUniqueOrThrow({ where: { clientId } });
+  const endAccess = (clientId: string, at: Date) => ctx.prisma.oAuthClient.update({ where: { clientId }, data: { clientSecretExpiresAt: at } });
+  const open = (link: URL, user?: TestUser) => ctx.app.request(link.pathname + link.search, { headers: user ? { Cookie: user.cookie } : {} });
+
+  // The limit counts by address, and every request here comes from the same one.
+  beforeEach(() => resetRateLimit({ bucket: 'runner-authorization', keyParts: [''] }));
+
+  test('the user opens the link, authorizes, and the runner goes online with its own credential', async () => {
+    const { user, api } = await newUser();
+    const installationId = uid('install');
+    const { deviceCode, link, requestId } = await start({ installation_id: installationId });
+    expect((await collect(deviceCode)).body.error).toBe('authorization_pending');
+
+    const signIn = await open(link);
+    expect(signIn.status).toBe(302);
+    expect(new URL(signIn.headers.get('location')!).searchParams.get('next')).toBe(link.pathname + link.search);
+    const page = await open(link, user);
+    expect(page.status).toBe(200);
+    expect(page.headers.get('x-frame-options')).toBe('DENY');
+    const html = await page.text();
+    for (const shown of ['studio-mac', 'Apple M1 Max, 64 GB', user.email]) expect(html).toContain(shown);
+    // Opening the page changes nothing.
+    expect((await collect(deviceCode)).body.error).toBe('authorization_pending');
+
+    const answered = await answer(user, requestId, 'approve');
+    expect(answered.status).toBe(200);
+    expect(answered.text).toContain('Runner authorized');
+    expect((await api.get('/api/runners')).body.runners).toEqual([]);
+
+    const collected = await collect(deviceCode);
+    expect(collected.status).toBe(200);
+    expect(collected.headers.get('cache-control')).toBe('no-store');
+    expect(collected.body).toMatchObject({ token_type: 'Bearer', scope: 'runner:work', runner_name: 'studio-mac' });
+    expect((await api.get('/api/runners')).body.runners).toMatchObject([{ name: 'studio-mac', clientId: collected.body.client_id }]);
+
+    const row = await ctx.prisma.runner.findUniqueOrThrow({ where: { clientId: collected.body.client_id } });
+    const runner = new FakeRunner(ctx, row.id, collected.body.client_id, collected.body.client_secret, [IMAGE_MODEL]);
+    runner.installationId = installationId;
+    runner.token = collected.body.access_token;
+    expect((await runner.open()).status).toBe(200);
+    await runner.signIn();
+    await startJobs(user, api);
+    expect(await runner.claim()).toMatchObject({ model: 'minimax-h3-image' });
+
+    // The link and the device code each work once.
+    expect((await collect(deviceCode)).body.error).toBe('expired_token');
+    expect((await open(link, user)).status).toBe(404);
+  });
+
+  test('a declined, expired or unknown request gives nothing', async () => {
+    const { user, api } = await newUser();
+    const declined = await start();
+    expect((await answer(user, declined.requestId, 'deny')).text).toContain('Request declined');
+    expect((await answer(user, declined.requestId, 'approve')).status).toBe(404);
+    expect((await collect(declined.deviceCode)).body.error).toBe('access_denied');
+
+    const unclear = await start();
+    await answer(user, unclear.requestId, '');
+    expect((await collect(unclear.deviceCode)).body.error).toBe('access_denied');
+
+    const late = await start();
+    await ctx.prisma.runnerAuthorization.update({ where: { requestId: late.requestId }, data: { expiresAt: minutesAgo(1) } });
+    expect((await answer(user, late.requestId, 'approve')).status).toBe(404);
+    expect((await collect(late.deviceCode)).body.error).toBe('expired_token');
+    await ctx.runnerService.cleanUp();
+    expect(await ctx.prisma.runnerAuthorization.count({ where: { requestId: late.requestId } })).toBe(0);
+
+    expect((await collect('made-up')).body.error).toBe('expired_token');
+    expect((await api.get('/api/runners')).body.runners).toEqual([]);
+  });
+
+  test('the link does not give the credential away, and nobody authorizes without signing in', async () => {
+    const { user } = await newUser();
+    const { deviceCode, requestId } = await start();
+    const unsigned = await form('/authorize/runner', { request: requestId, action: 'approve' });
+    expect(unsigned.status).toBe(302);
+    expect(new URL(unsigned.headers.get('location')!).pathname).toBe('/login');
+    await answer(user, requestId, 'approve');
+    expect((await collect(requestId)).body.error).toBe('expired_token');
+    expect((await collect(deviceCode, { client_id: 'another-app' })).body.error).toBe('unauthorized_client');
+    const row = await ctx.prisma.runnerAuthorization.findUniqueOrThrow({ where: { requestId } });
+    for (const secret of [deviceCode, VERIFIER]) expect(JSON.stringify(row)).not.toContain(secret);
+    // Someone who copied the device code still lacks the verifier, and does not use it up.
+    expect((await collect(deviceCode, { code_verifier: crypto.randomBytes(32).toString('base64url') })).body.error).toBe('invalid_grant');
+    expect((await collect(deviceCode, { code_verifier: '' })).body.error).toBe('invalid_request');
+    expect((await collect(deviceCode)).status).toBe(200);
+  });
+
+  test('two requests at once: only one gets the credential', async () => {
+    const { user, api } = await newUser();
+    const { deviceCode, requestId } = await start();
+    await answer(user, requestId, 'approve');
+    const statuses = (await Promise.all([collect(deviceCode), collect(deviceCode), collect(deviceCode)])).map(({ status }) => status);
+    expect(statuses.sort()).toEqual([200, 400, 400]);
+    expect((await api.get('/api/runners')).body.runners).toHaveLength(1);
+  });
+
+  test('a machine that is already a runner signs in again as the same one', async () => {
+    const { user, api } = await newUser();
+    const runner = await FakeRunner.online(ctx, api, 'my-mac');
+    const { deviceCode, link, requestId } = await start({ installation_id: runner.installationId, runner_name: 'other-name' });
+    expect(await (await open(link, user)).text()).toContain('sign in to your account again');
+    await answer(user, requestId, 'approve');
+    expect((await collect(deviceCode)).body).toMatchObject({ client_id: runner.clientId, runner_name: 'my-mac' });
+    expect((await api.get('/api/runners')).body.runners).toHaveLength(1);
+    expect((await runner.requestToken()).status).toBe(401);
+
+    // For anyone else that installation is a new runner.
+    const { user: other, api: otherApi } = await newUser();
+    const again = await start({ installation_id: runner.installationId });
+    await answer(other, again.requestId, 'approve');
+    expect((await collect(again.deviceCode)).body.client_id).not.toBe(runner.clientId);
+    expect((await otherApi.get('/api/runners')).body.runners).toHaveLength(1);
+    expect((await api.get('/api/runners')).body.runners).toHaveLength(1);
+  });
+
+  test('the page says why a runner cannot be authorized', async () => {
+    const { user, api } = await newUser();
+    const { maxRunnersPerUser } = await ctx.runnerService.settings.get();
+    const first = await FakeRunner.online(ctx, api, 'first');
+    for (let i = 1; i < maxRunnersPerUser; i++) await api.post('/api/runners', { name: `runner-${i}` });
+    const full = await start();
+    expect(await (await open(full.link, user)).text()).toContain(`at most ${maxRunnersPerUser} runners`);
+    expect((await answer(user, full.requestId, 'approve')).status).toBe(409);
+    expect((await collect(full.deviceCode)).body.error).toBe('authorization_pending');
+
+    // Signing in again adds no runner, so the limit does not matter.
+    const again = await start({ installation_id: first.installationId });
+    expect((await answer(user, again.requestId, 'approve')).status).toBe(200);
+    await ctx.prisma.runner.update({ where: { id: first.id }, data: { disabled: true } });
+    const disabled = await start({ installation_id: first.installationId });
+    expect((await answer(user, disabled.requestId, 'approve')).text).toContain('disabled by the administrator');
+  });
+
+  test('refuses other clients, bad values and too many requests, and escapes what the machine sends', async () => {
+    const { user } = await newUser();
+    const bad: Record<string, string>[] = [
+      { client_id: 'another-app' }, { runner_name: '<b>x</b>' }, { runner_name: 'a\u0007b' }, { runner_name: 'x'.repeat(101) }, { memory_gb: 'lots' },
+      { code_challenge: '' }, { code_challenge_method: 'plain' },
+    ];
+    for (const changes of bad) {
+      const refused = await form('/authorize/device', requestFields(changes));
+      expect(refused.body, JSON.stringify(changes)).toMatchObject({ error: 'invalid_request' });
+    }
+    const quoted = await start({ runner_name: 'a"&b' });
+    expect(await (await open(quoted.link, user)).text()).toContain('a&quot;&amp;b');
+    for (let i = 1; i < 20; i++) await start();
+    expect((await form('/authorize/device', requestFields())).status).toBe(429);
+  });
+
+  test('access ends after a month unless the user picks something else', async () => {
+    const { user, api } = await newUser();
+    const { link } = await start();
+    expect(await (await open(link, user)).text()).toMatch(/<option value="30" selected>/);
+    for (const [picked, days] of [[undefined, 30], ['7', 7], ['365', 365], ['36500', 30]] as const) {
+      const { client_id: clientId, client_secret_expires_at: endsAt } = await authorize(user, {}, picked);
+      expect(Math.abs(endsAt * 1000 - (Date.now() + days * DAY_MS)), String(picked)).toBeLessThan(60_000);
+      expect(Math.floor((await clientRow(clientId)).clientSecretExpiresAt!.getTime() / 1000)).toBe(endsAt);
+      await api.delete(`/api/runners/${(await ctx.prisma.runner.findUniqueOrThrow({ where: { clientId } })).id}`);
+    }
+    const never = await authorize(user, {}, 'never');
+    expect(never.client_secret_expires_at).toBe(0);
+    expect((await clientRow(never.client_id)).clientSecretExpiresAt).toBeNull();
+
+    // One added by hand never expires.
+    const added = await api.post('/api/runners', { name: 'by-hand' });
+    expect((await clientRow(added.body.clientId)).clientSecretExpiresAt).toBeNull();
+    expect((await api.get('/api/runners')).body.runners.map((runner: { expiresAt?: number }) => runner.expiresAt ?? null)).toEqual([null, null]);
+  });
+
+  test('a runner whose access ended is refused, says so, and works again once renewed', async () => {
+    const { user, api } = await newUser();
+    const installationId = uid('install');
+    const first = await authorize(user, { installation_id: installationId });
+    const { id } = await ctx.prisma.runner.findUniqueOrThrow({ where: { clientId: first.client_id } });
+    const runner = new FakeRunner(ctx, id, first.client_id, first.client_secret, [IMAGE_MODEL]);
+    runner.installationId = installationId;
+    await runner.signIn();
+    expect((await runner.open()).status).toBe(200);
+    expect((await runner.heartbeat()).body.notice).toBeUndefined();
+
+    // Tokens end with the access they were issued for.
+    await endAccess(first.client_id, new Date(Date.now() + 10 * 60_000));
+    const short = await tokenFor(runner);
+    expect(short.body.expires_in).toBeGreaterThan(500);
+    expect(short.body.expires_in).toBeLessThanOrEqual(600);
+    expect((await runner.heartbeat()).body.notice).toContain('remix-runner register');
+
+    await endAccess(first.client_id, minutesAgo(1));
+    expect(await tokenFor(runner)).toMatchObject({ status: 401, body: { error: 'invalid_client', error_description: expect.stringContaining('expired') } });
+    const wrong = new FakeRunner(ctx, id, first.client_id, 'wrong', [IMAGE_MODEL]);
+    expect((await tokenFor(wrong)).body.error_description).not.toContain('expired');
+    expect((await api.get('/api/runners')).body.runners[0]).toMatchObject({ state: 'expired', expiresAt: expect.any(Number) });
+
+    const renewed = await authorize(user, { installation_id: installationId }, '90');
+    expect(renewed.client_id).toBe(first.client_id);
+    runner.clientSecret = renewed.client_secret;
+    expect((await tokenFor(runner)).status).toBe(200);
+    expect((await api.get('/api/runners')).body.runners).toMatchObject([{ id, state: expect.not.stringMatching('expired') }]);
+
+    // A secret made by hand has no end.
+    expect((await api.post(`/api/runners/${id}/rotate-secret`)).status).toBe(200);
+    expect((await clientRow(first.client_id)).clientSecretExpiresAt).toBeNull();
+  });
+
+  test('a temporary machine takes over its offline runner, never one that is online', async () => {
+    const { user, api } = await newUser();
+    const colab = () => ({ installation_id: `temporary-${uid('install')}`, runner_name: 'Google Colab' });
+    const mac = await authorize(user);
+    const first = await authorize(user, colab());
+    const row = await ctx.prisma.runner.findUniqueOrThrow({ where: { clientId: first.client_id } });
+    const session = new FakeRunner(ctx, row.id, first.client_id, first.client_secret, [IMAGE_MODEL]);
+    session.installationId = row.installationId!;
+    await session.signIn();
+    expect((await session.open()).status).toBe(200);
+
+    const second = await authorize(user, colab());
+    expect(second.client_id).not.toBe(first.client_id);
+    await loseContact(row.id);
+    const next = colab();
+    const { link } = await start(next);
+    expect(await (await open(link, user)).text()).toContain('sign in to your account again');
+    const third = await authorize(user, next);
+    expect([first.client_id, second.client_id]).toContain(third.client_id);
+    expect(third.client_id).not.toBe(mac.client_id);
+    expect((await api.get('/api/runners')).body.runners).toHaveLength(3);
+
+    // Another user's runner is never taken over.
+    const { user: other } = await newUser();
+    expect((await authorize(other, colab())).client_id).not.toBe(first.client_id);
   });
 });
 

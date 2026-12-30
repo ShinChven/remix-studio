@@ -12,6 +12,7 @@ for jobs, and uploads the results. The server never connects to a runner.
 | Job to task and back, saving to the album | `server/runners/runner-jobs.ts` |
 | Reference files for a task | `server/runners/task-files.ts` |
 | Sign-in (`client_credentials`) | `server/runners/credentials.ts`, called from `server/routes/oauth.ts` |
+| Authorizing a runner through a link (device flow with PKCE) | `server/runners/authorizations.ts`; page in `server/routes/authorize-page.ts` |
 | Runner API, `/api/runner/v1` | `server/routes/runner-api.ts` |
 | User and admin API | `server/routes/runners.ts`, `server/runners/runner-service.ts` |
 | Pages | `src/v2/components/runners/`, shown as the Runners tab of `src/v2/pages/ConnectedApps.tsx` |
@@ -25,6 +26,13 @@ for jobs, and uploads the results. The server never connects to a runner.
 - **Every claim raises `attempt`.** Calls with an older attempt get `410 Gone`, so a runner that comes
   back late cannot overwrite a newer result.
 - The token scope `runner:work` opens only `/api/runner/v1`, never `/mcp` or `/api/open`.
+- A runner authorized through a link has access for the time its user chose, 30 days by default
+  (`OAuthClient.clientSecretExpiresAt`). One added by hand has no end. No access token outlasts it.
+- The link carries only a request ID. The device code and PKCE verifier stay with the runner, and the
+  credential is created when the runner collects it, never stored in readable form.
+- The same `installationId` renews the same runner. One that starts with `temporary-` (Colab) takes over
+  the user's earlier temporary runner if that is offline.
+- The two Colab cells in `src/v2/components/runners/colab.ts` match the ones in the runner's README.
 - Prompts, tokens and secrets are never logged. Secrets and tokens are stored as hashes.
 - Each user has one provider of type `RemixRunner`, made with their first runner. Its models are what
   the runners report, not `PROVIDER_MODELS_MAP`. Use `getAllProviderModels` to include them.

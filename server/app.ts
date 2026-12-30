@@ -57,6 +57,7 @@ import { VideoProcessor } from './queue/video-processor';
 import { AudioProcessor } from './queue/audio-processor';
 import { DetachedPoller } from './queue/detached-poller';
 import { ComfyUIRunner } from './queue/comfyui-runner';
+import { RunnerAuthorizations } from './runners/authorizations';
 import { RunnerJobs } from './runners/runner-jobs';
 import { RunnerService } from './runners/runner-service';
 import { RunnerSettingsStore } from './runners/settings';
@@ -325,7 +326,7 @@ export async function createApp(config: AppConfig) {
     onPostCreated: (userId, campaignId, postId) => liveEvents.publishChange(userId, { resource: 'post', action: 'created', id: postId, campaignId }),
   });
   app.route('/', createPostsRouter(prisma, postManager, providerRepository, storage, exportStorage, repository, userRepository, liveEvents, campaignPostBatches));
-  app.route('/', createOAuthRouter(prisma));
+  app.route('/', createOAuthRouter(prisma, new RunnerAuthorizations(prisma, runnerService)));
   app.route('/', createSocialRouter(prisma));
   app.route('/', createReleaseRouter(prisma));
   app.route('/', createProductsRouter(prisma, deliveryManager));

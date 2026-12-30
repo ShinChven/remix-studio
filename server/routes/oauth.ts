@@ -3,9 +3,14 @@ import { cors } from 'hono/cors';
 import { PrismaClient } from '@prisma/client';
 import crypto from 'crypto';
 import { authMiddleware, getSessionUser, type JwtPayload } from '../auth/auth';
-import { renderAuthorizePage } from './authorize-page';
+import { verifyCodeChallenge } from '../auth/pkce';
+import { renderAuthorizePage, renderRunnerAnswerPage, renderRunnerAuthorizePage } from './authorize-page';
 import { DEFAULT_SCOPE, formatScopes, OPEN_API_SCOPES, parseScopeParam, SCOPES, scopesFromStored, sortScopes, type PublicScope, type Scope } from '../auth/scopes';
-import { handleClientCredentialsGrant } from '../runners/credentials';
+import { clientAddress } from '../media-share/net-utils';
+import { ACCESS_DAYS, DEFAULT_ACCESS_DAYS, type RunnerAuthorizations } from '../runners/authorizations';
+import { handleClientCredentialsGrant, handleDeviceCodeGrant } from '../runners/credentials';
+import { authorizationRequestSchema } from '../runners/protocol';
+import { checkRateLimit } from '../utils/rate-limiter';
 
 type Variables = { user: JwtPayload };
 
@@ -19,11 +24,6 @@ function base64UrlEncode(buffer: Buffer): string {
 
 function generateSecureToken(bytes = 32): string {
   return base64UrlEncode(crypto.randomBytes(bytes));
-}
-
-function verifyCodeChallenge(codeVerifier: string, codeChallenge: string): boolean {
-  const hash = crypto.createHash('sha256').update(codeVerifier).digest('base64url');
-  return hash === codeChallenge;
 }
 
 /** Registered without a secret (token_endpoint_auth_method "none"): PKCE is all that proves it started the flow. */
@@ -70,13 +70,16 @@ function getProtectedResourceMetadataUrl(req: Request): string {
   return `${getBaseUrl(req)}/.well-known/oauth-protected-resource`;
 }
 
-function buildLoginRedirect(req: Request): URL {
+/** An authorization is started before anyone signed in, so only the address limits it. */
+const MAX_RUNNER_AUTHORIZATIONS = { bucket: 'runner-authorization', maxAttempts: 20, windowMs: 10 * 60 * 1000 };
+
+function buildLoginRedirect(req: Request, next = new URL(req.url).pathname + new URL(req.url).search): URL {
   const loginUrl = new URL('/login', getBaseUrl(req));
-  loginUrl.searchParams.set('next', new URL(req.url).pathname + new URL(req.url).search);
+  loginUrl.searchParams.set('next', next);
   return loginUrl;
 }
 
-export function createOAuthRouter(prisma: PrismaClient) {
+export function createOAuthRouter(prisma: PrismaClient, runnerAuthorizations: RunnerAuthorizations) {
   const router = new Hono<{ Variables: Variables }>();
 
   // CORS for OAuth discovery, registration, and token endpoints.
@@ -347,6 +350,63 @@ export function createOAuthRouter(prisma: PrismaClient) {
   });
 
   // ============================================================
+  // Remix Runner — RFC 8628 device flow, with PKCE
+  // The runner starts it from its command line and shows the link; the user
+  // authorizes it on the page; the runner collects its credential at /token.
+  // Not in the metadata above, because no other client may use it.
+  // ============================================================
+  router.post('/authorize/device', async (c) => {
+    c.header('Cache-Control', 'no-store');
+    const request = authorizationRequestSchema.safeParse(await c.req.parseBody());
+    if (!request.success) {
+      const [issue] = request.error.issues;
+      return c.json({ error: 'invalid_request', error_description: `${issue.path.join('.')}: ${issue.message}` }, 400);
+    }
+    if (!checkRateLimit({ ...MAX_RUNNER_AUTHORIZATIONS, keyParts: [clientAddress(c)] })) {
+      return c.json({ error: 'slow_down', error_description: 'Too many requests. Try again later.' }, 429);
+    }
+    const { deviceCode, requestId, expiresIn, interval } = await runnerAuthorizations.start(request.data);
+    return c.json({
+      device_code: deviceCode,
+      verification_uri_complete: `${getBaseUrl(c.req.raw)}/authorize/runner?request=${requestId}`,
+      expires_in: expiresIn,
+      interval,
+    });
+  });
+
+  router.use('/authorize/runner', async (c, next) => {
+    c.header('Cache-Control', 'no-store');
+    c.header('X-Frame-Options', 'DENY');
+    await next();
+  });
+
+  router.get('/authorize/runner', async (c) => {
+    const user = await getSessionUser(c);
+    if (!user) return c.redirect(buildLoginRedirect(c.req.raw).toString());
+    const requestId = c.req.query('request') ?? '';
+    const runner = await runnerAuthorizations.waiting(user.userId, requestId);
+    if (!runner) return c.html(renderRunnerAnswerPage('expired'), 404);
+    return c.html(renderRunnerAuthorizePage({ runner, requestId, loggedInEmail: user.email || null }));
+  });
+
+  router.post('/authorize/runner', async (c) => {
+    const body = await c.req.parseBody();
+    const requestId = typeof body.request === 'string' ? body.request : '';
+    const user = await getSessionUser(c);
+    if (!user) return c.redirect(buildLoginRedirect(c.req.raw, `/authorize/runner?request=${encodeURIComponent(requestId)}`).toString());
+    const runner = await runnerAuthorizations.waiting(user.userId, requestId);
+    if (!runner) return c.html(renderRunnerAnswerPage('expired'), 404);
+    // Only the button's own value authorizes; anything else declines.
+    const approved = body.action === 'approve';
+    if (approved && runner.problem) return c.html(renderRunnerAuthorizePage({ runner, requestId, loggedInEmail: user.email || null }), 409);
+    const days = Number(body.access_days);
+    const accessDays = body.access_days === 'never' ? null : ACCESS_DAYS.includes(days) ? days : DEFAULT_ACCESS_DAYS;
+    const answered = await runnerAuthorizations.answer(user.userId, requestId, approved ? { status: 'approved', accessDays } : { status: 'denied' });
+    if (!answered) return c.html(renderRunnerAnswerPage('expired'), 404);
+    return c.html(renderRunnerAnswerPage(approved ? 'approved' : 'denied', runner.existing?.name ?? runner.name));
+  });
+
+  // ============================================================
   // Token Endpoint — POST /token
   // Exchanges authorization code for access token, or refreshes
   // ============================================================
@@ -388,6 +448,8 @@ export function createOAuthRouter(prisma: PrismaClient) {
       return handleRefreshTokenGrant(c, prisma, clientId, clientSecret, params);
     } else if (grantType === 'client_credentials') {
       return handleClientCredentialsGrant(c, prisma, clientId, clientSecret);
+    } else if (grantType === 'urn:ietf:params:oauth:grant-type:device_code') {
+      return handleDeviceCodeGrant(c, prisma, runnerAuthorizations, clientId, params);
     } else {
       return c.json({ error: 'unsupported_grant_type' }, 400);
     }

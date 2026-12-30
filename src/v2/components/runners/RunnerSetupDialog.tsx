@@ -1,45 +1,63 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RunnerCredential } from '../../../api';
 import { copyText } from '../../../lib/resource-ref';
 import { Button, ButtonGroup, Dialog, Icon, Text } from '../../../m3';
 import { CopyField } from '../../ui/CopyField';
-import { COLAB_CELL, COLAB_SECRETS, COLAB_URL, RUNNER_REPOSITORY } from './colab';
+import { COLAB_SECRETS, COLAB_SECRETS_CELL, COLAB_URL, RUNNER_REPOSITORY, colabCell } from './colab';
 
 type Place = 'computer' | 'colab';
 
-/** How to connect a machine with a credential that was just made. The secret is never shown again. */
-export function RunnerSetupDialog({ credential, isNew, onClose }: { credential: RunnerCredential | null; isNew: boolean; onClose: () => void }) {
+/** What the dialog explains. Without a credential, the runner shows a link to authorize it. */
+export interface RunnerSetup {
+  place: Place;
+  isNew: boolean;
+  credential?: RunnerCredential;
+}
+
+/** How to connect a machine: through a link, or with a credential that was just made and is never shown again. */
+export function RunnerSetupDialog({ setup, onPlace, onUseSecret, onClose }: {
+  setup: RunnerSetup | null;
+  onPlace: (place: Place) => void;
+  onUseSecret: () => void;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
-  const [place, setPlace] = useState<Place>('computer');
-  useEffect(() => setPlace('computer'), [credential]);
-  if (!credential) return null;
+  if (!setup) return null;
+  const { place, isNew, credential } = setup;
   const onColab = place === 'colab';
-  const fields = [
+  const fields = credential ? [
     { key: 'server', value: window.location.origin },
     { key: 'clientId', value: credential.clientId },
     { key: 'secret', value: credential.clientSecret },
-  ] as const;
+  ] as const : [];
   return (
     <Dialog
       open
       // The secret cannot be shown again, so a stray click must not close this.
-      dismissible={false}
+      dismissible={!credential}
       onClose={onClose}
-      icon="key"
-      headline={t(isNew ? 'v2.runners.setup.title' : 'v2.runners.setup.rotatedTitle')}
+      icon={credential ? 'key' : 'memory'}
+      headline={t(!credential ? 'v2.runners.add' : isNew ? 'v2.runners.setup.title' : 'v2.runners.setup.rotatedTitle')}
       maxWidth={640}
-      actions={<Button variant="filled" onClick={onClose}>{t('v2.runners.setup.done')}</Button>}
+      actions={
+        <>
+          {!credential && <Button variant="text" onClick={onUseSecret}>{t('v2.runners.setup.useSecret')}</Button>}
+          <Button variant="filled" onClick={onClose}>{t('v2.runners.setup.done')}</Button>
+        </>
+      }
     >
       <div className="flex flex-col gap-4 pt-1">
-        <ButtonGroup variant="connected" selection="single" value={place} onChange={(next) => next && setPlace(next as Place)} aria-label={t('v2.runners.setup.where')}>
+        <ButtonGroup variant="connected" selection="single" fullWidth className="v2-runner-places" value={place} onChange={(next) => next && onPlace(next as Place)} aria-label={t('v2.runners.setup.where')}>
           <Button value="computer" icon="computer">{t('v2.runners.setup.computer')}</Button>
           <Button value="colab" icon="cloud">Google Colab</Button>
         </ButtonGroup>
-        <div className="v2-notice" data-tone="warning">
-          <Icon name="visibility_off" />
-          <Text variant="body-medium">{t('v2.runners.setup.once')}</Text>
-        </div>
+        {credential && (
+          <div className="v2-notice" data-tone="warning">
+            <Icon name="visibility_off" />
+            <Text variant="body-medium">{t('v2.runners.setup.once')}</Text>
+          </div>
+        )}
         {onColab && window.location.protocol !== 'https:' && (
           <div className="v2-notice" data-tone="warning">
             <Icon name="public_off" />
@@ -53,17 +71,20 @@ export function RunnerSetupDialog({ credential, isNew, onClose }: { credential: 
             value={value}
           />
         ))}
-        {onColab ? <ColabSteps /> : <ComputerSteps clientId={credential.clientId} isNew={isNew} />}
+        {onColab ? <ColabSteps withSecrets={!!credential} /> : <ComputerSteps clientId={credential?.clientId} isNew={isNew} />}
       </div>
     </Dialog>
   );
 }
 
-function ComputerSteps({ clientId, isNew }: { clientId: string; isNew: boolean }) {
+function ComputerSteps({ clientId, isNew }: { clientId?: string; isNew: boolean }) {
   const { t } = useTranslation();
+  const register = `remix-runner register --server ${window.location.origin}`;
   const steps = [
     ...(isNew ? [{ text: t('v2.runners.setup.install'), command: undefined }] : []),
-    { text: t('v2.runners.setup.register'), command: `remix-runner register --server ${window.location.origin} --client-id ${clientId}` },
+    clientId
+      ? { text: t('v2.runners.setup.register'), command: `${register} --client-id ${clientId}` }
+      : { text: t('v2.runners.setup.authorize'), command: register },
     ...(isNew ? [{ text: t('v2.runners.setup.deploy'), command: 'remix-runner models deploy minimax-h3-image@int8' }] : []),
     { text: t('v2.runners.setup.start'), command: 'remix-runner start' },
   ];
@@ -84,12 +105,13 @@ function ComputerSteps({ clientId, isNew }: { clientId: string; isNew: boolean }
   );
 }
 
-function ColabSteps() {
+function ColabSteps({ withSecrets }: { withSecrets: boolean }) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
+  const cell = withSecrets ? COLAB_SECRETS_CELL : colabCell(window.location.origin);
   const copy = async () => {
     try {
-      await copyText(COLAB_CELL);
+      await copyText(cell);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1500);
     } catch {
@@ -103,12 +125,13 @@ function ColabSteps() {
           <Text as="div" variant="body-medium">{t('v2.runners.setup.colab.gpu')}</Text>
           <Button variant="text" size="xs" icon="open_in_new" href={COLAB_URL} target="_blank" rel="noopener noreferrer">{t('v2.runners.setup.colab.open')}</Button>
         </li>
-        <li><Text as="div" variant="body-medium">{t('v2.runners.setup.colab.secrets')}</Text></li>
+        {withSecrets && <li><Text as="div" variant="body-medium">{t('v2.runners.setup.colab.secrets')}</Text></li>}
         <li>
           <Text as="div" variant="body-medium">{t('v2.runners.setup.colab.run')}</Text>
-          <pre className="v2-code-block mt-1 font-mono">{COLAB_CELL}</pre>
+          <pre className="v2-code-block mt-1 font-mono">{cell}</pre>
           <Button variant="tonal" size="xs" icon={copied ? 'check' : 'content_copy'} className="mt-2" onClick={() => void copy()}>{t('v2.runners.setup.colab.copy')}</Button>
         </li>
+        {!withSecrets && <li><Text as="div" variant="body-medium">{t('v2.runners.setup.colab.authorize')}</Text></li>}
       </ol>
       <Text variant="body-small" className="text-on-surface-variant">{t('v2.runners.setup.colab.note')}</Text>
     </>

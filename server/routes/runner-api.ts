@@ -23,6 +23,8 @@ import type { S3Storage } from '../storage/s3-storage';
 
 const INPUT_LINK_SECONDS = 600;
 const MAX_LOG_LINES = 500;
+/** How long before its access ends a runner starts to say so. */
+const EXPIRY_NOTICE_MS = 3 * 24 * 60 * 60 * 1000;
 const MAX_JSON_BYTES = 4 * 1024 * 1024;
 const MAX_OUTPUT_BYTES = { image: 200 * 1024 * 1024, video: 2 * 1024 * 1024 * 1024 };
 const OUTPUT_TYPES = { image: ['image/png', 'image/jpeg', 'image/webp'], video: ['video/mp4'] };
@@ -184,11 +186,15 @@ export function createRunnerApiRouter({ prisma, storage, service }: RunnerApiDep
     return { heartbeatSeconds, leaseSeconds, claimWaitSeconds };
   }
 
-  /** Why the runner gets no work, so it can say so in its terminal. */
+  /** Why the runner gets no work, or soon will not, so it can say so in its terminal. */
   async function runnerNotice(runnerId: string) {
-    const runner = await prisma.runner.findUnique({ where: { id: runnerId }, select: { pauseReason: true, updateNeeded: true } });
+    const runner = await prisma.runner.findUnique({ where: { id: runnerId }, select: { pauseReason: true, updateNeeded: true, client: { select: { clientSecretExpiresAt: true } } } });
     if (runner?.updateNeeded) return { notice: `Update needed: this server accepts version ${(await settings.get()).minRunnerVersion} or newer.` };
     if (runner?.pauseReason) return { notice: runner.pauseReason === 'failures' ? 'Paused after failing several jobs. Resume it in Connected apps.' : 'Paused in Connected apps.' };
+    const expiresAt = runner?.client.clientSecretExpiresAt;
+    if (expiresAt && expiresAt.getTime() - Date.now() < EXPIRY_NOTICE_MS) {
+      return { notice: `This runner's access ends on ${expiresAt.toISOString().slice(0, 10)}. To renew it, run: remix-runner register` };
+    }
     return {};
   }
 

@@ -4501,7 +4501,7 @@ export interface RunnerJobStatus {
   total?: number;
 }
 
-export type RunnerState = 'idle' | 'busy' | 'paused' | 'paused_failures' | 'update_needed' | 'disabled' | 'offline';
+export type RunnerState = 'idle' | 'busy' | 'paused' | 'paused_failures' | 'update_needed' | 'expired' | 'disabled' | 'offline';
 
 /** One of the user's machines, as the Runners page shows it. */
 /** A model a runner offers, and what it supports. */
@@ -4527,6 +4527,8 @@ export interface RunnerInfo {
   currentJobs: (RunnerJobStatus & { projectId: string; projectName: string })[];
   lastError?: string;
   lastSeenAt?: number;
+  /** When its access ends. Unset for a runner that may work until it is removed. */
+  expiresAt?: number;
   createdAt: number;
 }
 

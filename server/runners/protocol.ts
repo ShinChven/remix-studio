@@ -45,6 +45,23 @@ export const modelManifestSchema = z.object({
 });
 export type ModelManifest = z.infer<typeof modelManifestSchema>;
 
+/** The client ID every runner uses until it has a credential of its own. */
+export const RUNNER_APP_ID = 'remix-runner';
+
+/** What a runner sends to be authorized. These are form fields, as OAuth has them, so numbers arrive as text. */
+export const authorizationRequestSchema = z.object({
+  client_id: z.literal(RUNNER_APP_ID),
+  code_challenge: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  code_challenge_method: z.literal('S256'),
+  runner_name: name.max(100),
+  runner_version: name,
+  installation_id: name,
+  platform: name,
+  device: name,
+  memory_gb: z.coerce.number().int().min(1).max(1_000_000),
+});
+export type AuthorizationRequest = z.infer<typeof authorizationRequestSchema>;
+
 export const sessionRequestSchema = z.object({
   protocol: z.literal(RUNNER_PROTOCOL),
   installationId: name,
