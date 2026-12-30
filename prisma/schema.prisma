@@ -267,6 +267,7 @@ model Project {
   duration          Int? // seconds
   resolution        String? // '720p' | '1080p' | '4k'
   sound             String? // 'on' | 'off'
+  singleFrame       String? // 'start' | 'end'
   lastQueueCount    Int?
   // Workflow view preference: null/true shows disabled items, false hides them.
   showDisabledItems Boolean?
@@ -355,6 +356,7 @@ model Job {
   duration         Int? // seconds
   resolution       String? // '720p' | '1080p' | '4k'
   sound            String? // 'on' | 'off'
+  singleFrame       String? // 'start' | 'end'
   workflowSnapshot Json? // WorkflowItem[]
   comfyInputs      Json? // ComfyJobInput[] (ComfyUI projects)
   civitaiParams    Json? // CivitaiGenerationConfig (Civitai projects)

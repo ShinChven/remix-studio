@@ -153,6 +153,7 @@ export function ProjectFormDialog({ projectId, copyFromId, defaultGroupId, onClo
             duration: sourceProject.duration,
             resolution: sourceProject.resolution,
             sound: sourceProject.sound,
+            singleFrame: sourceProject.singleFrame,
             steps: sourceProject.steps,
             guidance: sourceProject.guidance,
             comfyUrl: sourceProject.comfyUrl,

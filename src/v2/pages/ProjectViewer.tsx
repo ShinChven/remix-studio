@@ -157,6 +157,7 @@ export function ProjectViewerPage() {
         duration: updatedProject.duration,
         resolution: updatedProject.resolution,
         sound: updatedProject.sound,
+        singleFrame: updatedProject.singleFrame,
         prefix: updatedProject.prefix,
         // Ultra HDR settings only travel when this page changed them, so a save from a page that
         // is out of date never overwrites settings changed elsewhere (the studio, the assistant).
@@ -766,6 +767,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
       duration: configToReuse.duration || localProject.duration,
       resolution: configToReuse.resolution || localProject.resolution,
       sound: configToReuse.sound || localProject.sound,
+      singleFrame: configToReuse.singleFrame || localProject.singleFrame,
       // A Civitai job's settings go back onto the project. The seed it ran
       // with stays on the job: reusing the recipe should vary, not repeat.
       // Its checkpoint, LoRAs and negative prompt come back with the workflow.
@@ -1929,7 +1931,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
         modelConfigId: selectedModelId,
         aspectRatio: localProject.aspectRatio, quality: localProject.quality, background: localProject.background, format: localProject.format || 'png', shuffle: localProject.shuffle,
         systemPrompt: localProject.systemPrompt, temperature: localProject.temperature, maxTokens: localProject.maxTokens,
-        duration: localProject.duration, resolution: localProject.resolution, sound: localProject.sound,
+        duration: localProject.duration, resolution: localProject.resolution, sound: localProject.sound, singleFrame: localProject.singleFrame,
         lastQueueCount: queueCount,
       });
       setLocalProject((prev) => ({ ...prev, lastQueueCount: queueCount }));

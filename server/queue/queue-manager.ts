@@ -71,6 +71,7 @@ export interface QueuedJob {
   duration?: number;
   resolution?: string;
   sound?: 'on' | 'off';
+  singleFrame?: 'start' | 'end';
 }
 
 /**
@@ -640,6 +641,7 @@ export class QueueManager {
           modelConfigId: job.modelConfigId || project.modelConfigId,
           duration: job.duration || project.duration,
           resolution: job.resolution || project.resolution,
+          singleFrame: job.singleFrame || project.singleFrame,
         }, providerId);
         continue;
       }

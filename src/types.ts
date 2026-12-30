@@ -4110,6 +4110,8 @@ export interface Job {
   duration?: number; // seconds
   resolution?: string; // e.g. '720p', '1080p', '4k'
   sound?: 'on' | 'off';
+  /** For a start and end frame model: which of the two a single image is. */
+  singleFrame?: 'start' | 'end';
   steps?: number;
   guidance?: number;
   workflowSnapshot?: WorkflowItem[];
@@ -4126,7 +4128,7 @@ export interface Job {
  */
 export type JobConfiguration = Pick<
   Job,
-  'workflowSnapshot' | 'providerId' | 'modelConfigId' | 'aspectRatio' | 'quality' | 'background' | 'format' | 'duration' | 'resolution' | 'sound' | 'civitaiParams'
+  'workflowSnapshot' | 'providerId' | 'modelConfigId' | 'aspectRatio' | 'quality' | 'background' | 'format' | 'duration' | 'resolution' | 'sound' | 'singleFrame' | 'civitaiParams'
 > & {
   /**
    * True when no snapshot was stored and the workflow was rebuilt from the
@@ -4420,6 +4422,8 @@ export interface Project {
   duration?: number; // seconds
   resolution?: string; // '720p', '1080p', '4k'
   sound?: 'on' | 'off';
+  /** For a start and end frame model: which of the two a single image is. */
+  singleFrame?: 'start' | 'end';
   steps?: number;
   guidance?: number;
   lastQueueCount?: number;

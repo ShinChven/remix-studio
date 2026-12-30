@@ -157,6 +157,21 @@ describe('a job on a runner', () => {
     expect(task.inputs.map((input) => input.role)).toEqual(['first_frame', 'last_frame']);
   });
 
+  test.each([[undefined, 'first_frame'], ['end', 'last_frame']] as const)('sends a single image with singleFrame %s as the %s', async (singleFrame, role) => {
+    const { user, api } = await newUser();
+    const runner = await FakeRunner.online(ctx, api, 'frame-box', [FRAMES_MODEL]);
+    const key = `${user.id}/${uid('ref')}.png`;
+    await ctx.storage.save(key, PNG, 'image/png');
+    await startJobs(user, api, 1, {
+      type: 'video',
+      model: modelKey(FRAMES_MODEL),
+      workflow: [{ id: uid('wf'), type: 'image', value: key }],
+      settings: { duration: 2, resolution: '720p', singleFrame },
+    });
+    const task = (await runner.claim())!;
+    expect(task.inputs.map((input) => input.role)).toEqual([role]);
+  });
+
   test('works the same for a video model with image, video and audio inputs', async () => {
     const { user, api } = await newUser();
     const runner = await FakeRunner.online(ctx, api, 'video-box', [VIDEO_MODEL]);

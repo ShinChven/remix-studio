@@ -234,7 +234,10 @@ export class RunnerJobs {
     ];
     if (model) checkInputCounts(model, sources.map(({ type }) => type));
     const inputs: RunnerTaskRequest['inputs'] = [];
-    const frames = frameRoles(model);
+    const roles = frameRoles(model);
+    // A single image is the start frame unless the job makes it the end frame.
+    const endOnly = roles.length === 2 && (job.imageContexts?.length ?? 0) === 1 && (queued.singleFrame || job.singleFrame) === 'end';
+    const frames = endOnly ? roles.slice(1) : roles;
     for (const [index, { type, source }] of sources.entries()) {
       // Images come first, so their index is also their place among the frames.
       const role = (type === 'image' && frames[index]) || 'reference';
