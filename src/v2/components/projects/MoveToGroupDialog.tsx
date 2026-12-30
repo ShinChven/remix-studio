@@ -131,7 +131,7 @@ export function MoveToGroupDialog({ project, onClose, onMoved }: MoveToGroupDial
             })}
           </div>
         )}
-        <div className="flex items-end gap-2 pt-2 border-t border-outline-variant/50 max-sm:flex-col max-sm:py-4">
+        <div className="flex items-start gap-2 pt-2 border-t border-outline-variant/50 max-sm:flex-col max-sm:items-stretch max-sm:py-4">
           <TextField
             variant="outlined"
             label={t('v2.projectGroups.quickCreateLabel')}
@@ -146,9 +146,11 @@ export function MoveToGroupDialog({ project, onClose, onMoved }: MoveToGroupDial
               }
             }}
           />
-          <Button variant="tonal" icon="add" disabled={!newGroupName.trim() || busy} onClick={() => void createAndMove()}>
-            {t('v2.projectGroups.create')}
-          </Button>
+          <div className="v2-field-action">
+            <Button variant="tonal" icon="add" disabled={!newGroupName.trim() || busy} onClick={() => void createAndMove()}>
+              {t('v2.projectGroups.create')}
+            </Button>
+          </div>
         </div>
       </div>
     </Dialog>
