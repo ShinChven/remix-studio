@@ -156,6 +156,7 @@ export default defineConfig({
               link: '/integrations/mcp-http-client',
             },
             { text: 'Open API', link: '/integrations/open-api' },
+            { text: 'Authorizing a Runner', link: '/integrations/remix-runner' },
             {
               text: 'Browser Extension',
               link: '/integrations/chrome-extension',

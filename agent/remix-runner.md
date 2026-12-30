@@ -17,6 +17,9 @@ for jobs, and uploads the results. The server never connects to a runner.
 | User and admin API | `server/routes/runners.ts`, `server/runners/runner-service.ts` |
 | Pages | `src/v2/components/runners/`, shown as the Runners tab of `src/v2/pages/ConnectedApps.tsx` |
 
+The sign-in requests, answers and security rules are in `mcp-oauth-implementation.md`, section 1.4. The user guide is
+`docs-site/integrations/remix-runner.md`.
+
 ## Rules
 
 - **All state is in PostgreSQL** (`Runner`, `RunnerTask`, `RunnerTaskLog`). A restart loses nothing.
