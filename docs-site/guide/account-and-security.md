@@ -86,6 +86,10 @@ A ComfyUI project's optional access password is the exception: it is stored on t
 
 Personal access tokens are stored as hashes and displayed only at creation. Each OAuth grant and personal access token carries scopes: `mcp:tools` for MCP, and `library:read`, `library:write`, `album:read`, `album:write` for the [open API](/integrations/open-api). Review what each app may do, and revoke unused tokens and apps, under **Connected apps**.
 
+## Runner Access
+
+A [runner](/integrations/remix-runner) signs in with a client ID and secret of its own. One authorized through a link has access for the time its user chose, 30 days by default; one added by hand has access until it is removed. The secret is stored as a hash, its access tokens last at most an hour, and they open only the runner API: never the web app, the open API or MCP. Pause, renew or remove runners under **Connected apps → Runners**.
+
 ## TV and Device Tokens
 
 TVs, WebDAV clients and DLNA servers are managed under **Account → TV & devices**. Each device gets its own token, limited to every active project or a fixed list, and the token only opens the protocol it was issued for: a TV-mode token cannot sign in to WebDAV, and neither opens the web app. Only a hash of each token is stored, removing a device revokes it at once, and a disabled account's devices stop working. Access is read-only. DLNA has no authentication at all, so it is off unless `DLNA_ENABLED` is set; see [TV, WebDAV & DLNA](/integrations/tv-and-devices) before enabling it.

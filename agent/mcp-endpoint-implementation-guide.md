@@ -30,7 +30,8 @@ Remix Studio (Hono on Node.js, Prisma on PostgreSQL, React with Vite) implements
 | `/.well-known/oauth-authorization-server` | GET | RFC 8414: endpoints, grants, PKCE methods, scopes | `server/routes/oauth.ts` |
 | `/register` | POST | RFC 7591: dynamic client registration | `server/routes/oauth.ts` |
 | `/authorize` | GET, POST | Consent page; issues the authorization code | `server/routes/oauth.ts` |
-| `/token` | POST | `authorization_code` and `refresh_token` grants | `server/routes/oauth.ts` |
+| `/token` | POST | `authorization_code` and `refresh_token` grants; for runners only, `device_code` and `client_credentials` | `server/routes/oauth.ts` |
+| `/authorize/device`, `/authorize/runner` | POST; GET, POST | Authorizing a runner through a link, see `mcp-oauth-implementation.md` section 1.4 | `server/routes/oauth.ts` |
 | `/api/oauth/tokens`, `/api/oauth/tokens/:id` | GET, POST, DELETE | Personal access tokens (session-cookie auth) | `server/routes/oauth.ts` |
 | `/api/oauth/clients`, `/api/oauth/clients/:clientId`, `…/revoke` | GET, PATCH, DELETE | Connected OAuth clients (session-cookie auth) | `server/routes/oauth.ts` |
 | `/api/staged-uploads/:id` | PUT | Raw file bytes for the `create_upload` tool | `server/routes/staged-uploads.ts` |
