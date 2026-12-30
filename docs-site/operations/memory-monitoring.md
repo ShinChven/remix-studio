@@ -66,14 +66,16 @@ docker logs -f <container> | grep '\[mem\]'
 
 | Pattern | Likely cause |
 |---|---|
-| `rss` rises, `heap` flat, `ext` rises with `rss` | Native growth — Sharp / ffmpeg / large Buffers. Not a JS leak; V8 also doesn't return RSS to the OS quickly. |
-| `heap` rises monotonically and never drops after GC | Real JS leak. Take a heap snapshot. |
+| `rss` rises, `heap` flat, `ext` rises with `rss` | Investigate native allocations and large buffers. Compare idle and active periods before drawing conclusions. |
+| `heap` rises monotonically and never drops after GC | Possible retained JavaScript objects. Compare snapshots under similar load. |
 | Both spike during media jobs, then settle | Normal concurrent media processing peak. |
 | `rss` stuck high long after activity ended | Expected V8 behaviour — pages are reused on the next spike. |
 
 ## When to Take a Heap Snapshot
 
-If `heap` keeps growing across hours with no plateau:
+Record the active job count, image sizes and [provider concurrency](/concepts/providers#concurrency) alongside the counters. Compare two similar workloads with an idle period between them. A single high reading cannot diagnose a leak.
+
+Heap snapshots can pause the process, require extra memory and contain sensitive data. Use an isolated reproduction, keep the inspector private and protect the snapshot. If heap usage keeps growing across hours with no plateau, an example for that environment is
 
 ```bash
 # Start the server with the inspector enabled

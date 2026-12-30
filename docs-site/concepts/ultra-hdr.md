@@ -57,6 +57,8 @@ A preset covers the look only. Quality and size are chosen separately:
 
 ## How Files Are Stored
 
+[Remove originals](/concepts/albums#remove-originals) permanently replaces eligible full-size images with optimized JPEGs. A later download, export or Trash restore cannot recover the discarded pixels.
+
 Remix Studio stores gain maps, never a second copy of the whole picture. Each item with HDR keeps up to two:
 
 | File | Made from | Used for |

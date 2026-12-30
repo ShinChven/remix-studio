@@ -4,7 +4,7 @@ Most AI generation tools optimize a single prompt box. Remix Studio separates re
 
 ## Multi-Agent & MCP App Orchestration
 
-The built-in [Multi-Agent Assistant](/concepts/assistant) reads current libraries, project workflows, album summaries, model availability, storage, campaigns, and posts through the same account-scoped tools exposed over [MCP](/integrations/mcp)—and renders rich interactive [MCP Apps](/integrations/mcp#interactive-views-mcp-apps) inline under tool results. Single-agent turns and `/agents` multi-agent teams can inspect, plan with a live step tracker, launch tracked generation batches with event-driven auto-resume, and prepare mutations behind explicit review.
+The built-in [Multi-Agent Assistant](/concepts/assistant) reads current libraries, project workflows, album summaries, model availability, storage, campaigns, and posts through the same account-scoped tools exposed over [MCP](/integrations/mcp)—and renders rich interactive [MCP Apps](/integrations/mcp#interactive-views-mcp-apps) inline under tool results. Single-agent turns and `/agents` multi-agent teams can inspect, plan with a live step tracker, launch tracked generation batches with event-driven auto-resume, and propose changes. Review [Ask, Auto and conversation approvals](/concepts/assistant#confirmation-and-approval-modes) before allowing writes.
 
 This makes the assistant an active multi-agent control surface over real workspace objects, not a disconnected chat box. What an agent or external MCP client changes appears immediately in open studio pages without reloading.
 
@@ -26,7 +26,7 @@ Exports, external deliveries, campaign media, and social posting use their own w
 
 ## Self-Hosted Control
 
-You bring the provider accounts, PostgreSQL database, S3-compatible buckets, OAuth applications, and deployment secrets. Credentials are encrypted before database storage and every workspace route/tool applies user ownership.
+You bring the provider accounts, PostgreSQL database, S3-compatible buckets, OAuth applications, and deployment secrets. Provider keys and connected-service tokens are encrypted in the database. ComfyUI access passwords are stored as typed. Protect [database backups](/operations/backup-and-restore) accordingly.
 
 Self-hosting also means operational responsibility: back up PostgreSQL **and** object storage, preserve the encryption key, publish storage endpoints required by social platforms, and tune provider concurrency for your hardware and vendor limits.
 

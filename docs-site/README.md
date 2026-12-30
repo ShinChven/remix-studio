@@ -5,6 +5,19 @@ A [VitePress](https://vitepress.dev) documentation site for Remix Studio.
 This site has its own `package.json` and dependencies (VitePress is **not**
 installed in the main app, so it never bloats the application's Docker image).
 
+## Writing and checking guides
+
+Use the [shared documentation method](../agent/skills/update-docs/SKILL.md) for both feature work and release reviews. In a client without native skill discovery, ask it to read that file from the repo. Map each reader task to UI and server evidence, document the example and recovery path, then check the affected references.
+
+From the repository root with the site's dependencies installed, check both base paths.
+
+```bash
+npm run docs:build && npm run docs:check
+DOCS_BASE=/remix-studio/ npm run docs:build && npm run docs:check
+```
+
+The checker reads the last build. It checks internal URLs, fragments, images, navigation and selected source catalogs. Review wording, UI labels, role and release differences separately. A missing entry can signal either incomplete documentation or a changed source format. Verify before updating the extractor in `scripts/check-docs.mjs`.
+
 ## Local Development
 
 From the repository root:

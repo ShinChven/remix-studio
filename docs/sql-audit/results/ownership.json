@@ -1,0 +1,52 @@
+{
+  "host": "127.0.0.1",
+  "port": 5439,
+  "run": "2612282239",
+  "databases": {
+    "restore": {
+      "name": "remix_studio_sqlperf_2612282239_restore",
+      "oid": 17435,
+      "owner": "postgres",
+      "sessions": 0,
+      "create_ms": 61.9115,
+      "dropped": true,
+      "drop_ms": 12.0254
+    },
+    "test": {
+      "name": "remix_studio_sqlperf_2612282239_test",
+      "oid": 17436,
+      "owner": "postgres",
+      "sessions": 0,
+      "create_ms": 12.9414,
+      "dropped": true,
+      "drop_ms": 2.3365
+    },
+    "base": {
+      "name": "remix_studio_sqlperf_2612282239_base",
+      "oid": 17437,
+      "owner": "postgres",
+      "sessions": 0,
+      "create_ms": 17.4295,
+      "dropped": true,
+      "drop_ms": 35.9431
+    },
+    "upgrade": {
+      "name": "remix_studio_sqlperf_2612282239_upgrade",
+      "oid": 18492,
+      "owner": "postgres",
+      "sessions": 0,
+      "create_ms": 24.6852,
+      "dropped": true,
+      "drop_ms": 7.4554
+    },
+    "index": {
+      "name": "remix_studio_sqlperf_2612282239_index",
+      "oid": 19560,
+      "owner": "postgres",
+      "sessions": 0,
+      "create_ms": 173.712,
+      "dropped": true,
+      "drop_ms": 16.0663
+    }
+  }
+}

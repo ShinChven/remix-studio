@@ -1,0 +1,73 @@
+stage	id	mode	params	n	median_ms	p95_ms	max_ms	mean_ms	rows	exec_ms	planning_ms	hits	reads	dirty	temp	wal	nodes	indexes	error
+before	fk-Job	providerId	1	30	13.6076	16.3664	18.7748	13.9158	0	12.759	0.036	1056	4278	0	0	0	LockRows|Seq Scan		
+before	fk-hit-Job	providerId	1	30	18.9774	20.9973	24.4984	19.2649	12000	16.899	0.042	29334	0	0	0	648000	LockRows|Seq Scan		
+before	fk-ExportTask	projectId	1	30	0.665	1.1542	1.4816	0.73	10	0.092	0.028	37	0	0	0	540	LockRows|Bitmap Heap Scan|Bitmap Index Scan	ExportTask_userId_projectId_idx	
+before	fk-hit-ExportTask	projectId	1	30	1.0544	1.4455	1.4608	1.0767	501	0.55	0.044	993	0	0	0	27054	LockRows|Seq Scan		
+before	fk-OAuthAuthorizationCode	userId	1	30	0.611	0.7217	0.8004	0.6068	0	0.064	0.02	19	0	0	0	0	LockRows|Seq Scan		
+before	fk-hit-OAuthAuthorizationCode	userId	1	30	3.8475	9.7084	13.5197	3.8906	100	0.126	0.03	119	0	0	0	5400	LockRows|Seq Scan		
+before	fk-OAuthAccessToken	clientId	1	30	0.628	0.9287	2.8581	0.7215	0	0.055	0.022	16	0	0	0	0	LockRows|Seq Scan		
+before	fk-hit-OAuthAccessToken	clientId	1	30	0.693	1.0332	2.5165	0.7828	100	0.123	0.035	216	0	0	0	5400	LockRows|Seq Scan		
+before	fk-DeliveryTask	productId	1	30	0.8752	2.4203	3.3943	1.1057	50	0.207	0.089	120	0	0	0	2700	LockRows|Seq Scan		
+before	fk-hit-DeliveryTask	productId	1	30	0.9552	1.5497	4.3652	1.0755	50	0.178	0.032	120	0	0	0	2700	LockRows|Seq Scan		
+before	fk-Project	groupId	1	30	0.5172	0.808	0.8386	0.5338	0	0.029	0.036	3	0	0	0	0	LockRows|Seq Scan		
+before	fk-hit-Project	groupId	1	30	0.537	0.7956	2.5679	0.6171	20	0.045	0.036	43	0	0	0	1080	LockRows|Seq Scan		
+before	unique-OAuthAuthorizationCode_code_idx	read	1	30	0.5378	0.7185	0.731	0.5258	1	0.016	0.018	3	0	0	0	0	Index Scan	OAuthAuthorizationCode_code_idx	
+before	unique-OAuthAuthorizationCode_code_idx	write	1	30	0.577	3.7766	4.9872	0.8366	1	0.069	0.022	16	0	0	0	423	ModifyTable|Index Scan	OAuthAuthorizationCode_code_idx	
+before	unique-OAuthAccessToken_token_idx	read	1	30	0.7428	1.7396	3.7788	0.9058	1	0.062	0.033	3	0	0	0	0	Index Scan	OAuthAccessToken_token_idx	
+before	unique-OAuthAccessToken_token_idx	write	1	30	0.6135	0.8224	0.991	0.6142	1	0.077	0.032	23	0	0	0	542	ModifyTable|Index Scan	OAuthAccessToken_token_idx	
+before	unique-OAuthAccessToken_refreshToken_idx	read	1	30	0.5141	0.6647	0.6885	0.5136	1	0.022	0.016	3	0	0	0	0	Index Scan	OAuthAccessToken_refreshToken_idx	
+before	unique-OAuthAccessToken_refreshToken_idx	write	1	30	0.5862	0.7622	0.7679	0.5623	1	0.062	0.022	23	0	0	0	534	ModifyTable|Index Scan	OAuthAccessToken_refreshToken_idx	
+before	unique-PersonalAccessToken_tokenHash_idx	read	1	30	0.4365	0.7977	0.8355	0.4799	1	0.035	0.03	3	0	0	0	0	Index Scan	PersonalAccessToken_tokenHash_idx	
+before	unique-PersonalAccessToken_tokenHash_idx	write	1	30	0.4205	0.7023	0.7506	0.4444	1	0.045	0.014	17	0	0	0	520	ModifyTable|Index Scan	PersonalAccessToken_tokenHash_idx	
+before	unique-InviteCode_codeHash_idx	read	1	30	0.3315	0.5673	0.6247	0.362	1	0.008	0.022	1	0	0	0	0	Seq Scan		
+before	unique-InviteCode_codeHash_idx	write	1	30	0.3522	0.5743	0.6205	0.3886	1	0.035	0.022	12	0	0	0	463	ModifyTable|Seq Scan		
+before	unique-UserSession_tokenHash_idx	read	1	30	0.3653	0.618	0.739	0.3925	1	0.025	0.017	3	0	0	0	0	Index Scan	UserSession_tokenHash_idx	
+before	unique-UserSession_tokenHash_idx	write	1	30	0.5027	1.2999	1.8284	0.6355	1	0.154	0.035	20	0	0	0	536	ModifyTable|Index Scan	UserSession_tokenHash_idx	
+before	unique-PostWatermarkSetting_userId_idx	read	1	30	0.354	0.6287	0.7262	0.3671	1	0.012	0.028	1	0	0	0	0	Seq Scan		
+before	A06	loaded	13	30	96.8649	125.3967	125.4851	100.2732	200	108.936	1.015	25808	0	0	0	0	Unique|Gather Merge|Sort|Aggregate|Hash Join|Append|Nested Loop|Bitmap Heap Scan|Bitmap Index Scan|Function Scan|Seq Scan|Hash|Values Scan	TrashItem_userId_deletedAt_idx|LibraryTrashItem_userId_deletedAt_idx|AlbumItem_userId_idx	
+before	A08	loaded	1	30	0.7562	2.289	4.4267	0.9412	11	0.114	0.033	81	0	0	0	0	Nested Loop|Function Scan|Limit|Incremental Sort|Index Scan	AlbumItem_projectId_createdAt_idx	
+before	A09	loaded	2	30	20.0366	22.0548	22.1032	20.2845	37	19.934	0.086	2784	0	0	0	0	Sort|Aggregate|Gather Merge|Nested Loop|Bitmap Heap Scan|Bitmap Index Scan|Memoize|Function Scan	AlbumItem_userId_idx	
+before	A12	loaded	3	30	7.2334	11.6259	30.7503	8.6794	200	5.86	0.175	4217	0	13	0	202468	ModifyTable|Nested Loop|Function Scan|Index Scan	Job_pkey	
+before	A13	loaded	3	30	4.849	9.7767	10.9409	5.3391	200	3.586	0.097	3946	1	12	0	170993	ModifyTable|Nested Loop|Function Scan|Index Scan	AlbumItem_pkey	
+before	A14	loaded	3	30	3.7805	5.1656	7.2845	3.8947	200	3.095	0.088	2557	0	10	0	129231	ModifyTable|Nested Loop|Function Scan|Index Scan	TrashItem_pkey	
+before	A22	loaded	1	30	1.9738	3.0832	3.1185	2.0931	11	1.309	0.056	550	0	0	0	0	Aggregate|Bitmap Heap Scan|Bitmap Index Scan	TrashItem_userId_deletedAt_idx	
+before	A24	loaded	23	30	92.1811	101.0017	116.1123	93.1319	11	90.157	0.925	2837	0	0	0	0	Unique|Sort|Bitmap Heap Scan|Bitmap Index Scan	AlbumItem_userId_idx	
+before	A25	loaded	22	30	77.7245	84.3823	86.1652	78.2692	11	85.665	0.659	2837	0	0	0	0	Unique|Sort|Bitmap Heap Scan|Bitmap Index Scan	AlbumItem_userId_idx	
+before	A26	loaded	3	30	53.2855	58.0648	58.2601	53.8156	37	67.21	0.748	2845	0	0	0	0	Sort|Aggregate|Gather Merge|Nested Loop|Bitmap Heap Scan|Bitmap Index Scan|Memoize|Function Scan	AlbumItem_userId_idx	
+before	A31	loaded	2	30	3.8448	6.4918	6.9103	4.1506	25	3.137	0.24	1815	0	0	0	0	Sort|Subquery Scan|WindowAgg|Hash Join|Bitmap Heap Scan|Bitmap Index Scan|Hash|Seq Scan	Job_userId_status_idx	
+after	fk-Job	providerId	1	30	2.9422	7.1105	7.3968	2.5739	0	0.056	0.058	2	0	0	0	0	LockRows|Index Scan	bench_Job_1	
+after	fk-hit-Job	providerId	1	30	6.5942	8.8435	8.8648	6.529	4000	5.49	0.063	10865	0	0	0	216000	LockRows|Bitmap Heap Scan|Bitmap Index Scan	bench_Job_1	
+after	fk-ExportTask	projectId	1	30	0.7372	1.2466	3.2042	0.8548	10	0.11	0.058	29	0	0	0	540	LockRows|Bitmap Heap Scan|Bitmap Index Scan	bench_ExportTask_1	
+after	fk-hit-ExportTask	projectId	1	30	1.3662	2.1679	2.287	1.4579	501	0.584	0.045	961	0	0	0	27054	LockRows|Bitmap Heap Scan|Bitmap Index Scan	bench_ExportTask_1	
+after	fk-OAuthAuthorizationCode	userId	1	30	0.5156	0.9849	1.1882	0.5692	0	0.051	0.029	1	0	0	0	0	LockRows|Index Scan	bench_OAuthAuthorizationCode_1	
+after	fk-hit-OAuthAuthorizationCode	userId	1	30	0.7325	1.4335	3.2907	0.8392	100	0.077	0.016	119	0	0	0	5400	LockRows|Bitmap Heap Scan|Bitmap Index Scan	bench_OAuthAuthorizationCode_1	
+after	fk-OAuthAccessToken	clientId	1	30	0.5263	0.9123	1.0169	0.5673	0	0.039	0.036	1	0	0	0	0	LockRows|Index Scan	bench_OAuthAccessToken_1	
+after	fk-hit-OAuthAccessToken	clientId	1	30	0.5463	0.6989	1.1608	0.5805	100	0.111	0.02	213	0	0	0	5400	LockRows|Bitmap Heap Scan|Bitmap Index Scan	bench_OAuthAccessToken_1	
+after	fk-DeliveryTask	productId	1	30	0.4833	0.6001	0.6344	0.4883	50	0.054	0.018	121	0	0	0	2700	LockRows|Bitmap Heap Scan|Bitmap Index Scan	bench_DeliveryTask_1	
+after	fk-hit-DeliveryTask	productId	1	30	0.4754	0.5836	0.9729	0.5039	50	0.056	0.015	121	0	0	0	2700	LockRows|Bitmap Heap Scan|Bitmap Index Scan	bench_DeliveryTask_1	
+after	fk-Project	groupId	1	30	0.449	0.6023	0.8342	0.4662	0	0.02	0.017	3	0	0	0	0	LockRows|Seq Scan		
+after	fk-hit-Project	groupId	1	30	0.4449	1.7188	2.6999	0.5967	20	0.04	0.018	43	0	0	0	1080	LockRows|Seq Scan		
+after	unique-OAuthAuthorizationCode_code_idx	read	1	30	0.4367	0.6693	0.7106	0.466	1	0.026	0.013	3	0	0	0	0	Index Scan	OAuthAuthorizationCode_code_key	
+after	unique-OAuthAuthorizationCode_code_idx	write	1	30	0.4282	0.6722	0.8903	0.4645	1	0.036	0.012	15	0	0	0	417	ModifyTable|Index Scan	OAuthAuthorizationCode_code_key	
+after	unique-OAuthAccessToken_token_idx	read	1	30	0.4177	0.9572	1.8062	0.5089	1	0.026	0.015	3	0	0	0	0	Index Scan	OAuthAccessToken_token_key	
+after	unique-OAuthAccessToken_token_idx	write	1	30	0.5823	0.757	0.7709	0.5895	1	0.094	0.051	20	0	0	0	570	ModifyTable|Index Scan	OAuthAccessToken_token_key	
+after	unique-OAuthAccessToken_refreshToken_idx	read	1	30	0.52	1.6938	2.1583	0.6216	1	0.034	0.021	3	0	0	0	0	Index Scan	OAuthAccessToken_refreshToken_key	
+after	unique-OAuthAccessToken_refreshToken_idx	write	1	30	0.7365	4.6089	32.5858	2.2389	1	0.075	0.044	20	0	0	0	462	ModifyTable|Index Scan	OAuthAccessToken_refreshToken_key	
+after	unique-PersonalAccessToken_tokenHash_idx	read	1	30	0.4857	1.4715	1.9155	0.6007	1	0.041	0.027	3	0	0	0	0	Index Scan	PersonalAccessToken_tokenHash_key	
+after	unique-PersonalAccessToken_tokenHash_idx	write	1	30	0.5868	1.6265	1.8404	0.728	1	0.081	0.019	15	0	0	0	448	ModifyTable|Index Scan	PersonalAccessToken_tokenHash_key	
+after	unique-InviteCode_codeHash_idx	read	1	30	0.5076	1.2864	1.4655	0.5947	1	0.01	0.025	1	0	0	0	0	Seq Scan		
+after	unique-InviteCode_codeHash_idx	write	1	30	0.5659	1.2555	1.6203	0.6177	1	0.023	0.016	11	0	0	0	391	ModifyTable|Seq Scan		
+after	unique-UserSession_tokenHash_idx	read	1	30	0.5455	1.6971	1.747	0.6961	1	0.06	0.055	3	0	0	0	0	Index Scan	UserSession_tokenHash_key	
+after	unique-UserSession_tokenHash_idx	write	1	30	0.5984	1.5035	1.6478	0.6664	1	0.072	0.028	18	0	0	0	464	ModifyTable|Index Scan	UserSession_tokenHash_key	
+after	unique-PostWatermarkSetting_userId_idx	read	1	30	0.4343	0.6257	0.9029	0.4464	1	0.012	0.022	1	0	0	0	0	Seq Scan		
+after	A06	loaded	13	30	94.5546	143.2326	150.1773	103.4598	200	110.921	0.952	27128	0	0	0	0	Unique|Gather Merge|Sort|Aggregate|Hash Join|Append|Nested Loop|Bitmap Heap Scan|Bitmap Index Scan|Function Scan|Seq Scan|Hash|Values Scan	bench_TrashItem_2|LibraryTrashItem_userId_deletedAt_idx|AlbumItem_userId_idx	
+after	A08	loaded	1	30	0.7203	1.025	1.0744	0.736	11	0.125	0.033	81	0	0	0	0	Nested Loop|Function Scan|Limit|Incremental Sort|Index Scan	AlbumItem_projectId_createdAt_idx	
+after	A09	loaded	2	30	20.8156	28.5454	36.2684	22.4808	37	19.096	0.088	2838	0	0	0	0	Sort|Aggregate|Gather Merge|Nested Loop|Bitmap Heap Scan|Bitmap Index Scan|Memoize|Function Scan	bench_AlbumItem_4	
+after	A12	loaded	3	30	8.9656	10.4305	10.8845	8.7851	200	6.338	0.093	4737	0	14	0	237970	ModifyTable|Nested Loop|Function Scan|Index Scan	Job_pkey	
+after	A13	loaded	3	30	7.6252	10.4263	14.7684	7.7992	200	5.013	0.094	4527	1	9	0	191112	ModifyTable|Nested Loop|Function Scan|Index Scan	AlbumItem_pkey	
+after	A14	loaded	3	30	4.4127	6.8552	7.1614	4.4147	200	3.34	0.075	2953	0	10	0	143811	ModifyTable|Nested Loop|Function Scan|Index Scan	TrashItem_pkey	
+after	A22	loaded	1	30	1.6045	2.1715	2.3217	1.6798	11	1.034	0.032	497	0	0	0	0	Aggregate|Bitmap Heap Scan|Bitmap Index Scan	bench_TrashItem_2	
+after	A24	loaded	23	30	135.9095	139.9195	222.8085	138.6435	11	84.46	0.829	2849	0	0	0	0	Unique|Sort|Bitmap Heap Scan|Bitmap Index Scan	AlbumItem_userId_idx	
+after	A25	loaded	22	30	76.3875	120.7775	159.164	84.9376	11	88.584	0.632	3080	0	0	0	0	Unique|Sort|Bitmap Heap Scan|Bitmap Index Scan	bench_AlbumItem_4	
+after	A26	loaded	3	30	58.138	76.4915	81.5502	60.2211	37	61.844	0.68	3073	0	0	0	0	Sort|Aggregate|Gather Merge|Nested Loop|Bitmap Heap Scan|Bitmap Index Scan|Memoize|Function Scan	bench_AlbumItem_4	
+after	A31	loaded	2	30	5.1855	29.4201	32.4054	7.8378	25	13.597	0.255	2231	0	0	0	0	Sort|Subquery Scan|WindowAgg|Hash Join|Bitmap Heap Scan|Bitmap Index Scan|Hash|Seq Scan	Job_userId_status_idx	

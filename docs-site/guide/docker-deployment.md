@@ -4,6 +4,8 @@ Remix Studio is designed for self-hosted and cloud-hosted deployments. Docker im
 
 Use a separate environment file for containerized deployments so your local `.env` can keep using host addresses like `localhost`.
 
+Once you can sign in, [create your first project](/guide/first-project) or [find settings and shortcuts](/guide/studio-navigation). If a control is missing, check [Troubleshooting](/operations/troubleshooting).
+
 ## 1. Clone the Repository
 
 ```bash
@@ -43,7 +45,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 docker compose -f docker/compose.minio.yml --env-file .env.docker up -d
 ```
 
-The compose templates default to `ghcr.io/shinchven/remix-studio:latest`, which tracks successful builds from the default branch and may be newer than the latest tagged release. For stable deployments, set `REMIX_STUDIO_IMAGE` in `.env.docker` to a SemVer tag such as `ghcr.io/shinchven/remix-studio:1.26.0`, or `:1.26` to pick up patch releases.
+The compose templates default to `ghcr.io/shinchven/remix-studio:latest`, which tracks successful builds from the default branch and may be newer than the latest tagged release. For stable deployments, set `REMIX_STUDIO_IMAGE` in `.env.docker` to a SemVer tag such as `ghcr.io/shinchven/remix-studio:2.10.0`, or `:2.10` to pick up patch releases.
 
 This starts:
 
@@ -118,7 +120,7 @@ Browser notifications work without configuration: the server generates its VAPID
 
 ## Health Checks
 
-All templates expose:
+A successful liveness check means the process responds. Readiness also checks a database query and returns HTTP 503 on failure. Verify a media preview and an export download separately to check both buckets.
 
 - Liveness: `GET /healthz`
 - Readiness: `GET /readyz`
@@ -132,22 +134,9 @@ All templates expose:
 
 ## Cutting a Release
 
-1. On `main`, bump the version in `package.json` and `package-lock.json` without tagging, date the release section in `CHANGELOG.md`, and add the release entry to `docs-site/whats-new.md`:
+Maintainers should review the [release workflow](https://github.com/ShinChven/remix-studio/blob/main/agent/skills/version/SKILL.MD) and the [documentation method](https://github.com/ShinChven/remix-studio/blob/main/agent/skills/update-docs/SKILL.md). Align the package and lockfile versions, changelog, user guides, upgrade notes and What's New with the release commit before tagging.
 
-   ```bash
-   npm version 1.26.0 --no-git-tag-version
-   git commit -am "chore(release): v1.26.0"
-   git push origin main
-   ```
-
-2. Tag the release commit and push the tag:
-
-   ```bash
-   git tag -a v1.26.0 -m "Release v1.26.0"
-   git push origin v1.26.0
-   ```
-
-The push to `main` rebuilds `latest` and redeploys the docs site. The tag push runs `.github/workflows/docker.yml` again, which publishes the `1.26.0`, `1.26` and `1` image tags and creates the GitHub Release with generated notes and the browser extension as `remix-studio-chrome-extension.zip`.
+A main build updates `latest`. Pages publishes on changes to the site or its workflow. A version tag triggers the image and release workflow separately. For an existing installation, follow [Upgrading](/operations/upgrading) and pin the release you intend to run.
 
 ## Related
 

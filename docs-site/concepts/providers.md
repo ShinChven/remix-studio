@@ -2,6 +2,39 @@
 
 A **provider** is a user-owned connection to an AI service. It stores credentials, an optional API endpoint override, concurrency, and custom model aliases. Projects and jobs refer to the provider record by ID, so two accounts—or two connections to the same vendor—remain isolated.
 
+## Connect a provider
+
+1. Open **Providers**, add a provider and pick the service. Give the connection a recognizable name such as **Studio images**. This name appears in the model picker alongside the service.
+2. Supply the key for that account. Kling AI also needs a secret. Azure Foundry needs its resource URL. A saved connection marked **Needs a key** can be configured later. **Ready** checks the required fields, it does not verify the vendor balance or access to every model.
+3. Set **Parallel Tasks** conservatively and save. Open the provider profile, search by model name and enable the models you want available. Most built-in profiles start enabled. The two services below start with no enabled built-in models.
+4. In a project, expand the model bar and open **Select Model**. Check that the connection and model appear for this output type. Draft one small example before submitting a paid request.
+
+When editing, leave a stored key or secret blank to keep it. Enter a new value to replace it. Keep credentials out of screenshots, chat prompts and shared examples.
+
+### Azure Foundry
+
+#### Deployment ID and sync
+
+Enter the Microsoft Foundry resource URL (for example `https://my-resource.services.ai.azure.com`) and its key. In the provider profile choose **Sync deployments**. Compare the matched rows with the deployments in that resource. You can also enable an individual profile and enter its **Deployment ID**. Use the deployment's actual name, such as `postcard-images`, even if the model has a different name.
+
+If sync lists unmatched IDs, copy the right ID and assign it to the matching supported profile manually. **Edit deployment ID** corrects an existing mapping. An empty result can mean the endpoint points to a different resource. Sync discovers deployments already present in Foundry. It does not deploy a model.
+
+### OpenRouter
+
+In **Add adapted OpenRouter models**, search by keyword or vendor, inspect the live ID and choose **Add**. The main list shows the models you enabled. Refresh the live catalog if IDs look stale. Clear the filter and try a broader term if there are no matches. The picker offers the subset supported by Studio's adapter.
+
+### Why is my model missing?
+
+| Where | What to check |
+| --- | --- |
+| Project | Clear the search. Check output type, enabled profile and any required deployment ID. An image model won't appear in a text project. |
+| Assistant | Check the [chat provider list](/concepts/models#_6-multi-agent-assistant-models), an enabled text model and **Assistant Settings → Providers**. |
+| Auto-tagging | Check [vision eligibility](/concepts/albums#auto-tagging) and the selected text model in Account preferences. |
+| MCP | Use `search_available_models` for the intended output and provider. A saved keyless connection still needs credentials to generate. |
+| Remix Runner | On main after 2.10.0 the first runner supplies the provider automatically. Check [active models and matching versions](/integrations/runner-jobs). |
+
+Turning off a profile affects future selections. For an existing draft with a bad model, fix the connection or create a fresh draft with a working choice. Check the saved job details before retrying.
+
 ## Provider Records
 
 | Field | Purpose |
@@ -47,13 +80,15 @@ Bundled profiles describe:
 
 The option lists are enforced, not only displayed: the queue resolves a job's aspect ratio, quality and resolution against its model before sending it, and MCP tools reject a setting the model does not offer. See [Provider Resolution and Snapshots](/concepts/queue#provider-resolution-and-snapshots).
 
-Custom aliases let you add a compatible model ID without waiting for a release. They have no explanation and, when they publish no option lists, pass stored values through unchanged. An alias uses the selected provider generator; it does not install a new protocol adapter. Configure its capabilities accurately, because the project editor relies on them to expose valid controls.
+A custom alias is a variant of a base profile. Open the provider's custom models, choose a compatible base model, then give the variant a display name and the exact model ID your service expects. The display name appears in the picker. The ID is sent to the service. For example, a proxy might expose a compatible image model as `studio-image-v2`.
+
+A variant inherits the base model's options and generator. Pick a base with matching inputs and sizes. A new ID cannot add a new protocol. Reopen the project picker to verify the variant and check the resolved settings in a draft. Before deleting a variant, identify projects that will need a replacement.
 
 See [Model Profiles](/concepts/models) for the bundled matrix.
 
 ## Assistant Compatibility
 
-Generation support and assistant-chat support are separate. The [Multi-Agent Assistant](/concepts/assistant) currently accepts provider records of type **Google AI**, **OpenAI**, **Claude**, **Alibaba Cloud**, **Kimi**, **MiniMax**, and **APIMart**. Other provider families can still appear in project model selectors when their generators are implemented.
+The [assistant provider list](/concepts/models#_6-multi-agent-assistant-models) is narrower than the set of text generators. Select a working chat model in **Assistant Settings → Providers**.
 
 Beginning in Remix Studio 2.0, bundled text profiles start at **Gemini 3.5**, **GPT-6**, and **Claude 5** (with **Gemini 3.8 TTS** replacing Gemini 2.5 TTS). Existing generation projects pinned to removed older profiles automatically fall back to the provider's current default text model, while assistant conversations prompt you to pick a current model.
 
@@ -100,13 +135,13 @@ project.
 
 ## Supported Families
 
-The repository includes generation adapters and bundled profiles across Google AI, Vertex AI, OpenAI, Grok, Claude, Alibaba Cloud, Kimi, MiniMax, RunningHub, BytePlus, Kling AI, Black Forest Labs, Replicate, and APIMart. Supported modalities differ by family and model; consult [Model Profiles](/concepts/models) rather than assuming every family supports text, image, video, and audio.
+The repository includes generation adapters and bundled profiles across Google AI, Vertex AI, OpenAI, Grok, Claude, Alibaba Cloud, Kimi, MiniMax, RunningHub, BytePlus, Kling AI, Black Forest Labs, Replicate, APIMart, Azure Foundry and OpenRouter. Supported modalities differ by family and model; consult [Model Profiles](/concepts/models) rather than assuming every family supports text, image, video, and audio.
 
-A **Civitai** provider holds a Civitai API key and has no bundled models: it is used by [Civitai projects](/concepts/projects#civitai-projects), which choose their checkpoint and LoRAs from Civitai's catalog, or for video, one of Civitai's video engines. Its **Parallel Tasks** setting caps how many generations run on Civitai at once.
+A **Civitai** provider holds a Civitai API key and has no bundled models: it is used by [Civitai projects](/concepts/civitai), which choose their checkpoint and LoRAs from Civitai's catalog, or for video, one of Civitai's video engines. Its **Parallel Tasks** setting caps how many generations run on Civitai at once.
 
-[ComfyUI projects](/concepts/projects#comfyui-projects) need no provider at all: the instance address and optional access password live on the project.
+[ComfyUI projects](/concepts/comfyui) need no provider at all: the instance address and optional access password live on the project.
 
-Providers whose text models can read images — Google AI, Vertex AI, OpenAI, Claude, Grok and MiniMax — can also be chosen for [auto-tagging](/concepts/projects#auto-tagging) under **Account → Preferences**. Deleting that provider turns auto-tagging off.
+Providers whose text models can read images — Google AI, Vertex AI, OpenAI, Claude, Grok, MiniMax, APIMart, Azure Foundry and OpenRouter — can also be chosen for [auto-tagging](/concepts/albums#auto-tagging) under **Account → Preferences**. Deleting that provider turns auto-tagging off.
 
 ## Credential Encryption
 

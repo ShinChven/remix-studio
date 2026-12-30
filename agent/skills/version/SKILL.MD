@@ -83,18 +83,23 @@ Match the existing style: bold short titles, concise sentences, user-facing fram
 (describe the outcome, not the implementation detail or file names). Look at the entries
 already in `CHANGELOG.md` and mirror their tone and granularity.
 
-### 6. Show the user, then commit and tag
+### 6. Update the user guides for the release
+
+Follow [update-docs](../update-docs/SKILL.md) for the full release diff. Cover each changed task in its owning article. Promote shipped main-only notices, update the release summary, migration notes and version labels, and verify both docs builds. Include the reviewed documentation files in the proposed release commit.
+
+### 7. Show the user, then commit and tag
 
 Before committing, summarize the version bump and the changelog entry for the user and get
 confirmation. Then:
 
 ```bash
 git add package.json CHANGELOG.md
+# Also stage the reviewed lockfile and documentation paths individually.
 git commit -m "chore(release): v<new-version>"
 git tag -a v<new-version> -m "v<new-version>"
 ```
 
-### 7. Report
+### 8. Report
 
 Tell the user the new version, the tag created, and remind them to push when ready:
 

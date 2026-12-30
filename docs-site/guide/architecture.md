@@ -71,6 +71,8 @@ The same **shared tool layer** and **MCP Apps** views back both the built-in Mul
 
 ## Subsystem Reference
 
+For [Open API clients](/integrations/open-api), scoped HTTP requests read or add library and album data directly. [MCP clients](/integrations/mcp) discover tools and confirm writes. [Runner](/integrations/runner-jobs), available on main after 2.10.0, connects outbound to claim compatible jobs, transfers inputs and uploads results for Studio to save. The Runner program and its local model files are managed separately from the Studio deployment.
+
 | Subsystem | What it does | Page |
 | :--- | :--- | :--- |
 | Libraries | Reusable text/image/video/audio inputs | [Libraries](/concepts/libraries) |

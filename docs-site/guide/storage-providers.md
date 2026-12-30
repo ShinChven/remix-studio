@@ -99,6 +99,8 @@ Remix Studio can use affordable third-party API proxies for accessing Google Gem
 
 ## Quick Checks Before Deployment
 
+Test with a disposable image that you own. Verify the thumbnail and full-size download from a second device, then try copying it to a library. If reads work but copy fails, check the server-side copy permission. Verify a completed ZIP separately. A working main bucket does not establish that the export endpoint is reachable.
+
 - Confirm the image bucket and export bucket both already exist.
 - Confirm the credentials can read, write, list, and delete objects in both buckets.
 - Keep `S3_PUBLIC_ENDPOINT` empty unless you have explicitly tested presigned downloads with that hostname.

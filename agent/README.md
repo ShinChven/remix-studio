@@ -17,3 +17,5 @@ Suggested entry points:
 - `media-sharing.md` for TV mode, WebDAV and the DLNA media server
 - `mcp-oauth-implementation.md` for OAuth, access tokens and authorizing runners
 - `auto-tagging.md` for the vision-model tagging of album and library items
+
+For user-facing changes and releases, follow [update-docs](skills/update-docs/SKILL.md) to maintain the public guides.

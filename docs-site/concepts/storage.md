@@ -7,7 +7,7 @@ Remix Studio stores record metadata in PostgreSQL and media bytes in S3-compatib
 | Bucket | Environment variable | Contents |
 | :--- | :--- | :--- |
 | Main | `S3_BUCKET` | Project workflow assets, generated album media, job contexts, library media, campaign media, thumbnails, and optimized variants |
-| Export | `S3_EXPORT_BUCKET` | Completed ZIP export archives |
+| Export | `S3_EXPORT_BUCKET` | Completed ZIP archives, temporary project imports and storefront covers |
 
 If `S3_EXPORT_BUCKET` is omitted, the server derives an export bucket by appending `-exports` to the main bucket name. Buckets can be auto-created when `S3_AUTO_CREATE_BUCKET=true`; managed production storage is usually pre-created with auto-creation disabled.
 
@@ -25,6 +25,8 @@ Media records may reference:
 Deleting a visible record therefore may involve several keys. **Project Assets** compares stored project keys with every known reference so unreferenced leftovers can be removed deliberately.
 
 ## Storage Analysis and Limits
+
+For a step-by-step decision, see [storage cleanup and orphaned archives](/operations/administration#resolve-a-storage-warning). Clearing a job record, moving an image to Trash and removing an original have different effects.
 
 Each user has a byte limit (5 GB by default for a newly created database record, unless changed by an admin). Admins assign one of five tiers: **Free** (5 GB), **Professional** (100 GB), **Premium** (500 GB), **Ultra** (1 TB) or **Max** (2 TB). Account storage analysis reports:
 
@@ -49,6 +51,8 @@ Quota guards currently use estimates:
 The checks reduce accidental overage but do not make the object store itself enforce a hard quota. Provider output sizes and concurrent operations can differ from estimates.
 
 ## Recycle Bin and Permanent Deletion
+
+[Remove originals](/concepts/albums#remove-originals) permanently replaces eligible full-size images with optimized JPEGs. A later download, export or Trash restore cannot recover the discarded pixels.
 
 Deleting an album item first creates a trash record containing its metadata and leaves its objects available for restoration. Deleting a project marks it as in the bin and leaves its records and objects in place. Trash therefore continues to count toward usage.
 

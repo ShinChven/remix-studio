@@ -164,6 +164,8 @@ The upload URL carries its own single-use token, so the `PUT` sends no `Authoriz
 
 ## Calling a Write Tool
 
+First confirm the account with `get_current_account`. If you are only testing the connection, stop after the preview. For the differences between OAuth grants and personal tokens see [Connected apps](/integrations/connected-apps).
+
 Write and destructive tools use an argument-bound, two-call confirmation protocol. Over HTTP you drive both calls yourself.
 
 **Step 1 — preview.** Call the tool with your arguments and no `confirmed` flag. Nothing is mutated:
@@ -184,7 +186,7 @@ mcp '{
 {
   "requiresConfirmation": true,
   "confirmationLevel": "write",
-  "tool": { "name": "create_library", "title": "Create Library", "category": "write" },
+  "tool": { "name": "create_library", "title": "Create Library", "category": "mutate" },
   "summary": "Create a text library named \"Campaign Prompts\".",
   "normalizedArguments": { "name": "Campaign Prompts", "type": "text" },
   "confirmationHash": "3f9a…",

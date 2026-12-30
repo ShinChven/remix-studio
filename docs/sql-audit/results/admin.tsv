@@ -1,0 +1,6 @@
+src	line	op	ms	rows
+docker/restore.sh	91	create	61.9115	
+docker/restore.sh	75	terminate-own-idle	3.2375	1
+docker/restore.sh	83	drop	12.0254	
+tests/support/integration-global-setup.ts	24	create	12.9414	
+tests/support/integration-global-setup.ts	23	drop	2.3365	

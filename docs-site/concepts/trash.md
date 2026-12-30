@@ -34,6 +34,8 @@ Deleting a whole library, an export, a job record, or an unused asset in **Proje
 
 ## Restore
 
+[Remove originals](/concepts/albums#remove-originals) permanently replaces eligible full-size images with optimized JPEGs. A later download, export or Trash restore cannot recover the discarded pixels.
+
 Restore one item or select several for batch restore. The database recreates the album records in their original projects and removes the corresponding trash records. Project live events notify open viewers.
 
 Restoration depends on the project and referenced objects still existing. An item whose project is in the bin goes back once the project is restored; deleting the project forever, or manually removing bucket objects, makes a trash record unrestorable. **Restore all** restores the projects in the bin first, then the items.

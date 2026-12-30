@@ -2,11 +2,23 @@
 
 Exports package project album results into named ZIP archives. Archive creation and external delivery use persistent database task rows and separate background workers, so they continue independently of the browser and the generation queue.
 
+## Choose a package
+
+| Need | Use | What to verify |
+| --- | --- | --- |
+| Send finished images | Album ZIP | Selection, raw or optimized, HDR and watermark |
+| Move an editable project | Project bundle | Workflow, notes and media. Job history is excluded |
+| Keep an external copy | Drive release | Completed transfer and the file in the intended account |
+| Deliver a paid download | [Storefront release](/concepts/selling-exports) | Correct product, file and publication status |
+| Recover a whole installation | [Backup and restore](/operations/backup-and-restore) | Matching database, storage and secrets |
+
+A bundle may contain references, prompts and project notes that a customer should not receive. Inspect the contents before releasing it.
+
 ## Creating an Archive
 
 From a project's final-results tab:
 
-1. Select specific items, or leave the selection empty to target the full album.
+1. Select specific items, or clear both selection and filters for the full album. With a filter or search and no selection, **Export this page** targets the visible page. Check the count before continuing.
 2. Enter a package name.
 3. Choose the **raw** or **optimized** asset version where the modality supports both.
 4. For a project that makes images — an image project, a ComfyUI project with image output, or a Civitai image project — optionally open the watermark screen.
@@ -33,6 +45,8 @@ The list of items a task archives is stored apart from its status and read only 
 The final archive is stored in `S3_EXPORT_BUCKET`, separate from project/library objects in `S3_BUCKET`. Its size counts toward the user's archive quota category.
 
 ## Raw and Optimized Versions
+
+[Remove originals](/concepts/albums#remove-originals) permanently replaces eligible full-size images with optimized JPEGs. A later download, export or Trash restore cannot recover the discarded pixels.
 
 When **optimized** is selected, the worker prefers the item's optimized object and falls back to the original if no optimized version exists. **Raw** uses the original output object.
 
@@ -69,6 +83,8 @@ Export one from the **Projects** page: open a project card's menu and choose **E
 
 ### Bundle Layout
 
+The gain-map files and HDR round trip described below require main after 2.10.0.
+
 | Path | Contents |
 | :--- | :--- |
 | `project.json` | Manifest: format version, project settings (including Ultra HDR settings), workflow items, album items (including Ultra HDR parameters and status), and project notes (`groupId` is not exported) |
@@ -92,6 +108,8 @@ Progress is shown per file on the import page, and the finished entry links stra
 
 #### From a connected drive
 
+Available on main after 2.10.0. On 2.10.0, download the bundle and use the file upload above.
+
 A bundle that was released to a drive does not have to be downloaded first. The same page lists the drives connected on the [Releases](#drive-releases) page: choose **Browse**, then **Import** next to the archive.
 
 - **OneDrive** shows your folders and the `.zip` files in them.
@@ -103,13 +121,19 @@ Imported album items stand alone — they keep their prompt, settings, and media
 
 Bundle uploads are a single request body. If a reverse proxy sits in front of the app, its request-size limit (for example nginx's `client_max_body_size`) has to allow the largest bundle you intend to import.
 
+### Verify a round trip
+
+Take a project with one pinned note and a known image. Wait for any desired HDR processing to finish, export the **project**, and check the completed archive for `project.json` and its media. Save the ZIP independently. Import it and open the new project from the completion link. Compare the workflow, note, album count and a downloaded image with the source. On main after 2.10.0, verify a ready gain map as well. Check the provider and any instance credentials before running again. Keep the source until the checks pass.
+
+If the import fails, read the task error. An album archive lacks the manifest. For a quota failure, check unpacked media size. For an expired drive, reconnect the correct account and submit a new import only after checking whether a project was already created. See [storage cleanup options](/operations/administration#resolve-a-storage-warning).
+
 ## Image Watermark Settings
 
 The watermark screen previews the first selected image and configures text, position, padding, font size, opacity, and color. It can be opened from the Album overflow menu, from the selected items menu, or from **With Watermark** inside the Export Package dialog. Style settings are stored per user and saved when the export starts without flipping the saved campaign post watermark toggle.
 
 The selected scope, **raw**/**optimized** choice, and optional **export size** limit (**Original**, **2048 px**, **1600 px**, or **1024 px** longest edge) apply only to the exported archive. Watermarking never modifies source album items. Watermarked files inside the ZIP use the `_watermark.jpg` suffix, and the Exports page marks completed archives as **Watermarked**.
 
-To watermark one image without building an archive, use the stamp button on its album or library card. See [Watermarking a Single Image](/concepts/projects#watermarking-a-single-image).
+To watermark one image without building an archive, use **Quick watermark** in its album or library card menu. See [Watermarking a Single Image](/concepts/albums#watermarking-a-single-image).
 
 ## Drive Releases
 
@@ -126,7 +150,7 @@ The delivery worker:
 
 Removing a connection deletes its stored credentials. It does not remove files already uploaded to that drive.
 
-Project bundles on a drive can be [imported back](#from-a-connected-drive) without downloading them first.
+On main after 2.10.0, project bundles on a drive can be [imported back](#from-a-connected-drive) without downloading them first.
 
 Every drive authorizes over OAuth, so Remix Studio only ever holds a revocable, scoped token — never an account password.
 
@@ -141,6 +165,8 @@ When a supported storefront is connected, a completed archive can become a digit
 See [Selling Exports](/concepts/selling-exports).
 
 ## Failure and Recovery
+
+On main after 2.10.0, the export view includes more specific errors and the worker can resume interrupted source reads.
 
 Export and delivery tasks store attempts, claim/heartbeat state, and error text. Worker loops can reclaim stale tasks after a process interruption. A failed task remains visible for diagnosis, and a failed export shows its reason on the Exports page, naming the file when one file caused it (select it for the full message); create a new export or delivery after correcting the underlying storage, credential, or remote-service problem.
 

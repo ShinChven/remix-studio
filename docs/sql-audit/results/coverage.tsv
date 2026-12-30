@@ -1,0 +1,3 @@
+scale	records	raw_scenarios	raw_samples	orm	orm_driver_statements	sql_shapes	orm_samples	orm_driver_samples	no_rows	txn_samples	plans
+small	1481	51	1530	952	1157	823	28560	34710	48	780	1208
+large	114300	51	1530	952	1157	840	28560	34710	47	780	1208

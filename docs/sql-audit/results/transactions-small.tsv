@@ -1,0 +1,27 @@
+id	path	line	end	steps	n	median_ms	p95_ms	max_ms	mean_ms	error
+1	server/auth/user-repository.ts	367	381	29,30	30	2.744	3.5158	3.5669	2.8223	
+2	server/auth/user-repository.ts	628	655	44,45	30	2.5032	2.9163	2.978	2.5123	
+3	server/auth/user-repository.ts	664	771	46,47,48,49,50	30	8.5058	9.6657	11.8047	8.6373	
+4	server/db/library-repository.ts	35	40	A02,150	30	2.7027	3.6778	4.1625	2.8366	
+5	server/db/library-repository.ts	233	245	A03,139,140	30	2.268	2.7041	2.7282	2.3157	
+6	server/db/library-repository.ts	404	420	A04,152,153	30	2.5852	3.2713	3.2815	2.6516	
+7	server/db/library-repository.ts	498	524	159,A05,160,161	30	3.6581	4.2163	4.7142	3.743	
+8	server/db/project-group-repository.ts	232	246	180,181	30	2.1865	2.7999	2.8484	2.2803	
+9	server/db/project-group-repository.ts	271	326	182,183,184,185,186,187,188	30	5.2514	6.3525	6.6601	5.2454	
+10	server/db/project-group-repository.ts	340	350	189,190,191	30	5.7671	21.9284	24.5713	10.8084	
+11	server/db/project-note-repository.ts	205	224	A07,201	30	2.4417	4.1985	5.1632	2.7534	
+12	server/db/project-repository.ts	585	585	219	30	3.8198	4.4974	4.5449	3.9024	
+13	server/db/project-repository.ts	1053	1079	242,243,244	30	3.2853	4.0143	5.086	3.2952	
+14	server/db/project-repository.ts	1333	1385	256,257,258,259,260	30	4.1182	4.6284	4.9015	4.1195	
+15	server/db/project-repository.ts	1413	1567	261,262,263,264,265,266,267,268,269,270,A12,A13,A14	30	11.5396	13.8139	13.8801	11.7211	
+16	server/db/project-repository.ts	1646	1649	273,274	30	5.3976	6.4996	7.1204	5.479	
+17	server/db/project-repository.ts	1833	1838	293,294	30	2.243	3.1038	5.9788	2.4112	
+18	server/db/project-repository.ts	2822	2870	A23,348,349,350,351,352	30	4.078	5.796	6.2606	4.2485	
+19	server/queue/post-manager.ts	135	194	A28,492,493,496,497	30	4.0682	5.1041	5.6789	4.0991	
+20	server/queue/post-manager.ts	535	550	508,509	30	1.7848	2.156	2.5162	1.8047	
+21	server/routes/oauth.ts	722	737	586,587	30	1.7059	2.0834	2.2585	1.7657	
+22	server/routes/oauth.ts	865	881	593,594	30	1.8385	2.4333	2.64	1.9117	
+23	server/routes/posts.ts	1072	1076	627	30	1.4675	3.0031	5.2763	1.6105	
+24	server/services/campaign-media.ts	494	506	693,694	30	2.0245	2.2726	2.3454	1.9599	
+25	server/services/campaign-media.ts	530	530	696	30	1.9268	2.6462	3.2602	2.006	
+26	tests/integration/storage-ownership.test.ts	296	300	935	30	1.6961	4.8209	5.2009	1.9378	

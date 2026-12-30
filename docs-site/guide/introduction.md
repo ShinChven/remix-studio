@@ -1,6 +1,6 @@
 # What Is Remix Studio
 
-Remix Studio 2.0 is a **self-hosted, multi-agent orchestrated AI content generation studio** with full multimodal support across text, image, video, and audio. Work hands-on in the rebuilt **Project Studio**, collaborate with the built-in **Multi-Agent Assistant** and inline **MCP Apps**, or connect external MCP clients using your own OpenAI, Claude, Google AI, Alibaba Cloud, Kimi, MiniMax, or APIMart providers.
+Remix Studio 2.0 is a **self-hosted, multi-agent orchestrated AI content generation studio** with full multimodal support across text, image, video, and audio. Work hands-on in the rebuilt **Project Studio**, collaborate with the built-in **Multi-Agent Assistant** and inline **MCP Apps**, or connect external MCP clients using your own OpenAI, Claude, Google AI, Alibaba Cloud, Kimi, MiniMax, APIMart, Azure Foundry or OpenRouter providers.
 
 Instead of prompting one asset at a time, you build workflows from reusable libraries plus direct text, image, video, and audio inputs, then expand those inputs into draft sets you can run as full combination sweeps or randomized samples.
 
@@ -25,6 +25,8 @@ The same shared tool layer and five `ui://` MCP App views also power external [M
 ![Remix Studio 2.0 screenshot (dark mode)](/Screenshot-dark.jpg)
 
 </div>
+
+Once you can sign in, [create your first project](/guide/first-project) or [find settings and shortcuts](/guide/studio-navigation). If a control is missing, check [Troubleshooting](/operations/troubleshooting).
 
 ## What Remix Studio Is For
 

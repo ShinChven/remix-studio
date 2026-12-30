@@ -2,11 +2,13 @@
 
 Run Remix Studio on your own machine with `npm run dev`, backed by local PostgreSQL and MinIO from Docker Compose.
 
+Once you can sign in, [create your first project](/guide/first-project) or [find settings and shortcuts](/guide/studio-navigation). If a control is missing, check [Troubleshooting](/operations/troubleshooting).
+
 ## Requirements
 
 - **Node.js 22.12 or later** (the Docker image uses Node 26, which is recommended; 20.19 is the oldest version Vite and Prisma accept)
 - **Docker** with Docker Compose, for running local PostgreSQL and MinIO
-- At least one **provider API key**
+- A provider key for hosted generation. You can start Studio without one.
 
 ## 1. Clone the Repository
 
@@ -16,6 +18,8 @@ cd remix-studio
 ```
 
 ## 2. Start Local Services
+
+Check existing services and published ports first. When reusing a compatible PostgreSQL service, point Studio at its own dedicated database. Verify the host, port and database name before any migration. Use the bundled services below only when you need a fresh local setup.
 
 ```bash
 docker compose up -d postgres minio
@@ -95,7 +99,7 @@ Use `migrate deploy` when pulling new changes into an existing environment. `mig
 npm run dev
 ```
 
-The app runs at [http://localhost:3000](http://localhost:3000).
+The app runs at `http://localhost:3000`.
 
 ## NPM Scripts
 
@@ -113,11 +117,12 @@ The app runs at [http://localhost:3000](http://localhost:3000).
 | `npm run mcp:inspect` | Launch the MCP inspector against `http://localhost:3000/mcp` |
 | `npm run docs:install` | Install the documentation site's dependencies |
 | `npm run docs:dev` | Serve this documentation site locally with live reload |
+| `npm run docs:check` | Check built links, anchors, UI guide coverage and reference catalogs |
 | `npm run docs:build` / `docs:preview` | Build the documentation site and preview the build |
 
 ## Testing
 
-No test calls a real AI provider or touches your own data. Providers in the tests point at a local mock (`tests/support/mock-provider.mjs`), every connection to a host other than this machine is blocked, and the database and storage are throwaway test containers.
+The test configuration uses mock providers and dedicated test data. Check the configured target host, port, database and bucket names before running integration or browser tests. Providers in the tests point at a local mock (`tests/support/mock-provider.mjs`), every connection to a host other than this machine is blocked, and the database and storage are throwaway test containers.
 
 | Command | What it runs | Needs |
 | :--- | :--- | :--- |
