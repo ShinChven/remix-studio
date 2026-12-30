@@ -4185,6 +4185,7 @@ export interface AlbumItem {
 }
 
 export type UltraHdrBuiltInPresetId =
+  | 'soft_hdr'
   | 'cinema_natural'
   | 'cinema_dramatic'
   | 'cinema_portrait'

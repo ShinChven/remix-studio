@@ -11,6 +11,7 @@ export type UltraHdrParamKey = keyof UltraHdrLook;
 
 /** Built-in looks, in the order the UI lists them. Shared by the server and the browser. */
 export const ULTRA_HDR_PRESETS: Record<UltraHdrBuiltInPresetId, UltraHdrLook> = {
+  soft_hdr: { stops: 1.5, knee: 0.66, curve: 1.2, sat: 0.6 },
   cinema_natural: { stops: 2.5, knee: 0.55, curve: 1.2, sat: 0.25 },
   cinema_dramatic: { stops: 3.0, knee: 0.55, curve: 1.2, sat: 0.25 },
   cinema_portrait: { stops: 3.0, knee: 0.62, curve: 1.2, sat: 0.25 },
@@ -36,9 +37,11 @@ export const ULTRA_HDR_GAIN_MAP_SCALES = [1, 2, 4] as const;
 /** Best quality: a full-size gain map at JPEG quality 100. */
 export const DEFAULT_ULTRA_HDR_ENCODING: UltraHdrEncoding = { gainMapQuality: 100, gainMapScale: 1 };
 
+const DEFAULT_PRESET_ID = 'soft_hdr' satisfies UltraHdrBuiltInPresetId;
+
 export const DEFAULT_ULTRA_HDR_PARAMS: UltraHdrParams = {
-  preset: 'cinema_natural',
-  ...ULTRA_HDR_PRESETS.cinema_natural,
+  preset: DEFAULT_PRESET_ID,
+  ...ULTRA_HDR_PRESETS[DEFAULT_PRESET_ID],
   ...DEFAULT_ULTRA_HDR_ENCODING,
 };
 
@@ -77,7 +80,7 @@ function nearestChoice(choices: readonly number[], value: unknown, fallback: num
 }
 
 /** Clamps a look to the allowed ranges; values left out come from `base`. */
-export function normalizeUltraHdrLook(input: Partial<UltraHdrLook> | null | undefined, base: UltraHdrLook = ULTRA_HDR_PRESETS.cinema_natural): UltraHdrLook {
+export function normalizeUltraHdrLook(input: Partial<UltraHdrLook> | null | undefined, base: UltraHdrLook = ULTRA_HDR_PRESETS[DEFAULT_PRESET_ID]): UltraHdrLook {
   return {
     stops: clampRound('stops', input?.stops, base.stops),
     knee: clampRound('knee', input?.knee, base.knee),
@@ -138,7 +141,7 @@ export function normalizeUltraHdrParams(
   const requested = input?.preset;
   const base: UltraHdrLook = isBuiltInUltraHdrPreset(requested)
     ? ULTRA_HDR_PRESETS[requested]
-    : customPresets.find((c) => c.id === requested) ?? ULTRA_HDR_PRESETS.cinema_natural;
+    : customPresets.find((c) => c.id === requested) ?? ULTRA_HDR_PRESETS[DEFAULT_PRESET_ID];
   const look = normalizeUltraHdrLook(input, base);
   const encoding = normalizeUltraHdrEncoding(input, options.encoding);
   return { preset: matchUltraHdrPreset(look, customPresets, requested), ...look, ...encoding };

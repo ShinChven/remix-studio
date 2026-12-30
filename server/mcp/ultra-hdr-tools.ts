@@ -29,7 +29,7 @@ import { savedUltraHdrParams } from '../services/ultra-hdr/saved-params';
 import { parseUltraHdrSettings, UltraHdrSettingsError } from '../services/ultra-hdr/settings-input';
 
 const PRESET_FIELD = z.string().min(1).describe(
-  'Preset id. Built-in: "cinema_natural" (s2.5 k0.55 c1.2 rgb0.25, default), "cinema_dramatic" (s3 k0.55 c1.2 rgb0.25), "cinema_portrait" (s3 k0.62 c1.2 rgb0.25, protects skin), "high_impact" (s3.5 k0.55 c1.2 rgb0.25), "mono" (s3 k0.55 c1.2 sat=0); or the id of one of the user\'s own presets (list_hdr_presets). Look values passed alongside override the preset\'s.',
+  'Preset id. Built-in: "soft_hdr" (s1.5 k0.66 c1.2 rgb0.6, default), "cinema_natural" (s2.5 k0.55 c1.2 rgb0.25), "cinema_dramatic" (s3 k0.55 c1.2 rgb0.25), "cinema_portrait" (s3 k0.62 c1.2 rgb0.25, protects skin), "high_impact" (s3.5 k0.55 c1.2 rgb0.25), "mono" (s3 k0.55 c1.2 sat=0); or the id of one of the user\'s own presets (list_hdr_presets). Look values passed alongside override the preset\'s.',
 );
 const STOPS_FIELD = z.number().min(1.5).max(4.0).describe('Peak highlight boost in stops above SDR white (2^stops). 2.5 = 5.7x (~1150 nits), 3.0 = 8x (~1624 nits).');
 const KNEE_FIELD = z.number().min(0.35).max(0.75).describe('sRGB highlight threshold (0.35-0.75). Photography guide: portraits/skin 0.60-0.65, landscapes/general 0.55, night/neon 0.45-0.50.');
@@ -461,7 +461,7 @@ export function createUltraHdrTools(deps: ToolDependencies): AssistantToolDefini
     name: 'create_hdr_preset',
     title: 'Create Ultra HDR Preset',
     description:
-      'Save a new Ultra HDR preset of the user\'s own: a name and a look. Look values left out start from base_preset (a built-in or custom preset id), or from cinema_natural. The new preset appears next to the built-in ones in the studio and project settings, and its id can be passed as `preset` to update_album_hdr_params and update_project_hdr_settings.',
+      'Save a new Ultra HDR preset of the user\'s own: a name and a look. Look values left out start from base_preset (a built-in or custom preset id), or from soft_hdr. The new preset appears next to the built-in ones in the studio and project settings, and its id can be passed as `preset` to update_album_hdr_params and update_project_hdr_settings.',
     inputSchema: {
       name: z.string().min(1).max(ULTRA_HDR_PRESET_NAME_MAX).describe('Display name, e.g. "Neon night".'),
       base_preset: z.string().min(1).optional().describe('Preset id to start from for look values left out.'),

@@ -856,6 +856,7 @@
       "unset": "SDR만"
     },
     "presets": {
+      "soft_hdr": "SoftHDR",
       "cinema_natural": "시네마 내추럴",
       "cinema_dramatic": "시네마 드라마틱",
       "cinema_portrait": "시네마 인물",
