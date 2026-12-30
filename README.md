@@ -75,6 +75,7 @@ Find detailed setup, configuration, and operations guidance on the [documentatio
 - [Projects and albums](https://shinchven.github.io/remix-studio/concepts/projects), including ComfyUI, Civitai, remixing, and notifications
 - [Ultra HDR](https://shinchven.github.io/remix-studio/concepts/ultra-hdr) gain maps and the HDR studio
 - [TV, WebDAV & DLNA](https://shinchven.github.io/remix-studio/integrations/tv-and-devices)
+- [Authorizing a runner](https://shinchven.github.io/remix-studio/integrations/remix-runner) to run models on your own computer
 - [Local development](https://shinchven.github.io/remix-studio/guide/local-development) or [Docker deployment](https://shinchven.github.io/remix-studio/guide/docker-deployment)
 - [What's new in 2.10.0](https://shinchven.github.io/remix-studio/whats-new)
 

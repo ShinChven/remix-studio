@@ -10,7 +10,7 @@ This document provides a deep dive into the architectural design, implementation
 
 ## 1. OAuth Connector Architecture
 
-The OAuth implementation in Remix Studio is designed to be a modern authorization server built on OAuth 2.0 RFCs and modern security practices. In practice, the server supports the authorization code grant, refresh tokens, dynamic client registration, and PKCE (`S256`). It does not expose legacy grants such as the implicit grant, but it also does not currently require PKCE for every authorization request, so it should not be described as a strict OAuth 2.1 implementation.
+The OAuth implementation in Remix Studio is designed to be a modern authorization server built on OAuth 2.0 RFCs and modern security practices. In practice, the server supports the authorization code grant, refresh tokens, dynamic client registration, and PKCE (`S256`). Remix Runner has two grants of its own, `device_code` and `client_credentials`; see [1.4](#14-runner-authorization). It does not expose legacy grants such as the implicit grant, but it also does not currently require PKCE for every authorization request, so it should not be described as a strict OAuth 2.1 implementation.
 
 ### 1.1 Core Components and RFC Compliance
 
@@ -39,6 +39,66 @@ For developers, CLI tools, or simple integrations where the complexity of OAuth 
 - **One-Time Display:** When a PAT is created, the raw token (starting with `pat_`) is returned once. It is never stored in plain text and cannot be retrieved again.
 - **Storage:** Only the SHA-256 hash of the token is stored, along with a `tokenPrefix` (the first 12 characters) for UI identification.
 - **Revocation:** Users can revoke a PAT at any time, instantly cutting off access for any script or tool using it.
+
+### 1.4 Runner Authorization
+
+A runner is a program on another machine, started from a command line with no browser to redirect back to. It therefore uses the **device flow** (RFC 8628) with PKCE to get a credential, and the **client credentials grant** to sign in with it. Both are only for runners: they are left out of the RFC 8414 metadata, `/register` cannot hand them out, and the scope `runner:work` opens only `/api/runner/v1`.
+
+There is no code for the user to type. The link carries the request, as `verification_uri_complete`.
+
+```text
+Runner                              Remix Studio                     User's browser
+  |                                      |                                 |
+  |-- POST /authorize/device ----------->|                                 |
+  |<- device_code, link, interval -------|                                 |
+  |                                      |                                 |
+  |   shows the link; the user opens it  |<- GET /authorize/runner --------|
+  |                                      |                                 |
+  |-- POST /token, device_code --------->|                                 |
+  |<- authorization_pending -------------|<- POST /authorize/runner -------|
+  |                                      |   action=approve, access_days   |
+  |-- POST /token, device_code --------->|                                 |
+  |<- access_token, client_id, secret ---|  creates the credential now     |
+  |                                      |                                 |
+  |-- POST /token, client_credentials -->|  every hour from then on        |
+  |<- access_token ----------------------|                                 |
+```
+
+**1. Start: `POST /authorize/device`** (form encoded, no authentication, 20 requests per 10 minutes per address)
+
+| Field | Value |
+|---|---|
+| `client_id` | `remix-runner`, shared by every runner until it has its own |
+| `code_challenge`, `code_challenge_method` | Base64url SHA-256 of the verifier, and `S256`. Both are required |
+| `runner_name`, `runner_version` | Shown on the page and in the runner list |
+| `installation_id` | Tells one machine from another. The prefix `temporary-` marks one that is gone after its session, such as on Colab |
+| `platform`, `device`, `memory_gb` | Shown on the page so the user can recognise the machine |
+
+The answer has `device_code`, `verification_uri_complete`, `expires_in` (1800) and `interval` (3).
+
+**2. Consent: `/authorize/runner`.** `GET` needs a session, or redirects to `/login?next=…`. It only shows the request and changes nothing. `POST` takes `request`, `action` and `access_days` (7, 30, 90, 365 or `never`; anything else counts as 30). Only `action=approve` authorizes. The page cannot be framed or cached.
+
+**3. Collect: `POST /token`** with `grant_type=urn:ietf:params:oauth:grant-type:device_code`, `client_id=remix-runner`, `device_code` and `code_verifier`.
+
+| Answer | Meaning |
+|---|---|
+| `authorization_pending` | Nobody has answered. Ask again after `interval` seconds |
+| `access_denied` | The user declined, or the runner cannot be added; the description says why |
+| `expired_token` | The request is over 30 minutes old, unknown, or already used. Start again |
+| `invalid_grant` | The verifier does not match. The request stays valid |
+| `200` | `access_token`, `client_id`, `client_secret`, `client_secret_expires_at` (seconds since 1970, 0 for never) and `runner_name` |
+
+**4. Sign in: `POST /token`** with `grant_type=client_credentials` and the runner's own `client_id` and `client_secret`. The token lasts an hour. There is no refresh token, because the runner can always ask again. A credential whose access has ended gets `401 invalid_client` with the reason; a wrong secret gets one general answer.
+
+Rules to keep when changing this:
+
+- **The link must not be enough.** The device code and verifier never appear in it, on the page or in logs.
+- **The credential is created in step 3, not in step 2.** A runner that gave up then leaves nothing behind, and no secret has to be stored in readable form. The request is deleted before the credential is made, so two requests at once cannot both get one.
+- **There is no code to compare**, so the page has to show the machine and warn against authorizing one the user did not start.
+- **An access token never outlasts the credential** (`OAuthClient.clientSecretExpiresAt`).
+- **The same `installation_id` renews the same runner.** A `temporary-` one takes over the user's temporary runner that is offline, never one that is online.
+
+The code is in `server/runners/authorizations.ts` and `server/runners/credentials.ts`, the page in `server/routes/authorize-page.ts`, and the tests in `tests/integration/runners.test.ts`. The user guide is `docs-site/integrations/remix-runner.md`.
 
 ---
 
@@ -139,6 +199,7 @@ This model stores the metadata for applications that connect to Remix Studio.
 - `grantTypes`: Allowed grant types (e.g., `authorization_code`).
 - `responseTypes`: Allowed response types (e.g., `code`).
 - `tokenEndpointAuthMethod`: How the client authenticates (e.g., `client_secret_basic`).
+- `clientSecretExpiresAt`: When a runner's access ends. Null means never.
 
 ### 4.2 `OAuthAuthorizationCode`
 Stores the temporary codes used during the authorization flow.
@@ -164,6 +225,17 @@ A simpler model for manual token management.
 - `tokenPrefix`: The first 12 characters for user reference.
 - `lastUsedAt`: A timestamp updated every time the token is used for an MCP call.
 
+### 4.5 `RunnerAuthorization`
+One request to authorize a runner. Rows are deleted when the runner collects its credential, or cleaned up after they expire.
+- `requestId`: The ID in the link.
+- `deviceCodeHash`: SHA-256 hash of the device code only the runner has.
+- `codeChallenge`: The PKCE challenge (`S256`).
+- `status`: `pending`, `approved` or `denied`.
+- `accessDays`: The access period the user chose. Null means no end.
+- `name`, `version`, `hardware`, `installationId`: What the machine said about itself.
+- `userId`: Who answered.
+- `expiresAt`: 30 minutes after the start.
+
 ---
 
 ## 5. Security Considerations and Best Practices
@@ -178,7 +250,7 @@ The `/register` endpoint enforces a strict policy:
 - Scope is strictly limited to `mcp:tools` by default.
 
 ### 5.3 PKCE Behavior
-The implementation in `handleAuthorizationCodeGrant` checks for the presence of `code_verifier` if a `code_challenge` was recorded during the authorization phase. This protects PKCE-enabled clients against authorization code injection attacks. At present, PKCE is supported and recommended, but not universally enforced for every authorization request.
+The implementation in `handleAuthorizationCodeGrant` checks for the presence of `code_verifier` if a `code_challenge` was recorded during the authorization phase. This protects PKCE-enabled clients against authorization code injection attacks. At present, PKCE is supported and recommended, but not universally enforced for every authorization request. Runner authorization always requires it.
 
 ### 5.4 Bearer Token Rotation
 When a refresh token is used, the old access token and the old refresh token record are marked as `revoked`. A new pair is issued. This "Refresh Token Rotation" is a critical security feature that helps detect and mitigate token theft. If an attacker and a legitimate user both try to use the same refresh token, one of them will fail, and the system can flag the breach.
