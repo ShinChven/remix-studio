@@ -187,6 +187,8 @@ If bucket names or public endpoints changed, update the S3 environment variables
 
 ## Verification and Retention
 
+Compare a known project, pinned note, original image, HDR version where available and completed ZIP with your inventory. Keep restored workers isolated from live publishing and generation until pending tasks have been reviewed. Record the snapshot date and tested Studio version. A [project bundle](/concepts/exports#project-bundles) is useful for checking one project but omits accounts and job history.
+
 A backup is useful only if it can be restored. Periodically:
 
 - Test-decompress a database dump with `gzip -t`.

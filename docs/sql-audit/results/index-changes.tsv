@@ -1,0 +1,17 @@
+name	ms	bytes	keys
+OAuthAuthorizationCode_code_idx	1.4558	-49152	redundant
+OAuthAccessToken_token_idx	0.6768	-73728	redundant
+OAuthAccessToken_refreshToken_idx	0.8623	-81920	redundant
+PersonalAccessToken_tokenHash_idx	1.0665	-65536	redundant
+InviteCode_codeHash_idx	0.9153	-16384	redundant
+UserSession_tokenHash_idx	0.6174	-114688	redundant
+PostWatermarkSetting_userId_idx	0.6242	-16384	redundant
+bench_Job_1	32.7386	303104	providerId
+bench_ExportTask_1	7.1172	40960	projectId
+bench_OAuthAuthorizationCode_1	1.9408	16384	userId
+bench_OAuthAccessToken_1	1.2879	16384	clientId
+bench_DeliveryTask_1	1.7295	16384	productId
+bench_Project_1	1.1342	16384	groupId
+bench_AlbumItem_4	58.5136	2531328	userId,projectId,createdAt DESC,id DESC
+bench_Job_5	87.9547	2973696	userId,status,projectId,createdAt DESC,id DESC
+bench_TrashItem_2	9.6167	57344	userId,projectId

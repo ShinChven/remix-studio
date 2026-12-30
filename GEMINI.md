@@ -25,3 +25,7 @@
 - Git hooks in `.githooks/` automatically run `npm run lint` (`tsc --noEmit` + V2 UI checks) and `npm run i18n:check` on `pre-commit`, and additionally `npm test` on `pre-push`.
 - Always run `npm run check` before committing or opening a pull request.
 - **NEVER use `--no-verify`** to bypass Git hooks. Fix the lint, UI rule, i18n, or test failure locally instead.
+
+## Documentation
+
+For documentation work, releases and user-visible changes, follow [the shared update-docs skill](agent/skills/update-docs/SKILL.md) and [repository instructions](AGENTS.md).

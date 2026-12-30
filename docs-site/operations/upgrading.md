@@ -23,6 +23,21 @@ See [Docker Deployment](/guide/docker-deployment) for image-tag details.
 
 ## Version Notes
 
+### On main after 2.10.0
+
+These six migrations belong to later source builds. A 2.10.0 pin excludes them. Check the target revision before following the [upgrade procedure](#recommended-upgrade-procedure-docker).
+
+| Migration | Effect to verify |
+| --- | --- |
+| `20261226120000_add_drive_project_import` | The project import screen can browse connected drives |
+| `20261229100603_add_remix_runner` | Runner registrations, settings and tasks are available |
+| `20261229111032_add_album_image_dimensions` | Image results can report actual dimensions |
+| `20261230090000_add_agent_access_block` | Libraries, campaigns and project albums have agent visibility settings |
+| `20261230100000_add_project_agent_block` | A whole project can be hidden separately from its album |
+| `20261230110000_add_runner_authorization` | Runner authorization links and access expiry are available |
+
+Review [new behavior](/whats-new#on-main-after-2-10-0). Check the same account's visibility settings and runner status after upgrading. A project bundle alone cannot restore the database and connected services.
+
 ### 2.10.0
 
 Three migrations apply on startup:

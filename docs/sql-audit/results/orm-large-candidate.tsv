@@ -1,0 +1,10 @@
+id	path	line	end	model	method	flags	hash	n	median_ms	p95_ms	max_ms	mean_ms	statements	rows	driver_mean_ms	run_ms	error	plan_error
+52	server/auth/user-repository.ts	814	814	user	delete	inline	f89cff9bc6f4ba00f4ad	30	245.3269	383.4895	386.8906	251.1103	1	1	250.1962	8744.8805		
+53	server/auth/user-repository.ts	822	825	albumItem	findMany	inline	ceb54cec794ff31ced93	30	15.5916	31.5578	34.7749	17.6235	2	4020	12.7792	639.8398		
+124	server/db/data-repository.ts	31	31	project	deleteMany	inline	e6086ba1c2076caf93a2	30	252.1276	331.0698	331.781	266.4682	1	20	266.0003	9258.8660		
+208	server/db/project-repository.ts	281	290	project	findMany	scope	5b0c66851e9f4e0401cb	30	34.2231	40.8345	43.8551	35.1866	2	21	33.2056	1283.1270		
+333	server/db/project-repository.ts	2494	2494	job	findMany	inline	9b797d9e0cba58f80249	30	126.7283	133.9782	134.5564	127.5302	1	4000	100.4167	4294.1804		
+334	server/db/project-repository.ts	2495	2495	albumItem	findMany	inline	75a8582bc0ab0155f831	30	31.7061	69.3329	80.3275	35.4407	1	4000	18.0926	1280.8593		
+359	server/db/provider-repository.ts	108	108	provider	deleteMany	inline	205d16c74d6a15b31d2f	30	84.0661	101.8522	102.9143	86.5478	1	1	85.7317	3113.0438		
+528	server/queue/queue-manager.ts	1474	1479	job	findMany	inline	a333fbce913138345f53	30	31.6571	33.1721	34.5112	31.3132	2	1771	19.0648	1148.1559		
+799	tests/integration/authorization.test.ts	71	71	job	findMany	inline	dd67722b80446ea2e65f	30	143.4592	214.3951	247.2205	152.5667	1	4000	123.3989	5102.2674		

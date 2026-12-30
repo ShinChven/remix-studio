@@ -89,6 +89,8 @@ Each attempt adds the archive again, so retrying a release that already succeede
 
 ## Failures and Release History
 
+If a transfer stops after creating a product, inspect **Exports → Release History** and the store before creating another listing. Check the store account, product ID, attached file and publication state. A new unpublished product can already contain the download. If it exists and needs only the archive, choose **Existing product** and verify the target before submitting. A cover watermark protects the preview only. Check the ZIP separately.
+
 Failures store both the product error and delivery-task error. Correct the store credentials, export availability, metadata, or remote Gumroad issue before trying again.
 
 **Exports → History** (`/exports/history`) records successful and failed attempts — to storefronts and to drives alike — with the platform, title, remote ID/URL, and error at the time of upload. Disconnecting a destination or later deleting a local product does not erase the historical event automatically.

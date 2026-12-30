@@ -8,6 +8,16 @@ Please open a ticket on [GitHub Issues](https://github.com/ShinChven/remix-studi
 
 ---
 
+## On main after 2.10.0
+
+These changes are in source after the 2.10.0 tag. A server pinned to that tag lacks them. Check [upgrade notes](/operations/upgrading#on-main-after-2-10-0) before switching builds.
+
+- [Authorize a Runner](/integrations/remix-runner) on your computer or Colab. [Run and monitor jobs](/integrations/runner-jobs), inspect model limits and see actual image dimensions.
+- [Hide resources from AI agents](/concepts/assistant#hiding-libraries-projects-and-campaigns), including an album separately from its project.
+- [Import project bundles directly from drives](/concepts/exports#from-a-connected-drive), retain Ultra HDR gain maps in bundles and use the same export options in the app and MCP. [Export errors](/concepts/exports#failure-and-recovery) identify individual files and brief download stalls can recover.
+
+---
+
 ## 2.10.0 — Project organization, watermark exports and Ultra HDR polish
 
 *Organize projects with groups, Markdown notes and an assets manager, customize assistant instructions and memory, export resized watermarked sets, and batch-generate selected Ultra HDR gain maps with `_HDR` file names.*
@@ -139,8 +149,8 @@ Please open a ticket on [GitHub Issues](https://github.com/ShinChven/remix-studi
 
 - **[Ultra HDR](/concepts/ultra-hdr)** — Gain maps for image albums that light up highlights on HDR screens and leave the original untouched elsewhere. Turn on automatic gain maps per project, or open the **Ultra HDR** studio to compare SDR and HDR side by side, in a split or across four looks, pick from five cinema presets or your own, and set gain map quality and size. Download single Ultra HDR JPEGs or export the album as a ZIP. The Assistant and MCP clients can look at your images and tune each one.
 - **[Open API](/integrations/open-api) & Connected apps** — Read and add to libraries and albums over REST with scoped OAuth and personal access tokens, and manage authorized apps and tokens on one page.
-- **Purge album originals** — Keep only the optimized copy of each image in an album to free storage, with a preview of what goes first.
-- **Image editor annotations** — Shapes, arrows, text, highlighter, mosaic and numbered steps that stay editable, with full undo and redo.
+- **[Remove originals](/concepts/albums#remove-originals)** — Keep only the optimized copy of each image in an album to free storage, with a preview of what goes first.
+- **[Image editor annotations](/concepts/workflows#edit-a-reference-image)** — Shapes, arrows, text, highlighter, mosaic and numbered steps that stay editable, with full undo and redo.
 - **Existing Gumroad products** — Add an export to a product already in your store.
 - **Nano Banana 3** — On the Google, Vertex AI and APIMart image providers.
 
@@ -158,11 +168,11 @@ Please open a ticket on [GitHub Issues](https://github.com/ShinChven/remix-studi
 
 **Added**
 
-- **Microsoft Foundry (`AzureFoundry`)** — 32 adapted models across image (MAI-Image 2.7, GPT Image, FLUX), video (Sora 2), text/assistant (GPT-6.x, DeepSeek, Kimi, MiniMax, Grok, Model Router, Azure-hosted Claude), and TTS audio, with per-model Deployment IDs and one-click **Sync deployments**.
-- **OpenRouter (`OpenRouter`)** — 26 Remix Studio–adapted text and image models with a keyword search-to-add bar, quick vendor filter chips, and live `/api/v1/models` ID auto-matching so only the models you add appear in pickers.
+- **[Microsoft Foundry](/concepts/providers#azure-foundry) (`AzureFoundry`)** — 32 adapted models across image (MAI-Image 2.7, GPT Image, FLUX), video (Sora 2), text/assistant (GPT-6.x, DeepSeek, Kimi, MiniMax, Grok, Model Router, Azure-hosted Claude), and TTS audio, with per-model Deployment IDs and one-click **Sync deployments**.
+- **[OpenRouter](/concepts/providers#openrouter) (`OpenRouter`)** — 26 Remix Studio–adapted text and image models with a keyword search-to-add bar, quick vendor filter chips, and live `/api/v1/models` ID auto-matching so only the models you add appear in pickers.
 - **Per-model enable/disable & keyless providers** — Turn individual models on or off on any provider profile (reflected across projects, Assistant, auto-tagging, and MCP), and set up providers without entering API keys upfront.
 - **MCP model search & provider setup tools** — New `search_available_models` tool for large catalogs plus secret-free, confirmation-gated `list_providers`, `create_provider`, and `update_provider` tools.
-- **Assistant composer & tool picker** — Redesigned chat composer with a single control bar below the input, per-conversation tool toggles grouped by area, and theme-adaptive favicon and brand mark.
+- **Assistant composer & tool picker** — Redesigned chat composer with a single control bar below the input, [account-level tool toggles](/concepts/assistant#limit-available-tools) grouped by area, and theme-adaptive favicon and brand mark.
 
 ---
 
@@ -172,7 +182,7 @@ Please open a ticket on [GitHub Issues](https://github.com/ShinChven/remix-studi
 
 **Added**
 
-- **Orphaned export archives (Admin)** — Admins can scan the export bucket for leftover export archives, unfinished multipart uploads, stale project-import bundles, and expired Gumroad covers, filter by account, and clear selected items safely.
+- **[Orphaned export archives (Admin)](/operations/administration#orphaned-export-archives)** — Admins can scan the export bucket for leftover export archives, unfinished multipart uploads, stale project-import bundles, and expired Gumroad covers, filter by account, and clear selected items safely.
 
 **Changed**
 
@@ -245,7 +255,7 @@ Please open a ticket on [GitHub Issues](https://github.com/ShinChven/remix-studi
 
 - **Auto mode** — Switch a conversation from **Ask** to **Auto** and the assistant and multi-agent runs carry out write actions without asking each time. Deleting tools (`delete_library_items`, `delete_skill`, `clear_failed_jobs`) still ask. Auto is off by default, is set per conversation from the composer or the Agent Side Panel, and asks you to confirm when you turn it on. See [Multi-Agent Assistant](/concepts/assistant).
 - **Remembered composer modes** — Auto mode, Web Search, and multi-agent mode are saved on your account, so new chats start the way you last left them. Home has the same controls as the assistant page and passes your choices into the first message.
-- **Edit before remixing** — When remixing a single album image, **Edit image** opens the crop and draw editor first, and the edited copy becomes the input. See [Remixing album images](/concepts/projects#remixing-album-images).
+- **Edit before remixing** — When remixing a single album image, **Edit image** opens the crop and draw editor first, and the edited copy becomes the input. See [Remixing album images](/concepts/albums#remixing-album-images).
 - **Open Original for audio** — Audio items in the album menu now offer **Open Original**, like images and videos.
 - **Audio in generation batches** — The `generation-batch` MCP App shows music results with an audio tile and plays them in its lightbox instead of a broken image.
 
@@ -283,7 +293,7 @@ Please open a ticket on [GitHub Issues](https://github.com/ShinChven/remix-studi
 - **Web Search grounding & Anthropic thinking** — Enable Web Search grounding on Google AI, OpenAI, and Anthropic assistant turns, and inspect Anthropic extended thinking inside quiet collapsible thought pills.
 - **Interactive questions (`ask_user`)** — The assistant can pause a turn and present single-choice, multi-choice, or free-text prompts right inside the composer.
 - **Dedicated Assistant Skills** — Composer skills now live in their own account-scoped table under **Assistant Settings → Skills** (with `list_skills`, `create_skill`, `update_skill`, and `delete_skill` tools) rather than sharing a regular text library.
-- **Album image remixing** — Remix one or more album images from an item's menu or the selection bar using an editable prompt, model-normalized size tiers, and **Match source** aspect ratio and format detection. See [Remixing album images](/concepts/projects#remixing-album-images).
+- **Album image remixing** — Remix one or more album images from an item's menu or the selection bar using an editable prompt, model-normalized size tiers, and **Match source** aspect ratio and format detection. See [Remixing album images](/concepts/albums#remixing-album-images).
 - **Account-level assistant defaults & context breakdown** — Preferred assistant provider and model now save on your account, and clicking the usage ring opens a segmented breakdown of context consumption by category and tool.
 - **Settings search in `Cmd/Ctrl+K` (`@`)** — Type `@` in the command palette to jump straight to settings pages and tabs.
 
@@ -403,10 +413,10 @@ Please open a ticket on [GitHub Issues](https://github.com/ShinChven/remix-studi
 
 **Added**
 
-- **Civitai projects** — A new project type generates images on Civitai with any checkpoint, LoRA or embedding from its catalog, paid with your account's Buzz. Add your Civitai API key as a provider, then build the workflow: a checkpoint item and LoRA items — found by searching Civitai or by pasting a link — text that feeds the prompt or the negative prompt, and an image for image-to-image. Several checkpoints, LoRAs or strengths in one item are tried one per job, like a library, so a batch can compare them. Every job and every result keeps the settings and seed it ran with, and MCP agents can build and run Civitai projects too. See [Civitai Projects](/concepts/projects#civitai-projects).
+- **Civitai projects** — A new project type generates images on Civitai with any checkpoint, LoRA or embedding from its catalog, paid with your account's Buzz. Add your Civitai API key as a provider, then build the workflow: a checkpoint item and LoRA items — found by searching Civitai or by pasting a link — text that feeds the prompt or the negative prompt, and an image for image-to-image. Several checkpoints, LoRAs or strengths in one item are tried one per job, like a library, so a batch can compare them. Every job and every result keeps the settings and seed it ran with, and MCP agents can build and run Civitai projects too. See [Civitai Projects](/concepts/civitai).
 - **Civitai video** — A Civitai project can make videos instead of images, with Wan 2.1, 2.2, 2.2 5B, 2.5, 2.7 or 3.0, or Hunyuan. LoRAs made for the engine and a negative prompt work as for images, and the first image becomes the start frame (Wan 2.7 and 3.0 also take an end frame). See [Civitai video](/concepts/projects#civitai-video).
 - **Pages that keep up with your agents** — What an MCP client, the assistant or another tab changes now shows up on the page you have open, without a reload: new libraries and prompts, new and renamed projects, a project's workflow, campaigns, posts, and posts the scheduler publishes. You only ever receive updates about your own work. See [live updates](/concepts/projects#live-updates).
-- **Quick watermark for one image** — A stamp button on image album and library cards opens a new tab to watermark just that picture: adjust the text, position, size, opacity and color with a live preview, then **Create** downloads the watermarked JPEG. Nothing is saved to your storage, and your saved watermark settings stay as they were. See [watermarking a single image](/concepts/projects#watermarking-a-single-image).
+- **Quick watermark for one image** — A stamp button on image album and library cards opens a new tab to watermark just that picture: adjust the text, position, size, opacity and color with a live preview, then **Create** downloads the watermarked JPEG. Nothing is saved to your storage, and your saved watermark settings stay as they were. See [watermarking a single image](/concepts/albums#watermarking-a-single-image).
 - **Split an image into layers** — **Dola Seedream 5.0 Pro Layer Decomposition** on RunningHub takes one image from the workflow and returns a base image plus up to 16 transparent PNG layers, one per element, each saved to the album on its own. A prompt is optional: name what to separate, or leave it out to split every major element.
 - **Model explanations** — Every model now explains itself: what it is for, how it differs from its neighbours, and limits worth knowing, like a prompt cap or a required source image. The explanation shows under the model in the project settings and on each card in the model selector, whose search now finds models by it too. In all six languages.
 - **Import a workflow from another project** — **Import Workflow** in the workflow panel's menu opens your albums across projects of the same type — Civitai with Civitai, regular with regular; pick a result and its workflow and settings replace this project's after you confirm. See [reusing configuration](/concepts/projects#reusing-configuration).
@@ -417,7 +427,7 @@ Please open a ticket on [GitHub Issues](https://github.com/ShinChven/remix-studi
 
 **Improved**
 
-- **Remix a ComfyUI prompt** — A ComfyUI text input took one typed text or one library, so a prompt could not be assembled from several materials the way a regular project's workflow builds one. A text input now offers **Input** to type the text, or **Remix**, which opens the familiar workflow cards right under it: add typed text and libraries — say `a photo of`, a library of subjects and a library of styles — drag them into order, and every combination of library items becomes its own job. See [ComfyUI Projects](/concepts/projects#comfyui-projects).
+- **Remix a ComfyUI prompt** — A ComfyUI text input took one typed text or one library, so a prompt could not be assembled from several materials the way a regular project's workflow builds one. A text input now offers **Input** to type the text, or **Remix**, which opens the familiar workflow cards right under it: add typed text and libraries — say `a photo of`, a library of subjects and a library of styles — drag them into order, and every combination of library items becomes its own job. See [ComfyUI Projects](/concepts/comfyui).
 - **Copy or move results to a library or a project** — **Copy to…** and **Move to…** in the album's **Actions** menu share one dialog: choose copy or move, then a library or a project, existing or new. Results can now also be copied into another project — with the job and workflow behind them, so **Reuse workflow** still works there — or moved into a library. You stay on the album when it is done, and the confirmation links to where the items went, in a new tab.
 - **The album remembers its page size** — Each project's album opens at the page size you last picked for it.
 - **Faster projects, pickers and exports** — Opening a project no longer loads every item of every library it uses, and **Add to Draft** builds the drafts on the server. The media picker opens without loading every project and library, the projects list loads faster for big albums, and the Exports page no longer downloads each export's full item list every few seconds.
@@ -444,7 +454,7 @@ Please open a ticket on [GitHub Issues](https://github.com/ShinChven/remix-studi
 
 **Added**
 
-- **ComfyUI workflow projects** — A new project type runs a workflow on a ComfyUI instance you host — a local machine, a box on your network, or a rented GPU — so custom checkpoints, LoRAs and node chains can be batched like any other project. Export the workflow from ComfyUI with **Workflow → Export (API)**, and every input is listed by node: numbers and toggles are edited in place, seeds are random for every job unless you pin one, and text and file inputs can draw from a library, so they combine and shuffle like regular workflow steps. The address lives on the project, so a rented GPU that comes back on a new address only needs it pasted in. Instances protected by ComfyUI-Login take an optional access password. See [ComfyUI Projects](/concepts/projects#comfyui-projects).
+- **ComfyUI workflow projects** — A new project type runs a workflow on a ComfyUI instance you host — a local machine, a box on your network, or a rented GPU — so custom checkpoints, LoRAs and node chains can be batched like any other project. Export the workflow from ComfyUI with **Workflow → Export (API)**, and every input is listed by node: numbers and toggles are edited in place, seeds are random for every job unless you pin one, and text and file inputs can draw from a library, so they combine and shuffle like regular workflow steps. The address lives on the project, so a rented GPU that comes back on a new address only needs it pasted in. Instances protected by ComfyUI-Login take an optional access password. See [ComfyUI Projects](/concepts/comfyui).
 - **Albums on a TV** — Project albums can now be watched on the living-room TV or opened in a file manager, all read-only and managed under **Account → TV & devices**. **TV mode** at `/tv` is a full-screen viewer built for a remote control, with slideshows and video playback; link a TV by scanning the code it shows with your phone. **WebDAV** opens albums in Finder, Windows Explorer, Infuse, Kodi or rclone. **DLNA**, off by default, lets TVs on your network find Remix Studio by themselves and browse it in their own photo and video app. See [TV & Devices](/integrations/tv-and-devices).
 - **A notification when a project finishes** — Turn on **Notifications** under **Account → Preferences** and your browser tells you when a project has worked through its queue — how many jobs finished and how many failed — even with Remix Studio closed. Tap it to open the project. On iPhone and iPad, add Remix Studio to the Home Screen first. No third-party account is needed.
 - **File uploads over MCP** — An external agent could organise your media but never add any. It can now upload images, videos and audio and put them in a library, a project workflow or a campaign, including one draft post per file. The file goes straight to the server rather than through the conversation. See [file uploads](/integrations/mcp#file-uploads).

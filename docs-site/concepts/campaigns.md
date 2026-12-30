@@ -2,6 +2,14 @@
 
 Campaigns organize social posts, target channels, media preparation, schedules, and per-channel publishing results. They are separate from generation projects: project/library media can be reused in posts, but a campaign has its own records and lifecycle.
 
+## Prepare two posts without publishing
+
+1. Create a campaign and check its target accounts in **Channels**. Keep the posts unscheduled. Check the [channel requirements](#connected-channels) before choosing media.
+2. Check [watermark settings](#watermark-settings) before creating drafts. Open **Batch Actions → Create Batch**. Pick two album images, review their order and submit the batch. Wait for two draft posts. For a single carousel, add both images to **one** post in the editor instead.
+3. For each draft check media readiness, caption, tags and the AI-generated label. Reorder media so the most important item comes first. If generating captions in bulk, save any text you need first. The operation replaces it. Including images sends them to the selected model and may cost money.
+4. Stop here to review the drafts privately. For publication, verify the target accounts again, activate the campaign, choose a future time per post and check **Scheduled Posts**. Unschedule to return a scheduled post to draft before it runs.
+5. After publication open **Post Detail** and check the remote link and error for each channel. If one succeeded and another failed, check pending retries and reconnect an expired channel before deciding what to do. **Send Now** can publish another copy to a channel that already succeeded.
+
 ## Campaign Lifecycle
 
 A campaign stores a name, description, status, posts, and a set of connected social accounts.
@@ -12,7 +20,7 @@ A campaign stores a name, description, status, posts, and a set of connected soc
 
 Assigning a channel targets that social account for posts in the campaign. Disconnecting the account removes its stored tokens and stops campaigns from targeting it; it does not delete posts already published on the social platform.
 
-To keep the assistant and MCP clients away from a campaign and its posts, turn on **Hide from AI agents** in its settings. See [Hiding Libraries, Projects and Campaigns](/concepts/assistant#hiding-libraries-projects-and-campaigns).
+On main after 2.10.0, to keep the assistant and MCP clients away from a campaign and its posts, turn on **Hide from AI agents** in its settings. See [Hiding Libraries, Projects and Campaigns](/concepts/assistant#hiding-libraries-projects-and-campaigns).
 
 ## Posts
 
@@ -88,11 +96,11 @@ An agent working from an album uses `create_posts_from_album_items` instead. It 
 
 Select posts, then choose an assistant-capable provider/model and a reusable prompt from a text library or enter instructions directly. The task can optionally include each post's images as model context.
 
+The server processes the selected post IDs asynchronously and reports per-post success/failure. Generated text replaces the targeted post's text. It does not automatically schedule or send the post.
+
 ### Batch Set Text
 
 When every selected post should carry the same caption, **Set Text** writes it directly—no model, no queue. Enter the text, apply it, and the posts are updated in one request; any text those posts already had is replaced.
-
-The server processes the selected post IDs asynchronously and reports per-post success/failure. Generated text replaces the targeted post's text; it does not automatically schedule or send the post.
 
 ## Connected Channels
 

@@ -183,9 +183,11 @@ These variables are consumed by the supplied compose files and helper scripts ra
 
 | Variable | Description |
 | :--- | :--- |
-| `REMIX_STUDIO_IMAGE` | Override the image tag in compose templates, e.g. `ghcr.io/shinchven/remix-studio:1.26.0`, or `:1.26` to follow patch releases. Defaults to `:latest`, which tracks `main`. |
+| `REMIX_STUDIO_IMAGE` | Override the image tag in compose templates, e.g. `ghcr.io/shinchven/remix-studio:2.10.0`, or `:2.10` to follow patch releases. Defaults to `:latest`, which tracks `main`. |
 
 ## Notes
+
+Some limits live in Studio rather than environment variables. Change parallel generation on the [provider record](/concepts/providers#concurrency), the account storage tier in [Users](/operations/administration#resolve-a-storage-warning) and machine timing under [Runner limits](/operations/administration#runner-limits) on builds after 2.10.0.
 
 - The app auto-creates a default admin user if `DEFAULT_ADMIN_EMAIL` and `DEFAULT_ADMIN_PASSWORD` are provided and the user does not already exist.
 - Storage is implemented against S3-compatible APIs, so MinIO works well for development and AWS S3 works for production.

@@ -1,0 +1,52 @@
+id	mode	path	line	end	params	n	median_ms	p95_ms	max_ms	mean_ms	rows	exec_ms	planning_ms	hits	reads	dirty	temp	wal	nodes	indexes	error
+A01	standard	server/app.ts	249	249	0	30	0.4269	0.561	0.5669	0.4529	1	0.008	0.011	0	0	0	0	0	Result		
+A02	standard	server/db/library-repository.ts	36	37	2	30	0.5039	0.6455	0.6496	0.5254	1	0.012	0.021	2	0	0	0	54	LockRows|Seq Scan		
+A02	loaded	server/db/library-repository.ts	36	37	2	30	0.5152	0.646	0.8143	0.5284	1	0.018	0.026	2	0	0	0	54	LockRows|Seq Scan		
+A03	standard	server/db/library-repository.ts	234	235	2	30	0.4933	0.6208	0.6385	0.4889	1	0.014	0.024	2	0	0	0	54	LockRows|Seq Scan		
+A03	loaded	server/db/library-repository.ts	234	235	2	30	0.4571	0.6309	0.6717	0.48	1	0.017	0.025	2	0	0	0	54	LockRows|Seq Scan		
+A04	standard	server/db/library-repository.ts	405	408	2	30	0.5445	0.6608	0.6664	0.5386	1	0.032	0.026	2	0	0	0	54	LockRows|Sort|Seq Scan		
+A04	loaded	server/db/library-repository.ts	405	408	2	30	0.5387	0.6643	0.7281	0.5513	1	0.023	0.026	2	0	0	0	54	LockRows|Sort|Seq Scan		
+A05	standard	server/db/library-repository.ts	501	504	2	30	0.4769	0.6148	0.6732	0.493	1	0.017	0.027	2	0	0	0	54	LockRows|Sort|Seq Scan		
+A05	loaded	server/db/library-repository.ts	501	504	2	30	0.5475	0.9017	2.0778	0.6281	0	0.019	0.041	1	0	0	0	0	LockRows|Sort|Seq Scan		
+A06	standard	server/db/library-repository.ts	584	587	13	30	3.0505	4.5965	6.1288	3.3086	0	1.217	0.758	242	0	0	0	0	Unique|Sort|Hash Join|Append|Nested Loop|Seq Scan|Function Scan|Hash|Values Scan		
+A06	loaded	server/db/library-repository.ts	584	587	13	30	8.3803	9.7682	10.0086	8.5985	10	6.352	0.775	258	0	0	0	0	Unique|Gather Merge|Sort|Aggregate|Hash Join|Append|Nested Loop|Seq Scan|Function Scan|Hash|Values Scan		
+A07	standard	server/db/project-note-repository.ts	206	210	3	30	0.4607	0.5787	0.6103	0.4645	1	0.014	0.021	2	0	0	0	54	LockRows|Seq Scan		
+A08	standard	server/db/project-repository.ts	379	389	1	30	0.6145	0.7468	0.8905	0.6241	1	0.03	0.05	3	0	0	0	0	Nested Loop|Function Scan|Limit|Incremental Sort|Index Scan	AlbumItem_projectId_createdAt_idx	
+A08	loaded	server/db/project-repository.ts	379	389	1	30	0.5341	0.6743	0.7595	0.5535	1	0.027	0.025	3	0	0	0	0	Nested Loop|Function Scan|Limit|Incremental Sort|Index Scan	AlbumItem_projectId_createdAt_idx	
+A09	standard	server/db/project-repository.ts	741	750	2	30	0.6546	1.9932	2.5852	0.7688	37	0.174	0.04	28	0	0	0	0	Sort|Aggregate|Nested Loop|Bitmap Heap Scan|BitmapAnd|Bitmap Index Scan|Function Scan	AlbumItem_userId_idx|AlbumItem_projectId_createdAt_idx	
+A09	loaded	server/db/project-repository.ts	741	750	2	30	0.8935	3.2155	4.8248	1.2388	37	0.251	0.031	26	0	0	0	0	Sort|Aggregate|Nested Loop|Seq Scan|Function Scan		
+A10	standard	server/db/project-repository.ts	1155	1159	4	30	0.6474	1.6202	21.4304	1.4022	1	0.136	0.039	39	0	0	0	0	Bitmap Heap Scan|Bitmap Index Scan	Job_userId_status_idx	
+A10	loaded	server/db/project-repository.ts	1155	1159	4	30	0.8368	1.0063	1.0091	0.8633	35	0.291	0.035	50	0	0	0	0	Bitmap Heap Scan|Bitmap Index Scan	Job_userId_status_idx	
+A11	standard	server/db/project-repository.ts	1195	1197	2	30	0.6675	4.698	27.4023	2.0127	1	0.107	0.057	26	0	0	0	0	Bitmap Heap Scan|Bitmap Index Scan	AlbumItem_userId_idx	
+A11	loaded	server/db/project-repository.ts	1195	1197	2	30	0.6119	0.8552	0.9665	0.6168	35	0.118	0.034	27	0	0	0	0	Bitmap Heap Scan|Bitmap Index Scan	AlbumItem_userId_idx	
+A12	standard	server/db/project-repository.ts	1489	1502	3	30	0.7022	1.1814	1.2828	0.7503	1	0.12	0.042	58	0	0	0	757	ModifyTable|Hash Join|Function Scan|Hash|Bitmap Heap Scan|BitmapAnd|Bitmap Index Scan	Job_userId_status_idx|Job_projectId_idx	
+A12	loaded	server/db/project-repository.ts	1489	1502	3	30	0.892	1.2568	1.2936	0.934	10	0.439	0.07	190	0	1	0	8116	ModifyTable|Hash Join|Seq Scan|Hash|Function Scan		
+A13	standard	server/db/project-repository.ts	1528	1540	3	30	0.662	0.8563	0.9495	0.6912	1	0.201	0.059	31	0	0	0	227	ModifyTable|Hash Join|Function Scan|Hash|Bitmap Heap Scan|BitmapAnd|Bitmap Index Scan	AlbumItem_userId_idx|AlbumItem_projectId_createdAt_idx	
+A13	loaded	server/db/project-repository.ts	1528	1540	3	30	0.9007	7.1035	7.4779	2.3996	10	0.307	0.11	163	0	0	0	7090	ModifyTable|Hash Join|Function Scan|Hash|Seq Scan		
+A14	standard	server/db/project-repository.ts	1545	1557	3	30	0.7769	4.1711	5.143	1.4816	1	0.092	0.049	7	0	0	0	230	ModifyTable|Hash Join|Function Scan|Hash|Seq Scan		
+A14	loaded	server/db/project-repository.ts	1545	1557	3	30	0.8951	1.3107	1.3921	0.9221	10	0.185	0.049	86	0	1	0	4910	ModifyTable|Hash Join|Function Scan|Hash|Seq Scan		
+A15	standard	server/db/project-repository.ts	2046	2061	1	30	0.7916	3.1833	4.4466	1.1107	1	0.046	0.033	12	0	0	0	494	ModifyTable|Limit|LockRows|Sort|Seq Scan		
+A16	standard	server/db/project-repository.ts	2080	2089	1	30	0.6313	2.4089	3.308	0.8419	1	0.065	0.044	10	0	0	0	377	ModifyTable|Seq Scan		
+A17	standard	server/db/project-repository.ts	2175	2190	1	30	0.7994	1.6098	1.6323	0.8799	1	0.057	0.037	12	0	0	0	516	ModifyTable|Limit|LockRows|Sort|Seq Scan		
+A18	standard	server/db/project-repository.ts	2207	2215	1	30	0.5817	0.7303	0.7821	0.56	0	0.01	0.029	1	0	0	0	0	ModifyTable|Seq Scan		
+A19	standard	server/db/project-repository.ts	2287	2302	1	30	0.5677	0.754	0.8972	0.6005	1	0.043	0.031	13	0	0	0	567	ModifyTable|Limit|LockRows|Sort|Seq Scan		
+A20	standard	server/db/project-repository.ts	2315	2323	1	30	0.521	1.1343	1.6568	0.6015	0	0.035	0.026	1	0	0	0	0	ModifyTable|Seq Scan		
+A21	standard	server/db/project-repository.ts	2394	2399	2	30	0.4822	0.671	0.717	0.5142	1	0.021	0.031	2	0	0	0	0	Aggregate|Sort|Seq Scan		
+A21	loaded	server/db/project-repository.ts	2394	2399	1	30	0.4631	0.6232	0.6597	0.4907	1	0.024	0.031	2	0	0	0	0	Aggregate|Seq Scan		
+A22	standard	server/db/project-repository.ts	2400	2405	2	30	0.5068	0.7003	1.0141	0.542	1	0.045	0.029	15	0	0	0	0	Aggregate|Sort|Seq Scan		
+A22	loaded	server/db/project-repository.ts	2400	2405	1	30	0.6253	1.7483	2.3993	0.7776	1	0.036	0.03	15	0	0	0	0	Aggregate|Seq Scan		
+A23	standard	server/db/project-repository.ts	2823	2823	1	30	0.4744	0.6333	0.768	0.492	1	0.016	0.022	2	0	0	0	54	LockRows|Seq Scan		
+A24	standard	server/media-share/catalog.ts	239	247	4	30	1.95	3.8325	5.123	2.2271	1	0.46	0.644	28	0	0	0	0	Limit|Sort|Bitmap Heap Scan|BitmapAnd|Bitmap Index Scan	AlbumItem_userId_idx|AlbumItem_projectId_createdAt_idx	
+A24	loaded	server/media-share/catalog.ts	239	247	4	30	1.4712	2.3356	2.8365	1.6018	1	0.065	0.653	3	0	0	0	0	Limit|Incremental Sort|Index Scan	AlbumItem_projectId_createdAt_idx	
+A25	standard	server/media-share/catalog.ts	248	256	3	30	1.2646	4.1423	5.8091	1.6978	1	0.058	0.542	4	0	0	0	0	Limit|Bitmap Heap Scan|BitmapAnd|Bitmap Index Scan	AlbumItem_userId_idx|AlbumItem_projectId_createdAt_idx	
+A25	loaded	server/media-share/catalog.ts	248	256	3	30	1.2177	4.3034	6.2179	1.5688	1	0.053	0.592	2	0	0	0	0	Limit|Bitmap Heap Scan|Bitmap Index Scan	AlbumItem_userId_idx	
+A26	standard	server/media-share/catalog.ts	402	411	3	30	2.1088	2.8363	9.2913	2.4141	37	0.419	0.512	28	0	0	0	0	Sort|Aggregate|Nested Loop|Bitmap Heap Scan|BitmapAnd|Bitmap Index Scan|Function Scan	AlbumItem_userId_idx|AlbumItem_projectId_createdAt_idx	
+A26	loaded	server/media-share/catalog.ts	402	411	3	30	2.9276	4.4685	5.4362	3.1298	37	0.96	0.566	34	0	0	0	0	Sort|Aggregate|Nested Loop|Bitmap Heap Scan|Bitmap Index Scan|Function Scan	AlbumItem_userId_idx	
+A27	standard	server/queue/media-processing-poller.ts	32	37	0	30	0.5753	2.0475	3.9051	0.7301	1	0.04	0.027	2	0	0	0	54	Limit|LockRows|Seq Scan		
+A28	standard	server/queue/post-manager.ts	136	138	1	30	0.556	1.2744	3.1836	0.7527	1	0.014	0.019	2	0	0	0	54	LockRows|Seq Scan		
+A28	loaded	server/queue/post-manager.ts	136	138	1	30	0.4526	0.5932	0.6945	0.4697	1	0.01	0.014	2	0	0	0	54	LockRows|Seq Scan		
+A29	standard	server/queue/post-manager.ts	203	208	0	30	0.6079	1.9964	2.4949	0.7626	10	0.036	0.025	11	0	0	0	540	Limit|LockRows|Seq Scan		
+A30	standard	server/queue/post-manager.ts	232	237	0	30	0.7315	1.1743	3.665	0.8252	10	0.028	0.021	11	0	0	0	540	Limit|LockRows|Seq Scan		
+A31	standard	server/queue/queue-manager.ts	440	449	2	30	0.9051	2.985	5.8179	1.1611	4	0.095	0.131	6	0	0	0	0	Sort|Subquery Scan|WindowAgg|Hash Join|Bitmap Heap Scan|Bitmap Index Scan|Hash|Seq Scan	Job_userId_status_idx	
+A31	loaded	server/queue/queue-manager.ts	440	449	2	30	0.9613	2.844	6.797	1.3635	13	0.122	0.126	15	0	0	0	0	Sort|Subquery Scan|WindowAgg|Hash Join|Bitmap Heap Scan|Bitmap Index Scan|Hash|Seq Scan	Job_userId_status_idx	
+T01	standard	tests/integration/storage-ownership.test.ts	290	291	0	30	0.882	3.0183	6.9355	1.2139	1	0.052	0.064	0	0	0	0	0	Aggregate|Nested Loop|Function Scan|Seq Scan		

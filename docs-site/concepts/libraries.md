@@ -24,8 +24,8 @@ Inside a library you can:
 - Search items and filter them by tags.
 - Sort by newest/oldest or by name in ascending/descending order.
 - Edit an item's title and tags; text items can also be edited in the Prompt Editor.
-- Let a vision model tag image and text items with the wand button, for the selection, the matching items or the whole library. See [Auto-Tagging](/concepts/projects#auto-tagging).
-- Watermark a single image with the stamp button on its card and download the result, without saving a copy. See [Watermarking a Single Image](/concepts/projects#watermarking-a-single-image).
+- Let a vision model tag image and text items with the wand button, for the selection, the matching items or the whole library. See [Auto-Tagging](/concepts/albums#auto-tagging).
+- Watermark a single image with **Quick watermark** in its card menu and download the result, without saving a copy. See [Watermarking a Single Image](/concepts/albums#watermarking-a-single-image).
 - Copy an item's reference for the assistant or another AI chat with **Copy ID for AI**, in the item's menu or the image lightbox. The copied text, `library:<libraryId>/item:<itemId>`, names both the library and the item, which is what every tool that acts on an item needs. **Start chat with AI** beside it opens a new assistant conversation with that reference already filled in.
 - Select items with the checkbox on each card — Shift-click a second checkbox to select the range between — for batch tagging, copying, moving, or deletion.
 - Copy or move items only to a library of the same media type.
@@ -36,7 +36,7 @@ Items do **not** have a manually maintained sequence. Their display order comes 
 
 ## Titles, Tags, and Generated Filenames
 
-Titles make long prompts and opaque media keys easier to recognize. Tags serve two separate purposes:
+Titles make long prompts and opaque media keys easier to recognize. Tags serve three purposes:
 
 1. The library editor can filter the items you see.
 2. A workflow library step can select tags to restrict which items participate in generation.
@@ -47,7 +47,7 @@ Workflow tag matching can use:
 - **OR** — an item is eligible when it has any selected tag.
 - **AND** — an item is eligible only when it has every selected tag.
 
-Matching is case-insensitive. Items without any selected tag are excluded. The filter in a workflow step's library preview leads with the current selection and the most-used tags; **All tags (N)** opens a panel with search, a most-used / A–Z sort and a count beside each tag, which is a bottom sheet on a phone. When a library item becomes a draft, its title and tags are also used as candidate filename parts; the project prefix and a short random suffix complete the filename.
+Matching is case-insensitive. With an active filter, items matching none of the selected tags are excluded. Clear the filter to include untagged items. The filter in a workflow step's library preview leads with the current selection and the most-used tags; **All tags (N)** opens a panel with search, a most-used / A–Z sort and a count beside each tag, which is a bottom sheet on a phone. When a library item becomes a draft, its title and tags are also used as candidate filename parts; the project prefix and a short random suffix complete the filename.
 
 ## Adding and Reusing Items
 
@@ -60,6 +60,14 @@ From a project you can also:
 - Choose the raw or optimized asset version when copying generated media.
 
 Changing a library later changes the choices available to workflows that reference it. Drafts already created keep their resolved prompt, contexts, provider/model settings, and workflow snapshot; they are not silently regenerated.
+
+## Edit a prompt and check the result
+
+Open a text library and edit an item in **Prompt Editor**. Give it a short title such as **Evening light**, then write `Warm light from the left` in **Edit**. Switch to **Preview** to see rendered Markdown. Use full screen for long prompts. Preview changes how the text looks here. The workflow receives the source text, including Markdown characters.
+
+Review the word and character counts, save, then reopen the item and check its tags. Those counts do not predict a model's token limit. To verify the actual prompt, preview the library in a workflow and compose one new draft. Earlier drafts keep the old text.
+
+For a media library, drop a matching file or paste outside an input field. Check the new card before repeating the upload. For many text items, use the import preview below. If a line containing a colon loses its opening words to the title, use JSON with a separate `content` field.
 
 ## Import & Export for Text Libraries
 
@@ -108,7 +116,7 @@ The shared tool layer can list and search libraries, browse their items or read 
 
 See [Multi-Agent Assistant](/concepts/assistant) for the in-app approval flow and [MCP & MCP Apps](/integrations/mcp) for external clients.
 
-To keep a library away from agents, turn on **Hide from AI agents** in its settings. See [Hiding Libraries, Projects and Campaigns](/concepts/assistant#hiding-libraries-projects-and-campaigns).
+On main after 2.10.0, to keep a library away from agents, turn on **Hide from AI agents** in its settings. See [Hiding Libraries, Projects and Campaigns](/concepts/assistant#hiding-libraries-projects-and-campaigns).
 
 Open library pages and the libraries list refresh on their own when the assistant, an MCP client or another tab adds, edits or removes items, so there is no need to reload the page to see an agent's work.
 

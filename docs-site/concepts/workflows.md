@@ -10,7 +10,7 @@ Workflow steps can be:
 - **Direct image, video, or audio** — a fixed media context added to every generated draft, when the project/model accepts that modality.
 - **Library reference** — one eligible item is chosen from a text, image, video, or audio library.
 
-Direct steps contribute one fixed choice. A library step contributes all of its non-empty, tag-matching items. Disabled steps are skipped entirely without being deleted. An empty direct text step stops **Add to Draft** with a "missing info" error rather than drafting a blank part, and a workflow whose steps are all disabled drafts nothing.
+Direct steps contribute one fixed choice. A library step contributes all of its non-empty, tag-matching items. Disabled steps are skipped entirely without being deleted. An empty direct text step stops **Add to drafts** with a "missing info" error rather than drafting a blank part, and a workflow whose steps are all disabled drafts nothing.
 
 [ComfyUI and Civitai projects](/concepts/projects#project-types) use the same steps with a few additions: a ComfyUI step is bound to one input of the workflow graph, and a Civitai workflow adds **Checkpoint** and **LoRA** steps whose options combine like library items, plus text steps that feed the negative prompt.
 
@@ -55,7 +55,7 @@ Sampling is with replacement, so the same combination can appear more than once.
 
 ## Draft Composition and Filenames
 
-**Add to Draft** asks the server to build the drafts: it picks the combinations from the workflow's item IDs and tag filters, reads only the picked items' content, and saves up to 10,000 drafts in one transaction. The browser never downloads the libraries, and MCP's `draft_jobs` uses the same builder. A storage estimate is checked before the drafts are saved.
+**Add to drafts** asks the server to build the drafts: it picks the combinations from the workflow's item IDs and tag filters, reads only the picked items' content, and saves up to 10,000 drafts in one transaction. The browser never downloads the libraries, and MCP's `draft_jobs` uses the same builder. A storage estimate is checked before the drafts are saved.
 
 Creating drafts stores the resolved values, not only a pointer to the workflow:
 
@@ -76,7 +76,7 @@ If a model declares a prompt limit, Remix Studio checks the composed drafts. Whe
 
 The project separates preparation from execution:
 
-1. **Draft** — review the prompt, contexts, model, and output settings. Start one, selected drafts, or all drafts.
+1. **Drafts** — review the prompt, contexts, model, and output settings. Start one, selected drafts, or all drafts.
 2. **Queue** — pending, processing, and failed jobs appear here. Retry or remove jobs individually or in a selection.
 3. **Done** — completed job records, including the configuration that produced each result.
 4. **Album / Texts / Audios** — durable output items used for viewing, copying, exporting, or campaign media.
@@ -97,6 +97,15 @@ The workflow editor supports:
 - Importing the whole workflow and settings from a result in another project of the same type — see [Reusing Configuration](/concepts/projects#reusing-configuration).
 
 Project updates replace the stored workflow with the submitted ordered list. The UI serializes rapid saves, and assistant/MCP callers must fetch the latest project immediately before replacing a workflow so that unchanged steps are deliberately carried forward.
+
+## Edit a reference image
+
+1. Add a direct image step and load a reference. Choose **Edit image** on the image. For a single album remix, open **Remix → Edit image** instead.
+2. Crop to the area you want the model to see. Add an arrow or numbered step to point at a detail. Use text or a highlighter for instructions and the mosaic brush or box to obscure a region.
+3. Select an annotation to move, resize or restyle it. Undo or redo individual changes. **Clear annotations** removes the marks. Reset if you want to start again from the loaded image.
+4. Review the preview before saving. Saving renders the marks into the image used as the input. Keep a separate original if you need to edit it again. Check the updated step thumbnail and compose a fresh draft.
+
+Treat marks as part of what the model will see. For a [single-image remix](/concepts/albums#remixing-album-images), the edited copy becomes the draft input and the original stays in the album. If you see an old image in a draft, inspect its snapshot and create a new draft from the updated workflow.
 
 ## Output Type and Model Compatibility
 

@@ -4,17 +4,9 @@ Remix Studio 2.0 includes a persistent, multimodal **Multi-Agent Assistant** for
 
 ## Requirements and Model Selection
 
-The assistant does not use a hidden global model credential. Create a provider in Remix Studio, then choose an assistant-capable text model in the floating composer or **Assistant Settings**.
+Create a provider in Remix Studio, then choose an assistant-capable text model in the composer or **Assistant Settings**. Before sending workspace data to a model, check the selected account and [permission mode](#auto-mode).
 
-The assistant runtime currently supports provider records of these types:
-
-- **Google AI**
-- **OpenAI**
-- **Claude (Anthropic)**
-- **Alibaba Cloud**
-- **Kimi (Moonshot AI)**
-- **MiniMax**
-- **APIMart**
+See the [nine supported chat providers](/concepts/models#_6-multi-agent-assistant-models), including **Azure Foundry** and **OpenRouter**. Enable the provider in **Assistant Settings → Providers** and check that it offers a text model. For these two services [activate the individual model](/concepts/providers#connect-a-provider) first.
 
 Other provider families may generate project assets without being available as an assistant chat model. Saved provider credentials belong to the user, are decrypted only on the server, and respect URL-safety validation for endpoint overrides.
 
@@ -48,7 +40,9 @@ The view bridge synchronizes your theme colors, light/dark mode, and locale auto
 
 When the assistant starts generation jobs via `start_jobs`, Remix Studio creates a tracked **Job Batch** (`get_generation_batch`) and displays its live progress in the **Generation Batch** MCP App view.
 
-A server-side **Batch Completion Watcher** monitors tracked batches and automatically resumes the assistant conversation when all jobs in the batch complete or fail—so the assistant can inspect results, tag album items, or prepare campaign posts without waiting on you to nudge it.
+The server watches the batch until all jobs finish or fail. With **Auto-resume** enabled, the conversation continues so the assistant can inspect results and suggest next steps. To review results yourself first, turn off auto-resume for that batch in the Agent Side Panel. This leaves submitted jobs running.
+
+Auto-resume controls when chat resumes. [Auto mode](#auto-mode) controls whether ordinary writes need approval. Check both before leaving a long batch unattended.
 
 ## Planning, Grounding, Questions, and Context
 
@@ -78,7 +72,7 @@ The composer also accepts image attachments and paste (including Gboard image/GI
 Two rows at the top of the **Agent Side Panel** personalize the assistant. Both are saved on your account and apply to every chat from your next message:
 
 - **Instructions** — Free text (up to 8,000 characters) the assistant follows for tone, language, format, and working preferences. A request in the current chat takes priority, and instructions cannot skip confirmations.
-- **Memory** — Up to 100 short facts about you. Add, edit, or delete them in the dialog, or ask the assistant to remember something: `save_memory` asks for confirmation like any other write action, and `delete_memory` always does. Turning memory off keeps the saved facts but stops sending them to the model.
+- **Memory** — Up to 100 short facts about you. Add, edit, or delete them in the dialog, or ask the assistant to remember something: `save_memory` follows the current write approval mode, and `delete_memory` always does. Turning memory off keeps the saved facts but stops sending them to the model.
 
 Specialist agents receive your instructions and memories too, but only the Coordinator can change memories. The memory tools are not exposed over MCP.
 
@@ -86,7 +80,7 @@ Specialist agents receive your instructions and memories too, but only the Coord
 
 Assistant skills are reusable prompt templates stored in their own per-user table (`AssistantSkill`), completely separate from your regular text libraries. Manage them under **Assistant Settings → Skills**, then type a backtick (`` ` ``) in the composer to search and insert one.
 
-Both the Multi-Agent Assistant and external MCP clients can also manage skills with `list_skills`, `create_skill`, `update_skill`, and `delete_skill` (write/destructive calls require confirmation). Skills never bypass server permissions or tool approval rules.
+Both the Multi-Agent Assistant and external MCP clients can also manage skills with `list_skills`, `create_skill`, `update_skill`, and `delete_skill` (the applicable approval rules still apply). Skills never bypass server permissions or tool approval rules.
 
 ## Tools and What They Can Change
 
@@ -108,6 +102,10 @@ File-upload tools (`create_upload`, `add_files_to_library`, `create_posts_from_f
 Browse the full tool catalog and input schemas under **Assistant Settings → Tools**.
 
 ## Hiding Libraries, Projects and Campaigns
+
+::: info On main after 2.10.0
+These visibility switches also apply to [Open API tokens carrying MCP scope](/integrations/open-api#authentication).
+:::
 
 You can hide a library, a whole project, only a project's album, or a campaign from AI agents: the assistant, its agents, and every app connected over [MCP](/integrations/mcp).
 
@@ -135,17 +133,32 @@ Hiding something does not take back what an agent has already read. Text in earl
 
 ## Confirmation and Approval Modes
 
-Tools are categorized as read, write, or destructive:
+### Auto mode
 
-- **Read tools** execute directly without confirmation.
-- **Write tools** pause and show a human-readable summary plus exact arguments.
-- **Destructive tools** require explicit confirmation every time and cannot be auto-approved.
+Choose **Ask before writes** or **Auto** in the composer permission menu. The Agent Side Panel also shows the Auto switch and approved tools. Auto starts off. Turning it on asks for confirmation. Turning it off applies to the next tool call, even during a turn.
 
-For eligible write tools, you can approve a single call or approve that tool for the rest of the current conversation. Approvals are scoped per conversation and editable in the tool-approvals dialog.
-
-::: warning
-Approving a write tool lets later calls to that tool in the same conversation run without prompting again. Review approved tools whenever a conversation changes purpose.
+::: warning Check the mode before sending
+Auto allows ordinary writes, including actions that can start paid work, without a separate prompt. The last mode is remembered for new chats. An existing chat loads its own choice. Home can carry Auto, Web Search and multi-agent choices into the first turn.
 :::
+
+| Action | In Ask mode | In Auto mode |
+| --- | --- | --- |
+| Read a visible library | Runs directly | Runs directly |
+| Create a library or edit a prompt | Review arguments, decline, allow once or approve that tool for this conversation | Runs without another prompt |
+| Destructive tool such as deleting library items | Always asks | Always asks |
+
+A conversation approval covers later calls to the same tool with different arguments. To return to individual reviews, switch back to Ask **and** remove any saved tool approvals in the panel. Stopping a turn or declining the next action leaves earlier changes in place. External [MCP confirmation](/integrations/mcp#write-confirmation-protocol) remains separate.
+
+### Limit available tools
+
+Open the tool picker in the composer. Choose **Read only** to inspect work, **All on** for the full available set, **All off** to disable switchable tools, or choose groups and individual tools. `ask_user` and `update_steps` remain available. The selection is saved in account settings and affects later turns across chats, including specialists. Check it again if a tool seems to disappear elsewhere. An approval cannot enable a disabled tool or override a hidden resource.
+
+### Try a review before making changes
+
+1. In **Assistant Settings → Skills**, save a skill called **Postcard review** with the text “List the subjects and styles. Identify duplicate combinations and propose two captions in chat. Do not edit the project or start jobs.”
+2. Choose **Read only**, mention the project with `@` and insert the skill using the backtick key. Expect an answer in chat. If the project cannot be found, check its visibility and the tool picker.
+3. For a team review, choose a worker model in multi-agent settings, then use `/agents` and **Workspace Audit Team**. Ask one specialist to check repeated subjects and another to check missing styles. Inspect their scopes and outputs in the graph. Keep the result in chat. Model calls can still incur charges.
+4. To save a chosen caption, enable the required prompt tool and switch to Ask. Request one prompt in a named text library. Check the destination and exact text in the preview. Decline to leave it unchanged or allow once and verify the item under **Resources**. Reopen the chat from history and check the mode before continuing.
 
 ## Turns Survive a Refresh
 
@@ -169,7 +182,7 @@ Messages, thought pills, tool calls, MCP App payloads, multi-agent runs, token c
 | Authentication | Logged-in Remix Studio session | OAuth 2.0 + PKCE or personal access token |
 | Orchestration | Single-agent turns & `/agents` multi-agent teams | Driven by the external client |
 | Interactive views | Inline sandboxed MCP Apps (`ui://`) | Inline MCP Apps in compliant hosts |
-| Write confirmation | In-app confirmation; per-conversation approvals & agent scopes | Two-call preview and hash-confirmation protocol |
+| Write confirmation | Ask or Auto, conversation approvals and agent scopes | Two-call preview and hash-confirmation protocol |
 | Conversation storage | Stored by Remix Studio | Managed by the external client |
 
 Both paths enforce user ownership in every handler.

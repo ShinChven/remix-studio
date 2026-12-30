@@ -1,9 +1,9 @@
 # Model Profiles
 
-These are the model profiles currently **bundled** with the app. Each is attached to a [provider](/concepts/providers); you supply the API key for the providers you want to use. You can also define custom model aliases per provider.
+Use the summary to choose a service, then check the enabled models in its profile. Tables below include examples from large catalogs. Each is attached to a [provider](/concepts/providers); you supply the API key for the providers you want to use. You can also define custom model aliases per provider.
 
 ::: tip
-This matrix reflects the profiles shipped with the current release. Model availability for a given workflow also depends on which providers you have configured and what your keys can access.
+The baseline is 2.10.0. Runner is available on main after that release. [Enable models for Foundry and OpenRouter](/concepts/providers#connect-a-provider) before opening a picker. Model availability for a given workflow also depends on which providers you have configured and what your keys can access.
 :::
 
 ## 1. High-Level Provider Summary
@@ -24,14 +24,21 @@ This matrix reflects the profiles shipped with the current release. Model availa
 | **Black Forest Labs** | - | ✅ | - | - |
 | **Replicate** | - | ✅ | ✅ | - |
 | **APIMart** | ✅ | ✅ | ✅ | ✅ |
+| **Azure Foundry** | ✅ | ✅ | ✅ | ✅ |
+| **OpenRouter** | ✅ | ✅ | - | - |
+| **Remix Runner** (after 2.10.0) | - | Advertised | Model dependent | - |
 | **Civitai** | - | ✅ | ✅ | - |
 
-**Civitai** has no bundled profiles. A [Civitai project](/concepts/projects#civitai-projects) picks its checkpoint, LoRAs and embeddings from Civitai's catalog, or for video one of Civitai's engines (Wan 2.1, 2.2, 2.2 5B, 2.5, 2.7, 3.0 and Hunyuan). [ComfyUI projects](/concepts/projects#comfyui-projects) need no provider or profile at all: they run whatever models your own ComfyUI workflow loads.
+[Remix Runner](/integrations/runner-jobs) advertises models from your own machines. The current companion offers images. Studio also accepts compatible video runners.
+
+**Civitai** has no bundled profiles. A [Civitai project](/concepts/civitai) picks its checkpoint, LoRAs and embeddings from Civitai's catalog, or for video one of Civitai's engines (Wan 2.1, 2.2, 2.2 5B, 2.5, 2.7, 3.0 and Hunyuan). [ComfyUI projects](/concepts/comfyui) need no provider or profile at all: they run whatever models your own ComfyUI workflow loads.
 
 ## 2. Text Generation (LLMs)
 
 | Provider | Supported Models |
 | :--- | :--- |
+| **Azure Foundry** | GPT-6 family, Claude, DeepSeek, Grok, Kimi, MiniMax and Foundry Model Router via deployment IDs |
+| **OpenRouter** | Enabled adapted text profiles from the search catalog |
 | **Google AI** | `Gemini Helium`, `Gemini 4 Neon`, `Gemini 4 Carbon`, `Gemini 4 Argon`, `Gemini 4 Hydrogen`, `Gemini 3.8 Flash`, `Gemini 3.7 Flash`, `Gemini 3.6 Flash`, `Gemini 3.5 Flash`, `Gemini 3.5 Flash Lite`, `Gemma 4` |
 | **Vertex AI** | `Gemini Helium`, `Gemini 4 Neon`, `Gemini 4 Carbon`, `Gemini 4 Argon`, `Gemini 4 Hydrogen`, `Gemini 3.8 Flash`, `Gemini 3.7 Flash`, `Gemini 3.6 Flash`, `Gemini 3.5 Flash`, `Gemini 3.5 Flash Lite` |
 | **OpenAI** | `GPT-6.2 Astra`, `GPT-6.2 Sol`, `GPT-6 Astra`, `GPT-6.1 Sol`, `GPT-6.1 Terra`, `GPT-6 Sol`, `GPT-6 Luna` |
@@ -48,6 +55,7 @@ Text profiles start at Gemini 3.5, GPT-6 and Claude 5. A generation project save
 
 | Provider | Supported Models |
 | :--- | :--- |
+| **Azure Foundry** | MAI-Image 2.7, GPT Image and FLUX deployments |
 | **Google AI** | `Nano Banana 3`, `nano banana 2.1`, `nano banana Pro`, `nano banana 2 Lite` |
 | **Vertex AI** | `Nano Banana 3`, `nano banana 2.1`, `nano banana Pro`, `nano banana 2 Lite` |
 | **OpenRouter** | `Nano Banana 3` and other image models you enable in the provider profile |
@@ -71,6 +79,7 @@ endpoint](/concepts/providers#vertex-ai-nano-banana-3).
 
 | Provider | Supported Models |
 | :--- | :--- |
+| **Azure Foundry** | Sora 2 |
 | **Google AI** | `Gemini Omni 1.2 Flash`, `Gemini Omni 1.2 Flash (720p)` |
 | **Vertex AI** | `Veo 3.1 GA`, `Veo 3.1 Fast GA`, `Veo 3.1 Lite GA` |
 | **Grok** | `Grok Imagine Video 1.5` |
@@ -87,6 +96,7 @@ Vertex AI Veo uses a Google Cloud project endpoint and OAuth credentials. See [V
 
 | Provider | Supported Models | Audio Type |
 | :--- | :--- | :--- |
+| **Azure Foundry** | GPT-4o Mini TTS, TTS-1 and TTS-1 HD | Text-to-Speech |
 | **Google AI** | `Lyria 4`, `Lyria 3.5`, `Lyria 3 Clip`, `Lyria 3 Pro` | Music Generation |
 | **Google AI** | `Gemini 3.8 Flash TTS`, `Gemini 3.8 Flash-Lite TTS` | Text-to-Speech |
 | **Google AI** | `Gemini 4 Live` | Text-to-Speech (2,000+ prebuilt voices; reads the prompt or answers it) |
@@ -108,6 +118,8 @@ The built-in [Multi-Agent Assistant](/concepts/assistant) can use text profiles 
 - **Kimi (Moonshot AI)**
 - **MiniMax**
 - **APIMart**
+- **Azure Foundry**
+- **OpenRouter**
 
 Vertex AI and Grok profiles can be used by generation projects where supported, but their provider types are not accepted by the current assistant chat adapter.
 

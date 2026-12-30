@@ -11,7 +11,6 @@ export default defineConfig({
   base: process.env.DOCS_BASE || '/',
   cleanUrls: true,
   lastUpdated: true,
-  ignoreDeadLinks: true,
   srcExclude: ['README.md'],
 
   head: [
@@ -26,7 +25,7 @@ export default defineConfig({
       },
     ],
     ['meta', { property: 'og:type', content: 'website' }],
-    ['meta', { property: 'og:title', content: 'Remix Studio 2.10' }],
+    ['meta', { property: 'og:title', content: 'Remix Studio documentation' }],
     [
       'meta',
       {
@@ -41,7 +40,7 @@ export default defineConfig({
     logo: undefined,
 
     nav: [
-      { text: 'Guide', link: '/guide/introduction', activeMatch: '/guide/' },
+      { text: 'Guide', link: '/guide/first-project', activeMatch: '/guide/' },
       {
         text: 'Concepts',
         link: '/concepts/workflows',
@@ -49,15 +48,15 @@ export default defineConfig({
       },
       {
         text: 'Integrations',
-        link: '/integrations/mcp',
+        link: '/integrations/connected-apps',
         activeMatch: '/integrations/',
       },
       {
         text: 'Operations',
-        link: '/operations/backup-and-restore',
+        link: '/operations/troubleshooting',
         activeMatch: '/operations/',
       },
-      { text: "v2.10 · What's New", link: '/whats-new' },
+      { text: "What's New", link: '/whats-new' },
       {
         text: 'Links',
         items: [
@@ -84,16 +83,18 @@ export default defineConfig({
     sidebar: {
       '/guide/': [
         {
-          text: 'Introduction',
+          text: 'Start here',
           collapsed: false,
           items: [
+            { text: 'Create your first project', link: '/guide/first-project' },
+            { text: 'Studio navigation', link: '/guide/studio-navigation' },
             { text: 'What Is Remix Studio', link: '/guide/introduction' },
             { text: 'Why It Feels Different', link: '/guide/why-different' },
             { text: 'Architecture', link: '/guide/architecture' },
           ],
         },
         {
-          text: 'Getting Started',
+          text: 'Setup and accounts',
           collapsed: false,
           items: [
             { text: 'Local Development', link: '/guide/local-development' },
@@ -110,37 +111,34 @@ export default defineConfig({
       ],
       '/concepts/': [
         {
-          text: 'Core Concepts',
-          collapsed: false,
-          items: [
-            { text: 'Workflows & Combinations', link: '/concepts/workflows' },
-            { text: 'Libraries & Prompts', link: '/concepts/libraries' },
-            { text: 'Projects & Albums', link: '/concepts/projects' },
-            { text: 'Multi-Agent Assistant', link: '/concepts/assistant' },
-            { text: 'Campaigns', link: '/concepts/campaigns' },
-          ],
-        },
-        {
-          text: 'Execution & Output',
-          collapsed: false,
+          text: 'Create',
           items: [
             { text: 'Providers & Models', link: '/concepts/providers' },
-            { text: 'Queue & Concurrency', link: '/concepts/queue' },
-            { text: 'Ultra HDR', link: '/concepts/ultra-hdr' },
-            { text: 'Exports & Delivery', link: '/concepts/exports' },
-            { text: 'Storage', link: '/concepts/storage' },
-            { text: 'Recycle Bin (Trash)', link: '/concepts/trash' },
-            { text: 'Selling Exports', link: '/concepts/selling-exports' },
+            { text: 'Libraries & Prompts', link: '/concepts/libraries' },
+            { text: 'Workflows & Combinations', link: '/concepts/workflows' },
+            { text: 'Projects & Albums', link: '/concepts/projects' },
+            { text: 'Multi-Agent Assistant', link: '/concepts/assistant' },
           ],
         },
         {
-          text: 'Reference',
-          collapsed: false,
+          text: 'Review and deliver',
           items: [
-            {
-              text: 'Supported Workflows',
-              link: '/concepts/supported-workflows',
-            },
+            { text: 'Queue & Concurrency', link: '/concepts/queue' },
+            { text: 'Work with albums', link: '/concepts/albums' },
+            { text: 'Ultra HDR', link: '/concepts/ultra-hdr' },
+            { text: 'Exports & Delivery', link: '/concepts/exports' },
+            { text: 'Selling Exports', link: '/concepts/selling-exports' },
+            { text: 'Campaigns', link: '/concepts/campaigns' },
+            { text: 'Storage', link: '/concepts/storage' },
+            { text: 'Recycle Bin (Trash)', link: '/concepts/trash' },
+          ],
+        },
+        {
+          text: 'Recipes and reference',
+          items: [
+            { text: 'Supported Workflows', link: '/concepts/supported-workflows' },
+            { text: 'ComfyUI', link: '/concepts/comfyui' },
+            { text: 'Civitai', link: '/concepts/civitai' },
             { text: 'Model Profiles', link: '/concepts/models' },
           ],
         },
@@ -150,6 +148,7 @@ export default defineConfig({
           text: 'Integrations',
           collapsed: false,
           items: [
+            { text: 'Connected apps', link: '/integrations/connected-apps' },
             { text: 'MCP & MCP Apps', link: '/integrations/mcp' },
             {
               text: 'Calling MCP Tools over HTTP',
@@ -157,6 +156,12 @@ export default defineConfig({
             },
             { text: 'Open API', link: '/integrations/open-api' },
             { text: 'Authorizing a Runner', link: '/integrations/remix-runner' },
+            { text: 'Run a job on your machine', link: '/integrations/runner-jobs' },
+          ],
+        },
+        {
+          text: 'Capture and devices',
+          items: [
             {
               text: 'Browser Extension',
               link: '/integrations/chrome-extension',
@@ -187,6 +192,8 @@ export default defineConfig({
           text: 'Operations',
           collapsed: false,
           items: [
+            { text: 'Troubleshooting', link: '/operations/troubleshooting' },
+            { text: 'Administration', link: '/operations/administration' },
             {
               text: 'Backup & Restore',
               link: '/operations/backup-and-restore',

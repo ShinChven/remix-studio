@@ -4,6 +4,12 @@ Remix Studio exposes a streamable HTTP **Model Context Protocol (MCP)** endpoint
 
 The built-in [Multi-Agent Assistant](/concepts/assistant) runs on the same tool registry and renders the same interactive **MCP Apps** views, while differing in authentication and write confirmation.
 
+## Preview your first change
+
+Connect a client using [Connected apps](/integrations/connected-apps). Follow the HTTP examples to [discover tools](/integrations/mcp-http-client#discovering-tools), call `get_current_account` and verify the intended account. Then [preview a new text library](/integrations/mcp-http-client#calling-a-write-tool). Check the proposed name and type. Stop at the preview to leave the account unchanged.
+
+If approved, repeat with identical arguments and the returned confirmation hash. Inspect the result and list libraries to verify exactly one new library. If the response was lost, check the list before retrying. Any change to the proposed arguments needs a fresh preview. The in-app tool picker and Auto mode do not govern this client.
+
 ## Capabilities
 
 Available MCP capabilities include:
@@ -31,9 +37,11 @@ Available MCP capabilities include:
 - **Monitor the queue** across every project with `get_queue_status`, which returns the counts behind the [queue monitor](/concepts/queue) page — running, queued, failed, and provider slots — with `breakdown` reproducing either tab of that page (`providers` for each provider queue's slots, limit, and depth; `projects` for each project holding jobs), and never the job list itself.
 - **Clear failed jobs** with `clear_failed_jobs`, the same action as the queue monitor's clear buttons — scoped to one project (`projectId`), one provider queue (`providerId`), or the whole account when neither is given.
 
-Write and destructive tools are **confirmation-gated**. Prompt deletion is scoped to one item in a text library and requires an explicit confirmed tool call, and so does clearing failed jobs.
+Write and destructive tools are **confirmation-gated**. Before confirming `delete_library_items`, check the library ID, item IDs and count. Clearing failed jobs also requires confirmation.
 
 ### Exports
+
+On main after 2.10.0, bundle exports preserve HDR gain maps and the app and MCP use the same export service. Check the installed server's tool schema before choosing newer options.
 
 `export_project_album` archives the media saved in a project's album — the **entire album by default**, or just the ids passed in `item_ids`. `export_project` archives a whole project (settings, workflow, album metadata, and every media file they reference) as a bundle another Remix Studio installation can import.
 
@@ -121,7 +129,7 @@ These tools are offered to external MCP clients only. The in-app assistant has n
 
 Models are resolved with the project's Civitai account and reused as they are when carried forward from `get_project`. `draft_jobs` drafts Civitai combinations like any other.
 
-[ComfyUI projects](/concepts/projects#comfyui-projects) are set up in the app, since they start from an exported workflow graph; an agent can read them, draft their jobs and start them.
+[ComfyUI projects](/concepts/comfyui) are set up in the app, since they start from an exported workflow graph; an agent can read them, draft their jobs and start them.
 
 ### Item references
 
@@ -223,9 +231,9 @@ The exact schemas are returned by MCP tool discovery. At the current source vers
 
 Important boundaries:
 
-- Libraries, projects, project albums and campaigns the user has [hidden from AI agents](/concepts/assistant#hiding-libraries-projects-and-campaigns) are out of reach. Hidden libraries, projects and campaigns are not listed, `list_albums` marks a hidden album with `albumBlocked`, and a call that names something hidden fails with the code `agent_access_blocked`.
+- On main after 2.10.0, libraries, projects, project albums and campaigns the user has [hidden from AI agents](/concepts/assistant#hiding-libraries-projects-and-campaigns) are out of reach. Hidden libraries, projects and campaigns are not listed, `list_albums` marks a hidden album with `albumBlocked`, and a call that names something hidden fails with the code `agent_access_blocked`.
 - `get_current_account` reports the account the token resolves to — the same account every other tool reads and writes. It never exposes secrets (no password hash, no token material) and cannot look up other users.
-- Prompt creation/deletion is for **text libraries**.
+- Prompt creation is for **text libraries**. Deletion accepts up to 100 item IDs in one library of any type.
 - `update_library_item` can update text content only for a text library; batch updates change titles/tags only and accept at most 100 items.
 - `update_project` replaces the entire workflow when `workflowItems` is supplied. Call `get_project` immediately beforehand and carry forward every step that should remain.
 - `draft_jobs` takes its prompts, provider, model, and generation settings from the project itself — set them with `update_project` first. It creates at most 10000 drafts per call; call it again for larger batches.

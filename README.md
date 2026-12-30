@@ -56,7 +56,7 @@ The assistant can bind projects, libraries, campaigns, and posts as `@` context,
 
 ## Human Control Where It Matters
 
-Agent access stays powerful without becoming opaque. Read tools execute directly; writes pause for a human-readable review. The in-app Multi-Agent Assistant supports per-conversation tool approvals and scoped specialist agents (`read` or `propose`), while external MCP writes use a two-step preview and confirmation hash bound to the exact arguments. Destructive actions remain explicitly gated.
+Agent access stays powerful without becoming opaque. Read tools execute directly. In Ask mode, eligible writes pause for review unless already approved. Auto mode can run ordinary writes without another prompt. The in-app Multi-Agent Assistant supports per-conversation tool approvals and scoped specialist agents (`read` or `propose`), while external MCP writes use a two-step preview and confirmation hash bound to the exact arguments. Destructive actions remain explicitly gated.
 
 Every tool enforces user ownership. Provider credentials and connected-service tokens are encrypted at rest, stored files are shared through temporary owned URLs, and the multi-user application includes roles, invite-based registration, storage limits, TOTP 2FA, and passkeys.
 
@@ -68,6 +68,8 @@ Run Remix Studio with PostgreSQL, S3-compatible object storage, and Docker. Brin
 
 Find detailed setup, configuration, and operations guidance on the [documentation site](https://shinchven.github.io/remix-studio/).
 
+- [Create your first project](https://shinchven.github.io/remix-studio/guide/first-project) and [navigate Studio](https://shinchven.github.io/remix-studio/guide/studio-navigation)
+- [Troubleshooting](https://shinchven.github.io/remix-studio/operations/troubleshooting) and [administration](https://shinchven.github.io/remix-studio/operations/administration)
 - [Architecture](https://shinchven.github.io/remix-studio/guide/architecture) and [why Remix Studio is different](https://shinchven.github.io/remix-studio/guide/why-different)
 - [Multi-Agent Assistant](https://shinchven.github.io/remix-studio/concepts/assistant) and [MCP & MCP Apps](https://shinchven.github.io/remix-studio/integrations/mcp)
 - [Workflows and combinations](https://shinchven.github.io/remix-studio/concepts/workflows) and [supported AI workflows](https://shinchven.github.io/remix-studio/concepts/supported-workflows)
@@ -78,6 +80,8 @@ Find detailed setup, configuration, and operations guidance on the [documentatio
 - [Authorizing a runner](https://shinchven.github.io/remix-studio/integrations/remix-runner) to run models on your own computer
 - [Local development](https://shinchven.github.io/remix-studio/guide/local-development) or [Docker deployment](https://shinchven.github.io/remix-studio/guide/docker-deployment)
 - [What's new in 2.10.0](https://shinchven.github.io/remix-studio/whats-new)
+
+Contributors can follow the [documentation method](agent/skills/update-docs/SKILL.md) for feature changes and releases.
 
 ## Community and License
 

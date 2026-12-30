@@ -2,23 +2,23 @@
 layout: home
 
 hero:
-  name: Remix Studio 2.0
-  text: Multi-agent multimodal AI content generation studio
-  tagline: Self-hosted, multi-agent orchestrated AI content generation across text, image, video, and audio — powered by interactive MCP Apps, reusable workflow libraries, and campaign automation.
+  name: Remix Studio
+  text: From first draft to finished collection
+  tagline: Combine text and media, review each draft, and run selected jobs in your self-hosted workspace. Work directly, with the Assistant, or through MCP.
   image:
     light: /Screenshot-light.jpg
     dark: /Screenshot-dark.jpg
     alt: Remix Studio 2.0
   actions:
     - theme: brand
-      text: "What's New in 2.10"
+      text: Create your first project
+      link: /guide/first-project
+    - theme: alt
+      text: Set up a server
+      link: /guide/docker-deployment
+    - theme: alt
+      text: "What's new"
       link: /whats-new
-    - theme: alt
-      text: Get Started
-      link: /guide/local-development
-    - theme: alt
-      text: View on GitHub
-      link: https://github.com/ShinChven/remix-studio
 
 features:
   - icon: 🤖
@@ -32,9 +32,9 @@ features:
     link: /integrations/mcp
     linkText: MCP & MCP Apps
   - icon: 🎨
-    title: Rebuilt Studio UI
+    title: Find your way around
     details: A completely rebuilt workspace with dynamic themes from a seed color or uploaded image, virtualized job lists, and Cmd/Ctrl+K search with @ settings jump.
-    link: /guide/introduction
+    link: /guide/studio-navigation
     linkText: Tour the studio
   - icon: 🧩
     title: Combination Engine
@@ -54,7 +54,7 @@ features:
   - icon: 🖥️
     title: ComfyUI & Civitai
     details: Batch an API-format ComfyUI workflow on a GPU you host, or generate images and Wan or Hunyuan videos with any checkpoint and LoRA on Civitai — every input combines and shuffles like a regular workflow step.
-    link: /concepts/projects#comfyui-projects
+    link: /concepts/projects#project-types
     linkText: Project types
   - icon: 🌅
     title: Ultra HDR
@@ -68,10 +68,14 @@ features:
     linkText: TV, WebDAV & DLNA
   - icon: 🏠
     title: Self-Hosted Control
-    details: Providers, storage, exports, auth, and automation all stay in your own deployment — backed by PostgreSQL, S3-compatible storage, and Docker.
+    details: Run Studio with PostgreSQL and S3-compatible storage. Choose which providers receive generation inputs and where you release finished work.
     link: /guide/docker-deployment
     linkText: Deploy it
 ---
+
+These guides cover **2.10.0** and [changes on main](/whats-new#on-main-after-2-10-0). Check your installed version before trying Runner, agent visibility controls or drive imports.
+
+[Connect an app](/integrations/connected-apps) · [Use your own machine](/integrations/runner-jobs) · [Manage accounts](/operations/administration) · [Troubleshoot a problem](/operations/troubleshooting)
 
 ## Watch the demo
 

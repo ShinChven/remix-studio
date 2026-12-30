@@ -29,6 +29,7 @@
     "docs:install": "npm --prefix docs-site install",
     "docs:dev": "npm --prefix docs-site run dev",
     "docs:build": "npm --prefix docs-site run build",
+    "docs:check": "node scripts/check-docs.mjs",
     "docs:preview": "npm --prefix docs-site run preview",
     "db:migrate": "npx prisma migrate deploy"
   },

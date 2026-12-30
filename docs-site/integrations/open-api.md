@@ -28,7 +28,7 @@ The token is either an OAuth access token or a personal access token. Both carry
 | `album:write` | Create projects, add items to their albums, upload files |
 | `mcp:tools` | The [MCP endpoint](/integrations/mcp) only. It gives no access here. |
 
-A token that also holds `mcp:tools` belongs to an AI agent, so libraries and albums the user has [hidden from AI agents](/concepts/assistant#hiding-libraries-projects-and-campaigns) are left out of its lists and answer `404`. Tokens without that scope are not affected.
+On main after 2.10.0, a token that also holds `mcp:tools` belongs to an AI agent, so libraries and albums the user has [hidden from AI agents](/concepts/assistant#hiding-libraries-projects-and-campaigns) are left out of its lists and answer `404`. Tokens without that scope are not affected.
 
 A request whose token lacks the scope it needs gets `403` with `error.code` `insufficient_scope`, and a `WWW-Authenticate` header naming the scope:
 
@@ -83,6 +83,17 @@ The user sees each authorized app, what it may do and when it last connected und
   | 500 | `server_error` |
 
 - **Ownership.** A token acts as the user it belongs to. Another user's library, album, item or upload answers `404`, the same as one that does not exist.
+
+## Read one library
+
+Create a [personal token](#personal-access-tokens) with only `library:read`. Supply the token through your local secret manager as `STUDIO_TOKEN` and set `STUDIO_URL` to your Studio origin without a trailing slash. These requests only read data.
+
+```bash
+curl -fsS -H "Authorization: Bearer $STUDIO_TOKEN" "$STUDIO_URL/api/open/token"
+curl -fsS -H "Authorization: Bearer $STUDIO_TOKEN" "$STUDIO_URL/api/open/libraries?limit=1"
+```
+
+The first response should contain `library:read` in `scopes`. The second returns a `data` array with up to one library and a `nextCursor`. An empty array is valid for a new account. Use the returned ID in the library items endpoint below. A 401 means the credential was rejected. For 403 check the required scope before issuing another token. [Revoke test access](/integrations/connected-apps#disconnect-or-replace-a-credential) when finished.
 
 ## Libraries
 

@@ -60,7 +60,7 @@ Transient polling errors do not immediately fail a task; polling continues until
 
 ## ComfyUI Projects
 
-[ComfyUI projects](/concepts/projects#comfyui-projects) have no provider record, so they do not use provider queues. A runner sends each project's jobs to its own ComfyUI instance, keeping at most two prompts waiting or running there at a time — one generating, the next ready — and polls ComfyUI's queue and history every two seconds.
+[ComfyUI projects](/concepts/comfyui) have no provider record, so they do not use provider queues. A runner sends each project's jobs to its own ComfyUI instance, keeping at most two prompts waiting or running there at a time — one generating, the next ready — and polls ComfyUI's queue and history every two seconds.
 
 - A prompt stops counting once ComfyUI has finished it, so the next job is sent while the result downloads.
 - A download is abandoned only when no data arrives for a minute, within 30 minutes overall.
@@ -89,6 +89,8 @@ Failed jobs retain their error and resolved configuration. Retry returns selecte
 Clearing a failed job removes the job record; it does not delete an album item that was already saved by a successful run.
 
 ## Queue Monitor
+
+For **Remix Runner** on main after 2.10.0, check [Waiting for a runner](/integrations/runner-jobs#waiting-for-a-runner). The absence timer counts time without a compatible runner. A busy machine with matching capabilities is a different case. The remote polling intervals above and the ComfyUI queue have separate rules.
 
 Open **Projects → Queue Monitor** to view project and provider list panes, summary stat tiles, and an **Idle providers** summary:
 
