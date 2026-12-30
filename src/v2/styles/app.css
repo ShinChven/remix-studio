@@ -9426,3 +9426,11 @@ button.v2-model-row__id:is(:hover, :focus-visible) .m3-icon { opacity: 1; }
   .v2-hdr-thumb__status[data-tone="running"] .material-symbols-outlined,
   .v2-hdr-status[data-tone="running"] .v2-hdr-status__icon { animation: none; }
 }
+
+/* A button beside a text field: centred on the field box, not on the field plus its counter. */
+.v2-field-action { display: flex; flex: none; align-items: center; height: 56px; }
+[data-density="compact"] .v2-field-action { height: 44px; }
+@media (max-width: 599.98px) {
+  .v2-field-action { height: auto; }
+  .v2-field-action > * { width: 100%; }
+}

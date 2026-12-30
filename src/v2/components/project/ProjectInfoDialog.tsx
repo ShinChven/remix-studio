@@ -322,7 +322,7 @@ export function ProjectInfoDialog({
                   ]}
                   fullWidth
                 />
-                <div className="flex items-end gap-2">
+                <div className="flex items-start gap-2 max-sm:flex-col max-sm:items-stretch">
                   <TextField
                     variant="outlined"
                     label={t('v2.projectGroups.quickCreateLabel')}
@@ -337,9 +337,11 @@ export function ProjectInfoDialog({
                       }
                     }}
                   />
-                  <Button variant="tonal" icon="add" disabled={!newGroupName.trim() || creatingGroup} loading={creatingGroup} onClick={() => void handleQuickCreateGroup()}>
-                    {t('v2.projectGroups.create')}
-                  </Button>
+                  <div className="v2-field-action">
+                    <Button variant="tonal" icon="add" disabled={!newGroupName.trim() || creatingGroup} loading={creatingGroup} onClick={() => void handleQuickCreateGroup()}>
+                      {t('v2.projectGroups.create')}
+                    </Button>
+                  </div>
                 </div>
               </div>
 
