@@ -653,6 +653,7 @@ const en = {
     emptyHint: "Install Remix Runner on a computer with enough memory, then connect it here.",
     add: "Add runner",
     addHint: "Give it a name you will recognise. You get a client ID and secret next, which do not expire.",
+    guide: "Guide",
     name: "Name",
     namePlaceholder: "Studio Mac",
     create: "Create",

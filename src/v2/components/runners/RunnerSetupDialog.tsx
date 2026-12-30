@@ -5,6 +5,7 @@ import { copyText } from '../../../lib/resource-ref';
 import { Button, ButtonGroup, Dialog, Icon, Text } from '../../../m3';
 import { CopyField } from '../../ui/CopyField';
 import { COLAB_SECRETS, COLAB_SECRETS_CELL, COLAB_URL, RUNNER_REPOSITORY, colabCell } from './colab';
+import { GuideLink } from './GuideLink';
 
 type Place = 'computer' | 'colab';
 
@@ -96,7 +97,12 @@ function ComputerSteps({ clientId, isNew }: { clientId?: string; isNew: boolean 
             <Text as="div" variant="body-medium">{step.text}</Text>
             {step.command
               ? <CopyField value={step.command} className="mt-1" />
-              : <Button variant="text" size="xs" icon="open_in_new" href={RUNNER_REPOSITORY} target="_blank" rel="noopener noreferrer">Remix Runner</Button>}
+              : (
+                <div className="flex flex-wrap">
+                  <Button variant="text" size="xs" icon="open_in_new" href={RUNNER_REPOSITORY} target="_blank" rel="noopener noreferrer">Remix Runner</Button>
+                  <GuideLink />
+                </div>
+              )}
           </li>
         ))}
       </ol>
@@ -123,7 +129,10 @@ function ColabSteps({ withSecrets }: { withSecrets: boolean }) {
       <ol className="flex list-decimal flex-col gap-3 ps-5">
         <li>
           <Text as="div" variant="body-medium">{t('v2.runners.setup.colab.gpu')}</Text>
-          <Button variant="text" size="xs" icon="open_in_new" href={COLAB_URL} target="_blank" rel="noopener noreferrer">{t('v2.runners.setup.colab.open')}</Button>
+          <div className="flex flex-wrap">
+            <Button variant="text" size="xs" icon="open_in_new" href={COLAB_URL} target="_blank" rel="noopener noreferrer">{t('v2.runners.setup.colab.open')}</Button>
+            <GuideLink />
+          </div>
         </li>
         {withSecrets && <li><Text as="div" variant="body-medium">{t('v2.runners.setup.colab.secrets')}</Text></li>}
         <li>

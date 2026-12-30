@@ -8,6 +8,7 @@ import type { RunnerInfo } from '../../../types';
 import { RUNNER_STATES, stageText, waitText } from './runnerStatus';
 import { RunnerModels } from './RunnerModels';
 import { RunnerServerSettings } from './RunnerServerSettings';
+import { GuideLink } from './GuideLink';
 import { RunnerSetupDialog, type RunnerSetup } from './RunnerSetupDialog';
 import { relativeTime } from '../users/userMeta';
 import { formatDate } from '../../lib/format';
@@ -68,7 +69,7 @@ export function RunnersPanel() {
 
   return (
     <>
-      <Section variant="plain" title={t('v2.runners.title')} description={t('v2.runners.description')} actions={runners.length > 0 && addButton}>
+      <Section variant="plain" title={t('v2.runners.title')} description={t('v2.runners.description')} actions={<><GuideLink inHeader />{runners.length > 0 && addButton}</>}>
         <div className="flex flex-col gap-4">
         {runners.length === 0 ? (
           <EmptyState icon="memory" title={t('v2.runners.empty')} description={t('v2.runners.emptyHint')} action={addButton} />

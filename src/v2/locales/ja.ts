@@ -654,6 +654,7 @@ const messages: V2Messages = {
     emptyHint: "十分なメモリのあるコンピューターに Remix Runner をインストールし、ここで接続してください。",
     add: "ランナーを追加",
     addHint: "わかりやすい名前を付けてください。次に、期限のないクライアント ID とシークレットが表示されます。",
+    guide: "ガイド",
     name: "名前",
     namePlaceholder: "スタジオの Mac",
     create: "作成",

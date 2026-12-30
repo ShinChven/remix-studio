@@ -654,6 +654,7 @@ const messages: V2Messages = {
     emptyHint: "在記憶體充足的電腦上安裝 Remix Runner，然後在這裡連線。",
     add: "新增執行器",
     addHint: "取一個容易辨認的名稱，接下來會顯示用戶端 ID 和密鑰，它們不會過期。",
+    guide: "使用指南",
     name: "名稱",
     namePlaceholder: "工作室 Mac",
     create: "建立",
