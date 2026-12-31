@@ -29,6 +29,20 @@ Remix Studio is configured through environment variables. This page documents th
 Set `TRUST_PROXY` to the exact number of proxies. Too high a count reads an entry the client wrote, which lets clients choose the address used by the in-memory authentication rate limiter; too low a count treats every request as coming from a proxy. If clients can also reach the app directly, they can send any `X-Forwarded-For` they like, so restrict direct access.
 :::
 
+## Open API rate limits
+
+In builds with the unreleased [Open API rate limit settings](/integrations/open-api#rate-limits), set request counts and window lengths independently in the app environment. For example, set `OPEN_API_UPLOAD_WINDOW_SECONDS=60` to allow 120 upload declarations per minute per token with the default count.
+
+| Operation | Request count | Window in seconds |
+| --- | --- | --- |
+| Read | `OPEN_API_READ_LIMIT=600` | `OPEN_API_READ_WINDOW_SECONDS=60` |
+| Add items | `OPEN_API_WRITE_LIMIT=120` | `OPEN_API_WRITE_WINDOW_SECONDS=60` |
+| Create libraries and albums | `OPEN_API_CREATE_LIMIT=30` | `OPEN_API_CREATE_WINDOW_SECONDS=3600` |
+| Declare uploads | `OPEN_API_UPLOAD_LIMIT=120` | `OPEN_API_UPLOAD_WINDOW_SECONDS=600` |
+| Failed authentication | `OPEN_API_AUTH_FAILURE_LIMIT=30` | `OPEN_API_AUTH_FAILURE_WINDOW_SECONDS=600` |
+
+Use positive decimal integers. Missing, blank, zero, negative or invalid values fall back to the default for that field. Counts must fit a JavaScript safe integer. Windows can be at most 2,147,483,647 seconds.
+
 ## Database
 
 | Variable | Description |

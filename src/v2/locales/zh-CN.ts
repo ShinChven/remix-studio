@@ -1379,6 +1379,7 @@ const messages: V2Messages = {
     kinds: {
       library: '素材库',
       album: '相册',
+      assets: '资产',
     },
     sorts: {
       newest: '最新',
@@ -1398,6 +1399,7 @@ const messages: V2Messages = {
     searchItems: '搜索项目…',
     sortItems: '项目排序',
     loadingItems: '正在加载…',
+    assetsHint: '此项目存储的所有文件，无论是否在使用。回收站中的文件除外。',
     noItems: '未找到项目',
   },
   imageEditor: {

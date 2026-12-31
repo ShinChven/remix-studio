@@ -2988,6 +2988,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
         title={t('v2.accessibility.pickWorkflowItem')}
         allowedTypes={[workflowPickerType]}
         defaultSourceKind="library"
+        assetsProject={localProject}
         multiple={false}
         enableImageVersionSelection
         memoryKey={`workflow-item:${workflowPickerType}`}

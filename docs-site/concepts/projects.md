@@ -140,6 +140,16 @@ The **Project Assets** page at `/project/:id/assets` replaces the older Manage O
 Deleting unused assets removes them directly from object storage and cannot be undone. It does not use the recycle bin. Trash records are included in the protected reference set, so valid recycle-bin media is not listed as unused.
 :::
 
+### Use a stored file in a workflow step
+
+On main after 2.11.0, an image, video or audio step can take any file already stored for its project, so a reference you uploaded earlier and then replaced does not need uploading again.
+
+1. On an empty step, choose **Library**. On a step that already holds a file, choose **Pick from Library** in its menu.
+2. In **Pick Workflow Item**, switch from **Library** or **Album** to **Assets**. Text steps have no **Assets** tab.
+3. Search by file name, or sort by date or name, then click the file. The step shows it and the dialog closes.
+
+**Assets** lists this project's files only, in use or unused, of the step's media type. A file's thumbnail and optimized copy are not listed separately, and picking it uses the original. An unused file counts as **In Use** once a step holds it, so it is no longer offered for deletion. Files in the recycle bin are left out, because deleting them there would take them from the step too. If a file is missing, restore it from the [recycle bin](/concepts/trash) or check its media type. To take a file from another project, use **Album**.
+
 Use Project Assets when project usage is unexpectedly high after many uploads, retries, or edits. It is not a routine replacement for deleting visible album items through Trash.
 
 ## Finish Notifications

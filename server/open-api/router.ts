@@ -1,3 +1,4 @@
+import { openApiLimitsFromEnv } from './limits';
 import crypto from 'crypto';
 import { albumFormatForKey, albumUploadKind } from '../services/album-upload';
 import { Hono, type Context } from 'hono';
@@ -57,6 +58,7 @@ import {
  */
 
 export interface OpenApiDependencies {
+  env?: NodeJS.ProcessEnv;
   prisma: PrismaClient;
   repository: IRepository;
   userRepository: UserRepository;
@@ -68,19 +70,6 @@ export interface OpenApiDependencies {
 
 type Variables = { principal: BearerPrincipal };
 type OpenContext = Context<{ Variables: Variables }>;
-
-const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
-
-/** Per-token request budgets. Reads are generous; writes and uploads are not. */
-export const OPEN_API_LIMITS = {
-  read: { maxAttempts: 600, windowMs: MINUTE },
-  write: { maxAttempts: 120, windowMs: MINUTE },
-  create: { maxAttempts: 30, windowMs: HOUR },
-  upload: { maxAttempts: 120, windowMs: 10 * MINUTE },
-  /** Requests with a bad token, per client address, before the address is turned away. */
-  authFailures: { maxAttempts: 30, windowMs: 10 * MINUTE },
-} as const;
 
 const JSON_BODY_LIMIT_BYTES = 256 * 1024;
 
@@ -208,6 +197,7 @@ function describeUpload(upload: {
 
 export function createOpenApiRouter(deps: OpenApiDependencies) {
   const { prisma, repository, userRepository, storage, exportStorage, projectEvents, liveEvents } = deps;
+  const limits = openApiLimitsFromEnv(deps.env);
   const router = new Hono<{ Variables: Variables }>();
   const signer: Signer = { storage, publicUrls: storage.servesPublicUrls };
 
@@ -239,7 +229,7 @@ export function createOpenApiRouter(deps: OpenApiDependencies) {
     const failureKey = { bucket: 'open-api-auth-failures', keyParts: [address] };
     const knownAddress = isKnownClientAddress(address);
     if (knownAddress) {
-      const retryAfter = rateLimitRetryAfter({ ...failureKey, maxAttempts: OPEN_API_LIMITS.authFailures.maxAttempts });
+      const retryAfter = rateLimitRetryAfter({ ...failureKey, maxAttempts: limits.authFailures.maxAttempts });
       if (retryAfter > 0) {
         c.header('Retry-After', String(retryAfter));
         return apiError(c, 429, 'rate_limited', 'Too many requests with an invalid token. Try again later.');
@@ -249,7 +239,7 @@ export function createOpenApiRouter(deps: OpenApiDependencies) {
     const principal = await resolveBearer(prisma, c.req.header('authorization'));
     const scope = OPEN_API_SCOPES.join(' ');
     if (!principal) {
-      if (knownAddress) checkRateLimit({ ...failureKey, ...OPEN_API_LIMITS.authFailures });
+      if (knownAddress) checkRateLimit({ ...failureKey, ...limits.authFailures });
       const hasToken = !!c.req.header('authorization');
       c.header('WWW-Authenticate', bearerChallenge({
         resourceMetadataUrl: resourceMetadataUrl(c.req.raw),
@@ -278,7 +268,7 @@ export function createOpenApiRouter(deps: OpenApiDependencies) {
   }));
 
   /** Check the token holds one of the scopes and has budget left in the bucket. Returns a response to send, or null. */
-  function guard(c: OpenContext, scopes: Scope[], bucket: keyof Omit<typeof OPEN_API_LIMITS, 'authFailures'>) {
+  function guard(c: OpenContext, scopes: Scope[], bucket: keyof Omit<typeof limits, 'authFailures'>) {
     const principal = c.get('principal');
     if (!hasAnyScope(principal, scopes)) {
       c.header('WWW-Authenticate', bearerChallenge({
@@ -289,7 +279,7 @@ export function createOpenApiRouter(deps: OpenApiDependencies) {
       }));
       return apiError(c, 403, 'insufficient_scope', `This request needs the ${scopes.join(' or ')} scope.`);
     }
-    const limit = OPEN_API_LIMITS[bucket];
+    const limit = limits[bucket];
     const key = { bucket: `open-api-${bucket}`, keyParts: [principal.kind, principal.tokenId] };
     if (!checkRateLimit({ ...key, ...limit })) {
       c.header('Retry-After', String(rateLimitRetryAfter({ ...key, maxAttempts: limit.maxAttempts }) || Math.ceil(limit.windowMs / 1000)));

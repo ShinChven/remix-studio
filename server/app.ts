@@ -362,7 +362,7 @@ export async function createApp(config: AppConfig) {
   app.route('/', createMcpRouter(prisma, toolDeps));
   app.route('/', createStagedUploadRouter({ prisma, storage, exportStorage, repository, userRepository }));
   app.route('/', createWatermarkDownloadRouter({ repository, userRepository, storage }));
-  app.route('/', createOpenApiRouter({ prisma, repository, userRepository, storage, exportStorage, projectEvents, liveEvents }));
+  app.route('/', createOpenApiRouter({ env: config.env, prisma, repository, userRepository, storage, exportStorage, projectEvents, liveEvents }));
 
   // === Assistant chat runtime ===
   const assistantRepo = new AssistantRepository(prisma);

@@ -2,6 +2,7 @@ import type { PrismaClient } from '@prisma/client';
 import type {
   ProjectAssetEntry,
   ProjectAssetKind,
+  ProjectAssetSort,
   ProjectAssetSource,
   ProjectAssetsResponse,
   ProjectAssetsSummary,
@@ -72,6 +73,35 @@ function cacheKey(userId: string, projectId: string): string {
 
 export function invalidateProjectAssetsCache(userId: string, projectId: string): void {
   snapshotCache.delete(cacheKey(userId, projectId));
+}
+
+/** `name.thumb.jpg` and `name.opt.jpg` are the copies stored beside `name.png`. */
+const COPY_NAME = /^(.+)\.(thumb|opt)\.[^./]+$/;
+
+/**
+ * The entries a workflow item can take. Files a recycle bin item holds are left
+ * out, since deleting that item for good deletes them. An unused thumbnail or
+ * optimized copy joins the file it was made from instead of standing beside it.
+ */
+function pickableEntries(entries: ProjectAssetEntry[]): ProjectAssetEntry[] {
+  const originals = new Set(entries.filter((entry) => !COPY_NAME.test(entry.primaryKey)).map((entry) => entry.primaryKey.replace(/\.[^./]+$/, '')));
+  const copies = new Map<string, ProjectAssetVariant[]>();
+  const kept: ProjectAssetEntry[] = [];
+  for (const entry of entries) {
+    const match = entry.status === 'unused' ? COPY_NAME.exec(entry.primaryKey) : null;
+    if (match && originals.has(match[1])) {
+      const role = match[2] === 'thumb' ? 'thumbnail' : 'optimized';
+      copies.set(match[1], [...(copies.get(match[1]) ?? []), { key: entry.primaryKey, role, size: entry.totalSize }]);
+    } else if (!entry.sources.includes('trash')) {
+      kept.push(entry);
+    }
+  }
+  return kept.map((entry) => {
+    const own = copies.get(entry.primaryKey.replace(/\.[^./]+$/, ''));
+    if (!own || entry.previewKey !== entry.primaryKey) return entry;
+    const preview = own.find((copy) => copy.role === 'thumbnail') ?? own[0];
+    return { ...entry, previewKey: preview.key, variantKeys: [...entry.variantKeys, ...own] };
+  });
 }
 
 interface PendingAssetRef {
@@ -459,7 +489,9 @@ export class ProjectAssetsService {
       source?: ProjectAssetSource;
       kind?: ProjectAssetKind;
       q?: string;
-      sort?: 'size' | 'newest' | 'name';
+      sort?: ProjectAssetSort;
+      /** Lists what a workflow item can take: see `pickableEntries`. */
+      pickable?: boolean;
       page?: number;
       limit?: number;
       refresh?: boolean;
@@ -468,7 +500,7 @@ export class ProjectAssetsService {
     const snap = await this.getSnapshot(userId, projectId, Boolean(options.refresh));
     const q = options.q?.trim().toLowerCase();
 
-    let filtered = snap.entries.filter((entry) => {
+    let filtered = (options.pickable ? pickableEntries(snap.entries) : snap.entries).filter((entry) => {
       if (options.tab === 'in_use' && entry.status !== 'in_use') return false;
       if (options.tab === 'unused' && entry.status !== 'unused') return false;
       if (options.source && !entry.sources.includes(options.source)) return false;
@@ -480,7 +512,9 @@ export class ProjectAssetsService {
     const sort = options.sort ?? 'size';
     filtered = [...filtered].sort((a, b) => {
       if (sort === 'newest') return (b.lastModified ?? 0) - (a.lastModified ?? 0);
+      if (sort === 'oldest') return (a.lastModified ?? 0) - (b.lastModified ?? 0);
       if (sort === 'name') return a.name.localeCompare(b.name);
+      if (sort === 'name-desc') return b.name.localeCompare(a.name);
       return b.totalSize - a.totalSize;
     });
 

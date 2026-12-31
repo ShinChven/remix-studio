@@ -4335,6 +4335,7 @@ import { MODEL_DOCS_MAP } from './lib/model-docs';
 
 export type ProjectAssetStatus = 'in_use' | 'unused';
 export type ProjectAssetSource = 'workflow' | 'album' | 'jobs' | 'trash';
+export type ProjectAssetSort = 'size' | 'newest' | 'oldest' | 'name' | 'name-desc';
 export type ProjectAssetKind = 'image' | 'video' | 'audio' | 'other';
 export type ProjectAssetVariantRole = 'original' | 'optimized' | 'thumbnail' | 'hdr_gainmap' | 'other';
 

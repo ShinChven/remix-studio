@@ -1379,6 +1379,7 @@ const messages: V2Messages = {
     kinds: {
       library: 'ライブラリ',
       album: 'アルバム',
+      assets: 'アセット',
     },
     sorts: {
       newest: '新しい順',
@@ -1398,6 +1399,7 @@ const messages: V2Messages = {
     searchItems: '項目を検索…',
     sortItems: '項目を並べ替え',
     loadingItems: '読み込み中…',
+    assetsHint: '使用中か未使用かを問わず、このプロジェクトに保存されている全ファイルです。ゴミ箱のファイルは含まれません。',
     noItems: '項目が見つかりません',
   },
   imageEditor: {

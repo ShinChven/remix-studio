@@ -1379,6 +1379,7 @@ const messages: V2Messages = {
     kinds: {
       library: '素材庫',
       album: '相簿',
+      assets: '資產',
     },
     sorts: {
       newest: '最新',
@@ -1398,6 +1399,7 @@ const messages: V2Messages = {
     searchItems: '搜尋項目…',
     sortItems: '項目排序',
     loadingItems: '正在載入…',
+    assetsHint: '此專案儲存的所有檔案，無論是否使用中。資源回收筒中的檔案除外。',
     noItems: '找不到項目',
   },
   imageEditor: {

@@ -1379,6 +1379,7 @@ const messages: V2Messages = {
     kinds: {
       library: 'Bibliothèque',
       album: 'Album',
+      assets: 'Fichiers',
     },
     sorts: {
       newest: 'Plus récents',
@@ -1398,6 +1399,7 @@ const messages: V2Messages = {
     searchItems: 'Rechercher des éléments…',
     sortItems: 'Trier les éléments',
     loadingItems: 'Chargement…',
+    assetsHint: 'Tous les fichiers stockés pour ce projet, utilisés ou non, sauf ceux de la corbeille.',
     noItems: 'Aucun élément trouvé',
   },
   imageEditor: {

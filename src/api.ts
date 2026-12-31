@@ -709,7 +709,8 @@ export async function fetchProjectAssets(
     source?: import('./types').ProjectAssetSource;
     kind?: import('./types').ProjectAssetKind;
     q?: string;
-    sort?: 'size' | 'newest' | 'name';
+    sort?: import('./types').ProjectAssetSort;
+    pickable?: boolean;
     page?: number;
     limit?: number;
     refresh?: boolean;
@@ -723,6 +724,7 @@ export async function fetchProjectAssets(
   if (options.sort) params.set('sort', options.sort);
   if (options.page) params.set('page', String(options.page));
   if (options.limit) params.set('limit', String(options.limit));
+  if (options.pickable) params.set('pickable', '1');
   if (options.refresh) params.set('refresh', '1');
   const res = await apiFetch(`/api/projects/${encodeURIComponent(projectId)}/assets?${params.toString()}`, { headers: getHeaders(false) });
   return handleResponse<import('./types').ProjectAssetsResponse>(res, 'Failed to load project assets');

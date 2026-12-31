@@ -8,6 +8,14 @@ Please open a ticket on [GitHub Issues](https://github.com/ShinChven/remix-studi
 
 ---
 
+## On main after 2.11.0
+
+These changes are in source after the 2.11.0 tag. A server pinned to that tag lacks them.
+
+- [Pick any file stored for a project](/concepts/projects#use-a-stored-file-in-a-workflow-step) for an image, video or audio workflow step, whether it is in use or not.
+
+---
+
 ## 2.11.0 — Run models on your own machines
 
 *Connect your own computer or a Google Colab GPU with Remix Runner, hide work from AI agents, import project bundles straight from a drive, and get more reliable exports. Check the [upgrade notes](/operations/upgrading#_2-11-0) first.*

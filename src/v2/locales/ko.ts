@@ -1379,6 +1379,7 @@ const messages: V2Messages = {
     kinds: {
       library: '라이브러리',
       album: '앨범',
+      assets: '에셋',
     },
     sorts: {
       newest: '최신순',
@@ -1398,6 +1399,7 @@ const messages: V2Messages = {
     searchItems: '항목 검색…',
     sortItems: '항목 정렬',
     loadingItems: '불러오는 중…',
+    assetsHint: '사용 여부와 관계없이 이 프로젝트에 저장된 모든 파일입니다. 휴지통의 파일은 제외됩니다.',
     noItems: '항목을 찾을 수 없습니다',
   },
   imageEditor: {
