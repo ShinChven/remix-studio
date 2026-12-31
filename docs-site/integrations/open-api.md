@@ -262,7 +262,7 @@ An album item uses `prompt` in place of `title`.
 
 ## Rate limits
 
-Limits apply per token:
+The following defaults apply per token and per running server process.
 
 | Requests | Limit |
 | :--- | :--- |
@@ -272,6 +272,14 @@ Limits apply per token:
 | Uploads | 120 every 10 minutes |
 
 Over a limit, the API answers `429` `rate_limited` with a `Retry-After` header in seconds. Repeated requests with an invalid token from one address are turned away for a while, also with `429`.
+
+### Configure limits (unreleased)
+
+Server operators can override the [rate limit settings](/guide/configuration#open-api-rate-limits) in the app environment. Each window starts with the first request. Authentication failures are counted per known client IP. All other limits apply independently to each token.
+
+Higher upload rates can increase image processing and storage load for all users. To allow 120 uploads per minute, set only `OPEN_API_UPLOAD_WINDOW_SECONDS=60` in the app environment. Restart the app, or recreate the app container when using the updated Compose file. This resets in-memory counters. Existing clients with a fixed delay still need a shorter delay to use the extra capacity.
+
+During an import, check that upload declarations beyond the first 120 succeed after the first minute. On HTTP 429, wait for `Retry-After` before retrying. Check which endpoint returned the error, since adding items has its own budget. Remove the override and restart or recreate the app to restore the default.
 
 ## CORS
 
