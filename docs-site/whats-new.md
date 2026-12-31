@@ -13,7 +13,7 @@ Please open a ticket on [GitHub Issues](https://github.com/ShinChven/remix-studi
 These changes are in source after the 2.10.0 tag. A server pinned to that tag lacks them. Check [upgrade notes](/operations/upgrading#on-main-after-2-10-0) before switching builds.
 
 - [Authorize a Runner](/integrations/remix-runner) on your computer or Colab. [Run and monitor jobs](/integrations/runner-jobs), inspect model limits and see actual image dimensions. The runner makes images and videos: [choose a model](/integrations/runner-jobs#choose-a-model).
-- [Add a LoRA](/integrations/runner-jobs#add-a-lora) from your runner to a video project's workflow, with its own strength. This is experimental.
+- [Add a LoRA](/integrations/runner-jobs#add-a-lora) from your runner to an image or video project's workflow, with its own strength. This is experimental.
 - [Hide resources from AI agents](/concepts/assistant#hiding-libraries-projects-and-campaigns), including an album separately from its project.
 - [Import project bundles directly from drives](/concepts/exports#from-a-connected-drive), retain Ultra HDR gain maps in bundles and use the same export options in the app and MCP. [Export errors](/concepts/exports#failure-and-recovery) identify individual files and brief download stalls can recover.
 

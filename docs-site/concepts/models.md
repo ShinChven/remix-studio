@@ -29,7 +29,7 @@ The baseline is 2.10.0. Runner is available on main after that release. [Enable 
 | **Remix Runner** (after 2.10.0) | - | Advertised | Model dependent | - |
 | **Civitai** | - | ✅ | ✅ | - |
 
-[Remix Runner](/integrations/runner-jobs) advertises models from your own machines. The current companion offers MiniMax H3 Image, MiniMax H3 Video and LTX-2.5 Video. See [which one to choose](/integrations/runner-jobs#choose-a-model). Some of the video models take [LoRAs](/integrations/runner-jobs#add-a-lora) that are stored on your machine.
+[Remix Runner](/integrations/runner-jobs) advertises models from your own machines. The current companion offers MiniMax H3 Image, Qwen Image 2.1, MiniMax H3 Video and LTX-2.5 Video. See [which one to choose](/integrations/runner-jobs#choose-a-model). Qwen Image 2.1 and some of the video models take [LoRAs](/integrations/runner-jobs#add-a-lora) that are stored on your machine.
 
 **Civitai** has no bundled profiles. A [Civitai project](/concepts/civitai) picks its checkpoint, LoRAs and embeddings from Civitai's catalog, or for video one of Civitai's engines (Wan 2.1, 2.2, 2.2 5B, 2.5, 2.7, 3.0 and Hunyuan). [ComfyUI projects](/concepts/comfyui) need no provider or profile at all: they run whatever models your own ComfyUI workflow loads.
 

@@ -8,7 +8,7 @@ Use Remix Runner when Studio should send a job to one of your computers. For a g
 
 ## Get a model into the picker
 
-1. Check the [Runner installation and hardware guide](https://github.com/ShinChven/remix-runner#readme). It lists every version with the memory, graphics card and download it needs. [Choose a model](#choose-a-model) for the result you want: each one is installed on its own, so an image model won't give you a video model.
+1. Check the [Runner's model list](https://github.com/ShinChven/remix-runner/blob/main/docs/models.md). It shows every version with the memory, graphics card and download it needs. [Choose a model](#choose-a-model) for the result you want: each one is installed on its own, so an image model won't give you a video model.
 2. Deploy a variant compatible with your machine. For example, on an Apple Silicon Mac with the MLX installation and sufficient memory and disk, run `remix-runner models deploy minimax-h3-image@int8`. The download is about 49 GB. Check `remix-runner models list` and activate the model if needed.
 3. [Authorize a runner](/integrations/remix-runner), then run `remix-runner start`. Under **Connected apps → Runners**, check **Access until**, last seen and the status. **Idle** means connected and free. **No model is ready** means there is still no model to take the job.
 4. Expand the model details. Check sizes, ratios and reference limits. Studio creates **Remix Runner** with your first runner. It uses the machine credentials, so it does not appear in the add-provider form. Several machines offering the same model version share the options they all support.
@@ -18,10 +18,13 @@ Use Remix Runner when Studio should send a job to one of your computers. For a g
 | Model | Makes | Pictures it takes | State |
 | --- | --- | --- | --- |
 | MiniMax H3 Image | Images | Reference images | The Mac int8 version is the tested one. Mac bf16 and NVIDIA, including Colab, are experimental. |
+| Qwen Image 2.1 | Images, 1K or 2K | Up to 10 reference images | Experimental. Only the Mac Turbo version has been run, at 1K. **Turbo** needs 8 steps in place of 40, so start with it. |
 | MiniMax H3 Video | Videos with sound, 1 to 15 seconds | Up to 9 reference images, or a start and end frame in the versions named **Start/End Frame** | Experimental. The NVIDIA versions have not been run on a real graphics card. |
 | LTX-2.5 Video | Videos with sound, 1 to 20 seconds | A start frame, an end frame, both or none. No reference images. | Experimental. Only the Mac int4 version has been run, on small clips. |
 
-For a video, check two things before you download tens of gigabytes. The model has to fit your machine, and its license has to allow your use: MiniMax H3 Video and LTX-2.5 each have limits, which the [Runner guide](https://github.com/ShinChven/remix-runner#readme) sums up. For example, on a Mac with 48 GB of memory or more, `remix-runner models deploy ltx-2.5-video@int4` downloads about 26 GB. Restart the runner afterwards.
+For images with your own [LoRA](#add-a-lora), install Qwen Image 2.1: `remix-runner models deploy qwen-image-2.1@turbo-int8` downloads about 18 GB on a Mac.
+
+For a video, check that the model fits your machine before you download tens of gigabytes: the [Runner's model list](https://github.com/ShinChven/remix-runner/blob/main/docs/models.md) shows what each version needs. For example, on a Mac with 48 GB of memory or more, `remix-runner models deploy ltx-2.5-video@int4` downloads about 26 GB. Restart the runner afterwards.
 
 In a **video** project, choose **Remix Runner** and the model, and begin with a short clip at 360p. The longest clip a Mac can make gets shorter as the picture gets larger. A clip over that limit fails with a message that names the longest length that works. Close other large apps first: on a Mac, LTX-2.5 does not check whether a clip fits in memory.
 
@@ -30,17 +33,18 @@ To open or close a video on your own picture, see [Start and end frames](/integr
 ## Add a LoRA
 
 ::: info Not in a release yet
-This needs a Remix Studio newer than 2.10.0 and a Remix Runner that has the `loras` command. It is experimental: so far only LTX-2.5 on a Mac has made short clips with a LoRA.
+This needs a Remix Studio newer than 2.10.0 and a Remix Runner that has the `loras` command. It is experimental: so far only LTX-2.5 and Qwen Image 2.1 Turbo have been used with a LoRA, both on a Mac.
 :::
 
 A LoRA is a small file that adds a style, a character or an object to a model. It is stored on the runner's machine, and Remix Studio shows the ones your runners have.
 
 1. On the runner's machine, install a model that takes LoRAs. The Flash versions do not. On a Mac these do:
-   - Reference images: `remix-runner models deploy minimax-h3-video@int4`
-   - Start and end frame: `remix-runner models deploy minimax-h3-video@frames-int4`
-   - LTX-2.5: `remix-runner models deploy ltx-2.5-video@int4`
+   - Images: `remix-runner models deploy qwen-image-2.1@turbo-int8`
+   - Videos from reference images: `remix-runner models deploy minimax-h3-video@int4`
+   - Videos with a start and end frame: `remix-runner models deploy minimax-h3-video@frames-int4`
+   - Videos with LTX-2.5: `remix-runner models deploy ltx-2.5-video@int4`
 
-   The [Runner guide](https://github.com/ShinChven/remix-runner#loras) lists the download sizes and the NVIDIA versions.
+   The [Runner's model list](https://github.com/ShinChven/remix-runner/blob/main/docs/models.md) has the download sizes and the NVIDIA versions.
 2. Save a Civitai token once with `remix-runner civitai login`. You make the token in your Civitai account settings.
 3. Add the LoRA with the link of its Civitai page. It asks which main model the LoRA is for, and shows the size before it downloads:
 
@@ -49,9 +53,9 @@ A LoRA is a small file that adds a style, a character or an object to a model. I
    ```
 
    A `.safetensors` file you already have works in place of the link. A running runner reports the new LoRA by itself.
-4. In a **video** project, choose **Remix Runner** and the model. Open the workflow's add menu, the one that adds text, images and libraries, and choose **LoRA**.
+4. In an **image** or **video** project, to match the model, choose **Remix Runner** and the model. Open the workflow's add menu, the one that adds text, images and libraries, and choose **LoRA**.
 5. In the new step, choose the LoRA and set its **Strength**. If it shows **Trigger words**, select them to copy them, and paste them into your prompt.
-6. Choose **Add to drafts**. A draft's details list its LoRAs, and so do those of the finished video.
+6. Choose **Add to drafts**. A draft's details list its LoRAs, and so do those of the finished image or video.
 
 Several LoRAs in **one step** make one job each, which is good for comparing. **Add another strength** compares one LoRA with itself. LoRAs in **separate steps** all apply to the same job, up to the model's limit of 4.
 
@@ -82,4 +86,4 @@ Watch **Queue** and the runner's status. Downloading inputs, encoding references
 | Access expired or Update needed | [Renew access](/integrations/remix-runner#when-access-ends) or install a compatible version. An administrator must address a disabled runner. |
 | Generation finished but saving failed | Check storage and retry the existing failed job. When the completed result is retained, Studio can save it without rendering it again. |
 
-Pause to stop new assignments. Rotating the secret invalidates the old one immediately and sends the current job back to the queue. Removing access leaves files on the machine. Check the [Runner README](https://github.com/ShinChven/remix-runner#files-and-settings) for the reference cache and model files. Administrators can review [server-wide limits](/operations/administration#runner-limits).
+Pause to stop new assignments. Rotating the secret invalidates the old one immediately and sends the current job back to the queue. Removing access leaves files on the machine. Check the [Runner's files and settings](https://github.com/ShinChven/remix-runner/blob/main/docs/configuration.md) for the reference cache and model files. Administrators can review [server-wide limits](/operations/administration#runner-limits).
