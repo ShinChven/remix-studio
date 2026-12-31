@@ -79,7 +79,7 @@ It stays the same runner in your list. You can renew before access ends too, but
 ## Start and end frames
 
 ::: info Not in a release yet
-This needs a Remix Studio newer than 2.10.0, and a runner that has one of the models below. The commands are for a Mac with Apple Silicon. The [Runner guide](https://github.com/ShinChven/remix-runner#readme) has the NVIDIA versions, which are untested.
+This needs a Remix Studio newer than 2.10.0, and a runner that has one of the models below. The commands are for a Mac with Apple Silicon. The [Runner's model list](https://github.com/ShinChven/remix-runner/blob/main/docs/models.md) has the NVIDIA versions, which are untested.
 :::
 
 A start and end frame model makes a video that opens on one picture and closes on another. To use it:
