@@ -40,7 +40,8 @@ export interface ProjectWorkflowStep {
   id?: string;
   /**
    * text | library | image | video | audio, and on Civitai projects also
-   * negative_text | negative_text_library | checkpoint | lora.
+   * negative_text | negative_text_library | checkpoint | lora. For Remix Runner
+   * models that take LoRAs, runner_lora.
    */
   itemType: string;
   /** The prompt of a text step, or the storage key a media step pins. */
@@ -58,6 +59,8 @@ export interface ProjectWorkflowStep {
   thumbnailUrl?: string;
   optimizedUrl?: string;
   models?: ProjectWorkflowModel[];
+  /** The LoRAs of a runner_lora step. Each job uses one. */
+  loras?: { key: string; name: string; strength: number }[];
 }
 
 /**

@@ -12,6 +12,8 @@ export const RUNNER_PROTOCOL = 1;
 const name = z.string().trim().min(1).max(200).regex(/^[^\p{Cc}<>]*$/u, 'must be plain text');
 const slug = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,99}$/);
 const seconds = z.number().positive().max(86_400);
+const sha256 = z.string().regex(/^[0-9a-f]{64}$/);
+const strength = z.number().min(-4).max(4);
 
 const mediaLimit = z.object({
   maxFiles: z.number().int().min(1).max(100),
@@ -42,6 +44,17 @@ export const modelManifestSchema = z.object({
     audio: mediaLimit.optional(),
   }),
   outputs: z.array(z.enum(['image', 'video'])).min(1).max(2),
+  // Left out by a model that takes no LoRAs.
+  loras: z.object({
+    max: z.number().int().min(1).max(20),
+    items: z.array(z.object({
+      key: sha256,
+      name,
+      strength,
+      trigger: z.string().max(1000).nullish(),
+      partial: z.boolean().default(false),
+    })).max(1000).default([]),
+  }).nullish(),
 });
 export type ModelManifest = z.infer<typeof modelManifestSchema>;
 
@@ -134,6 +147,8 @@ export interface TaskOptions {
   resolution?: string;
   duration?: number;
   seed?: number;
+  /** Has to be in the options: a runner ignores what it does not know outside them, and refuses it here. */
+  loras?: { key: string; strength: number }[];
 }
 
 /** What RunnerTask.request holds. `storageKey` stays on the server. */
@@ -142,6 +157,8 @@ export interface RunnerTaskRequest {
   options: TaskOptions;
   inputs: (TaskInput & { storageKey: string })[];
   output: { type: 'image' | 'video' };
+  /** The names of `options.loras`, for messages. Stays on the server. */
+  loraNames?: string[];
 }
 
 /** An error the runner API answers with. */

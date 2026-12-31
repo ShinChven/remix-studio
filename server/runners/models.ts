@@ -1,7 +1,10 @@
-import type { ModelConfig, ModelInputLimit, ModelInputLimits, ModelInputType, RunnerModel } from '../../src/types';
+import type { ModelConfig, ModelInputLimit, ModelInputLimits, ModelInputType, RunnerLora, RunnerModel } from '../../src/types';
 import type { ModelManifest } from './protocol';
 
 export const modelKeyOf = (model: { id: string; version: string }) => `${model.id}@${model.version}`;
+
+/** A LoRA as one model has it. A task needs these, and a runner lists the ones it has. */
+export const loraKeyOf = (modelKey: string, lora: { key: string }) => `${modelKey}#${lora.key}`;
 
 export function splitModelKey(key: string): { model: string; version: string } | null {
   const at = key.lastIndexOf('@');
@@ -20,6 +23,7 @@ export function describeModel(manifest: ModelManifest): RunnerModel {
     qualities: options.qualities,
     resolutions: options.resolutions ?? [],
     inputs: Object.fromEntries(INPUT_TYPES.flatMap((type) => (inputLimits[type] ? [[type, inputLimits[type].maxFiles]] : []))),
+    ...(manifest.loras ? { loras: manifest.loras.items.map((lora) => lora.name) } : {}),
   };
 }
 
@@ -58,6 +62,23 @@ function combineInputLimits(manifests: ModelManifest[]): ModelInputLimits {
 }
 
 /**
+ * Every LoRA any of the runners has, unlike the options, which are cut down to
+ * what all of them support: a job goes to a runner that has its LoRAs.
+ */
+function combineLoras(manifests: ModelManifest[]): ModelConfig['loras'] {
+  const supported = manifests.flatMap((manifest) => manifest.loras ?? []);
+  if (supported.length === 0) return undefined;
+  const items = new Map<string, RunnerLora>();
+  for (const { key, name, strength, trigger, partial } of supported.flatMap((loras) => loras.items)) {
+    if (!items.has(key)) items.set(key, { key, name, strength, ...(trigger ? { trigger } : {}), ...(partial ? { partial } : {}) });
+  }
+  return {
+    max: Math.min(...supported.map((loras) => loras.max)),
+    items: [...items.values()].sort((a, b) => a.name.localeCompare(b.name) || a.key.localeCompare(b.key)),
+  };
+}
+
+/**
  * The models a user's runners offer together. Runners that report different
  * options for one version narrow it to what all of them support, so any of them
  * can take any job.
@@ -71,6 +92,7 @@ export function combineManifests(manifests: ModelManifest[]): ModelConfig[] {
   return Array.from(byKey, ([key, group]): ModelConfig => {
     const inputLimits = combineInputLimits(group);
     const [first] = group;
+    const loras = combineLoras(group);
     const resolutions = group.every((m) => m.options.resolutions) ? intersect(group.map((m) => m.options.resolutions!)) : undefined;
     const durations = group.every((m) => m.options.durations) ? intersect(group.map((m) => m.options.durations!)) : undefined;
     return {
@@ -89,6 +111,7 @@ export function combineManifests(manifests: ModelManifest[]): ModelConfig[] {
         ...(inputLimits.audio ? { supportsReferenceAudio: true } : {}),
       },
       inputLimits,
+      ...(loras ? { loras } : {}),
     };
   }).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }

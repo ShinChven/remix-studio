@@ -77,7 +77,7 @@ function toStepView(step: ProjectWorkflowStep, mediaUrls: Record<string, string>
       ? { kind: step.itemType as PreviewKind, url: previewKey ? mediaUrls[previewKey] : undefined }
       : undefined,
     emptySlot: isMedia && !pinned,
-    models: (step.models ?? []).map((model) =>
+    models: [...(step.models ?? []), ...(step.loras ?? [])].map((model) =>
       typeof model.strength === 'number' ? `${model.name} ×${model.strength}` : model.name),
     disabled: Boolean(step.disabled),
   };

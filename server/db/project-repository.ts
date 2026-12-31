@@ -2,6 +2,7 @@ import { Prisma, PrismaClient } from '@prisma/client';
 import crypto from 'crypto';
 import { Project, ProjectStatus, Job, WorkflowItem, AlbumItem, TrashItem, TrashedProject, ComfyBinding, ComfyJobInput, CivitaiGenerationConfig, SourceLibraryItem } from '../../src/types';
 import { civitaiModelItemValue, sanitizeCivitaiBinding, sanitizeCivitaiConfig } from '../../src/lib/civitai';
+import { runnerLoraValue, sanitizeLoras, sanitizeRunnerLora } from '../../src/lib/runnerLoras';
 import { stripToKey } from '../utils/storage-keys';
 import { ForeignFileError, jobFiles, workflowFiles, type StorageOwnership } from '../utils/storage-ownership';
 import { normalizeUltraHdrParams } from '../../src/lib/ultra-hdr-params';
@@ -606,6 +607,7 @@ export class ProjectRepository {
       workflowSnapshot: job.workflowSnapshot ?? null,
       comfyInputs: job.comfyInputs ?? null,
       civitaiParams: job.civitaiParams ?? null,
+      loras: job.loras?.length ? job.loras : null,
       ...((job.status ?? 'draft') === 'pending' ? { hdr } : {}),
       createdAt: job.createdAt ? new Date(job.createdAt) : new Date(),
     }));
@@ -1717,6 +1719,7 @@ export class ProjectRepository {
       workflowSnapshot: remapSnapshot(job.workflowSnapshot),
       comfyInputs: copyJsonColumn(job.comfyInputs),
       civitaiParams: copyJsonColumn(job.civitaiParams),
+      loras: copyJsonColumn(job.loras),
       hdr: copyJsonColumn(job.hdr),
       tags: copyJsonColumn(job.tags),
       sourceItems: copyJsonColumn(job.sourceItems),
@@ -2775,6 +2778,9 @@ export class ProjectRepository {
         if (job.civitaiParams !== undefined && dbStatus === 'draft') {
           updateData.civitaiParams = job.civitaiParams;
         }
+        if (job.loras !== undefined) {
+          updateData.loras = job.loras.length > 0 ? job.loras : Prisma.DbNull;
+        }
 
         // On retry, clear the prior error so the UI doesn't keep showing it.
         if (dbStatus === 'failed' && nextStatus === 'pending') {
@@ -2831,6 +2837,7 @@ export class ProjectRepository {
           workflowSnapshot: job.workflowSnapshot ?? null,
           comfyInputs: job.comfyInputs ?? null,
           civitaiParams: job.civitaiParams ?? null,
+          loras: job.loras?.length ? job.loras : null,
           ...((job.status ?? 'pending') === 'pending' ? { hdr: await queuedHdr() } : {}),
         };
         await this.prisma.job.create({ data: createData as any });
@@ -2953,12 +2960,15 @@ export class ProjectRepository {
       await tx.workflowItem.createMany({
         data: normalizedWorkflow.map((item) => {
           const civitai = sanitizeCivitaiBinding(item.civitai, item.type);
+          const runnerLora = sanitizeRunnerLora(item.runnerLora, item.type);
           return {
           id: takenIds.has(item.id) ? crypto.randomUUID() : item.id,
           projectId,
           type: item.type,
-          // A model item's value is its options' AIRs, kept in step with them.
-          value: item.type === 'model' ? civitaiModelItemValue(civitai?.options) : (item.value ?? null),
+          // A model item's value is its options' AIRs, and a LoRA item's their names, kept in step with them.
+          value: item.type === 'model' ? civitaiModelItemValue(civitai?.options)
+            : runnerLora ? runnerLoraValue(runnerLora.options)
+            : (item.value ?? null),
           order: item.order,
           thumbnailUrl: item.thumbnailUrl ?? null,
           optimizedUrl: item.optimizedUrl ?? null,
@@ -2969,6 +2979,7 @@ export class ProjectRepository {
             ? { nodeId: item.comfyTarget.nodeId, input: item.comfyTarget.input, ...(item.comfyTarget.remix ? { remix: true } : {}) }
             : Prisma.DbNull,
           civitai: civitai ? (civitai as any) : Prisma.DbNull,
+          runnerLora: runnerLora ? (runnerLora as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
           };
         }),
       });
@@ -3015,6 +3026,9 @@ export class ProjectRepository {
     if (j.civitaiParams && typeof j.civitaiParams === 'object') {
       job.civitaiParams = j.civitaiParams as CivitaiGenerationConfig;
     }
+    if (Array.isArray(j.loras)) {
+      job.loras = sanitizeLoras(j.loras);
+    }
     if (Array.isArray(j.tags)) {
       job.tags = j.tags as string[];
     }
@@ -3038,6 +3052,7 @@ export class ProjectRepository {
       disabled: w.disabled ?? false,
       comfyTarget: w.comfyTarget && typeof w.comfyTarget === 'object' ? (w.comfyTarget as ComfyBinding) : undefined,
       civitai: w.civitai && typeof w.civitai === 'object' ? (w.civitai as WorkflowItem['civitai']) : undefined,
+      runnerLora: w.runnerLora ? sanitizeRunnerLora(w.runnerLora, w.type) : undefined,
     };
   }
 

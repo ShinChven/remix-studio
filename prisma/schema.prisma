@@ -360,6 +360,7 @@ model Job {
   workflowSnapshot Json? // WorkflowItem[]
   comfyInputs      Json? // ComfyJobInput[] (ComfyUI projects)
   civitaiParams    Json? // CivitaiGenerationConfig (Civitai projects)
+  loras            Json? // JobLora[] (Remix Runner models)
   // The project's Ultra HDR auto-generation setting when the job was queued:
   // { enabled, params }. Null on jobs queued before it was recorded.
   hdr              Json?
@@ -416,6 +417,7 @@ model WorkflowItem {
   disabled     Boolean @default(false)
   comfyTarget  Json? // ComfyInputTarget (ComfyUI projects)
   civitai      Json? // CivitaiBinding (Civitai projects)
+  runnerLora   Json? // RunnerLoraBinding (Remix Runner models)
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
@@ -1416,6 +1418,7 @@ model Runner {
   hardware       Json?
   models         Json      @default("[]") // the manifest it last sent
   modelKeys      String[]  @default([]) // "model@version" of each entry in `models`
+  loraKeys       String[]  @default([]) // "model@version#key" of each LoRA in `models`
   slots          Int       @default(1)
   sessionId      String?   @unique
   lastSeenAt     DateTime?
@@ -1465,6 +1468,7 @@ model RunnerTask {
   projectId      String
   providerId     String
   modelKey       String // "model@version"
+  loraKeys       String[]  @default([]) // "model@version#key" of each LoRA it needs
   modelName      String
   request        Json // RunnerTaskRequest: prompt, options, inputs, output
   state          String    @default("queued") // queued | running | completed | failed | cancelled

@@ -76,6 +76,7 @@ import {
   normalizeCivitaiAir,
   sanitizeCivitaiConfig,
 } from '../../src/lib/civitai';
+import { RUNNER_LORA_LIMITS, clampLoraStrength, runnerLoraValue } from '../../src/lib/runnerLoras';
 import { CivitaiClient } from '../civitai/civitai-client';
 import { assertSafeProviderApiUrl } from '../utils/url-safety';
 import {
@@ -89,7 +90,7 @@ import {
   resolveSupportedOption,
 } from '../../src/types';
 import type { ProjectJobCounts, ProjectViewResult, ProjectWorkflowStep, PostViewResult } from '../../src/mcp-apps/shared/contracts';
-import type { AlbumItem, CivitaiBinding, CivitaiGenerationConfig, CivitaiResource, CivitaiVideoEngine, CivitaiVideoSettings, CustomModelAlias, ModelConfig, Project, Provider, ProviderModelSettings, ProviderType, WorkflowItem } from '../../src/types';
+import type { AlbumItem, CivitaiBinding, CivitaiGenerationConfig, CivitaiResource, CivitaiVideoEngine, CivitaiVideoSettings, CustomModelAlias, JobLora, ModelConfig, Project, Provider, ProviderModelSettings, ProviderType, RunnerLoraBinding, WorkflowItem } from '../../src/types';
 import { VISUAL_PROJECT_TYPES } from '../../src/lib/project-media';
 
 const MODEL_CATEGORY_VALUES = ['text', 'image', 'audio', 'video'] as const;
@@ -107,6 +108,8 @@ const WORKFLOW_ITEM_TYPES = [
   // Civitai projects only
   'negative_text', 'negative_text_library',
   'checkpoint', 'lora',
+  // Remix Runner models that take LoRAs
+  'runner_lora',
 ] as const;
 const CIVITAI_ONLY_ITEM_TYPES = new Set(['negative_text', 'negative_text_library', 'checkpoint', 'lora']);
 const CIVITAI_SCHEDULER_VALUES = CIVITAI_SCHEDULERS.map((s) => s.value) as [string, ...string[]];
@@ -126,6 +129,10 @@ const CIVITAI_MODELS_SCHEMA = z.array(z.object({
   ref: z.string().min(1).describe('A Civitai model page link (https://civitai.com/models/<id>?modelVersionId=<v>) or AIR (urn:air:…). get_project returns the AIR here.'),
   strength: z.number().min(-5).max(5).optional().describe('LoRA strength (default 1). Ignored for checkpoints and embeddings.'),
 })).max(20).optional().describe('For "checkpoint" and "lora" items (Civitai projects): the options this slot chooses between. Each job uses one, so several options multiply the combinations like a library does — e.g. two checkpoints, or one LoRA listed twice at different strengths.');
+const RUNNER_LORAS_SCHEMA = z.array(z.object({
+  key: z.string().regex(/^[0-9a-f]{64}$/).describe('The LoRA\'s key from the model\'s "loras" in list_available_models, or from get_project'),
+  strength: z.number().min(RUNNER_LORA_LIMITS.strength.min).max(RUNNER_LORA_LIMITS.strength.max).optional().describe('Default: the strength its runner suggests'),
+})).max(RUNNER_LORA_LIMITS.options).optional().describe('For "runner_lora" items (Remix Runner models with "loras"): the LoRAs this step chooses between. Each job uses one, so several multiply the combinations.');
 const CIVITAI_SETTINGS_SCHEMA = z.object({
   sampler: z.enum(CIVITAI_SCHEDULER_VALUES).optional().describe('Sampler, e.g. "eulerA", "dpM2MKarras"'),
   steps: z.number().int().min(1).max(100).optional(),
@@ -653,7 +660,11 @@ function toToolWorkflowItem(item: {
   thumbnailUrl?: string;
   optimizedUrl?: string;
   civitai?: CivitaiBinding;
+  runnerLora?: RunnerLoraBinding;
 }) {
+  if (item.type === 'lora') {
+    return { id: item.id, itemType: 'runner_lora', loras: item.runnerLora?.options ?? [], disabled: item.disabled ?? false };
+  }
   if (item.type === 'model') {
     const slot = item.civitai?.slot === 'checkpoint' ? 'checkpoint' : 'lora';
     return {
@@ -707,6 +718,8 @@ function toToolAlbumItem<Text extends object>(item: AlbumItem, text: Text) {
     size: item.size ?? null,
     sizeFormatted: item.size ? formatSize(item.size) : null,
     ...(item.hdr ? { hdrStatus: item.hdr.status } : {}),
+    // The runner that made it, with the seed and LoRAs it used.
+    ...(item.runner ? { runner: item.runner } : {}),
     // What a Civitai result was generated with: checkpoint or video engine, LoRAs, negative prompt, seed and settings.
     ...(item.civitaiParams ? { civitaiParams: item.civitaiParams } : {}),
     createdAt: item.createdAt,
@@ -945,6 +958,44 @@ export function createAssistantToolDefinitions(deps: ToolDependencies): Assistan
       default:
         return null;
     }
+  }
+
+  /**
+   * The stored form of "runner_lora" items. A LoRA has to be on a runner for
+   * this model, or in the project already, so an update can carry it forward
+   * while its runner has it no more.
+   */
+  function resolveRunnerLoras(
+    items: Array<{ itemType: string; loras?: Array<{ key: string; strength?: number }> }>,
+    model: ModelConfig | undefined,
+    existing: WorkflowItem[],
+  ): { options: Map<number, JobLora[]> } | { error: ToolResult } {
+    const options = new Map<number, JobLora[]>();
+    const known = new Map<string, JobLora>(existing.flatMap((item) => (item.runnerLora?.options ?? []).map((lora) => [lora.key, lora] as const)));
+    for (const lora of model?.loras?.items ?? []) known.set(lora.key, lora);
+    for (const [index, item] of items.entries()) {
+      if (item.itemType !== 'runner_lora') {
+        if (item.loras?.length) return { error: errorResult(`workflowItems[${index}] has "loras", which only "runner_lora" items take.`) };
+        continue;
+      }
+      if (!item.loras) return { error: errorResult(`workflowItems[${index}] ("runner_lora") needs "loras".`) };
+      // A step the user has not filled in yet comes back from get_project empty, and may stay so.
+      if (item.loras.length > 0 && !model?.loras && known.size === 0) {
+        return { error: errorResult(`workflowItems[${index}] is a "runner_lora" item, but ${model ? `model "${model.name}"` : 'the project\'s model'} does not take LoRAs. Pick a Remix Runner model whose list_available_models entry has "loras".`) };
+      }
+      const picked: JobLora[] = [];
+      for (const { key, strength } of item.loras) {
+        const lora = known.get(key);
+        if (!lora) return { error: errorResult(`workflowItems[${index}]: no runner has the LoRA "${key}" for this model. Take a key from the model's "loras" in list_available_models.`) };
+        picked.push({ key, name: lora.name, strength: clampLoraStrength(strength ?? lora.strength) });
+      }
+      options.set(index, picked);
+    }
+    return { options };
+  }
+
+  function runnerLoraItem(options: JobLora[]) {
+    return { type: 'lora' as const, value: runnerLoraValue(options), runnerLora: { options } };
   }
 
   /** Checked before uploads are copied in, so a bad group ID leaves no copied files behind. */
@@ -2494,6 +2545,7 @@ Staged files are kept for 24 hours and count toward the storage quota until then
       modelPageUrl?: string;
       promptLimit?: unknown;
       options?: unknown;
+      loras?: ModelConfig['loras'];
     }> = [];
     const unusable: Array<{
       providerType: string;
@@ -2519,6 +2571,7 @@ Staged files are kept for 24 hours and count toward the storage quota until then
           ...(m.modelPageUrl ? { modelPageUrl: m.modelPageUrl } : {}),
           promptLimit: m.promptLimit,
           options: m.options,
+          ...(m.loras ? { loras: m.loras } : {}),
         });
       }
     }
@@ -3308,6 +3361,7 @@ Workflow item types:
 - "audio_from_library" / "audio_library": reference an audio library. Requires "libraryId".
 - "video": video context slot. Leave "value" empty, set "value" to item.storageKey from get_library_items to pin a specific video file, or set "uploadId" to pin an uploaded file.
 - "video_from_library" / "video_library": reference a video library. Requires "libraryId".
+- "runner_lora": a LoRA for a style, character or object, for a Remix Runner model whose list_available_models entry has "loras". "loras" lists one or more of those by key (with "strength"), one per job; every enabled runner_lora item applies, up to the model's "max". Put the LoRA's "trigger" words in the prompt text.
 
 Civitai projects (type "civitai") generate on Civitai with any checkpoint and LoRA from its catalog. Set providerId to a Civitai provider (list_available_models → civitaiAccounts), leave modelConfigId out, and put settings in civitaiSettings. They make images, or videos with civitaiSettings.mediaType "video" (fixed once the project has jobs or results). Their workflow also takes:
 - "checkpoint": images only; exactly one; "models" lists one or more checkpoints (Civitai link or AIR), one per job. A video's engine (civitaiSettings.video.engine) brings its own model.
@@ -3344,6 +3398,7 @@ Recommended workflow:
         itemType: z.enum(WORKFLOW_ITEM_TYPES).describe('Workflow item type'),
         value: z.string().optional().describe('For "text": the prompt text. For "image"/"audio"/"video": leave empty for a blank slot, or set to item.storageKey from get_library_items to pin a specific file.'),
         models: CIVITAI_MODELS_SCHEMA,
+        loras: RUNNER_LORAS_SCHEMA,
         uploadId: z.string().min(1).optional().describe('For "image"/"audio"/"video": a ready upload from create_upload to pin. The server copies it into the project; leave value empty.'),
         libraryId: z.string().optional().describe('Library ID (required for "library", *_from_library, and *_library types)'),
         selectedTags: z.array(z.string()).optional().describe('Optional tag filter applied when picking items from the library'),
@@ -3382,6 +3437,7 @@ Recommended workflow:
           libraryId?: string;
           selectedTags?: string[];
           models?: { ref: string; strength?: number }[];
+          loras?: { key: string; strength?: number }[];
         }[];
       };
 
@@ -3494,6 +3550,8 @@ Recommended workflow:
       if ('error' in media) return media.error;
       const civitai = await resolveCivitaiItems(userId, type, providerId, workflowItems, []);
       if ('error' in civitai) return civitai.error;
+      const loras = resolveRunnerLoras(workflowItems, modelConfigId ? findProviderModel(providerRecord, modelConfigId) : undefined, []);
+      if ('error' in loras) return loras.error;
 
       // ─── Normalize workflow ───
       const workflow = workflowItems.map((item, idx) => {
@@ -3501,6 +3559,8 @@ Recommended workflow:
         if (civitaiItem) {
           return { id: crypto.randomUUID(), ...civitaiItem, order: idx, selectedTags: item.selectedTags };
         }
+        const runnerLoras = loras.options.get(idx);
+        if (runnerLoras) return { id: crypto.randomUUID(), ...runnerLoraItem(runnerLoras), order: idx };
         let internalType: 'text' | 'library' | 'image' | 'video' | 'audio';
         let internalValue: string;
 
@@ -3547,6 +3607,8 @@ Recommended workflow:
           case 'checkpoint':
           case 'lora':
             throw new Error(`${item.itemType} is stored by civitaiWorkflowItem`);
+          case 'runner_lora':
+            throw new Error('runner_lora is stored by runnerLoraItem');
           default: {
             const exhaustive: never = item.itemType;
             throw new Error(`Unknown workflow itemType: ${exhaustive as string}`);
@@ -3663,6 +3725,7 @@ Important workflow behavior:
         itemType: z.enum(WORKFLOW_ITEM_TYPES).describe('Workflow item type (Civitai projects also take "checkpoint", "lora", "negative_text" and "negative_text_library")'),
         value: z.string().optional().describe('For "text": the prompt text. For "image"/"audio"/"video": file storage key to pin a file.'),
         models: CIVITAI_MODELS_SCHEMA,
+        loras: RUNNER_LORAS_SCHEMA,
         uploadId: z.string().min(1).optional().describe('For "image"/"audio"/"video": a ready upload from create_upload to pin. The server copies it into the project and fills value, thumbnailUrl and optimizedUrl; leave those empty.'),
         libraryId: z.string().optional().describe('Library ID (required for "library" and *_from_library types)'),
         selectedTags: z.array(z.string()).optional().describe('Optional tag filter for library items'),
@@ -3716,6 +3779,7 @@ Important workflow behavior:
           thumbnailUrl?: string;
           optimizedUrl?: string;
           models?: { ref: string; strength?: number }[];
+          loras?: { key: string; strength?: number }[];
         }[];
       };
 
@@ -3902,12 +3966,19 @@ Important workflow behavior:
         const existingWorkflow = await repository.getProjectWorkflow(userId, projectId);
         const civitai = await resolveCivitaiItems(userId, effectiveType, effectiveProviderId, workflowItems, existingWorkflow);
         if ('error' in civitai) return civitai.error;
+        const loraProvider = effectiveProviderId && workflowItems.some((item) => item.itemType === 'runner_lora')
+          ? providerRecord ?? await providerRepository.getPublicProvider(userId, effectiveProviderId)
+          : null;
+        const loras = resolveRunnerLoras(workflowItems, effectiveModelConfigId ? findProviderModel(loraProvider, effectiveModelConfigId) : undefined, existingWorkflow);
+        if ('error' in loras) return loras.error;
 
         updates.workflow = workflowItems.map((item, idx) => {
           const civitaiItem = civitaiWorkflowItem(item.itemType, item.libraryId, item.value, civitai.options.get(idx));
           if (civitaiItem) {
             return { id: item.id || crypto.randomUUID(), ...civitaiItem, order: idx, selectedTags: item.selectedTags, disabled: item.disabled };
           }
+          const runnerLoras = loras.options.get(idx);
+          if (runnerLoras) return { id: item.id || crypto.randomUUID(), ...runnerLoraItem(runnerLoras), order: idx, disabled: item.disabled };
           let internalType: 'text' | 'library' | 'image' | 'video' | 'audio';
           let internalValue: string;
 
@@ -4379,6 +4450,13 @@ Returns the project's "url" — share it so the user can review the drafts befor
           text: JSON.stringify({ error: `${problem.engine} only makes videos from text. Disable the image items or pick another engine (civitaiSettings.video.engine) with update_project.` }),
           isError: true,
         };
+      }
+
+      if (problem?.code === 'lora_not_offered') {
+        return errorResult(`No runner has the LoRA "${problem.lora}" for ${problem.model || 'this project\'s model'}. Remove or disable its "runner_lora" item, or pick another model, with update_project.`);
+      }
+      if (problem?.code === 'lora_limit') {
+        return errorResult(`${problem.model} takes at most ${problem.max} LoRAs at once. Remove or disable some "runner_lora" items with update_project.`);
       }
 
       if (drafts.length === 0) {

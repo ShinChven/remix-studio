@@ -44,9 +44,10 @@ import { composeDraftJobs, seededRandom } from '../services/draft-jobs';
 import { buildRemixJobs, readImageInfo } from '../services/remix-drafts';
 import { REMIX_SOURCE, normalizeImageFormat } from '../../src/lib/remix-size';
 import { estimatePromptLength, isPromptOverLimit, truncatePromptToLimit } from '../../src/types';
-import type { WorkflowItem, Job, Project, LibraryItem, QueueMonitorView, AlbumItem, AlbumItemSort, ComfyWorkflow, CivitaiGenerationConfig } from '../../src/types';
+import type { WorkflowItem, Job, JobLora, Project, LibraryItem, QueueMonitorView, AlbumItem, AlbumItemSort, ComfyWorkflow, CivitaiGenerationConfig } from '../../src/types';
 import { normalizeComfyAddress, parseComfyWorkflow } from '../../src/lib/comfyWorkflow';
 import { civitaiWorkflowItemsFromParams, sanitizeCivitaiConfig } from '../../src/lib/civitai';
+import { runnerLoraValue, sanitizeLoras } from '../../src/lib/runnerLoras';
 import { projectMediaType } from '../../src/lib/project-media';
 import type { ProjectEventPublisher, ProjectLiveEventReason } from '../live/project-live-hub';
 import type { LiveEventPublisher } from '../live/user-live-hub';
@@ -115,7 +116,8 @@ function normalizeJobsForStorage(jobs: Job[], bucket: string): Job[] {
         }))
       : job.comfyInputs;
     const civitaiParams = job.civitaiParams !== undefined ? sanitizeCivitaiConfig(job.civitaiParams) : undefined;
-    return { ...job, imageContexts, videoContexts, audioContexts, workflowSnapshot, comfyInputs, civitaiParams };
+    const loras = job.loras !== undefined ? sanitizeLoras(job.loras) : undefined;
+    return { ...job, imageContexts, videoContexts, audioContexts, workflowSnapshot, comfyInputs, civitaiParams, loras };
   });
 }
 
@@ -188,6 +190,7 @@ function reconstructWorkflowSnapshot(source: {
   videoContexts?: string[];
   audioContexts?: string[];
   civitaiParams?: CivitaiGenerationConfig;
+  loras?: JobLora[];
 }): WorkflowItem[] {
   const items: WorkflowItem[] = [];
   // Fresh ids: these become real workflow items on the project the moment the
@@ -205,6 +208,10 @@ function reconstructWorkflowSnapshot(source: {
   source.imageContexts?.forEach((value) => value && push('image', value));
   source.videoContexts?.forEach((value) => value && push('video', value));
   source.audioContexts?.forEach((value) => value && push('audio', value));
+  // Every LoRA applied to the result, so each gets a step of its own.
+  for (const lora of source.loras ?? []) {
+    items.push({ id: randomUUID(), type: 'lora', value: runnerLoraValue([lora]), order: items.length, runnerLora: { options: [lora] } });
+  }
 
   return items;
 }
@@ -808,7 +815,7 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
       const job = item.jobId ? await repository.getJob(user.userId, projectId, item.jobId) : null;
 
       const snapshot = job?.workflowSnapshot?.length ? job.workflowSnapshot : null;
-      const reconstructed = snapshot ? null : reconstructWorkflowSnapshot({ ...item, civitaiParams: job?.civitaiParams ?? item.civitaiParams });
+      const reconstructed = snapshot ? null : reconstructWorkflowSnapshot({ ...item, civitaiParams: job?.civitaiParams ?? item.civitaiParams, loras: job?.loras ?? sanitizeLoras(item.runner?.loras) });
 
       return c.json({
         workflowSnapshot: await signWorkflowItems(snapshot ?? reconstructed ?? [], storage),

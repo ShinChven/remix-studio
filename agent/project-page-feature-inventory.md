@@ -30,6 +30,7 @@ Every capability of `/v2/project/:id` (`src/v2/pages/ProjectViewer.tsx` and
 - [x] Video / Audio: upload, pick from library, inline player.
 - [x] Library: preview dialog (tag filter + match mode), item count, filtered-tag count, change library.
 - [x] Civitai: prompt / negative switch on text and text-library steps; model steps (checkpoint/LoRA search, options, strength).
+- [x] Remix Runner models that take LoRAs: LoRA step (pick from the runners' LoRAs, strength, trigger words, several to compare; warns when the model does not have one).
 - [x] ComfyUI: its own panel (connection, workflow JSON, node bindings) and settings.
 - [x] Empty workflow hint; "all steps hidden" hint; loading state.
 

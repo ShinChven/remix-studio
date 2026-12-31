@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { imageDisplayUrl } from '../../../api';
 import { civitaiModelPageUrl, civitaiResourceLabel, civitaiSchedulerLabel, civitaiVideoEngine, isCivitaiEmbedding, isCivitaiVideo } from '../../../lib/civitai';
 import { Text } from '../../../m3';
-import type { CivitaiGenerationConfig, Job } from '../../../types';
+import type { CivitaiGenerationConfig, Job, JobLora } from '../../../types';
 import { RunnerJobLog } from '../runners/RunnerJobLog';
 
 /** Runner models are the only ones whose id names a version: "model@version". */
@@ -100,6 +100,11 @@ export function CivitaiParamsTable({ params, sourceCount }: { params?: CivitaiGe
   return <ParamTable label={t('projectViewer.civitai.jobParams')} rows={rows} />;
 }
 
+/** The LoRAs a Remix Runner job uses, with their strengths. */
+export function loraRows(loras: JobLora[] | undefined): Array<{ label: ReactNode; value: ReactNode }> {
+  return (loras ?? []).map((lora) => ({ label: lora.name, value: lora.strength }));
+}
+
 /** Everything an expanded job shows: prompt, submitted values, references, result, error and metadata. */
 export function JobDetails({ job, onLightbox, showResultText, showError, showMetadata, showLog }: { job: Job; onLightbox: OpenLightbox; showResultText?: boolean; showError?: boolean; showMetadata?: boolean; showLog?: boolean }) {
   const { t } = useTranslation();
@@ -111,6 +116,7 @@ export function JobDetails({ job, onLightbox, showResultText, showError, showMet
       </DetailBlock>
       <ComfyJobInputs job={job} />
       <CivitaiParamsTable params={job.civitaiParams} sourceCount={job.imageContexts?.length ?? 0} />
+      <ParamTable label={t('v2.runners.loras.used')} rows={loraRows(job.loras)} />
       {showResultText && job.resultText && (
         <DetailBlock label={t('projectViewer.common.generatedText')} tone="success">
           <div className="v2-code-block">{job.resultText}</div>

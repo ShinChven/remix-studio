@@ -7,6 +7,7 @@ import {
   type Combination,
 } from '../../src/lib/remixEngine';
 import { summarizeComfyPrompt } from '../../src/lib/comfyWorkflow';
+import { runnerLoraProblem, type RunnerLoraProblem } from '../../src/lib/runnerLoras';
 import { civitaiDraftFields, civitaiVideoEngine, isCivitaiVideo } from '../../src/lib/civitai';
 import {
   DEFAULT_AUDIO_PROJECT_CONFIG,
@@ -136,7 +137,9 @@ export type DraftProblem =
   /** Civitai needs a prompt, and every text item feeds the negative prompt. */
   | { code: 'civitai_prompt_required' }
   /** The project's video engine makes videos from text only, and a combination has an image. */
-  | { code: 'civitai_text_only'; engine: string };
+  | { code: 'civitai_text_only'; engine: string }
+  /** A LoRA step does not fit the project's model. */
+  | RunnerLoraProblem;
 
 /**
  * Build `count` draft jobs from a project's workflow, the way the project
@@ -152,6 +155,8 @@ export async function composeDraftJobs(
   random: () => number = Math.random,
 ): Promise<{ jobs: Job[]; missingLibraryIds: string[]; problem?: DraftProblem }> {
   const isComfy = project.type === 'comfyui';
+  const loraProblem = isComfy ? undefined : runnerLoraProblem(workflow, project.type === 'civitai' ? undefined : model);
+  if (loraProblem) return { jobs: [], missingLibraryIds: [], problem: loraProblem };
   const { combinations, missingLibraryIds } = await composeWorkflowCombinations(
     repository,
     userId,
@@ -232,6 +237,7 @@ export async function composeDraftJobs(
     providerId: project.providerId,
     modelConfigId: project.modelConfigId,
     ...settings,
+    loras: combo.loras,
     filename: filename(combo),
     tags: combo.tags,
     sourceItems: combo.sourceItems,

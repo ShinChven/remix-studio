@@ -25,7 +25,45 @@ For a video, check two things before you download tens of gigabytes. The model h
 
 In a **video** project, choose **Remix Runner** and the model, and begin with a short clip at 360p. The longest clip a Mac can make gets shorter as the picture gets larger. A clip over that limit fails with a message that names the longest length that works. Close other large apps first: on a Mac, LTX-2.5 does not check whether a clip fits in memory.
 
-To open or close a video on your own picture, see [Start and end frames](/integrations/remix-runner#start-and-end-frames).
+To open or close a video on your own picture, see [Start and end frames](/integrations/remix-runner#start-and-end-frames). To give it a style, a character or an object, see [LoRAs](#add-a-lora).
+
+## Add a LoRA
+
+::: info Not in a release yet
+This needs a Remix Studio newer than 2.10.0 and a Remix Runner that has the `loras` command. It is experimental: so far only LTX-2.5 on a Mac has made short clips with a LoRA.
+:::
+
+A LoRA is a small file that adds a style, a character or an object to a model. It is stored on the runner's machine, and Remix Studio shows the ones your runners have.
+
+1. On the runner's machine, install a model that takes LoRAs. The Flash versions do not. On a Mac these do:
+   - Reference images: `remix-runner models deploy minimax-h3-video@int4`
+   - Start and end frame: `remix-runner models deploy minimax-h3-video@frames-int4`
+   - LTX-2.5: `remix-runner models deploy ltx-2.5-video@int4`
+
+   The [Runner guide](https://github.com/ShinChven/remix-runner#loras) lists the download sizes and the NVIDIA versions.
+2. Save a Civitai token once with `remix-runner civitai login`. You make the token in your Civitai account settings.
+3. Add the LoRA with the link of its Civitai page. It asks which main model the LoRA is for, and shows the size before it downloads:
+
+   ```bash
+   remix-runner loras add https://civitai.com/models/2895989
+   ```
+
+   A `.safetensors` file you already have works in place of the link. A running runner reports the new LoRA by itself.
+4. In a **video** project, choose **Remix Runner** and the model. Open the workflow's add menu, the one that adds text, images and libraries, and choose **LoRA**.
+5. In the new step, choose the LoRA and set its **Strength**. If it shows **Trigger words**, select them to copy them, and paste them into your prompt.
+6. Choose **Add to drafts**. A draft's details list its LoRAs, and so do those of the finished video.
+
+Several LoRAs in **one step** make one job each, which is good for comparing. **Add another strength** compares one LoRA with itself. LoRAs in **separate steps** all apply to the same job, up to the model's limit of 4.
+
+| What you see | What to do |
+| --- | --- |
+| The menu has no **LoRA** | The model takes none, or the runner is too old. Choose one of the models above, or update the runner. |
+| "No runner has a LoRA for this model yet" | Add one on the runner's machine with the command in the step. |
+| "No runner has “…” for …" | The LoRA was made for another model, or its runner is offline. No jobs are made until you remove it, turn the step off or choose a model that has it. |
+| **Partial** | Some of its layers do not fit this version of the model and are left out. The effect can be weaker. |
+| A queued job waits although a runner is online | Only a runner that has the job's LoRA takes it. If none comes online in time, the job fails and names the LoRA. |
+
+These LoRAs are separate from the ones in [Civitai projects](/concepts/civitai), which run on Civitai's servers.
 
 ## Follow one image
 

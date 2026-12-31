@@ -10,7 +10,7 @@ import {
 
 const row = (id: string, order: number, value = `step ${id}`) => ({
   id, type: 'text', value, order, thumbnailUrl: null, optimizedUrl: null,
-  selectedTags: null, tagMatchMode: null, disabled: false, comfyTarget: null, civitai: null,
+  selectedTags: null, tagMatchMode: null, disabled: false, comfyTarget: null, civitai: null, runnerLora: null as unknown,
 });
 
 describe('workflow version', () => {
@@ -24,6 +24,24 @@ describe('workflow version', () => {
     expect(workflowHash([row('a', 1), row('b', 0)])).not.toBe(base);
     expect(workflowHash([row('a', 0)])).not.toBe(base);
     expect(workflowHash([{ ...row('a', 0), disabled: true }, row('b', 1)])).not.toBe(base);
+  });
+});
+
+describe('a LoRA step', () => {
+  const lora = { key: 'a'.repeat(64), name: 'Neon', strength: 0.8 };
+  const step = (options: unknown) => ({ id: 'l', type: 'lora', value: '', order: 0, runnerLora: { options } });
+
+  it('is part of the workflow version', () => {
+    const at = (strength: number) => workflowHash([{ ...row('a', 0), type: 'lora', runnerLora: { options: [{ ...lora, strength }] } }]);
+    expect(at(1)).not.toBe(at(0.8));
+  });
+
+  it('is accepted empty and with LoRAs, and refused when it holds anything else', () => {
+    expect(readWorkflowInput([step([])])).toHaveLength(1);
+    expect(readWorkflowInput([step([lora])])).toHaveLength(1);
+    for (const bad of ['x', [{ ...lora, key: '../file' }], [null], Array(51).fill(lora)]) {
+      expect(() => readWorkflowInput([step(bad)])).toThrow(WorkflowInputError);
+    }
   });
 });
 

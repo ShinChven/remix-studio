@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Prisma, type PrismaClient, type Runner, type RunnerTask } from '@prisma/client';
-import { modelKeyOf, isOlderVersion } from './models';
+import { loraKeyOf, modelKeyOf, isOlderVersion } from './models';
 import { RunnerApiError, sessionGone, taskGone, type CompleteRequest, type FailRequest, type HeldTask, type RunnerProgress, type SessionRequest } from './protocol';
 import type { RunnerSettingsStore } from './settings';
 
@@ -78,6 +78,7 @@ export class RunnerTaskQueue {
           slots: request.slots,
           models,
           modelKeys: request.models.map(modelKeyOf),
+          loraKeys: request.models.flatMap((model) => (model.loras?.items ?? []).map((lora) => loraKeyOf(modelKeyOf(model), lora))),
         },
       });
       await tx.$executeRaw`UPDATE "Runner" SET "lastSeenAt" = ${UTC_NOW}${runner.online ? Prisma.empty : Prisma.sql`, "idleSince" = ${UTC_NOW}`} WHERE "id" = ${runnerId}`;
@@ -286,7 +287,9 @@ export class RunnerTaskQueue {
     const expired = await this.prisma.$queryRaw<{ id: string }[]>`
       UPDATE "RunnerTask" t SET
         "state" = 'failed', "finishedAt" = ${UTC_NOW}, "updatedAt" = ${UTC_NOW},
-        "error" = 'No runner supporting ' || t."modelName" || ' came online within ' ||
+        "error" = 'No runner supporting ' || t."modelName" ||
+          COALESCE(' with ' || (SELECT string_agg('the LoRA ' || lora, ' and ') FROM jsonb_array_elements_text(t."request"->'loraNames') lora), '') ||
+          ' came online within ' ||
           CASE WHEN u."runnerWaitMinutes" % 60 = 0
             THEN (u."runnerWaitMinutes" / 60) || CASE WHEN u."runnerWaitMinutes" = 60 THEN ' hour' ELSE ' hours' END
             ELSE u."runnerWaitMinutes" || CASE WHEN u."runnerWaitMinutes" = 1 THEN ' minute' ELSE ' minutes' END END || '.'
@@ -313,7 +316,7 @@ export class RunnerTaskQueue {
       UPDATE "RunnerTask" t SET "noRunnerSince" = CASE WHEN s."available" THEN NULL ELSE ${UTC_NOW} END
       FROM (
         SELECT q."id", EXISTS (
-          SELECT 1 FROM "Runner" r WHERE r."userId" = q."userId" AND q."modelKey" = ANY(r."modelKeys") AND ${isAvailable(leaseSeconds)}
+          SELECT 1 FROM "Runner" r WHERE r."userId" = q."userId" AND q."modelKey" = ANY(r."modelKeys") AND q."loraKeys" <@ r."loraKeys" AND ${isAvailable(leaseSeconds)}
         ) AS "available"
         FROM "RunnerTask" q
         WHERE q."state" = 'queued'
@@ -383,10 +386,11 @@ export class RunnerTaskQueue {
         WHERE "id" = (
           SELECT t."id" FROM "RunnerTask" t
           WHERE t."userId" = ${runner.userId} AND t."state" = 'queued' AND t."modelKey" = ANY(${runner.modelKeys}::text[])
+            AND t."loraKeys" <@ ${runner.loraKeys}::text[]
             -- A task that failed here goes to a runner that has not tried it, while there is one.
             AND (NOT (${runnerId} = ANY(t."triedRunnerIds")) OR NOT EXISTS (
               SELECT 1 FROM "Runner" r WHERE r."userId" = t."userId" AND t."modelKey" = ANY(r."modelKeys")
-                AND ${isAvailable(leaseSeconds)} AND NOT (r."id" = ANY(t."triedRunnerIds"))))
+                AND t."loraKeys" <@ r."loraKeys" AND ${isAvailable(leaseSeconds)} AND NOT (r."id" = ANY(t."triedRunnerIds"))))
           ORDER BY t."createdAt", t."id" LIMIT 1
           FOR UPDATE OF t SKIP LOCKED)
         RETURNING "id"`;

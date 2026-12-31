@@ -3,6 +3,7 @@
 import crypto from 'node:crypto';
 import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import { createAssistantToolDefinitions } from '../../server/mcp/tool-definitions';
 import { resetRateLimit } from '../../server/utils/rate-limiter';
 import { FRAMES_MODEL, FakeRunner, IMAGE_MODEL, VIDEO_MODEL, modelKey, sha256 } from '../support/fake-runner';
 import { MOCK_PNG_BASE64 } from '../support/mock-provider.mjs';
@@ -477,6 +478,83 @@ describe('recovery', () => {
     await runner.close();
     expect(await taskRow(next.id)).toMatchObject({ state: 'queued', failures: 0 });
     expect((await api.get('/api/runners')).body.runners[0].state).toBe('offline');
+  });
+});
+
+describe('LoRAs', () => {
+  const neon = { key: 'a'.repeat(64), name: 'Neon', strength: 0.8 };
+  const clay = { key: 'b'.repeat(64), name: 'Clay', strength: 1 };
+  const withLoras = (...loras: (typeof neon)[]) => ({ ...IMAGE_MODEL, loras: { max: 4, items: loras.map((lora) => ({ ...lora, partial: false })) } });
+  const loraStep = (...options: (typeof neon)[]) => ({ id: uid('wf'), type: 'lora', value: 'LoRA', runnerLora: { options } });
+
+  test('a job goes only to a runner with its LoRA, and the album remembers it', async () => {
+    const { user, api } = await newUser();
+    const without = await FakeRunner.online(ctx, api, 'plain', [withLoras(clay)]);
+    const runner = await FakeRunner.online(ctx, api, 'styled', [withLoras(neon)]);
+    const [provider] = (await api.get('/api/providers')).body.filter((item: { type: string }) => item.type === 'RemixRunner');
+    expect(JSON.stringify(provider)).toContain('Neon');
+    const projectId = await startJobs(user, api, 1, { workflow: [loraStep({ ...neon, strength: 0.5 })] });
+
+    expect(await without.claim()).toBeNull();
+    const task = (await runner.claim())!;
+    expect(task.options.loras).toEqual([{ key: neon.key, strength: 0.5 }]);
+    expect(JSON.stringify(task)).not.toContain('Neon');
+    await runner.finish(task, PNG);
+    const [item] = await albumWith(projectId, 1);
+    expect(item.runner).toEqual({ name: 'styled', seed: 7, loras: [{ ...neon, strength: 0.5 }] });
+  });
+
+  test('a job without LoRAs says nothing about them, for runners too old to know', async () => {
+    const { user, api } = await newUser();
+    const runner = await FakeRunner.online(ctx, api, 'styled', [withLoras(neon)]);
+    await startJobs(user, api);
+    expect((await runner.claim())!.options).not.toHaveProperty('loras');
+  });
+
+  test('a job whose LoRA is gone waits, then fails with its name', async () => {
+    const { user, api } = await newUser();
+    const runner = await FakeRunner.online(ctx, api, 'styled', [withLoras(neon)]);
+    const projectId = await startJobs(user, api, 1, { workflow: [loraStep(neon)] });
+    runner.models = [withLoras()];
+    await runner.open();
+    expect(await runner.claim()).toBeNull();
+    await ctx.runnerService.sweep();
+    await ctx.prisma.runnerTask.updateMany({ where: { projectId }, data: { noRunnerSince: minutesAgo(24 * 60) } });
+    await ctx.runnerService.sweep();
+    const [job] = await waitFor(() => jobsOf(projectId), ([found]) => found.status === 'failed');
+    expect(job.error).toContain('with the LoRA Neon came online within');
+  });
+
+  test('an agent can find a LoRA and put it in a workflow, and only a real one', async () => {
+    const { user, api } = await newUser();
+    await FakeRunner.online(ctx, api, 'styled', [withLoras(neon)]);
+    const call = (name: string, input: Record<string, unknown>) =>
+      createAssistantToolDefinitions(ctx.toolDeps).find((tool) => tool.name === name)!.handler(user.id, input);
+    const provider = await providerOf(user);
+    expect((await call('list_available_models', { includeUnusable: false, page: 1, limit: 25 })).text).toContain(neon.key);
+    const create = (item: object) => call('create_project_with_workflow', {
+      name: 'LoRA project', type: 'image', providerId: provider, modelConfigId: modelKey(IMAGE_MODEL),
+      workflowItems: [{ itemType: 'text', value: 'a boat' }, item],
+    });
+    expect((await create({ itemType: 'runner_lora', loras: [{ key: clay.key }] })).isError).toBe(true);
+    expect((await create({ itemType: 'runner_lora' })).isError).toBe(true);
+    expect((await create({ itemType: 'runner_lora', loras: [{ key: neon.key }] })).isError).toBeFalsy();
+    const [stored] = await ctx.prisma.workflowItem.findMany({ where: { project: { userId: user.id }, type: 'lora' } });
+    expect(stored.runnerLora).toEqual({ options: [neon] });
+  });
+
+  test('drafts are refused for a model that does not have the LoRA', async () => {
+    const { user, api } = await newUser();
+    await FakeRunner.online(ctx, api, 'styled', [withLoras(neon), OTHER_VERSION]);
+    const projectId = uid('project');
+    await api.post('/api/projects', { id: projectId, name: 'LoRA project', type: 'image' });
+    await api.put(`/api/projects/${projectId}`, {
+      providerId: await providerOf(user), modelConfigId: modelKey(OTHER_VERSION),
+      workflow: [{ id: uid('wf'), type: 'text', value: 'a boat' }, loraStep(neon)],
+    });
+    const drafted = await api.post(`/api/projects/${projectId}/jobs/generate`, { count: 1 });
+    expect(drafted.text).toContain('lora_not_offered');
+    expect(await jobsOf(projectId)).toHaveLength(0);
   });
 });
 

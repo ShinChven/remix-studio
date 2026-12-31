@@ -1,4 +1,5 @@
 import { LIVE_CLIENT_HEADER, LIVE_CLIENT_ID } from './lib/live';
+import type { RunnerLoraProblem } from './lib/runnerLoras';
 import { isHdrDisplaySupported } from './lib/ultra-hdr-compositor';
 import { AlbumItem, AppData, AutoTagRunStatus, AutoTagScope, AutoTagSettings, CivitaiResource, CivitaiSearchResult, InviteCode, Library, LibraryItem, PasskeySummary, Project, ProjectImportTask, Provider, ProviderModelSettings, ProviderType, SecuritySettings, User, UserDetail, UserRole, UserStatus, UserSummary, TrashItem, TrashedProject, ExportTask, StorageAnalysis, PaginatedResult, PromptLimitMeta, CustomModelAlias, QueueMonitorJobPage, QueueMonitorStatus, QueueMonitorView, RunnerJobStatus, RunnerOverview, RunnerServerSettings } from './types';
 
@@ -930,7 +931,8 @@ export interface PromptLimitOverflow {
 /** Why a workflow's combinations cannot become drafts. */
 export type DraftProblem =
   | { code: 'civitai_prompt_required' }
-  | { code: 'civitai_text_only'; engine: string };
+  | { code: 'civitai_text_only'; engine: string }
+  | RunnerLoraProblem;
 
 /**
  * Build drafts on the server from the project's saved workflow and settings.
