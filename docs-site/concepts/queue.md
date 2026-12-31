@@ -90,7 +90,7 @@ Clearing a failed job removes the job record; it does not delete an album item t
 
 ## Queue Monitor
 
-For **Remix Runner** on main after 2.10.0, check [Waiting for a runner](/integrations/runner-jobs#waiting-for-a-runner). The absence timer counts time without a compatible runner. A busy machine with matching capabilities is a different case. The remote polling intervals above and the ComfyUI queue have separate rules.
+For **Remix Runner** (from 2.11.0), check [Waiting for a runner](/integrations/runner-jobs#waiting-for-a-runner). The absence timer counts time without a compatible runner. A busy machine with matching capabilities is a different case. The remote polling intervals above and the ComfyUI queue have separate rules.
 
 Open **Projects → Queue Monitor** to view project and provider list panes, summary stat tiles, and an **Idle providers** summary:
 

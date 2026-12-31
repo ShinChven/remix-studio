@@ -2,6 +2,33 @@
 
 All notable changes to Remix Studio are documented here by version number.
 
+## [2.11.0] - 2027-01-01
+
+### Added
+
+- **Remix Runner**: Run image and video models on your own computer or a Google Colab GPU. Adds the **Runners** tab in Connected apps, an automatic **Remix Runner** provider, a runner API under `/api/runner/v1` (scope `runner:work`), a PostgreSQL job queue with leases, retries and a wait limit, live progress and logs, and server-wide runner settings for admins. Adds the `20261229100603_add_remix_runner` migration.
+- **Runner Authorization Links**: A runner shows a link, and a signed-in user authorizes it for 7, 30, 90 or 365 days or without an end. A client ID and secret still work. The setup dialog has a Colab cell, and the app links to the runner guide. Adds the `20261230110000_add_runner_authorization` migration.
+- **Start and End Frames for Runner Models**: Models that take a start and end frame get the attached images in that order. **Use a single image as** picks which frame a single image is, in project settings or over MCP. Adds the `20261230120000_add_single_frame` migration.
+- **Runner LoRAs (Experimental)**: Runner models that take LoRAs offer them in the workflow's add menu, with a strength and trigger words. Jobs go only to a runner that has their LoRAs. MCP gets a `runner_lora` item type. Adds the `20261231100000_add_runner_loras` migration.
+- **Hide from AI Agents**: Libraries, projects, project albums and campaigns can be hidden from the assistant, MCP clients and Open API tokens that also hold `mcp:tools`. Tools that name a hidden item fail with `agent_access_blocked`. Adds the `20261230090000_add_agent_access_block` and `20261230100000_add_project_agent_block` migrations.
+- **Import Project Bundles from a Drive**: The Project Bundles page browses connected Google Drive and OneDrive accounts and imports an archive directly, resuming dropped connections. Google Drive lists only archives this app uploaded. Adds the `20261226120000_add_drive_project_import` migration.
+- **Actual Image Dimensions**: Album details show an image's real width and height, and the recycle bin keeps them. Adds the `20261229111032_add_album_image_dimensions` migration.
+- **SoftHDR Preset**: New built-in Ultra HDR preset (`soft_hdr`).
+
+### Changed
+
+- **Default Ultra HDR Look**: SoftHDR replaces Cinema natural as the default, in the app and over MCP.
+- **Ultra HDR in Project Bundles**: Bundles export and import gain maps with their parameters and status. The app and MCP use the same export service and options.
+- **Documentation**: Refreshes the user guides, adds a docs check (`npm run docs:check`) and records a SQL audit.
+
+### Fixed
+
+- **Export Timeouts**: Only time spent waiting for storage counts as idle, and a source read that stalls or breaks resumes from the byte it reached, up to three times. Watermark and Ultra HDR exports no longer keep every source image in memory until the export ends.
+- **Export Errors**: The Exports page shows why an export failed and names the file that caused it. A refused upload no longer ends the server process, and running out of quota no longer hangs the export.
+- **Ultra HDR Switch on Album Exports**: The export dialog counts HDR images across the whole album instead of the loaded page.
+- **Project Import Worker**: The import loop runs only while its worker is active.
+- **Create Group Button**: Lines up with its text field, and stacks below it on narrow screens.
+
 ## [2.10.0] - 2026-12-26
 
 ### Added

@@ -8,7 +8,7 @@ Start with the symptom. Record the Studio version, page, action, time, relevant 
 | --- | --- | --- |
 | Invite rejected | Expiry and remaining uses | Have an admin check [Invites and account status](/operations/administration#give-someone-access). Existing accounts should sign in |
 | Passkey unavailable | Hostname, secure origin and relying party | Use a registered alternative and check [passkey setup](/guide/account-and-security#passkeys) before removing anything |
-| Feature or menu missing | Version, role, project type and overflow menu | Compare [release boundaries](/whats-new#on-main-after-2-10-0). Try [settings search](/guide/studio-navigation#search-and-commands) |
+| Feature or menu missing | Version, role, project type and overflow menu | Compare the [release notes](/whats-new#_2-11-0-—-run-models-on-your-own-machines). Try [settings search](/guide/studio-navigation#search-and-commands) |
 | Previews fail off the host | Can the client reach the public storage address? | Check [storage endpoints](/concepts/storage#internal-and-public-endpoints). Refresh expired links before changing credentials |
 
 ## Drafts and generation

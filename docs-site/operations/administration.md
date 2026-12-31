@@ -38,7 +38,7 @@ Review the removed count and bytes, then refresh the account filter. If space is
 
 ## Runner limits
 
-On main after 2.10.0, admins can open **Connected apps → Runners → Server settings for runners**. Changes apply to all users. Online machines receive timing changes on their next heartbeat.
+From 2.11.0, admins can open **Connected apps → Runners → Server settings for runners**. Changes apply to all users. Online machines receive timing changes on their next heartbeat.
 
 | Setting | Default | Accepted range and effect |
 | --- | --- | --- |

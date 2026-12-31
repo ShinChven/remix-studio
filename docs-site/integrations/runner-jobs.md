@@ -1,7 +1,7 @@
 # Run a job on your own machine
 
-::: info On main after 2.10.0
-The Runner tab and automatic provider require a Studio build that includes Runner support. A pinned 2.10.0 installation does not have them.
+::: info Requires 2.11.0 or later
+Earlier versions do not have the Runners tab or the automatic provider.
 :::
 
 Use Remix Runner when Studio should send a job to one of your computers. For a graph you manage in ComfyUI, use a [ComfyUI project](/concepts/comfyui) instead. Runner makes outbound connections and receives the prompt and input files for the jobs it takes.
@@ -32,8 +32,8 @@ To open or close a video on your own picture, see [Start and end frames](/integr
 
 ## Add a LoRA
 
-::: info Not in a release yet
-This needs a Remix Studio newer than 2.10.0 and a Remix Runner that has the `loras` command. It is experimental: so far only LTX-2.5 and Qwen Image 2.1 Turbo have been used with a LoRA, both on a Mac.
+::: info Experimental
+This needs Remix Studio 2.11.0 or later and a Remix Runner that has the `loras` command. So far only LTX-2.5 and Qwen Image 2.1 Turbo have been used with a LoRA, both on a Mac.
 :::
 
 A LoRA is a small file that adds a style, a character or an object to a model. It is stored on the runner's machine, and Remix Studio shows the ones your runners have.

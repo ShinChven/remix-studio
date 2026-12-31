@@ -116,7 +116,7 @@ The shared tool layer can list and search libraries, browse their items or read 
 
 See [Multi-Agent Assistant](/concepts/assistant) for the in-app approval flow and [MCP & MCP Apps](/integrations/mcp) for external clients.
 
-On main after 2.10.0, to keep a library away from agents, turn on **Hide from AI agents** in its settings. See [Hiding Libraries, Projects and Campaigns](/concepts/assistant#hiding-libraries-projects-and-campaigns).
+From 2.11.0, to keep a library away from agents, turn on **Hide from AI agents** in its settings. See [Hiding Libraries, Projects and Campaigns](/concepts/assistant#hiding-libraries-projects-and-campaigns).
 
 Open library pages and the libraries list refresh on their own when the assistant, an MCP client or another tab adds, edits or removes items, so there is no need to reload the page to see an agent's work.
 

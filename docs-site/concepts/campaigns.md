@@ -20,7 +20,7 @@ A campaign stores a name, description, status, posts, and a set of connected soc
 
 Assigning a channel targets that social account for posts in the campaign. Disconnecting the account removes its stored tokens and stops campaigns from targeting it; it does not delete posts already published on the social platform.
 
-On main after 2.10.0, to keep the assistant and MCP clients away from a campaign and its posts, turn on **Hide from AI agents** in its settings. See [Hiding Libraries, Projects and Campaigns](/concepts/assistant#hiding-libraries-projects-and-campaigns).
+From 2.11.0, to keep the assistant and MCP clients away from a campaign and its posts, turn on **Hide from AI agents** in its settings. See [Hiding Libraries, Projects and Campaigns](/concepts/assistant#hiding-libraries-projects-and-campaigns).
 
 ## Posts
 

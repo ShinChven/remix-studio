@@ -83,7 +83,7 @@ Export one from the **Projects** page: open a project card's menu and choose **E
 
 ### Bundle Layout
 
-The gain-map files and HDR round trip described below require main after 2.10.0.
+The gain-map files and HDR round trip described below require 2.11.0 or later.
 
 | Path | Contents |
 | :--- | :--- |
@@ -108,7 +108,7 @@ Progress is shown per file on the import page, and the finished entry links stra
 
 #### From a connected drive
 
-Available on main after 2.10.0. On 2.10.0, download the bundle and use the file upload above.
+Available from 2.11.0. On earlier versions, download the bundle and use the file upload above.
 
 A bundle that was released to a drive does not have to be downloaded first. The same page lists the drives connected on the [Releases](#drive-releases) page: choose **Browse**, then **Import** next to the archive.
 
@@ -123,7 +123,7 @@ Bundle uploads are a single request body. If a reverse proxy sits in front of th
 
 ### Verify a round trip
 
-Take a project with one pinned note and a known image. Wait for any desired HDR processing to finish, export the **project**, and check the completed archive for `project.json` and its media. Save the ZIP independently. Import it and open the new project from the completion link. Compare the workflow, note, album count and a downloaded image with the source. On main after 2.10.0, verify a ready gain map as well. Check the provider and any instance credentials before running again. Keep the source until the checks pass.
+Take a project with one pinned note and a known image. Wait for any desired HDR processing to finish, export the **project**, and check the completed archive for `project.json` and its media. Save the ZIP independently. Import it and open the new project from the completion link. Compare the workflow, note, album count and a downloaded image with the source. From 2.11.0, verify a ready gain map as well. Check the provider and any instance credentials before running again. Keep the source until the checks pass.
 
 If the import fails, read the task error. An album archive lacks the manifest. For a quota failure, check unpacked media size. For an expired drive, reconnect the correct account and submit a new import only after checking whether a project was already created. See [storage cleanup options](/operations/administration#resolve-a-storage-warning).
 
@@ -150,7 +150,7 @@ The delivery worker:
 
 Removing a connection deletes its stored credentials. It does not remove files already uploaded to that drive.
 
-On main after 2.10.0, project bundles on a drive can be [imported back](#from-a-connected-drive) without downloading them first.
+From 2.11.0, project bundles on a drive can be [imported back](#from-a-connected-drive) without downloading them first.
 
 Every drive authorizes over OAuth, so Remix Studio only ever holds a revocable, scoped token — never an account password.
 
@@ -166,7 +166,7 @@ See [Selling Exports](/concepts/selling-exports).
 
 ## Failure and Recovery
 
-On main after 2.10.0, the export view includes more specific errors and the worker can resume interrupted source reads.
+From 2.11.0, the export view includes more specific errors and the worker can resume interrupted source reads.
 
 Export and delivery tasks store attempts, claim/heartbeat state, and error text. Worker loops can reclaim stale tasks after a process interruption. A failed task remains visible for diagnosis, and a failed export shows its reason on the Exports page, naming the file when one file caused it (select it for the full message); create a new export or delivery after correcting the underlying storage, credential, or remote-service problem.
 

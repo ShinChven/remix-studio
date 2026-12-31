@@ -3,7 +3,7 @@
 Use the summary to choose a service, then check the enabled models in its profile. Tables below include examples from large catalogs. Each is attached to a [provider](/concepts/providers); you supply the API key for the providers you want to use. You can also define custom model aliases per provider.
 
 ::: tip
-The baseline is 2.10.0. Runner is available on main after that release. [Enable models for Foundry and OpenRouter](/concepts/providers#connect-a-provider) before opening a picker. Model availability for a given workflow also depends on which providers you have configured and what your keys can access.
+The baseline is 2.11.0, the first release with Runner. [Enable models for Foundry and OpenRouter](/concepts/providers#connect-a-provider) before opening a picker. Model availability for a given workflow also depends on which providers you have configured and what your keys can access.
 :::
 
 ## 1. High-Level Provider Summary
@@ -26,7 +26,7 @@ The baseline is 2.10.0. Runner is available on main after that release. [Enable 
 | **APIMart** | ✅ | ✅ | ✅ | ✅ |
 | **Azure Foundry** | ✅ | ✅ | ✅ | ✅ |
 | **OpenRouter** | ✅ | ✅ | - | - |
-| **Remix Runner** (after 2.10.0) | - | Advertised | Model dependent | - |
+| **Remix Runner** (from 2.11.0) | - | Advertised | Model dependent | - |
 | **Civitai** | - | ✅ | ✅ | - |
 
 [Remix Runner](/integrations/runner-jobs) advertises models from your own machines. The current companion offers MiniMax H3 Image, Qwen Image 2.1, MiniMax H3 Video and LTX-2.5 Video. See [which one to choose](/integrations/runner-jobs#choose-a-model). Qwen Image 2.1 and some of the video models take [LoRAs](/integrations/runner-jobs#add-a-lora) that are stored on your machine.

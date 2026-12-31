@@ -1,7 +1,7 @@
 # Authorizing a Runner
 
-::: info On main after 2.10.0
-If **Connected apps → Runners** is absent, check the [installed version](/operations/upgrading#on-main-after-2-10-0). Already connected? [Choose a model and run a job](/integrations/runner-jobs).
+::: info Requires 2.11.0 or later
+If **Connected apps → Runners** is absent, check the [installed version](/operations/upgrading#_2-11-0). Already connected? [Choose a model and run a job](/integrations/runner-jobs).
 :::
 
 [Remix Runner](https://github.com/ShinChven/remix-runner) is a separate program that runs models on your own computer, or on a Google Colab GPU, and saves the results to your project albums. Before it can take jobs, it needs access to your account. This page covers giving it access, renewing it, and taking it away. Installing the program and downloading models is covered in [its README](https://github.com/ShinChven/remix-runner#readme).
@@ -78,8 +78,8 @@ It stays the same runner in your list. You can renew before access ends too, but
 
 ## Start and end frames
 
-::: info Not in a release yet
-This needs a Remix Studio newer than 2.10.0, and a runner that has one of the models below. The commands are for a Mac with Apple Silicon. The [Runner's model list](https://github.com/ShinChven/remix-runner/blob/main/docs/models.md) has the NVIDIA versions, which are untested.
+::: info Requires 2.11.0 or later
+This needs Remix Studio 2.11.0 or later, and a runner that has one of the models below. The commands are for a Mac with Apple Silicon. The [Runner's model list](https://github.com/ShinChven/remix-runner/blob/main/docs/models.md) has the NVIDIA versions, which are untested.
 :::
 
 A start and end frame model makes a video that opens on one picture and closes on another. To use it:
