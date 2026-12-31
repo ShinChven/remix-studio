@@ -21,6 +21,7 @@ export function RunnerModels({ models }: { models: RunnerModel[] }) {
             <Text variant="body-small" className="text-on-surface-variant">{t('v2.runners.models.sizes', { list: [...model.qualities, ...model.resolutions].join(', ') })}</Text>
             <Text variant="body-small" className="text-on-surface-variant">{t('v2.runners.models.ratios', { list: model.aspectRatios.join(', ') })}</Text>
             <Text variant="body-small" className="text-on-surface-variant">{t('v2.runners.models.references', { list: inputs(model).join(', ') || t('v2.runners.models.none') })}</Text>
+            {model.loras && <Text variant="body-small" className="text-on-surface-variant">{t('v2.runners.models.loras', { list: model.loras.join(', ') || t('v2.runners.models.none') })}</Text>}
           </li>
         ))}
       </ul>

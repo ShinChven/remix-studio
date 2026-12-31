@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { imageDisplayUrl } from '../../../api';
 import { civitaiOptionLabel } from '../../../lib/civitai';
+import { loraLabel } from '../../../lib/runnerLoras';
 import { Button, Dialog, Icon, Text } from '../../../m3';
 import type { Library, Project, WorkflowItem } from '../../../types';
 import { kindMeta } from '../../ui/entityMeta';
@@ -15,6 +16,7 @@ const STEP_ICONS: Record<WorkflowItem['type'], string> = {
   audio: kindMeta('audio').icon,
   library: 'photo_library',
   model: 'hexagon',
+  lora: 'layers',
 };
 
 function Fact({ label, value }: { label: ReactNode; value: ReactNode }) {
@@ -96,6 +98,13 @@ export function ProjectPreviewDialog({ project, libraries, onClose }: { project:
                     <ul className="v2-preview-step__list">
                       {(item.civitai?.options || []).map((option, i) => (
                         <li key={i}>{civitaiOptionLabel(option, item.civitai!.slot)}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {item.type === 'lora' && (
+                    <ul className="v2-preview-step__list">
+                      {(item.runnerLora?.options ?? []).map((lora, i) => (
+                        <li key={i}>{loraLabel(lora)}</li>
                       ))}
                     </ul>
                   )}

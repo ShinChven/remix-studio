@@ -461,9 +461,9 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
   const [isRefreshingLibraries, setIsRefreshingLibraries] = useState(false);
   const [libraryRefreshError, setLibraryRefreshError] = useState<string | null>(null);
 
-  const workflowPickerType: Exclude<WorkflowItemTypeKind, 'library' | 'model'> = (() => {
+  const workflowPickerType: Exclude<WorkflowItemTypeKind, 'library' | 'model' | 'lora'> = (() => {
     const item = (localProject.workflow || []).find((workflowItem) => workflowItem.id === selectingLibraryForItemId);
-    return item && item.type !== 'library' && item.type !== 'model' ? item.type : 'text';
+    return item && item.type !== 'library' && item.type !== 'model' && item.type !== 'lora' ? item.type : 'text';
   })();
 
   const [isLoadingWorkflow, setIsLoadingWorkflow] = useState(true);
@@ -1848,9 +1848,13 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
 
   /** Explain why the server could not turn the workflow into drafts. */
   const showDraftProblem = (problem: DraftProblem) => {
-    setWorkflowError(problem.code === 'civitai_text_only'
-      ? t('projectViewer.civitai.video.textOnlyHint', { engine: problem.engine })
-      : t('projectViewer.civitai.promptRequired'));
+    const messages: Record<DraftProblem['code'], () => string> = {
+      civitai_prompt_required: () => t('projectViewer.civitai.promptRequired'),
+      civitai_text_only: () => t('projectViewer.civitai.video.textOnlyHint', { ...problem }),
+      lora_not_offered: () => t('v2.runners.loras.notOffered', { ...problem }),
+      lora_limit: () => t('v2.runners.loras.limit', { ...problem }),
+    };
+    setWorkflowError(messages[problem.code]());
     setTimeout(() => setWorkflowError(null), 4000);
   };
 

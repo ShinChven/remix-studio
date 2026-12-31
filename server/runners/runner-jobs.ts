@@ -5,6 +5,7 @@ import {
   resolveSupportedAspectRatio,
   resolveSupportedOption,
   type Job,
+  type JobLora,
   type ModelConfig,
   type ModelInputType,
   type RunnerJobStatus,
@@ -17,7 +18,7 @@ import type { QueuedJob } from '../queue/queue-manager';
 import type { VideoProcessor } from '../queue/video-processor';
 import type { S3Storage } from '../storage/s3-storage';
 import { Semaphore } from '../utils/concurrency';
-import { splitModelKey } from './models';
+import { loraKeyOf, splitModelKey } from './models';
 import type { CompleteRequest, RunnerProgress, RunnerTaskRequest } from './protocol';
 import type { RunnerSettingsStore } from './settings';
 import type { RunnerTaskFiles } from './task-files';
@@ -201,7 +202,10 @@ export class RunnerJobs {
       });
       if (count === 0) return false;
       await tx.runnerTask.create({
-        data: { id: taskId, userId, jobId: job.id, projectId, providerId, modelKey, modelName: model?.name ?? modelKey, request: request as unknown as Prisma.InputJsonValue },
+        data: {
+          id: taskId, userId, jobId: job.id, projectId, providerId, modelKey, modelName: model?.name ?? modelKey, request: request as unknown as Prisma.InputJsonValue,
+          loraKeys: (request.options.loras ?? []).map((lora) => loraKeyOf(modelKey, lora)),
+        },
       });
       return true;
     });
@@ -244,7 +248,13 @@ export class RunnerJobs {
       inputs.push({ index, type, role, ...await this.files.describe(queued.userId, taskId, index, type, source) });
     }
     if (model) checkInputLengths(model, inputs);
-    const request: RunnerTaskRequest = { prompt: job.prompt, options: settings, inputs, output: { type: output } };
+    const loras = job.loras ?? [];
+    if (model && loras.length > 0) checkLoras(model, loras);
+    const request: RunnerTaskRequest = {
+      prompt: job.prompt, inputs, output: { type: output },
+      options: { ...settings, ...(loras.length > 0 ? { loras: loras.map(({ key, strength }) => ({ key, strength })) } : {}) },
+      ...(loras.length > 0 ? { loraNames: loras.map((lora) => lora.name) } : {}),
+    };
     return { request, settings };
   }
 
@@ -259,7 +269,7 @@ export class RunnerJobs {
       const bytes = await this.storage.read(task.outputKey);
       const shared = {
         userId, projectId, job, aspectRatio: job.aspectRatio, modelConfigId: job.modelConfigId, providerId: job.providerId,
-        runner: { name: task.runnerName ?? '', seed: (task.result as unknown as CompleteRequest | null)?.seed },
+        runner: { name: task.runnerName ?? '', seed: (task.result as unknown as CompleteRequest | null)?.seed, ...(job.loras ? { loras: job.loras } : {}) },
       };
       if ((task.request as unknown as RunnerTaskRequest).output.type === 'video') {
         await this.videoProcessor.processCompletedVideo({ ...shared, videoBytes: bytes, mimeType: task.outputMimeType ?? undefined, resolution: job.resolution, duration: job.duration });
@@ -296,6 +306,15 @@ function frameRoles(model: ModelConfig | undefined): ('first_frame' | 'last_fram
   const roles = model?.inputLimits?.image?.roles ?? [];
   if (roles.includes('reference')) return [];
   return (['first_frame', 'last_frame'] as const).filter((role) => roles.includes(role));
+}
+
+/**
+ * A LoRA no runner has right now is not refused: the job waits for one that has
+ * it, as it does for a model whose runner is offline.
+ */
+function checkLoras(model: ModelConfig, loras: JobLora[]): void {
+  if (!model.loras) throw new Error(`${model.name} does not take LoRAs.`);
+  if (loras.length > model.loras.max) throw new Error(`${model.name} takes at most ${model.loras.max} LoRAs at once.`);
 }
 
 function checkInputCounts(model: ModelConfig, types: ModelInputType[]): void {

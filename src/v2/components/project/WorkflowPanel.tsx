@@ -9,6 +9,7 @@ import { CivitaiSettingsPanel } from './CivitaiSettings';
 import { ComfySettingsPanel, ComfyWorkflowPanel } from './ComfyWorkflowPanel';
 import { HoverMenuButton } from '../../ui/HoverMenuButton';
 import { ProjectMenu } from './ProjectMenu';
+import { RunnerLoraStep } from './RunnerLoraStep';
 import type { DraftsProgress } from './RunDock';
 import { SettingsPanel } from './SettingsPanel';
 import { WorkflowStep } from './WorkflowStep';
@@ -137,6 +138,14 @@ export function WorkflowPanel(props: WorkflowPanelProps) {
     requestAnimationFrame(() => workflowListRef.current?.scrollTo({ top: workflowListRef.current.scrollHeight, behavior: 'smooth' }));
   };
 
+  // Shown for the models of the user's own runners that take LoRAs, and counted against what one job may use.
+  const runnerLoras = isComfy || isCivitai ? undefined : model?.loras;
+  const runnerLoraSteps = items.filter((item) => item.type === 'lora' && !item.disabled).length;
+  const addRunnerLora = () => {
+    saveProject({ ...localProject, workflow: [...items, { id: crypto.randomUUID(), type: 'lora', value: '', order: items.length, runnerLora: { options: [] } }] });
+    requestAnimationFrame(() => workflowListRef.current?.scrollTo({ top: workflowListRef.current.scrollHeight, behavior: 'smooth' }));
+  };
+
   /** In a Civitai project, text and text libraries feed the prompt, or the negative prompt once switched. */
   const promptSwitch = (item: WorkflowItem) => {
     if (!isCivitai) return undefined;
@@ -196,6 +205,11 @@ export function WorkflowPanel(props: WorkflowPanelProps) {
       {isCivitai && (
         <MenuItem icon="layers" disabled={lorasUnsupported} supportingText={lorasUnsupported ? t('projectViewer.civitai.video.noLorasHint', { engine: engine.label }) : undefined} onSelect={() => addModelItem('lora')}>
           {t('projectViewer.civitai.loraShort')}
+        </MenuItem>
+      )}
+      {runnerLoras && (
+        <MenuItem icon="layers" disabled={runnerLoraSteps >= runnerLoras.max} supportingText={runnerLoraSteps >= runnerLoras.max ? t('v2.runners.loras.limit', { max: runnerLoras.max }) : undefined} onSelect={addRunnerLora}>
+          {t('v2.runners.loras.title')}
         </MenuItem>
       )}
       {supportsVideoInput && addItem('video', kindMeta('video').icon, t('projectViewer.common.video'))}
@@ -329,6 +343,23 @@ export function WorkflowPanel(props: WorkflowPanelProps) {
                     index={index}
                     providerId={isCivitai ? localProject.providerId : undefined}
                     videoEngine={civitaiVideo ? engine : undefined}
+                    draggedIndex={props.draggedIndex}
+                    dragOverIndex={props.dragOverIndex}
+                    onDragStart={props.onDragStart}
+                    onDragOver={props.onDragOver}
+                    onDrop={props.onDrop}
+                    onDragEnd={props.onDragEnd}
+                    onRemove={props.onRemoveItem}
+                    onToggleDisable={props.onToggleDisable}
+                    onChange={updateItem}
+                    gridView={isExpanded}
+                  />
+                ) : item.type === 'lora' ? (
+                  <RunnerLoraStep
+                    key={item.id}
+                    item={item}
+                    index={index}
+                    model={model}
                     draggedIndex={props.draggedIndex}
                     dragOverIndex={props.dragOverIndex}
                     onDragStart={props.onDragStart}

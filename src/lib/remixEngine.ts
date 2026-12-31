@@ -1,6 +1,7 @@
-import { CivitaiResource, ComfyInputTarget, ComfyJobInput, LibraryType, SourceLibraryItem, WorkflowItem } from '../types';
+import { CivitaiResource, ComfyInputTarget, ComfyJobInput, JobLora, LibraryType, SourceLibraryItem, WorkflowItem } from '../types';
 import { isSameComfyTarget } from './comfyWorkflow';
 import { CivitaiPicks, civitaiOptionLabel } from './civitai';
+import { combineLoras, loraLabel } from './runnerLoras';
 
 export interface Combination {
   prompt: string;
@@ -16,6 +17,8 @@ export interface Combination {
   comfyInputs?: ComfyJobInput[];
   /** Civitai projects: the checkpoint, LoRAs and negative prompt this combination picked. */
   civitai?: CivitaiPicks;
+  /** Remix Runner models: the LoRAs this combination picked. */
+  loras?: JobLora[];
 }
 
 /**
@@ -24,7 +27,7 @@ export interface Combination {
  * the picked items loaded afterwards.
  */
 export type Choice = {
-  type: 'text' | 'image' | 'video' | 'audio' | 'model',
+  type: 'text' | 'image' | 'video' | 'audio' | 'model' | 'lora',
   value: string,
   tags?: string[],
   title?: string,
@@ -33,6 +36,8 @@ export type Choice = {
   negative?: boolean,
   /** Civitai projects: the checkpoint or LoRA a model item contributes. */
   model?: { slot: 'checkpoint' | 'lora', resource: CivitaiResource },
+  /** Remix Runner models: the LoRA a LoRA item contributes. */
+  lora?: JobLora,
   itemId?: string,
   libraryId?: string,
 };
@@ -60,7 +65,7 @@ function hasTextValue(item: WorkflowItem): boolean {
 }
 
 function toComfyInput(choice: Choice): ComfyJobInput | null {
-  return choice.target && choice.type !== 'model' ? { ...choice.target, kind: choice.type, value: choice.value } : null;
+  return choice.target && choice.type !== 'model' && choice.type !== 'lora' ? { ...choice.target, kind: choice.type, value: choice.value } : null;
 }
 
 /**
@@ -121,6 +126,16 @@ export function buildWorkflowChoices(workflow: WorkflowItem[], libraries: Choice
           model: { slot, resource },
         })));
       }
+    } else if (item.type === 'lora') {
+      const options = item.runnerLora?.options || [];
+      if (options.length > 0) {
+        allChoices.push(options.map((lora) => ({
+          type: 'lora',
+          value: lora.key,
+          title: options.length > 1 ? loraLabel(lora) : undefined,
+          lora,
+        })));
+      }
     } else if (item.type === 'text') {
       if (hasTextValue(item)) allChoices.push([{ type: 'text', value: item.value.trim(), target, negative }]);
     } else if (item.type === 'image') {
@@ -166,6 +181,7 @@ export function choicesToCombination(combo: Choice[]): Combination {
   const negatives: string[] = [];
   let checkpoint: CivitaiResource | undefined;
   const loras: CivitaiResource[] = [];
+  const runnerLoras: JobLora[] = [];
 
   for (const c of combo) {
     if (c.type === 'text' && c.negative) negatives.push(c.value);
@@ -177,6 +193,7 @@ export function choicesToCombination(combo: Choice[]): Combination {
       if (existing >= 0) loras.splice(existing, 1);
       loras.push(c.model.resource);
     }
+    if (c.lora) runnerLoras.push(c.lora);
     if (c.type === 'image') images.push(c.value);
     if (c.type === 'video') videos.push(c.value);
     if (c.type === 'audio') audios.push(c.value);
@@ -207,6 +224,7 @@ export function choicesToCombination(combo: Choice[]): Combination {
     civitai: checkpoint || loras.length > 0 || negatives.length > 0
       ? { model: checkpoint, resources: loras, negativePrompt: negatives.join('\n\n') || undefined }
       : undefined,
+    loras: runnerLoras.length > 0 ? combineLoras(runnerLoras) : undefined,
   };
 }
 
@@ -239,6 +257,7 @@ export function countWorkflowCombinations(workflow: WorkflowItem[], librarySize:
     if (item.disabled) continue;
     const size = item.type === 'library' ? librarySize(item)
       : item.type === 'model' ? modelOptionCount(item)
+      : item.type === 'lora' ? item.runnerLora?.options.length ?? 0
       : item.type === 'text' ? (hasTextValue(item) ? 1 : 0)
       : (item.value ? 1 : 0);
     if (size === 0) continue;

@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { RUNNER_LORA_LIMITS, sanitizeLoras } from '../../src/lib/runnerLoras';
 import type { WorkflowItem } from '../../src/types';
 
 /**
@@ -40,13 +41,16 @@ interface StoredWorkflowRow {
   disabled: boolean;
   comfyTarget: unknown;
   civitai: unknown;
+  runnerLora: unknown;
 }
 
 /** The version of a workflow as stored: it changes whenever any step changes, from any writer. */
 export function workflowHash(rows: readonly StoredWorkflowRow[]): string {
   const canonical = [...rows]
     .sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-    .map((r) => [r.id, r.type, r.value, r.order, r.thumbnailUrl, r.optimizedUrl, r.selectedTags ?? null, r.tagMatchMode, r.disabled, r.comfyTarget ?? null, r.civitai ?? null]);
+    .map((r) => [r.id, r.type, r.value, r.order, r.thumbnailUrl, r.optimizedUrl, r.selectedTags ?? null, r.tagMatchMode, r.disabled, r.comfyTarget ?? null, r.civitai ?? null,
+      // Only on the steps that have it, so other workflows keep the version open pages hold.
+      ...(r.runnerLora ? [r.runnerLora] : [])]);
   return crypto.createHash('sha256').update(JSON.stringify(canonical)).digest('hex').slice(0, 16);
 }
 
@@ -61,7 +65,7 @@ export function checkWorkflowSave(currentRows: readonly StoredWorkflowRow[], nex
   }
 }
 
-const WORKFLOW_ITEM_TYPES = new Set(['text', 'library', 'image', 'video', 'audio', 'model']);
+const WORKFLOW_ITEM_TYPES = new Set(['text', 'library', 'image', 'video', 'audio', 'model', 'lora']);
 const MAX_WORKFLOW_ITEMS = 2000;
 
 const optionalString = (v: unknown) => v === undefined || v === null || typeof v === 'string';
@@ -93,6 +97,12 @@ export function readWorkflowInput(input: unknown): WorkflowItem[] {
     if (step.selectedTags !== undefined && step.selectedTags !== null
       && !(Array.isArray(step.selectedTags) && step.selectedTags.every((t) => typeof t === 'string'))) {
       throw new WorkflowInputError(`${at}.selectedTags must be a list of tags.`);
+    }
+    if (step.type === 'lora') {
+      const options = (step.runnerLora as { options?: unknown } | null | undefined)?.options ?? [];
+      if (!Array.isArray(options) || options.length > RUNNER_LORA_LIMITS.options || sanitizeLoras(options).length !== options.length) {
+        throw new WorkflowInputError(`${at}.runnerLora.options must be a list of at most ${RUNNER_LORA_LIMITS.options} LoRAs, each with a key, a name and a strength.`);
+      }
     }
   });
   return input as WorkflowItem[];

@@ -5811,6 +5811,7 @@
 .v2-civitai-thumb[data-small] { width: 36px; height: 36px; }
 .v2-civitai-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .v2-civitai-card { display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: var(--md-sys-shape-corner-medium); background: var(--md-sys-color-surface-container-high); }
+.v2-lora-card { display: flex; min-width: 0; flex-direction: column; gap: 8px; padding: 8px; border-radius: var(--md-sys-shape-corner-medium); background: var(--md-sys-color-surface-container-high); }
 .v2-civitai-results { display: flex; max-height: 240px; flex-direction: column; gap: 4px; overflow-y: auto; }
 
 /* ---------- Users page ---------- */

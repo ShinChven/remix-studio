@@ -129,6 +129,12 @@ These tools are offered to external MCP clients only. The in-app assistant has n
 
 Models are resolved with the project's Civitai account and reused as they are when carried forward from `get_project`. `draft_jobs` drafts Civitai combinations like any other.
 
+### LoRAs on a Remix Runner
+
+After 2.10.0, a Remix Runner model that takes LoRAs has `loras` in its `list_available_models` entry: `max`, the most one job can use, and `items` with each LoRA's `key`, `name`, `strength` and `trigger` words. Add one to a workflow with an item of type `runner_lora`, whose `loras` lists one or more by `key`, each with an optional `strength`. One item gives each job one of its LoRAs, and separate items all apply. The Civitai type `lora` does not work here. See [Add a LoRA](/integrations/runner-jobs#add-a-lora).
+
+### ComfyUI projects
+
 [ComfyUI projects](/concepts/comfyui) are set up in the app, since they start from an exported workflow graph; an agent can read them, draft their jobs and start them.
 
 ### Item references

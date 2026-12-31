@@ -40,6 +40,13 @@ The sign-in requests, answers and security rules are in `mcp-oauth-implementatio
 - Each user has one provider of type `RemixRunner`, made with their first runner. Its models are what
   the runners report, not `PROVIDER_MODELS_MAP`. Use `getAllProviderModels` to include them.
 - A model is `<id>@<version>`. Two versions are two models, and a job runs only on a runner with its own.
+- **LoRAs** live on the runners. A LoRA's key is the SHA-256 of its file. `Runner.loraKeys` holds what a session offers
+  and `RunnerTask.loraKeys` what a task needs, as `<model>@<version>#<key>`; every query that matches by `modelKeys`
+  must also match these (`task."loraKeys" <@ runner."loraKeys"`). The picker shows the LoRAs of all runners together,
+  unlike options, which are cut down to what all support. They travel in the task's `options`, because a runner too old
+  for them refuses unknown options but ignores unknown fields elsewhere.
+- A LoRA step is a workflow item of type `lora` with `runnerLora` (`src/lib/runnerLoras.ts`, `RunnerLoraStep.tsx`), and
+  `runner_lora` in MCP. It shares nothing with Civitai's LoRAs, which are type `model` items, and `lora` in MCP.
 - Results are saved two at a time, because making thumbnails needs the whole image in memory.
 
 ## Tests

@@ -1,7 +1,7 @@
 import { APIMART_TEXT_MODELS, APIMART_VIDEO_MODELS, APIMART_AUDIO_MODELS } from './lib/apimart-models';
 import type { StorageTierKey } from './lib/storage-tiers';
 
-export type WorkflowItemType = 'text' | 'library' | 'image' | 'video' | 'audio' | 'model';
+export type WorkflowItemType = 'text' | 'library' | 'image' | 'video' | 'audio' | 'model' | 'lora';
 
 export interface WorkflowItem {
   id: string;
@@ -18,6 +18,38 @@ export interface WorkflowItem {
   comfyTarget?: ComfyBinding;
   /** Civitai projects only: the part of the generation this item feeds. */
   civitai?: CivitaiBinding;
+  /** `lora` items only: the LoRAs on the user's Remix Runners to choose between. */
+  runnerLora?: RunnerLoraBinding;
+}
+
+/** A LoRA on a Remix Runner as a job uses it. */
+export interface JobLora {
+  /** The SHA-256 of its file, which is the same on every runner that has it. */
+  key: string;
+  /** Its name when it was picked, to show once no runner has it any more. */
+  name: string;
+  strength: number;
+}
+
+/**
+ * What a `lora` workflow item holds. Like a library, each job takes one of the
+ * options, so options multiply the combinations. Every enabled LoRA item
+ * applies to a job.
+ */
+export interface RunnerLoraBinding {
+  options: JobLora[];
+}
+
+/** A LoRA the user's Remix Runners have for a model. */
+export interface RunnerLora {
+  key: string;
+  name: string;
+  /** The strength it starts at. */
+  strength: number;
+  /** Words that bring it out in a prompt. */
+  trigger?: string;
+  /** Part of the file does not fit this model and is left out. */
+  partial?: boolean;
 }
 
 /**
@@ -237,6 +269,8 @@ export interface ModelConfig {
   };
   /** Remix Runner models: which reference files the model accepts. A type left out is not accepted. */
   inputLimits?: ModelInputLimits;
+  /** Remix Runner models that take LoRAs: how many a job may use, and the ones the user's runners have. */
+  loras?: { max: number; items: RunnerLora[] };
 }
 
 export type ModelInputType = 'image' | 'video' | 'audio';
@@ -4119,6 +4153,8 @@ export interface Job {
   comfyInputs?: ComfyJobInput[];
   /** Civitai projects only: the model, resources and parameters this job runs with. */
   civitaiParams?: CivitaiGenerationConfig;
+  /** Remix Runner jobs only: the LoRAs this job uses. */
+  loras?: JobLora[];
 }
 
 /**
@@ -4141,6 +4177,7 @@ export type JobConfiguration = Pick<
 export interface AlbumItemRunner {
   name: string;
   seed?: number;
+  loras?: JobLora[];
 }
 
 export interface AlbumItem {
@@ -4518,6 +4555,8 @@ export interface RunnerModel {
   resolutions: string[];
   /** Reference files it accepts, by type. */
   inputs: Partial<Record<ModelInputType, number>>;
+  /** The names of the LoRAs it has for this model. Unset when the model takes none. */
+  loras?: string[];
 }
 
 export interface RunnerInfo {

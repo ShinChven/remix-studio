@@ -8,7 +8,7 @@ import { ChoiceTiles } from '../../ui/ChoiceTiles';
 import { Segmented } from '../../ui/Toolbar';
 import { useViewerKeys } from '../../lib/useViewerKeys';
 import { useToast } from '../../ui/useToast';
-import { CivitaiParamsTable, ParamTable, type OpenLightbox } from './JobDetails';
+import { CivitaiParamsTable, ParamTable, type OpenLightbox, loraRows } from './JobDetails';
 import { useCopy } from '../../lib/useCopy';
 
 interface AlbumDetailDialogProps {
@@ -167,6 +167,7 @@ function AlbumPromptContent({ projectId, item }: { projectId: string; item: Albu
       )}
       <Text variant="body-medium" className="v2-album-detail__prompt-text">{item.prompt || t('v2.project.albumDetails.emptyPrompt')}</Text>
       <CivitaiParamsTable params={item.civitaiParams} sourceCount={images.length} />
+      <ParamTable label={t('v2.runners.loras.used')} rows={loraRows(item.runner?.loras)} />
       {item.runner && (
         <ParamTable
           label={t('v2.runners.job.params')}
