@@ -1,6 +1,6 @@
 ---
 name: version
-description: Cut a new release for Remix Studio — inspect git changes since the last version tag, bump the semver version in package.json, write a CHANGELOG.md entry, commit, and create the matching git tag. Use when the user asks to "release", "bump the version", "cut a version", "tag a release", or "update the changelog".
+description: Cut a new release for Remix Studio — inspect git changes since the last version tag, bump the semver version in package.json, write a CHANGELOG.md entry, and open a release pull request. CI tags the merged version. Use when the user asks to "release", "bump the version", "cut a version", "tag a release", or "update the changelog".
 ---
 
 # Release a new version
@@ -8,7 +8,7 @@ description: Cut a new release for Remix Studio — inspect git changes since th
 This skill walks through cutting a new version of Remix Studio. Versions follow
 [semver](https://semver.org) (`MAJOR.MINOR.PATCH`), the changelog follows the
 [Keep a Changelog](https://keepachangelog.com) format, and each release is tagged
-`vMAJOR.MINOR.PATCH`.
+`vMAJOR.MINOR.PATCH` by CI when its version change is merged into `main`.
 
 ## Steps
 
@@ -56,7 +56,7 @@ State the version you chose and why before writing files. If it's a judgment cal
 ### 4. Bump `package.json`
 
 Update the `version` field. Prefer `npm` so the value is written consistently (do **not**
-let it create the tag or commit yet — this skill controls those):
+let it create the tag or commit — CI creates the tag):
 
 ```bash
 npm version <new-version> --no-git-tag-version
@@ -87,27 +87,30 @@ already in `CHANGELOG.md` and mirror their tone and granularity.
 
 Follow [update-docs](../update-docs/SKILL.md) for the full release diff. Cover each changed task in its owning article. Promote shipped main-only notices, update the release summary, migration notes and version labels, and verify both docs builds. Include the reviewed documentation files in the proposed release commit.
 
-### 7. Show the user, then commit and tag
+### 7. Show the user, then commit on a release branch
 
 Before committing, summarize the version bump and the changelog entry for the user and get
-confirmation. Then:
+confirmation. Then, on a branch cut from an up-to-date `origin/main`:
 
 ```bash
+git switch -c chore/release-v<new-version>
 git add package.json CHANGELOG.md
 # Also stage the reviewed lockfile and documentation paths individually.
 git commit -m "chore(release): v<new-version>"
-git tag -a v<new-version> -m "v<new-version>"
 ```
+
+Do **not** create the tag. Push the branch and open a pull request only when the user asks.
 
 ### 8. Report
 
-Tell the user the new version, the tag created, and remind them to push when ready:
+Tell the user the new version, and that **merging the pull request releases it**. After the
+merge, once the `test` workflow passes on `main`, `.github/workflows/release.yml` tags the
+tested commit and starts the `docker` workflow on the tag, which publishes the versioned
+images and the GitHub Release.
 
-```bash
-git push && git push origin v<new-version>
-```
-
-Do **not** push automatically — leave that to the user unless they explicitly ask.
+If the release does not appear, open the `release` run in GitHub Actions. Re-running a failed
+run is safe: it does not move an existing tag, and it starts the build again if the tag has no
+release yet. If the release run passed and the `docker` run on the tag failed, re-run that one.
 
 ## Notes
 
