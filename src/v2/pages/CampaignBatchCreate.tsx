@@ -153,7 +153,7 @@ export function CampaignBatchCreate() {
     }));
 
     const additions = pickedItems.flatMap<BatchQueueItem>((item) => {
-      if (item.type !== 'image' && item.type !== 'video') return [];
+      if (item.sourceKind === 'assets' || (item.type !== 'image' && item.type !== 'video')) return [];
       const key = importKey(item.sourceKind, item.sourceId, item.itemId);
       if (existingKeys.has(key)) return [];
 

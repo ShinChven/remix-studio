@@ -1,4 +1,4 @@
-export type MediaPickerSourceKind = 'library' | 'album';
+export type MediaPickerSourceKind = 'library' | 'album' | 'assets';
 
 export interface MediaPickerSourceMemory {
   kind: MediaPickerSourceKind;
@@ -21,7 +21,7 @@ export function getLastMediaPickerSource(scope: string): MediaPickerSourceMemory
     const raw = window.localStorage.getItem(storageKey(scope));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<MediaPickerSourceMemory>;
-    if (parsed?.kind !== 'library' && parsed?.kind !== 'album') return null;
+    if (parsed?.kind !== 'library' && parsed?.kind !== 'album' && parsed?.kind !== 'assets') return null;
     if (typeof parsed.sourceId !== 'string' || !parsed.sourceId) return null;
     return { kind: parsed.kind, sourceId: parsed.sourceId };
   } catch {

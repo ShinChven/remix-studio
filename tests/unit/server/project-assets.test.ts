@@ -68,6 +68,28 @@ describe('ProjectAssetsService', () => {
     expect(ext?.external).toBe(true);
     expect(ext?.totalSize).toBe(0);
 
+    // Picking for a workflow item: used and unused files alike, but nothing the recycle bin holds.
+    const pickable = await service.listAssets(userId, projectId, { kind: 'image', pickable: true, sort: 'oldest' });
+    const pickableKeys = pickable.items.map((i) => i.primaryKey);
+    expect(pickableKeys).toContain(`${prefix}unused.png`);
+    expect(pickableKeys).toContain(`${prefix}snap.png`);
+    expect(pickableKeys).not.toContain(`${prefix}trash.png`);
+    const local = pickableKeys.filter((key) => key.startsWith(prefix));
+    expect(local).toEqual(['album.png', 'snap.png', 'comfy.png', 'unused.png'].map((name) => prefix + name));
+    const byNameDesc = await service.listAssets(userId, projectId, { sort: 'name-desc' });
+    expect(byNameDesc.items[0].name).toBe('unused.png');
+
+    // An unused upload's copies come with it rather than as cards of their own.
+    objects.push(
+      { key: `${prefix}unused.thumb.png`, size: 10, lastModified: new Date(500) },
+      { key: `${prefix}unused.opt.png`, size: 20, lastModified: new Date(500) },
+      { key: `${prefix}lone.opt.png`, size: 30, lastModified: new Date(600) },
+    );
+    const grouped = await service.listAssets(userId, projectId, { tab: 'unused', pickable: true, sort: 'oldest', refresh: true });
+    expect(grouped.items.map((i) => i.name)).toEqual(['unused.png', 'lone.opt.png']);
+    expect(grouped.items[0].primaryKey).toBe(`${prefix}unused.png`);
+    expect(grouped.items[0].previewUrl).toBe(`https://signed/${prefix}unused.thumb.png`);
+
     const outcome = await service.deleteUnusedKeys(userId, projectId, [
       `${prefix}album.png`,
       `${prefix}snap.png`,

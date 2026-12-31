@@ -1378,6 +1378,7 @@ const en = {
     kinds: {
       library: 'Library',
       album: 'Album',
+      assets: 'Assets',
     },
     sorts: {
       newest: 'Newest',
@@ -1397,6 +1398,7 @@ const en = {
     searchItems: 'Search items…',
     sortItems: 'Sort items',
     loadingItems: 'Loading items…',
+    assetsHint: 'Every file stored for this project, used or not. Files in the recycle bin are left out.',
     noItems: 'No items found',
   },
   imageEditor: {

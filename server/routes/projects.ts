@@ -2460,13 +2460,14 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
       const rawKind = c.req.query('kind');
       const kind = rawKind === 'image' || rawKind === 'video' || rawKind === 'audio' || rawKind === 'other' ? rawKind : undefined;
       const rawSort = c.req.query('sort');
-      const sort = rawSort === 'newest' || rawSort === 'name' ? rawSort : 'size';
+      const sort = rawSort === 'newest' || rawSort === 'oldest' || rawSort === 'name' || rawSort === 'name-desc' ? rawSort : 'size';
+      const pickable = c.req.query('pickable') === '1';
       const q = c.req.query('q');
       const page = parseInt(c.req.query('page') || '1', 10) || 1;
       const limit = parseInt(c.req.query('limit') || '48', 10) || 48;
       const refresh = c.req.query('refresh') === '1' || c.req.query('refresh') === 'true';
 
-      const result = await assetsService.listAssets(user.userId, projectId, { tab, source, kind, sort, q, page, limit, refresh });
+      const result = await assetsService.listAssets(user.userId, projectId, { tab, source, kind, sort, pickable, q, page, limit, refresh });
       return c.json(result);
     } catch (e) {
       console.error('[GET /api/projects/:id/assets]', e);

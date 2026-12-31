@@ -29,3 +29,27 @@ test('create an image project, generate with the mock provider, and see the resu
   await expect(page.getByRole('heading', { name }).first()).toBeVisible();
   await expect(page.locator('main img').first()).toBeVisible();
 });
+
+test('a workflow image step can take a stored file that nothing uses any more', async ({ page, request }) => {
+  const projectId = `e2e-assets-${Date.now()}`;
+  const workflow = [{ id: 'wf-image', type: 'image', value: '' }];
+  expect((await request.post('/api/projects', { data: { id: projectId, name: 'E2E Assets', type: 'image', createdAt: Date.now(), workflow, jobs: [], album: [] } })).ok()).toBe(true);
+  const pixel = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const upload = await request.post('/api/images', { data: { base64: pixel, projectId } });
+  expect(upload.ok()).toBe(true);
+  const { key } = await upload.json();
+  const fileName = key.split('/').pop();
+
+  await page.goto(`/project/${projectId}`);
+  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  const picker = page.getByRole('dialog', { name: 'Pick Workflow Item' });
+  await picker.getByText('Assets', { exact: true }).click();
+  await expect(picker.locator('.v2-pick')).toHaveCount(1);
+  await picker.getByRole('button', { name: fileName }).click();
+  await expect(picker).toBeHidden();
+
+  // The step keeps the file itself, which now counts as in use.
+  await expect.poll(async () => (await (await request.get(`/api/projects/${projectId}/workflow`)).json())[0]?.value ?? '').toContain(key);
+  const assets = await (await request.get(`/api/projects/${projectId}/assets?refresh=1&tab=in_use`)).json();
+  expect(assets.items.map((item: { primaryKey: string }) => item.primaryKey)).toContain(key);
+});

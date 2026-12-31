@@ -1,11 +1,12 @@
 import i18n from '../i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { fetchLibraries, fetchLibrary, fetchLibraryItems, fetchProject, fetchProjectAlbum, fetchProjects, imageDisplayUrl } from '../../api';
+import { fetchLibraries, fetchLibrary, fetchLibraryItems, fetchProject, fetchProjectAlbum, fetchProjectAssets, fetchProjects, imageDisplayUrl } from '../../api';
 import { getLastMediaPickerSource, setLastMediaPickerSource } from '../../lib/media-picker-memory';
 import { projectMediaType } from '../../lib/project-media';
 import { Button, Dialog, FilterChip, Icon, MenuButton, MenuItem, Select, Text, useMediaQuery } from '../../m3';
-import type { AlbumItem, AlbumItemSort, AspectRatioCount, Library, LibraryItem, LibraryType, Project, ProjectType } from '../../types';
+import type { AlbumItem, AlbumItemSort, AspectRatioCount, Library, LibraryItem, LibraryType, Project, ProjectAssetEntry, ProjectAssetSort, ProjectType } from '../../types';
+import { PAGE_SIZES } from '../lib/useListParams';
 import { usePaginationScroll } from '../lib/usePaginationScroll';
 import { kindMeta } from '../ui/entityMeta';
 import { KindBadge } from '../ui/KindBadge';
@@ -14,10 +15,12 @@ import { PagedFooter, PageSizeSelect } from '../ui/PagedFooter';
 import { SearchField } from '../ui/SearchField';
 import { Segmented } from '../ui/Toolbar';
 
-export type PickerSourceKind = 'library' | 'album';
+export type PickerSourceKind = 'library' | 'album' | 'assets';
 export type UniversalPickerSort = AlbumItemSort;
 
 const DEFAULT_ITEM_PAGE_SIZE = 100;
+/** The assets endpoint returns at most 200 files a page, so there is no "All" for them. */
+const ASSET_PAGE_SIZES = PAGE_SIZES.filter((size) => size !== 'all' && size <= 200);
 
 export interface UniversalPickedItem {
   sourceKind: PickerSourceKind;
@@ -42,7 +45,8 @@ interface PickerSource {
   name: string;
   description?: string;
   type: LibraryType;
-  itemCount: number;
+  /** Unknown for project assets until they are listed. */
+  itemCount?: number;
   createdAt?: number;
 }
 
@@ -63,6 +67,8 @@ export interface MediaPickerProps {
   defaultSourceKind?: PickerSourceKind;
   fixedSourceId?: string;
   sourceKinds?: PickerSourceKind[];
+  /** Adds this project's stored files as a source, used or not. Media only: text has no files. */
+  assetsProject?: Pick<Project, 'id' | 'name'>;
   multiple?: boolean;
   enableImageVersionSelection?: boolean;
   memoryKey?: string;
@@ -155,6 +161,31 @@ function fromAlbumItem(item: AlbumItem, source: PickerSource): PickerItem {
   };
 }
 
+const ASSET_SORTS: Record<UniversalPickerSort, ProjectAssetSort> = { newest: 'newest', oldest: 'oldest', 'name-asc': 'name', 'name-desc': 'name-desc' };
+
+function fromAsset(asset: ProjectAssetEntry, source: PickerSource): PickerItem {
+  const url = asset.primaryUrl || asset.previewUrl || '';
+  const hasPreview = asset.previewKey !== asset.primaryKey;
+  const previewRole = asset.variantKeys.find((variant) => variant.key === asset.previewKey)?.role;
+  return {
+    sourceKind: 'assets',
+    sourceId: source.id,
+    sourceName: source.name,
+    sourceLabel: source.name,
+    itemId: asset.id,
+    id: asset.id,
+    type: source.type,
+    title: asset.name,
+    value: url,
+    rawUrl: url,
+    // A video without a thumbnail previews as itself, which an <img> cannot show.
+    previewUrl: source.type === 'image' || hasPreview ? asset.previewUrl : undefined,
+    thumbnailUrl: hasPreview && previewRole === 'thumbnail' ? asset.previewUrl : undefined,
+    size: asset.variantKeys.find((variant) => variant.key === asset.primaryKey)?.size || undefined,
+    createdAt: asset.lastModified,
+  };
+}
+
 function SortMenu({ value, onChange, label }: { value: UniversalPickerSort; onChange: (v: UniversalPickerSort) => void; label: string }) {
   const current = SORTS.find((s) => s.value === value) ?? SORTS[0];
   return (
@@ -208,7 +239,7 @@ export function AspectRatioMenu({ options, selected, onChange }: { options: Aspe
 }
 
 /**
- * Picks items from libraries and project albums: sources on the side (a menu on phones), then a
+ * Picks items from libraries, project albums and one project's stored files: sources on the side (a menu on phones), then a
  * paged, searchable grid. Single mode picks on click; multiple mode collects a selection.
  */
 export function MediaPicker({
@@ -219,6 +250,7 @@ export function MediaPicker({
   defaultSourceKind = 'library',
   fixedSourceId,
   sourceKinds = DEFAULT_SOURCE_KINDS,
+  assetsProject,
   multiple = true,
   enableImageVersionSelection = false,
   memoryKey,
@@ -235,7 +267,15 @@ export function MediaPicker({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const projectTypeSet = useMemo(() => (projectTypes ? new Set<string>(projectTypes) : null), [projectTypeKey]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const enabledKinds = useMemo(() => sourceKinds.filter((k) => DEFAULT_SOURCE_KINDS.includes(k)), [kindsKey]);
+  const assetsType = useMemo(() => allowedTypes.find((type) => type !== 'text'), [allowedKey]);
+  const assetsProjectId = assetsProject?.id;
+  const assetsProjectName = assetsProject?.name ?? '';
+  const hasAssets = Boolean(assetsProjectId && assetsType) && !fixedSourceId;
+  const enabledKinds = useMemo<PickerSourceKind[]>(
+    () => [...sourceKinds.filter((k) => DEFAULT_SOURCE_KINDS.includes(k)), ...(hasAssets ? (['assets'] as const) : [])],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [kindsKey, hasAssets],
+  );
   const memoryEnabled = !!memoryKey && !fixedSourceId;
   const remembered = useMemo(() => (memoryEnabled && isOpen ? getLastMediaPickerSource(memoryKey!) : null), [memoryEnabled, memoryKey, isOpen]);
   const preferredKind = remembered && enabledKinds.includes(remembered.kind) ? remembered.kind : defaultSourceKind;
@@ -315,7 +355,7 @@ export function MediaPicker({
         } else if (kind === 'library') {
           const result = await fetchLibraries(1, 500, undefined, false);
           if (!cancelled) setLibraries(result.items || []);
-        } else {
+        } else if (kind === 'album') {
           const result = await fetchProjects(1, 500, undefined, 'all', false, true);
           if (!cancelled) setProjects(result.items || []);
         }
@@ -357,14 +397,19 @@ export function MediaPicker({
     [enabledTypes, projectTypeSet, projects, fixedSourceId],
   );
 
-  const sources = activeKind === 'library' ? librarySources : albumSources;
+  const assetSources = useMemo<PickerSource[]>(
+    () => (hasAssets ? [{ id: assetsProjectId!, kind: 'assets', name: assetsProjectName, type: assetsType! }] : []),
+    [hasAssets, assetsProjectId, assetsProjectName, assetsType],
+  );
+
+  const sources = activeKind === 'library' ? librarySources : activeKind === 'album' ? albumSources : assetSources;
   const filteredSources = useMemo(() => {
-    const q = compact ? '' : sourceQuery.trim().toLowerCase();
+    const q = compact || activeKind === 'assets' ? '' : sourceQuery.trim().toLowerCase();
     return sortSources(
       sources.filter((s) => fixedSourceId === s.id || (selectedTypes.has(s.type) && (!q || s.name.toLowerCase().includes(q) || s.description?.toLowerCase().includes(q)))),
       sourceSort,
     );
-  }, [compact, sourceQuery, sourceSort, selectedTypes, sources, fixedSourceId]);
+  }, [activeKind, compact, sourceQuery, sourceSort, selectedTypes, sources, fixedSourceId]);
 
   const activeSource = useMemo(() => filteredSources.find((s) => s.id === activeSourceId) || filteredSources[0] || null, [activeSourceId, filteredSources]);
 
@@ -398,7 +443,16 @@ export function MediaPicker({
   }, [activeSource?.id, activeSource?.kind, debouncedQuery, itemSort, itemPageSize, ratios]);
 
   const typeAllowed = !!activeSource && selectedTypes.has(activeSource.type);
-  const itemLimit = itemPageSize === 'all' ? 999999 : itemPageSize;
+  const isAssets = activeSource?.kind === 'assets';
+  const pageSize = isAssets && itemPageSize === 'all' ? Math.max(...ASSET_PAGE_SIZES.map(Number)) : itemPageSize;
+  const pageSizes = isAssets ? ASSET_PAGE_SIZES : PAGE_SIZES;
+  const itemLimit = pageSize === 'all' ? 999999 : pageSize;
+
+  // Each opening scans the project's files once; paging and searching reuse that scan.
+  const assetsScanned = useRef(false);
+  useEffect(() => {
+    if (!isOpen) assetsScanned.current = false;
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen || !activeSource || !typeAllowed) {
@@ -420,6 +474,23 @@ export function MediaPicker({
           setItems((result.items || []).map((item) => fromLibraryItem(item, source)));
           setItemTotal(result.total ?? 0);
           setItemPages(Math.max(1, result.pages ?? 1));
+          setRatioCounts([]);
+        } else if (source.kind === 'assets') {
+          const refresh = !assetsScanned.current;
+          assetsScanned.current = true;
+          const result = await fetchProjectAssets(source.id, {
+            kind: source.type === 'text' ? undefined : source.type,
+            q: debouncedQuery || undefined,
+            sort: ASSET_SORTS[itemSort],
+            pickable: true,
+            page: itemPage,
+            limit: itemLimit,
+            refresh,
+          });
+          if (cancelled) return;
+          setItems(result.items.map((asset) => fromAsset(asset, source)).filter((item) => item.value));
+          setItemTotal(result.total);
+          setItemPages(Math.max(1, result.pages));
           setRatioCounts([]);
         } else {
           const result = await fetchProjectAlbum(source.id, {
@@ -450,7 +521,7 @@ export function MediaPicker({
   const byKey = useMemo(() => new Map(items.map((item) => [keyOf(item), item])), [items]);
   const selectedItems = useMemo(() => Object.values(selectedMap), [selectedMap]);
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  usePaginationScroll({ page: itemPage, pageSize: itemPageSize, containerRef: scrollRef, enabled: isOpen });
+  usePaginationScroll({ page: itemPage, pageSize, containerRef: scrollRef, enabled: isOpen });
   const allSelected = keys.length > 0 && keys.every((k) => selectedKeys.has(k));
   const showVersion = enableImageVersionSelection && activeSource?.kind === 'album' && activeSource.type === 'image';
   const showRatios = activeSource?.kind === 'album' && (activeSource.type === 'image' || activeSource.type === 'video') && ratioCounts.length > 0;
@@ -591,8 +662,12 @@ export function MediaPicker({
           <aside className="v2-picker__sources">
             {kindSwitch}
             {typeChips}
-            <SearchField shape="field" value={sourceQuery} onChange={setSourceQuery} placeholder={activeKind === 'library' ? t('v2.picker.searchLibraries') : t('v2.picker.searchProjects')} />
-            <SortMenu value={sourceSort} onChange={setSourceSort} label={t('v2.picker.sortSources')} />
+            {activeKind !== 'assets' && (
+              <>
+                <SearchField shape="field" value={sourceQuery} onChange={setSourceQuery} placeholder={activeKind === 'library' ? t('v2.picker.searchLibraries') : t('v2.picker.searchProjects')} />
+                <SortMenu value={sourceSort} onChange={setSourceSort} label={t('v2.picker.sortSources')} />
+              </>
+            )}
             <div className="v2-picker__source-list">
               {loadingSources ? (
                 <LoadingState minHeight={160} />
@@ -614,7 +689,7 @@ export function MediaPicker({
                       <KindBadge kind={source.type} size={24} />
                     </span>
                     <Text as="span" variant="body-small" className="line-clamp-2 opacity-75">
-                      {source.description || t('v2.project.itemCount', { count: source.itemCount })}
+                      {source.kind === 'assets' ? t('v2.picker.assetsHint') : source.description || t('v2.project.itemCount', { count: source.itemCount ?? 0 })}
                     </Text>
                   </button>
                 ))
@@ -625,24 +700,26 @@ export function MediaPicker({
 
         <section className="v2-picker__main">
           <Text variant="label-small" className="truncate uppercase tracking-widest text-on-surface-variant">
-            {activeSource ? `${kindLabel(activeSource.kind)} / ${activeSource.name} · ${t('v2.project.itemCount', { count: activeSource.itemCount })}` : t('v2.picker.noSource')}
+            {activeSource ? `${kindLabel(activeSource.kind)} / ${activeSource.name} · ${t('v2.project.itemCount', { count: activeSource.itemCount ?? itemTotal })}` : t('v2.picker.noSource')}
           </Text>
           {!fixedSourceId && compact && (
             <div className="flex min-w-0 flex-col gap-2">
-              <div className="flex min-w-0 items-center gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 {kindSwitch}
-                <Select
-                  variant="outlined"
-                  aria-label={t('v2.picker.selectSource')}
-                  value={activeSource?.id ?? null}
-                  placeholder={t('v2.picker.selectSource')}
-                  searchable
-                  searchPlaceholder={activeKind === 'library' ? t('v2.picker.searchLibraries') : t('v2.picker.searchProjects')}
-                  onChange={setActiveSourceId}
-                  options={filteredSources.map((s) => ({ value: s.id, label: s.name, keywords: s.description }))}
-                  className="min-w-0 flex-1"
-                  fullWidth
-                />
+                {activeKind !== 'assets' && (
+                  <Select
+                    variant="outlined"
+                    aria-label={t('v2.picker.selectSource')}
+                    value={activeSource?.id ?? null}
+                    placeholder={t('v2.picker.selectSource')}
+                    searchable
+                    searchPlaceholder={activeKind === 'library' ? t('v2.picker.searchLibraries') : t('v2.picker.searchProjects')}
+                    onChange={setActiveSourceId}
+                    options={filteredSources.map((s) => ({ value: s.id, label: s.name, keywords: s.description }))}
+                    className="min-w-40 flex-1"
+                    fullWidth
+                  />
+                )}
               </div>
               {typeChips}
             </div>
@@ -660,7 +737,8 @@ export function MediaPicker({
             {showRatios && <AspectRatioMenu options={ratioCounts} selected={ratios} onChange={setRatios} />}
             <SortMenu value={itemSort} onChange={setItemSort} label={t('v2.picker.sortItems')} />
             <PageSizeSelect
-              value={itemPageSize}
+              value={pageSize}
+              options={pageSizes}
               onChange={(size) => {
                 setItemPageSize(size);
                 setItemPage(1);
@@ -727,7 +805,8 @@ export function MediaPicker({
           {activeSource && (
             <PagedFooter
               page={itemPage}
-              pageSize={itemPageSize}
+              pageSize={pageSize}
+              pageSizes={pageSizes}
               total={itemTotal}
               pages={itemPages}
               onPageChange={setItemPage}
