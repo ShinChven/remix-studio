@@ -37,7 +37,7 @@ The Projects screen supports search, pagination, active/archived/all filters, an
 
 - Create, edit, and delete projects; a deleted project waits in the recycle bin until it is restored or deleted forever. Creating opens a dialog over the page you are on — full screen on a phone — so you stay on the list.
 - Open the unified **Project Info** dialog from a project card or project menu to view live stats (storage, counts, model summary), copy the Project ID or AI reference (safe over plain HTTP LAN too), and edit the project's name, description, group, and filename prefix inline with an unsaved-changes guard.
-- On main after 2.10.0, keep the [assistant](/concepts/assistant#hiding-libraries-projects-and-campaigns) and [MCP](/integrations/mcp) clients out of a whole project, or only its album, with **Hide project from AI agents** and **Hide album from AI agents** in the **Project Info** dialog.
+- From 2.11.0, keep the [assistant](/concepts/assistant#hiding-libraries-projects-and-campaigns) and [MCP](/integrations/mcp) clients out of a whole project, or only its album, with **Hide project from AI agents** and **Hide album from AI agents** in the **Project Info** dialog.
 - Organize projects into single-membership **Project Groups**: browse the **Groups** tab, see each project's clickable group badge on its card, filter by group (or ungrouped), and jump to groups from `Cmd/Ctrl+K` search.
 - Collapse the workflow pane (`W` shortcut) to view drafts, queue, done, and album results full width. The layout choice is remembered per project, and a shared project menu stays accessible in the results bar.
 - Archive a project to remove it from the default active view, then restore it later.
@@ -110,7 +110,7 @@ Export selected album items or the full collection as a named ZIP. For supported
 
 Exports run outside the generation queue in their own persistent worker and appear on the global Exports page. See [Exports & Delivery](/concepts/exports).
 
-To move a whole project rather than its results, use **Export Project** on the project card's menu. That produces a project bundle — settings, workflow, album, and media in one ZIP — which the Projects page can import back as a new project via the import button in its header, from an upload or, on main after 2.10.0, a connected drive. See [Project Bundles](/concepts/exports#project-bundles).
+To move a whole project rather than its results, use **Export Project** on the project card's menu. That produces a project bundle — settings, workflow, album, and media in one ZIP — which the Projects page can import back as a new project via the import button in its header, from an upload or, from 2.11.0, a connected drive. See [Project Bundles](/concepts/exports#project-bundles).
 
 ## Reusing Configuration
 

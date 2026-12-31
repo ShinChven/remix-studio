@@ -79,7 +79,7 @@ Find detailed setup, configuration, and operations guidance on the [documentatio
 - [TV, WebDAV & DLNA](https://shinchven.github.io/remix-studio/integrations/tv-and-devices)
 - [Authorizing a runner](https://shinchven.github.io/remix-studio/integrations/remix-runner) to run models on your own computer
 - [Local development](https://shinchven.github.io/remix-studio/guide/local-development) or [Docker deployment](https://shinchven.github.io/remix-studio/guide/docker-deployment)
-- [What's new in 2.10.0](https://shinchven.github.io/remix-studio/whats-new)
+- [What's new in 2.11.0](https://shinchven.github.io/remix-studio/whats-new)
 
 Contributors can follow the [documentation method](agent/skills/update-docs/SKILL.md) for feature changes and releases.
 

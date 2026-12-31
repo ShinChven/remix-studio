@@ -1,0 +1,72 @@
+name: release
+
+# Merging a version change into main releases it. Once the tests pass on main,
+# this tags the tested commit with the version in package.json, if that version
+# has no tag yet, then starts the docker workflow on the tag. That workflow
+# publishes the versioned images and the GitHub Release.
+on:
+  workflow_run:
+    workflows: [test]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: release
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  tag:
+    # Checked here too: a fork's pull request can come from a branch named main.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+
+      - name: Tag a new version and start its release build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(jq -r .version package.json)
+          tag="v$version"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::package.json version '$version' is not X.Y.Z"
+            exit 1
+          fi
+
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            # Re-running a failed run continues where it stopped.
+            if [ "$GITHUB_RUN_ATTEMPT" -gt 1 ] &&
+              [ "$(git rev-parse "$tag^{commit}")" = "$(git rev-parse HEAD)" ] &&
+              ! gh release view "$tag" >/dev/null 2>&1; then
+              echo "$tag has no release yet. Starting its build again."
+              gh workflow run docker.yml --ref "$tag"
+            else
+              echo "$tag already exists. Nothing to release."
+            fi
+            exit 0
+          fi
+
+          latest=$(git tag --list 'v[0-9]*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
+          if [ -n "$latest" ] && [ "$(printf '%s\n' "$latest" "$tag" | sort -V | tail -n 1)" != "$tag" ]; then
+            echo "::error::$tag is older than the latest release, $latest"
+            exit 1
+          fi
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git tag -a "$tag" -m "$tag"
+          git push origin "refs/tags/$tag"
+          # A tag pushed with GITHUB_TOKEN does not trigger other workflows.
+          gh workflow run docker.yml --ref "$tag"
+          echo "Released $tag from $(git rev-parse --short HEAD)." >> "$GITHUB_STEP_SUMMARY"

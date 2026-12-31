@@ -11,7 +11,7 @@ In Docker deployments, the application container runs `prisma migrate deploy` au
 ## Pinning Versions
 
 - For default-branch tracking, use the `latest` image tag.
-- For stable production deployments, pin `REMIX_STUDIO_IMAGE` to a release tag such as `ghcr.io/shinchven/remix-studio:2.10.0`, or to `:2.10` to take patch releases automatically.
+- For stable production deployments, pin `REMIX_STUDIO_IMAGE` to a release tag such as `ghcr.io/shinchven/remix-studio:2.11.0`, or to `:2.11` to take patch releases automatically.
 
 See [Docker Deployment](/guide/docker-deployment) for image-tag details.
 
@@ -23,9 +23,9 @@ See [Docker Deployment](/guide/docker-deployment) for image-tag details.
 
 ## Version Notes
 
-### On main after 2.10.0
+### 2.11.0
 
-These seven migrations belong to later source builds. A 2.10.0 pin excludes them. Check the target revision before following the [upgrade procedure](#recommended-upgrade-procedure-docker).
+Eight migrations apply on startup. They add tables and columns and do not remove any. Follow the [upgrade procedure](#recommended-upgrade-procedure-docker).
 
 | Migration | Effect to verify |
 | --- | --- |
@@ -35,9 +35,16 @@ These seven migrations belong to later source builds. A 2.10.0 pin excludes them
 | `20261230090000_add_agent_access_block` | Libraries, campaigns and project albums have agent visibility settings |
 | `20261230100000_add_project_agent_block` | A whole project can be hidden separately from its album |
 | `20261230110000_add_runner_authorization` | Runner authorization links and access expiry are available |
+| `20261230120000_add_single_frame` | Projects using a start and end frame model offer **Use a single image as** |
 | `20261231100000_add_runner_loras` | Workflows of runner models that take LoRAs offer **LoRA** in the add menu |
 
-Review [new behavior](/whats-new#on-main-after-2-10-0). Check the same account's visibility settings and runner status after upgrading. A project bundle alone cannot restore the database and connected services.
+Notes for upgrading from 2.10.x:
+
+- **Default Ultra HDR look**: **SoftHDR** replaces **Cinema natural** as the default. To keep the earlier look, choose **Cinema natural** in [Ultra HDR Studio](/concepts/ultra-hdr#built-in-presets) before generating.
+- **Project bundles**: Import a bundle that holds Ultra HDR gain maps on 2.11.0 or later to keep them.
+- **Agent visibility**: Nothing is hidden from AI agents until you [turn it on](/concepts/assistant#hiding-libraries-projects-and-campaigns).
+
+Review [what's new](/whats-new#_2-11-0-—-run-models-on-your-own-machines). A project bundle alone cannot restore the database and connected services.
 
 ### 2.10.0
 

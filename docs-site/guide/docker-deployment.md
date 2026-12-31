@@ -45,7 +45,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 docker compose -f docker/compose.minio.yml --env-file .env.docker up -d
 ```
 
-The compose templates default to `ghcr.io/shinchven/remix-studio:latest`, which tracks successful builds from the default branch and may be newer than the latest tagged release. For stable deployments, set `REMIX_STUDIO_IMAGE` in `.env.docker` to a SemVer tag such as `ghcr.io/shinchven/remix-studio:2.10.0`, or `:2.10` to pick up patch releases.
+The compose templates default to `ghcr.io/shinchven/remix-studio:latest`, which tracks successful builds from the default branch and may be newer than the latest tagged release. For stable deployments, set `REMIX_STUDIO_IMAGE` in `.env.docker` to a SemVer tag such as `ghcr.io/shinchven/remix-studio:2.11.0`, or `:2.11` to pick up patch releases.
 
 This starts:
 
@@ -134,9 +134,9 @@ A successful liveness check means the process responds. Readiness also checks a 
 
 ## Cutting a Release
 
-Maintainers should review the [release workflow](https://github.com/ShinChven/remix-studio/blob/main/agent/skills/version/SKILL.MD) and the [documentation method](https://github.com/ShinChven/remix-studio/blob/main/agent/skills/update-docs/SKILL.md). Align the package and lockfile versions, changelog, user guides, upgrade notes and What's New with the release commit before tagging.
+Maintainers should review the [release workflow](https://github.com/ShinChven/remix-studio/blob/main/agent/skills/version/SKILL.MD) and the [documentation method](https://github.com/ShinChven/remix-studio/blob/main/agent/skills/update-docs/SKILL.md). Align the package and lockfile versions, changelog, user guides, upgrade notes and What's New in one release pull request.
 
-A main build updates `latest`. Pages publishes on changes to the site or its workflow. A version tag triggers the image and release workflow separately. For an existing installation, follow [Upgrading](/operations/upgrading) and pin the release you intend to run.
+A main build updates `latest`. Pages publishes on changes to the site or its workflow. Merging a new version in `package.json` releases it: after the tests pass on `main`, CI creates the matching version tag, publishes the versioned images and creates the GitHub Release. For an existing installation, follow [Upgrading](/operations/upgrading) and pin the release you intend to run.
 
 ## Related
 

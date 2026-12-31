@@ -28,7 +28,7 @@ The token is either an OAuth access token or a personal access token. Both carry
 | `album:write` | Create projects, add items to their albums, upload files |
 | `mcp:tools` | The [MCP endpoint](/integrations/mcp) only. It gives no access here. |
 
-On main after 2.10.0, a token that also holds `mcp:tools` belongs to an AI agent, so libraries and albums the user has [hidden from AI agents](/concepts/assistant#hiding-libraries-projects-and-campaigns) are left out of its lists and answer `404`. Tokens without that scope are not affected.
+From 2.11.0, a token that also holds `mcp:tools` belongs to an AI agent, so libraries and albums the user has [hidden from AI agents](/concepts/assistant#hiding-libraries-projects-and-campaigns) are left out of its lists and answer `404`. Tokens without that scope are not affected.
 
 A request whose token lacks the scope it needs gets `403` with `error.code` `insufficient_scope`, and a `WWW-Authenticate` header naming the scope:
 

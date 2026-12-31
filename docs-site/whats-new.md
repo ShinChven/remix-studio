@@ -8,14 +8,30 @@ Please open a ticket on [GitHub Issues](https://github.com/ShinChven/remix-studi
 
 ---
 
-## On main after 2.10.0
+## 2.11.0 — Run models on your own machines
 
-These changes are in source after the 2.10.0 tag. A server pinned to that tag lacks them. Check [upgrade notes](/operations/upgrading#on-main-after-2-10-0) before switching builds.
+*Connect your own computer or a Google Colab GPU with Remix Runner, hide work from AI agents, import project bundles straight from a drive, and get more reliable exports. Check the [upgrade notes](/operations/upgrading#_2-11-0) first.*
 
-- [Authorize a Runner](/integrations/remix-runner) on your computer or Colab. [Run and monitor jobs](/integrations/runner-jobs), inspect model limits and see actual image dimensions. The runner makes images and videos: [choose a model](/integrations/runner-jobs#choose-a-model).
-- [Add a LoRA](/integrations/runner-jobs#add-a-lora) from your runner to an image or video project's workflow, with its own strength. This is experimental.
-- [Hide resources from AI agents](/concepts/assistant#hiding-libraries-projects-and-campaigns), including an album separately from its project.
-- [Import project bundles directly from drives](/concepts/exports#from-a-connected-drive), retain Ultra HDR gain maps in bundles and use the same export options in the app and MCP. [Export errors](/concepts/exports#failure-and-recovery) identify individual files and brief download stalls can recover.
+**Added**
+
+- **Remix Runner** — [Authorize a runner](/integrations/remix-runner) on your computer or Colab through a link, then [run and monitor image and video jobs](/integrations/runner-jobs) from your projects.
+- **Start and end frames** — [Open or close a video on your own picture](/integrations/remix-runner#start-and-end-frames) with runner models that support it, and choose which one a single image is.
+- **Runner LoRAs (experimental)** — [Add a LoRA](/integrations/runner-jobs#add-a-lora) from your runner to a workflow, with its own strength.
+- **Hide from AI agents** — Keep the assistant and MCP clients out of a [library, project, album or campaign](/concepts/assistant#hiding-libraries-projects-and-campaigns).
+- **Import from a connected drive** — [Import a project bundle](/concepts/exports#from-a-connected-drive) from Google Drive or OneDrive without downloading it first.
+- **Actual image dimensions** — Album details show an image's real width and height.
+- **SoftHDR preset** — A gentler [Ultra HDR look](/concepts/ultra-hdr#built-in-presets) with stronger color protection.
+
+**Changed**
+
+- **SoftHDR is the default look** — It replaces Cinema natural, which is still available.
+- **Gain maps in project bundles** — [Bundles](/concepts/exports#project-bundles) keep Ultra HDR gain maps, and the app and MCP share the same export options.
+
+**Fixed**
+
+- **Export reliability** — Slow uploads no longer fail healthy files, and brief download stalls resume where they stopped.
+- **Export errors** — A failed export [shows its reason](/concepts/exports#failure-and-recovery) and names the file that caused it.
+- **Ultra HDR switch** — The export dialog offers it when the album's HDR images are on another page.
 
 ---
 

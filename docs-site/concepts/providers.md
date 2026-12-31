@@ -31,7 +31,7 @@ In **Add adapted OpenRouter models**, search by keyword or vendor, inspect the l
 | Assistant | Check the [chat provider list](/concepts/models#_6-multi-agent-assistant-models), an enabled text model and **Assistant Settings → Providers**. |
 | Auto-tagging | Check [vision eligibility](/concepts/albums#auto-tagging) and the selected text model in Account preferences. |
 | MCP | Use `search_available_models` for the intended output and provider. A saved keyless connection still needs credentials to generate. |
-| Remix Runner | On main after 2.10.0 the first runner supplies the provider automatically. Check [active models and matching versions](/integrations/runner-jobs). |
+| Remix Runner | From 2.11.0, the first runner supplies the provider automatically. Check [active models and matching versions](/integrations/runner-jobs). |
 
 Turning off a profile affects future selections. For an existing draft with a bad model, fix the connection or create a fresh draft with a working choice. Check the saved job details before retrying.
 

@@ -6,7 +6,7 @@ Already signed in? Start below. Otherwise ask your host for an [invitation](/gui
 
 ## 1. Pick a way to make the image
 
-Open **Providers**. If you already have a connection with an enabled image model, keep it. Otherwise [add a provider](/concepts/providers#connect-a-provider) with credentials for image generation. Check its model list before continuing. On main after 2.10.0, a [connected Runner](/integrations/runner-jobs) with an active image model also works.
+Open **Providers**. If you already have a connection with an enabled image model, keep it. Otherwise [add a provider](/concepts/providers#connect-a-provider) with credentials for image generation. Check its model list before continuing. From 2.11.0, a [connected Runner](/integrations/runner-jobs) with an active image model also works.
 
 ## 2. Make two text libraries
 

@@ -103,7 +103,7 @@ Browse the full tool catalog and input schemas under **Assistant Settings → To
 
 ## Hiding Libraries, Projects and Campaigns
 
-::: info On main after 2.10.0
+::: info Requires 2.11.0 or later
 These visibility switches also apply to [Open API tokens carrying MCP scope](/integrations/open-api#authentication).
 :::
 

@@ -41,7 +41,7 @@ Write and destructive tools are **confirmation-gated**. Before confirming `delet
 
 ### Exports
 
-On main after 2.10.0, bundle exports preserve HDR gain maps and the app and MCP use the same export service. Check the installed server's tool schema before choosing newer options.
+From 2.11.0, bundle exports preserve HDR gain maps and the app and MCP use the same export service. Check the installed server's tool schema before choosing newer options.
 
 `export_project_album` archives the media saved in a project's album — the **entire album by default**, or just the ids passed in `item_ids`. `export_project` archives a whole project (settings, workflow, album metadata, and every media file they reference) as a bundle another Remix Studio installation can import.
 
@@ -131,7 +131,7 @@ Models are resolved with the project's Civitai account and reused as they are wh
 
 ### LoRAs on a Remix Runner
 
-After 2.10.0, a Remix Runner model that takes LoRAs has `loras` in its `list_available_models` entry: `max`, the most one job can use, and `items` with each LoRA's `key`, `name`, `strength` and `trigger` words. Add one to a workflow with an item of type `runner_lora`, whose `loras` lists one or more by `key`, each with an optional `strength`. One item gives each job one of its LoRAs, and separate items all apply. The Civitai type `lora` does not work here. See [Add a LoRA](/integrations/runner-jobs#add-a-lora).
+From 2.11.0, a Remix Runner model that takes LoRAs has `loras` in its `list_available_models` entry: `max`, the most one job can use, and `items` with each LoRA's `key`, `name`, `strength` and `trigger` words. Add one to a workflow with an item of type `runner_lora`, whose `loras` lists one or more by `key`, each with an optional `strength`. One item gives each job one of its LoRAs, and separate items all apply. The Civitai type `lora` does not work here. See [Add a LoRA](/integrations/runner-jobs#add-a-lora).
 
 ### ComfyUI projects
 
@@ -237,7 +237,7 @@ The exact schemas are returned by MCP tool discovery. At the current source vers
 
 Important boundaries:
 
-- On main after 2.10.0, libraries, projects, project albums and campaigns the user has [hidden from AI agents](/concepts/assistant#hiding-libraries-projects-and-campaigns) are out of reach. Hidden libraries, projects and campaigns are not listed, `list_albums` marks a hidden album with `albumBlocked`, and a call that names something hidden fails with the code `agent_access_blocked`.
+- From 2.11.0, libraries, projects, project albums and campaigns the user has [hidden from AI agents](/concepts/assistant#hiding-libraries-projects-and-campaigns) are out of reach. Hidden libraries, projects and campaigns are not listed, `list_albums` marks a hidden album with `albumBlocked`, and a call that names something hidden fails with the code `agent_access_blocked`.
 - `get_current_account` reports the account the token resolves to — the same account every other tool reads and writes. It never exposes secrets (no password hash, no token material) and cannot look up other users.
 - Prompt creation is for **text libraries**. Deletion accepts up to 100 item IDs in one library of any type.
 - `update_library_item` can update text content only for a text library; batch updates change titles/tags only and accept at most 100 items.

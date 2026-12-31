@@ -6,7 +6,7 @@ Choose the integration by what it should do. A script that only reads a library 
 | --- | --- | --- |
 | Read a library or add album media over HTTP | [Open API](/integrations/open-api) | Only the library or album read/write scopes you use |
 | Let an agent inspect projects and propose changes | [MCP](/integrations/mcp) | MCP tools, with a separate confirmation protocol for changes |
-| Run jobs on your machine | [Runner authorization](/integrations/remix-runner) | A dedicated runner credential per machine, on main after 2.10.0 |
+| Run jobs on your machine | [Runner authorization](/integrations/remix-runner) | A dedicated runner credential per machine, from 2.11.0 |
 | Collect material from a browser or phone | [Browser extension](/integrations/chrome-extension) or [mobile share](/integrations/mobile-share) | Complete the handoff in the signed-in workspace |
 | Browse albums on a device | [TV, WebDAV and DLNA](/integrations/tv-and-devices) | Read-only device access under Account, scoped to projects |
 

@@ -73,7 +73,7 @@ features:
     linkText: Deploy it
 ---
 
-These guides cover **2.10.0** and [changes on main](/whats-new#on-main-after-2-10-0). Check your installed version before trying Runner, agent visibility controls or drive imports.
+These guides cover **2.11.0**. [See what's new](/whats-new#_2-11-0-—-run-models-on-your-own-machines). Runner, agent visibility controls and drive imports need 2.11.0 or later, so check your installed version first.
 
 [Connect an app](/integrations/connected-apps) · [Use your own machine](/integrations/runner-jobs) · [Manage accounts](/operations/administration) · [Troubleshoot a problem](/operations/troubleshooting)
 
