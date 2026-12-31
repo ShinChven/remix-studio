@@ -7,7 +7,7 @@ A **provider** is a user-owned connection to an AI service. It stores credential
 1. Open **Providers**, add a provider and pick the service. Give the connection a recognizable name such as **Studio images**. This name appears in the model picker alongside the service.
 2. Supply the key for that account. Kling AI also needs a secret. Azure Foundry needs its resource URL. A saved connection marked **Needs a key** can be configured later. **Ready** checks the required fields, it does not verify the vendor balance or access to every model.
 3. Set **Parallel Tasks** conservatively and save. Open the provider profile, search by model name and enable the models you want available. Most built-in profiles start enabled. The two services below start with no enabled built-in models.
-4. In a project, expand the model bar and open **Select Model**. Check that the connection and model appear for this output type. Draft one small example before submitting a paid request.
+4. In a project, expand the model bar and open **Select Model**. The list opens at the model in use, and the search field stays in view as you scroll. Check that the connection and model appear for this output type. Draft one small example before submitting a paid request.
 
 When editing, leave a stored key or secret blank to keep it. Enter a new value to replace it. Keep credentials out of screenshots, chat prompts and shared examples.
 

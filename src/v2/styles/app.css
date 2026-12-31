@@ -4160,6 +4160,19 @@
 .v2-tag-panel__list { max-height: 40vh; overflow-y: auto; }
 
 /* ---------- Pickers and previews ---------- */
+/* The model search sticks to the top of the dialog's scroller, in the dialog's own tone, while tiles pass under it. */
+.v2-model-select__search {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  margin-block: calc(-1 * var(--md-sys-measurement-space100));
+  padding-block: var(--md-sys-measurement-space100);
+  background: var(--md-sys-color-surface-container-high);
+}
+.m3-dialog[data-fullscreen] .v2-model-select__search { background: var(--md-sys-color-surface); }
+.m3-dialog[data-fullscreen] .m3-dialog__content:has(> .v2-model-select) { padding-top: 0; }
 /* The search stays put. Only the library list scrolls, so focusing or scrolling cannot slide the field up. */
 .m3-dialog:has(.v2-lib-select) .m3-dialog__content {
   display: flex;
