@@ -3,9 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { addRunner, fetchRunners, pauseRunner, removeRunner, renameRunner, resumeRunner, rotateRunnerSecret, saveRunnerWait } from '../../../api';
 import { useAuth } from '../../app/auth';
-import { Button, Icon, Select } from '../../../m3';
+import { Button, Icon, IconButton, Select } from '../../../m3';
 import type { RunnerInfo } from '../../../types';
 import { RUNNER_STATES, stageText, waitText } from './runnerStatus';
+import { CancelJobsDialog } from './CancelJobsDialog';
 import { RunnerModels } from './RunnerModels';
 import { RunnerServerSettings } from './RunnerServerSettings';
 import { GuideLink } from './GuideLink';
@@ -40,6 +41,7 @@ export function RunnersPanel() {
   });
   const [naming, setNaming] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
+  const [jobsToCancel, setJobsToCancel] = useState<string[] | null>(null);
   const [setup, setSetup] = useState<RunnerSetup | null>(null);
 
   /** Change something, then show the result. */
@@ -115,6 +117,7 @@ export function RunnersPanel() {
                     <div key={job.jobId} className="v2-row__meta">
                       <Link to={`/project/${job.projectId}`} className="v2-link">{job.projectName}</Link>
                       <span className="tabular-nums">{stageText(t, job)}</span>
+                      <IconButton icon="stop_circle" size="xs" label={t('v2.runners.cancel.action')} tooltip onClick={() => setJobsToCancel([job.jobId])} />
                     </div>
                   ))}
                   {problem && <div className={runner.state === 'offline' || runner.state === 'idle' ? 'v2-row__meta' : 'v2-row__meta text-error'}>{problem}</div>}
@@ -144,6 +147,8 @@ export function RunnersPanel() {
         {isAdmin && <RunnerServerSettings />}
         </div>
       </Section>
+
+      <CancelJobsDialog jobIds={jobsToCancel} onClose={() => setJobsToCancel(null)} onCancelled={() => overview.reload(true)} />
 
       <PromptDialog
         open={naming}

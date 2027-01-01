@@ -6,6 +6,7 @@ import { RunnerRequestError, type RunnerService } from '../runners/runner-servic
 type Variables = { user: JwtPayload };
 
 const nameSchema = z.object({ name: z.string().trim().min(1).max(100).regex(/^\P{Cc}*$/u) });
+const cancelSchema = z.object({ jobIds: z.array(z.string().min(1)).min(1).max(10_000) });
 const waitSchema = z.object({ waitMinutes: z.number().int().min(1).max(7 * 24 * 60) });
 
 /** The Runners tab of Connected apps: the signed-in user's own machines. Admins also change the server-wide settings. */
@@ -36,6 +37,11 @@ export function createRunnersRouter(service: RunnerService) {
   router.get('/api/runners/jobs', authMiddleware, async (c) => {
     const statuses = await service.jobs.statuses(userId(c), { projectId: c.req.query('projectId') });
     return c.json({ jobs: Array.from(statuses.values()) });
+  });
+
+  router.post('/api/runners/jobs/cancel', authMiddleware, async (c) => {
+    const { jobIds } = cancelSchema.parse(await c.req.json());
+    return c.json({ cancelled: await service.jobs.cancelJobs(userId(c), jobIds) });
   });
 
   router.get('/api/runners/jobs/:jobId/logs', authMiddleware, async (c) =>

@@ -51,6 +51,9 @@ The sign-in requests, answers and security rules are in `mcp-oauth-implementatio
   and no prompt, their qualities (or resolutions) are scales, and they have no aspect ratio or duration. A job is sent
   without those, and the album item gets its ratio from the size the runner reports. Drafts drop text steps, and
   `composeDraftJobs` answers `upscale_one_input` when a combination does not have exactly one file.
+- **Cancelling** (`RunnerJobs.cancelJobs`, `POST /api/runners/jobs/cancel`) sets the task to `cancelled` and its job to
+  `draft`. The runner learns of it from `cancelled` in its next heartbeat answer, or from `410 Gone`. A completed task
+  is never cancelled, so its result is still saved.
 - Results are saved two at a time, because making thumbnails needs the whole image in memory.
 
 ## Tests

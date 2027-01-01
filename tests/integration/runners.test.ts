@@ -633,6 +633,63 @@ describe('upscaling', () => {
   });
 });
 
+describe('cancelling', () => {
+  const cancel = (api: TestClient, jobIds: string[]) => api.post('/api/runners/jobs/cancel', { jobIds });
+
+  test('stops a running job, which becomes a draft that can run again', async () => {
+    const { user, api } = await newUser();
+    const runner = await FakeRunner.online(ctx, api, 'studio-mac');
+    const projectId = await startJobs(user, api);
+    const task = (await runner.claim())!;
+    const [{ id: jobId }] = await jobsOf(projectId);
+
+    expect((await cancel(api, [jobId])).body).toEqual({ cancelled: [jobId] });
+    expect((await jobsOf(projectId))[0]).toMatchObject({ status: 'draft', taskId: null });
+    expect((await api.get('/api/runners')).body.runners[0]).toMatchObject({ state: 'idle', currentJobs: [] });
+    expect((await runner.heartbeat([task])).body.cancelled).toEqual([{ id: task.id, attempt: 1 }]);
+    for (const response of [await runner.upload(task, PNG), await runner.complete(task), await runner.fail(task)]) expect(response.status).toBe(410);
+    expect((await cancel(api, [jobId])).body).toEqual({ cancelled: [] });
+    expect(await runner.claim()).toBeNull();
+    // Being cancelled is not the runner's failure.
+    expect(await runnerRow(runner.id)).toMatchObject({ failedJobIds: [], lastError: null });
+
+    expect((await api.post(`/api/projects/${projectId}/jobs/start`, { mode: 'selected', jobIds: [jobId] })).status).toBe(202);
+    const again = (await runner.claim(5000))!;
+    expect(again.id).not.toBe(task.id);
+    await runner.finish(again, PNG);
+    await albumWith(projectId, 1);
+  });
+
+  test('takes only the chosen job out of the queue', async () => {
+    const { user, api } = await newUser();
+    const runner = await FakeRunner.online(ctx, api, 'studio-mac');
+    const projectId = await startJobs(user, api, 2);
+    const [first, second] = await ctx.prisma.runnerTask.findMany({ where: { projectId }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+    expect((await cancel(api, [first.jobId])).body).toEqual({ cancelled: [first.jobId] });
+    expect((await runner.claim())!.id).toBe(second.id);
+  });
+
+  test('keeps a result that already arrived', async () => {
+    const { user, api } = await newUser();
+    const runner = await FakeRunner.online(ctx, api, 'studio-mac');
+    const projectId = await startJobs(user, api);
+    await runner.finish((await runner.claim())!, PNG);
+    const [{ id: jobId }] = await jobsOf(projectId);
+    expect((await cancel(api, [jobId])).body).toEqual({ cancelled: [] });
+    await albumWith(projectId, 1);
+  });
+
+  test('leaves the jobs of other users alone', async () => {
+    const [a, b] = [await newUser(), await newUser()];
+    await FakeRunner.online(ctx, a.api, 'a');
+    const projectId = await startJobs(a.user, a.api);
+    const [{ id: jobId }] = await jobsOf(projectId);
+    expect((await cancel(b.api, [jobId])).body).toEqual({ cancelled: [] });
+    expect((await jobsOf(projectId))[0].status).toBe('pending');
+    expect((await cancel(b.api, [])).status).toBe(400);
+  });
+});
+
 describe('waiting for a suitable runner', () => {
   test('the clock runs only while there is none, then the job fails with a clear message', async () => {
     const { user, api } = await newUser();

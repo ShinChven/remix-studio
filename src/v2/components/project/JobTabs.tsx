@@ -247,6 +247,8 @@ export interface QueueTabProps extends CommonProps {
   isRetryingQueueBatch: boolean;
   retryingQueueJobIds: Set<string>;
   deleteSelectedQueue: () => void;
+  /** Stop jobs on the user's own runners. */
+  cancelJobs: (ids: string[]) => void;
   clearAllFailed: () => void;
   runJob: (id: string) => void;
 }
@@ -260,6 +262,9 @@ export function QueueTab(props: QueueTabProps) {
   const scopeIds = queueJobs.map((j) => j.id);
   const failedCount = queueJobs.filter((j) => j.status === 'failed').length;
   const runningCount = queueJobs.filter((j) => j.status === 'processing').length;
+  /** A failed job has nothing to stop, and one whose result is being saved is no longer listed. */
+  const runnerJobOf = (job: Job) => (job.status === 'failed' ? undefined : props.runnerJobs?.get(job.id));
+  const cancellableIds = queueJobs.filter((j) => selectedQueueIds.has(j.id) && runnerJobOf(j)).map((j) => j.id);
 
   return (
     <section className="v2-results-section">
@@ -293,7 +298,7 @@ export function QueueTab(props: QueueTabProps) {
           name="queue"
           items={queueJobs}
           renderRow={(task) => {
-            const runnerJob = task.status === 'failed' ? undefined : props.runnerJobs?.get(task.id);
+            const runnerJob = runnerJobOf(task);
             const tone = task.status === 'failed' ? 'error' : task.status === 'processing' ? 'running' : 'neutral';
             return (
               <JobRow
@@ -311,6 +316,7 @@ export function QueueTab(props: QueueTabProps) {
                 status={runnerJob ? jobStatusText(t, runnerJob) : task.status === 'processing' ? t('projectViewer.queue.running') : task.status === 'failed' ? t('projectViewer.queue.failed') : t('projectViewer.queue.queued')}
                 actionButtons={
                   <>
+                    {runnerJob && <IconButton icon="stop_circle" size="xs" label={t('v2.runners.cancel.action')} tooltip onClick={() => props.cancelJobs([task.id])} />}
                     <IconButton icon="delete" size="xs" label={t('projectViewer.common.deleteJob')} tooltip onClick={() => props.setJobToDeleteId(task.id)} />
                     {task.status === 'failed' && (
                       <IconButton
@@ -347,6 +353,7 @@ export function QueueTab(props: QueueTabProps) {
             hidden: !queueJobs.some((j) => selectedQueueIds.has(j.id) && j.status === 'failed'),
             onClick: props.retrySelectedQueue,
           },
+          { key: 'cancel', label: t('v2.runners.cancel.selected'), icon: 'stop_circle', hidden: cancellableIds.length === 0, onClick: () => props.cancelJobs(cancellableIds) },
           { key: 'delete', label: t('projectViewer.common.delete'), icon: 'delete', danger: true, disabled: retrying, onClick: props.deleteSelectedQueue },
         ]}
       />
