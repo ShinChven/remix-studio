@@ -124,7 +124,7 @@ Use **Add another strength** to compare two strengths in one step. Use separate 
 | --- | --- |
 | The menu has no **LoRA** | The model takes none, or the runner is too old. Choose one of the models above, or update the runner. |
 | "No runner has a LoRA for this model yet" | Add one on the runner's machine with the command in the step. |
-| "No runner has “…” for …" | The saved LoRA is absent from this model’s advertised list. Check the model and LoRA on the machine. No jobs are made until you remove it, turn the step off or choose a model that has it. |
+| "No runner has “…” for …" | No machine lists that LoRA for the selected model. Before adding drafts, install the LoRA on a compatible machine, disable the step or choose a model that offers it. |
 | **Partial** | Some of its layers do not fit this version of the model and are left out. The effect can be weaker. |
 | A queued job waits although a runner is online | One machine must have the exact version and all requested LoRAs together. If none comes online in time, the job fails and names the LoRA. |
 

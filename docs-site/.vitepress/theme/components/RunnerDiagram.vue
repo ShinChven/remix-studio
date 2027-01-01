@@ -31,7 +31,7 @@ const exchange = [
         <div class="step"><b>Hardware</b><span>Apple Silicon or an NVIDIA GPU</span></div>
       </div>
     </div>
-    <figcaption>Runner connects to Studio. You don’t need to open an inbound port on the worker.</figcaption>
+    <figcaption>Runner initiates the connection to Studio. You can leave inbound ports closed on the Runner machine.</figcaption>
   </figure>
 </template>
 
