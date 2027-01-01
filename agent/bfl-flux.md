@@ -585,7 +585,7 @@ Reference multiple images simultaneously - up to 8 via API, up to 10 in the play
 </Tip>
 
 <Info>
-  **Upgrading from FLUX.1?** FLUX.2 adds multi-reference support, improved photorealism, better text editing, and output up to 4MP. [See comparison →](#what-is-better-than-flux-1)
+  **Upgrading from FLUX.1?** FLUX.2 adds multi-reference support, improved photorealism, better text editing, and output up to 4MP. [See comparison →](#what-is-better-than-flux1)
 </Info>
 
 ## See It In Action
