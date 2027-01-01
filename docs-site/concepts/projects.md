@@ -64,6 +64,8 @@ Each project has a dedicated **Notes** page at `/project/:id/notes` for Markdown
 
 The **Drafts** tab holds jobs for review. Drafts are resolved workflow combinations that have not started. Each stores its prompt, media contexts, provider/model choice, output options, filename, and workflow snapshot. Start one, a selection, or every draft.
 
+Click a row to expand it. In the expanded details you can select any part of the prompt, or use the **Copy** button next to **Full Prompt** to copy all of it. Rows in the **Queue** and **Done** tabs work the same way, and generated text and error details have their own **Copy** button. In the workflow, a text step has **Copy** in its actions, and so does its editor.
+
 ### Queue
 
 Pending, processing, and failed jobs appear in Queue. You can inspect resolved prompts and contexts, retry failures, delete records, or operate on a selection. See [Queue & Concurrency](/concepts/queue).

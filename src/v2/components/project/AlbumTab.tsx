@@ -20,6 +20,7 @@ import { AutoTagDialog } from '../AutoTagDialog';
 import { AutoTagProgress } from '../AutoTagProgress';
 import { TagDialog } from '../TagDialog';
 import { ImageDimensions } from './ImageDimensions';
+import { DetailBlock } from './JobDetails';
 import { AlbumBatchTagDialog, AlbumDetailDialog, ExportPackageDialog, TextAlbumCompareDialog, TextAlbumDetailDialog, type AlbumBatchTagMode } from './AlbumDialogs';
 import { AlbumTransferDialog, albumFilename, type AlbumTransferAction } from './AlbumTransferDialog';
 import { RemixDialog, type RemixDefaults } from './RemixDialog';
@@ -716,10 +717,16 @@ export function AlbumTab(props: AlbumTabProps) {
                 />
                 {expanded && (
                   <div className="v2-line__details">
-                    <Text variant="body-medium" className="whitespace-pre-wrap">
-                      {item.prompt}
-                    </Text>
-                    {item.textContent && <div className="v2-code-block">{item.textContent}</div>}
+                    <DetailBlock label={t('projectViewer.common.prompt')} copy={item.prompt}>
+                      <Text variant="body-medium" className="whitespace-pre-wrap">
+                        {item.prompt}
+                      </Text>
+                    </DetailBlock>
+                    {item.textContent && (
+                      <DetailBlock label={t('projectViewer.common.generatedText')} copy={item.textContent}>
+                        <div className="v2-code-block">{item.textContent}</div>
+                      </DetailBlock>
+                    )}
                     <TagLine tags={item.tags} onTagClick={toggleTag} />
                   </div>
                 )}

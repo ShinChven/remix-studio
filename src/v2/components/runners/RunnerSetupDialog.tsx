@@ -68,7 +68,7 @@ export function RunnerSetupDialog({ setup, onPlace, onUseSecret, onClose }: {
         {fields.map(({ key, value }) => (
           <CopyField
             key={key}
-            label={onColab ? <code className="font-mono select-all">{COLAB_SECRETS[key]}</code> : t(`v2.runners.setup.${key}`)}
+            label={onColab ? <code className="font-mono">{COLAB_SECRETS[key]}</code> : t(`v2.runners.setup.${key}`)}
             value={value}
           />
         ))}

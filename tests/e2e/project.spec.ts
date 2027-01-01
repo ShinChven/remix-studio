@@ -53,3 +53,37 @@ test('a workflow image step can take a stored file that nothing uses any more', 
   const assets = await (await request.get(`/api/projects/${projectId}/assets?refresh=1&tab=in_use`)).json();
   expect(assets.items.map((item: { primaryKey: string }) => item.primaryKey)).toContain(key);
 });
+
+test('a click on a job prompt leaves the text selectable, and the copy buttons copy it', async ({ page, request, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const projectId = `e2e-copy-${Date.now()}`;
+  const prompt = 'a lighthouse at dusk with heavy rain';
+  const workflow = [{ id: 'wf-text', type: 'text', value: prompt }];
+  expect((await request.post('/api/projects', { data: { id: projectId, name: 'E2E Copy', type: 'image', createdAt: Date.now(), workflow, jobs: [], album: [] } })).ok()).toBe(true);
+  const providerId = await createMockProvider(request);
+  expect((await request.put(`/api/projects/${projectId}`, { data: { providerId, modelConfigId: 'openai-gpt-image-1-mini', workflow } })).ok()).toBe(true);
+  expect((await request.post(`/api/projects/${projectId}/jobs/generate`, { data: { count: 1, seed: 1 } })).ok()).toBe(true);
+
+  await page.goto(`/project/${projectId}`);
+  await page.locator('.v2-jobrow__head').click();
+  const details = page.locator('.v2-job-details');
+  const text = details.locator('.v2-code-block');
+  const selection = () => page.evaluate(() => window.getSelection()?.toString() ?? '');
+  const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+
+  await text.click({ position: { x: 30, y: 18 } });
+  expect(await selection()).toBe('');
+  await text.dblclick({ position: { x: 50, y: 18 } });
+  expect((await selection()).trim()).toBe('lighthouse');
+
+  await details.getByRole('button', { name: 'Copy', exact: true }).click();
+  await expect.poll(clipboard).toBe(prompt);
+
+  // The prompt editor copies what is in the box, also over plain HTTP where the Clipboard API is missing.
+  await page.locator('.v2-step__text').click();
+  const editor = page.getByRole('dialog', { name: 'Edit Prompt' });
+  await editor.getByRole('textbox').fill('an edited prompt');
+  await page.evaluate(() => Object.defineProperty(window, 'isSecureContext', { value: false }));
+  await editor.getByRole('button', { name: 'Copy', exact: true }).click();
+  await expect.poll(clipboard).toBe('an edited prompt');
+});

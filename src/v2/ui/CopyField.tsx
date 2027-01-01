@@ -27,7 +27,7 @@ export function CopyField({ label, value, copiedMessage, className, mono = true 
         </Text>
       )}
       <div className="v2-copy-field">
-        <code className={cx('min-w-0 flex-1 truncate select-all', mono && 'font-mono')}>{value}</code>
+        <code className={cx('min-w-0 flex-1 truncate', mono && 'font-mono')}>{value}</code>
         <IconButton icon={copied ? 'check' : 'content_copy'} label={t('mediaShare.common.copy', 'Copy')} tooltip size="xs" onClick={() => void copy()} />
       </div>
     </div>

@@ -152,7 +152,7 @@ export function AccessTokens() {
                     <Text variant="body-medium">{t('mcpConnections.toasts.tokenCreated')}</Text>
                   </div>
                   <div className="v2-copy-field">
-                    <code className="min-w-0 flex-1 select-all break-all font-mono">{newToken}</code>
+                    <code className="min-w-0 flex-1 break-all font-mono">{newToken}</code>
                     <IconButton icon={copied ? 'check' : 'content_copy'} size="xs" label={t('mediaShare.common.copy')} onClick={handleCopy} />
                   </div>
                   <Button variant="filled" className="self-end" onClick={closeNewToken}>

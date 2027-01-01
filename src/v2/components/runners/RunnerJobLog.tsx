@@ -9,8 +9,9 @@ export function RunnerJobLog({ jobId }: { jobId: string }) {
   const { t } = useTranslation();
   const { data: lines } = useAsyncData(() => fetchRunnerJobLogs(jobId), [jobId]);
   if (!lines?.length) return null;
+  const text = lines.map((line) => `${new Date(line.time).toLocaleTimeString(uiLocale())} ${line.runnerName ? `[${line.runnerName}] ` : ''}${line.message}`).join('\n');
   return (
-    <DetailBlock label={t('v2.runners.log')}>
+    <DetailBlock label={t('v2.runners.log')} copy={text}>
       <div className="v2-code-block font-mono">
         {lines.map((line, index) => (
           <div key={index} className={line.level === 'error' ? 'text-error' : undefined}>

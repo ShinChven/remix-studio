@@ -30,23 +30,27 @@ export function startResourceChat(
 /**
  * Writes text to the clipboard. The async Clipboard API only exists in secure
  * contexts, and the app is also served over plain HTTP on a LAN, so fall back
- * to a hidden textarea and execCommand there.
+ * to a hidden textarea and execCommand there. An open dialog pulls focus back
+ * from anything outside it, so the textarea goes inside the dialog in use.
  */
 export async function copyText(text: string): Promise<void> {
   if (navigator.clipboard && window.isSecureContext) {
     await navigator.clipboard.writeText(text);
     return;
   }
+  const active = document.activeElement as HTMLElement | null;
+  const host = active?.closest('[role="dialog"], [role="alertdialog"]') ?? document.body;
   const textarea = document.createElement('textarea');
   textarea.value = text;
   textarea.setAttribute('readonly', '');
   textarea.style.position = 'fixed';
   textarea.style.opacity = '0';
-  document.body.appendChild(textarea);
+  host.appendChild(textarea);
   textarea.select();
   try {
     if (!document.execCommand('copy')) throw new Error('Copy command was rejected');
   } finally {
-    document.body.removeChild(textarea);
+    textarea.remove();
+    active?.focus({ preventScroll: true });
   }
 }

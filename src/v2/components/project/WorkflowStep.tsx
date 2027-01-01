@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { imageDisplayUrl } from '../../../api';
 import { Icon, IconButton, LoadingIndicator, Ripple, Text, useMediaQuery } from '../../../m3';
 import type { Library, WorkflowItem } from '../../../types';
+import { useCopy } from '../../lib/useCopy';
 import { ActionMenu, type ActionMenuItem } from '../../ui/ActionMenu';
 import { FilePickButton, StepCard, type StepDragProps } from './StepCard';
 import { kindMeta } from '../../ui/entityMeta';
@@ -33,6 +34,7 @@ const ICONS: Record<string, string> = { text: kindMeta('text').icon, image: kind
 export function WorkflowStep(props: WorkflowStepProps) {
   const { item, uploadingItemIds, libraries, onLightbox } = props;
   const { t } = useTranslation();
+  const copyText = useCopy();
   const compact = useMediaQuery('(max-width: 599.98px)');
   const fileRef = useRef<HTMLInputElement>(null);
   const busy = uploadingItemIds.has(item.id);
@@ -45,6 +47,7 @@ export function WorkflowStep(props: WorkflowStepProps) {
 
   const menu: ActionMenuItem[] = [
     { key: 'edit', hidden: item.type !== 'text', label: t('projectViewer.common.edit', { defaultValue: 'Edit' }), icon: 'edit', onSelect: () => props.onEdit(item) },
+    { key: 'copy', hidden: item.type !== 'text' || !item.value, label: t('projectViewer.common.copy'), icon: 'content_copy', onSelect: () => void copyText(item.value) },
     { key: 'upload', hidden: !isMedia, disabled: busy, label: item.value ? t('v2.project.replaceFile') : t('projectViewer.common.upload'), icon: 'upload', onSelect: () => fileRef.current?.click() },
     { key: 'pick', hidden: item.type === 'library', label: t('projectViewer.workflow.pickFromLibrary'), icon: 'library_books', onSelect: () => props.onSelectFromLibrary(item.id) },
     { key: 'draw', hidden: item.type !== 'image' || !item.value || busy || !props.onEditImage, label: t('v2.project.editImage'), icon: 'draw', onSelect: () => props.onEditImage?.(item) },
