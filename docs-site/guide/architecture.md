@@ -1,6 +1,31 @@
 # Architecture
 
-Remix Studio 2.0 is a single product made of cooperating subsystems. This page is a high-level map; each subsystem has its own page under [Concepts](/concepts/workflows).
+The web editor runs in your browser. The Studio server stores your work and schedules generation. A computer running [Remix Runner](/integrations/runner) can be on another network.
+
+## How the Pieces Fit Together
+
+<figure class="studio-flow" aria-label="From editing to a saved result">
+  <div class="studio-path">
+    <div><strong>Web editor</strong><span>Compose with libraries and direct inputs</span></div>
+    <div><strong>Assistant or MCP client</strong><span>Optional access to the project through tools</span></div>
+  </div>
+  <div class="studio-stage"><strong>Studio · Project → Drafts → Queue</strong><span>PostgreSQL keeps settings, job records and status</span></div>
+  <div class="studio-path">
+    <div><strong>Hosted provider</strong><span>Studio submits the selected job</span></div>
+    <div><strong>Remix Runner</strong><span>Runner requests work and stores models and cached inputs locally</span></div>
+  </div>
+  <div class="studio-stage"><strong>Studio · Done and Album</strong><span>Studio stores media in object storage and records the result</span></div>
+  <figcaption>Separate access · Open API ↔ Libraries and albums, limited by token scopes</figcaption>
+</figure>
+
+Follow the [lighthouse postcard](/guide/first-project) from the editor to the album.
+
+1. **Compose.** The web editor saves the workflow. The [Assistant](/concepts/assistant) and [MCP clients](/integrations/mcp) can also edit it through shared tools with their own [approval rules](/concepts/assistant#confirmation-and-approval-modes). Studio resolves the chosen inputs and saves four drafts.
+2. **Dispatch.** Start one draft. Studio queues a job with its saved provider and model. For a hosted model, Studio sends the request and waits for a reply or polls for completion. For Runner, an authorized machine requests work and claims a compatible job. [ComfyUI](/concepts/comfyui) and [Civitai](/concepts/civitai) projects have their own setup.
+3. **Generate.** A Runner receives the prompt and fetches any reference files. Model weights and the [reference cache](/concepts/storage#files-on-a-runner) live on that machine. It reports progress and uploads the output to Studio.
+4. **Save.** Studio processes the image and stores its files in [object storage](/concepts/storage). PostgreSQL holds the album entry and job record. **Done** shows the completed job. **Album** opens the image. Live updates let other tabs follow along.
+
+A script with [Open API](/integrations/open-api) access can read or add library and album content within its scopes. Uploading an image this way adds it directly, without a generation job. For project and queue automation, see [MCP](/integrations/mcp).
 
 ## Stack at a Glance
 
@@ -18,60 +43,7 @@ Remix Studio 2.0 is a single product made of cooperating subsystems. This page i
 | Media sharing | TV mode (a standalone esbuild bundle for TV browsers), WebDAV at `/dav/`, and an optional DLNA/UPnP server |
 | Auth | Email/password, Google sign-in, JWT sessions, admin roles, 2FA (TOTP), and passkeys (WebAuthn) |
 
-## How the Pieces Fit Together
-
-```
-                  User
-                    │
-   ┌────────────────┴─────────────────┐
-   ▼                                  ▼
-Multi-Agent Assistant         External Agent / MCP Client
-   │  (Multi-agent · Step Tracker     │  OAuth 2.0 + PKCE / PAT
-   │   ask_user · Inline MCP Apps)    ▼
-   │                            MCP Protocol (/mcp + ui:// Apps)
-   └────────────────┬─────────────────┘
-                    ▼
-          Shared Tool Layer & MCP Apps
-   ┌──────────┼──────────────────────────┐
-   ▼          ▼            ▼              ▼
-Libraries  Projects &   Albums /     Direct Inputs
-& Skills   Workflow     Batches /    (inline values)
-           Settings     Storage
-              │
-              ▼
-           Workflow ◄── reusable inputs from libraries
-              │     ◄── pinned / manually entered inputs
-              ▼
-   Permutation / Shuffle Engine
-              ▼
-       Background Queue & Job Batches
-              ▼
-       Provider Execution
-              │
-   ┌──────────┼──────────┬──────────────┐
-   ▼          ▼          ▼              ▼
-  Text      Image  Audio / Video ComfyUI / Civitai
-   └──────────┼──────────┴──────────────┘
-              ▼
-       Album (results) ──► Batch Completion Auto-Resume
-              │
-   ┌──────────┼──────────┬──────────────┐
-   ▼          ▼          ▼              ▼
-Exports   Campaign  TV / WebDAV  Live updates &
-            Posts     / DLNA      notifications
-              │
-              ▼
-      Scheduling Timeline
-              │
-              ▼
-        Social Channels
-```
-
-The same **shared tool layer** and **MCP Apps** views back both the built-in Multi-Agent Assistant and the `/mcp` server, so in-app orchestration and external automation stay aligned.
-
 ## Subsystem Reference
-
-For [Open API clients](/integrations/open-api), scoped HTTP requests read or add library and album data directly. [MCP clients](/integrations/mcp) discover tools and confirm writes. [Runner](/integrations/runner-jobs), available from 2.11.0, connects outbound to claim compatible jobs, transfers inputs and uploads results for Studio to save. The Runner program and its local model files are managed separately from the Studio deployment.
 
 | Subsystem | What it does | Page |
 | :--- | :--- | :--- |
@@ -80,7 +52,8 @@ For [Open API clients](/integrations/open-api), scoped HTTP requests read or add
 | Workflow engine | Expand inputs into permutations or shuffle samples | [Workflows](/concepts/workflows) |
 | Multi-Agent Assistant | Single-agent turns, `/agents` multi-agent teams, step tracking, and inline MCP Apps | [Multi-Agent Assistant](/concepts/assistant) |
 | Providers | AI backends with encrypted credentials | [Providers](/concepts/providers) |
-| Queue | Recoverable, provider-grouped job execution; tracked batches; ComfyUI runner and detached pollers | [Queue](/concepts/queue) |
+| Queue | Recoverable, provider-grouped job execution; tracked batches; ComfyUI scheduling and detached polling | [Queue](/concepts/queue) |
+| Remix Runner | Open image and video models on your own computer or a Colab GPU | [Remix Runner](/integrations/runner) |
 | Exports & Delivery | ZIP archives and external delivery | [Exports](/concepts/exports) |
 | Storage | S3-compatible buckets and usage tracking | [Storage](/concepts/storage) |
 | Campaigns | Social posts, scheduling, and channels | [Campaigns](/concepts/campaigns) |

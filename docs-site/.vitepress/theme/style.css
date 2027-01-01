@@ -254,7 +254,7 @@
 
 .vp-doc table {
   border-radius: 14px;
-  overflow: hidden;
+  overflow-x: auto;
 }
 
 .vp-doc th {
@@ -270,6 +270,19 @@
 .VPNavBar.has-sidebar .content-body,
 .VPNavBar:not(.home) {
   backdrop-filter: saturate(140%) blur(12px);
+}
+
+/* Keep every nav item on screen at tablet and small laptop widths */
+@media (min-width: 768px) and (max-width: 1151px) {
+  .VPNavBarMenuLink,
+  .VPNavBarMenuGroup .button {
+    padding: 0 7px !important;
+  }
+
+  .DocSearch-Button .DocSearch-Button-Keys,
+  .DocSearch-Button .DocSearch-Button-Placeholder {
+    display: none !important;
+  }
 }
 
 /* Light/dark screenshot toggle matching VitePress .dark class */
@@ -314,4 +327,59 @@ html:not(.dark) .dark-only {
   width: 100%;
   height: 100%;
   border: 0;
+}
+
+/* Allow the architecture diagram to stack inside narrow article columns. */
+.studio-flow {
+  margin: 24px 0;
+  font-size: 15px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.studio-path {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 8px;
+}
+
+.studio-path > div,
+.studio-stage {
+  padding: 14px 16px;
+  border: 1px solid var(--vp-c-border);
+  border-radius: 16px;
+  background: var(--m3-surface-low);
+}
+
+.studio-stage {
+  background: var(--vp-c-brand-soft);
+  border-color: var(--vp-c-brand-1);
+}
+
+.studio-flow span,
+.studio-flow figcaption {
+  display: block;
+  margin-top: 4px;
+  color: var(--vp-c-text-2);
+  font-size: 14px;
+}
+
+.studio-flow figcaption {
+  margin-top: 16px;
+}
+
+.studio-path + .studio-stage,
+.studio-stage + .studio-path {
+  position: relative;
+  margin-top: 32px;
+}
+
+.studio-path + .studio-stage::before,
+.studio-stage + .studio-path::before {
+  content: '↓';
+  position: absolute;
+  inset: -32px 0 auto;
+  color: var(--vp-c-brand-1);
+  font-size: 20px;
+  line-height: 32px;
 }

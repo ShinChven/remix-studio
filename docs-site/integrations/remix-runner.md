@@ -1,24 +1,36 @@
 # Authorizing a Runner
 
 ::: info Requires 2.11.0 or later
-If **Connected apps → Runners** is absent, check the [installed version](/operations/upgrading#_2-11-0). Already connected? [Choose a model and run a job](/integrations/runner-jobs).
+If **Connected apps → Runners** is absent, check the [installed version](/operations/upgrading#_2-11-0). New to Runner? Start with the [overview](/integrations/runner). Already connected? [Choose a model and run a job](/integrations/runner-jobs).
 :::
 
-[Remix Runner](https://github.com/ShinChven/remix-runner) is a separate program that runs models on your own computer, or on a Google Colab GPU, and saves the results to your project albums. Before it can take jobs, it needs access to your account. This page covers giving it access, renewing it, and taking it away. Installing the program and downloading models is covered in [its README](https://github.com/ShinChven/remix-runner#readme).
+[Choose a platform and install a model](/integrations/runner#what-you-need) first. The **Your computer** example in Studio uses the Mac model. Linux users should follow the [CUDA instructions](/integrations/runner#linux-with-nvidia). Colab users can [start with the notebook cell](#on-google-colab).
 
-There are two ways to connect a runner:
+## Choose the server address
+
+Use the address **as seen from the Runner machine**. Check the server shown in the dialog before copying a command.
+
+- `https://studio.example.com` works if the machine can reach that Studio site. Include a port if your site uses one.
+- `http://localhost:3000` works when Studio is on the same machine. On another computer, localhost points to that computer. Plain HTTP is allowed only for local loopback addresses.
+- `http://192.168.1.20:3000` will be rejected. Use the reachable HTTPS origin. Leave off paths like `/runners`, query strings and fragments. If the address redirects, use the destination origin.
+
+## Choose how to connect
 
 | | Through a link | With a client ID and secret |
 | :--- | :--- | :--- |
-| **How** | The runner shows a link; you open it and choose **Authorize** | You create the credential in Remix Studio and give it to the runner |
-| **Access ends** | After the time you choose, 30 days by default | Never |
+| **How** | Open the link from the runner and choose **Authorize** | You create the credential in Remix Studio and give it to the runner |
+| **Access ends** | After the time you choose, 30 days by default | When revoked or replaced |
 | **Best for** | Your own computers, and Colab | Machines that must start without anyone there |
 
-The runner only makes outgoing connections, so nothing on its side needs to be open to the internet.
+::: warning Before granting access
+Only authorize a machine you just started and trust. Check the Studio account, name and hardware. That machine can receive prompts and reference files for matching jobs on your account and [cache references locally](/concepts/storage#files-on-a-runner). If you did not start it, choose **Cancel**. Keep authorization links, secrets and notebook output private.
+:::
 
 ## Authorize through a link
 
-1. On the machine, connect the runner to your server:
+On Linux, prefix each command with `uv run --no-sync` in the Runner repository. For example, use `uv run --no-sync remix-runner start`.
+
+1. On the machine, substitute your Studio address in this command.
 
    ```bash
    remix-runner register --server https://studio.example.com
@@ -28,7 +40,7 @@ The runner only makes outgoing connections, so nothing on its side needs to be o
 3. Check that the name and hardware on the page are those of the machine you are connecting.
 4. Under **Access ends after**, choose 7 days, 30 days, 90 days, 1 year or never.
 5. Choose **Authorize**. The runner notices within a few seconds and saves its own credential.
-6. Go online:
+6. Registration creates the credential. Start the worker and leave it running.
 
    ```bash
    remix-runner start
@@ -38,17 +50,19 @@ You can also skip `register`: `remix-runner start --server https://studio.exampl
 
 A link works once and for 30 minutes. If it expires before you open it, the runner shows a new one and keeps waiting. **Cancel** on the page declines the request and ends the wait.
 
-::: warning Only authorize a runner you just started
-Anyone can start a runner and send you its link. If you authorize it, that machine receives your jobs, with their prompts and reference files. If you did not start it yourself, choose **Cancel**.
-:::
+Under **Connected apps → Runners**, look for your machine and [verify its model](/integrations/runner-jobs#get-a-model-into-the-picker). If you chose **never**, there is no expiry date.
 
 ### On Google Colab
 
-Open **Connected apps → Runners → Add runner → Google Colab** and copy the cell shown there. It already contains your server's address and holds no secret, so sharing the notebook gives nothing away.
+Open Studio at its public HTTPS address. In **Connected apps → Runners → Add runner → Google Colab**, choose **Open Colab**. In the notebook, use **Runtime → Change runtime type** to select an L4 or A100 and high RAM. [Check the runtime requirements](/integrations/runner#what-you-need). A T4 is too small for this model.
 
-Run the cell and open the link in its output. The model downloads while the runner waits for you, and it takes jobs once both are done. Remix Studio must be open at a public `https://` address, because Colab cannot reach a local one.
+::: warning Before running the cell
+Colab uses paid compute units, even while idle. The cell replaces `/content/remix-runner` with a fresh checkout. Save anything you need from that folder elsewhere first. A fresh session downloads the model again (about 47.5 GB). The link-based cell contains your server address. Keep its authorization output private.
+:::
 
-Every Colab session starts on an empty machine, so authorize it again each time. A new session takes over your earlier Colab runner if that one is offline, so they do not pile up in the list.
+Choose **Copy the code**, paste it into one cell and run it. Open the link in the output, verify the machine and account, then choose **Authorize**. The download runs while you authorize. Studio can show **Idle** and **No model is ready** together. Wait for the model count, then [follow one image](/integrations/runner-jobs#follow-one-image).
+
+Keep the cell running through the upload. Stop it to take the worker offline and end the runtime when finished to avoid idle compute charges. For link-based access, authorize each fresh session. It can take over an earlier offline Colab runner. Check the queue for unfinished work before submitting another job.
 
 ## Use a client ID and secret
 
@@ -63,43 +77,30 @@ Every Colab session starts on an empty machine, so authorize it again each time.
 
 For a machine where nobody can type, set `REMIX_RUNNER_SERVER`, `REMIX_RUNNER_CLIENT_ID` and `REMIX_RUNNER_CLIENT_SECRET` in its environment instead.
 
+Run `remix-runner start` and [check the model list](/integrations/runner-jobs#get-a-model-into-the-picker). For a persistent Colab credential, use [Colab Secrets](https://github.com/ShinChven/remix-runner/blob/main/docs/setup-colab.md#without-a-link) and the matching cell. Keep secrets out of notebook text.
+
 Each credential is for one machine at a time. Add another runner for a second machine.
 
 ## When access ends
 
 **Connected apps → Runners** shows **Access until** with the date. The runner itself warns during the last three days. After that, the list shows **Access expired** and the runner can no longer sign in.
 
-To renew it, authorize it again on the same machine:
+To renew it, authorize it again on the same machine. Wait for any current job to finish first. Renewal replaces the previous secret immediately and returns a running job to the queue.
 
 - Run `remix-runner start`, which shows a new link, or `remix-runner register`.
 - If it runs as a background service on a Mac, run `remix-runner register`. The service goes online again within two minutes.
 
-It stays the same runner in your list. You can renew before access ends too, but the old secret stops working at once, so a job that is running goes back to the queue.
+You can renew early. The machine keeps its existing entry in your list.
 
 ## Start and end frames
 
-::: info Requires 2.11.0 or later
-This needs Remix Studio 2.11.0 or later, and a runner that has one of the models below. The commands are for a Mac with Apple Silicon. The [Runner's model list](https://github.com/ShinChven/remix-runner/blob/main/docs/models.md) has the NVIDIA versions, which are untested.
-:::
-
-A start and end frame model makes a video that opens on one picture and closes on another. To use it:
-
-1. Download one of these models on the Mac, then restart the runner:
-   - MiniMax H3, about 36 GB: `remix-runner models deploy minimax-h3-video@flash-frames-int8`
-   - LTX-2.5, about 26 GB: `remix-runner models deploy ltx-2.5-video@int4`
-2. In a **video** project, choose the provider **Remix Runner** and the model **MiniMax H3 Video Flash Start/End Frame** or **LTX-2.5 Video**.
-3. Add your pictures to the workflow. The first image is the start frame and the second is the end frame. With one image, it is the start frame, or the end frame if you set **Use a single image as** to **End frame** in the project settings.
-4. Write what happens between them as the prompt, then generate. The video in the album opens on your first picture.
-
-Choose two pictures the scene can move between in the length of the clip, such as the same place a moment later. If they are too different, the video can cut from one to the other. A longer clip or a closer pair helps.
-
-A picture of another shape than the video is cropped around its middle. A job with three or more images, or with video or audio files, fails before it reaches the runner; remove the extra files and retry.
-
-The other MiniMax H3 video model, without **Start/End Frame** in its name, takes up to 9 images as references. It can open on a scene close to a reference, but it does not promise to.
+The video example is now in [Run a job → Start and end frames](/integrations/runner-jobs#start-and-end-frames). Use it to make a clip that opens or closes on a chosen picture.
 
 ## Take access away
 
-In **Connected apps → Runners**, open the runner's menu:
+For a planned retirement, choose **Pause** in the machine's menu under **Connected apps → Runners** and wait for current work to finish. Check that another machine can take any remaining drafts or jobs. Removing access leaves local credentials, model files and [cached references](/concepts/storage#files-on-a-runner) on the machine.
+
+Open the same menu to choose an action.
 
 - **Pause** stops new jobs and keeps the runner's access.
 - **Get a new secret** ends the current credential and gives you a new one, which does not expire. Use it if the secret may have leaked.

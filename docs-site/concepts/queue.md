@@ -1,6 +1,6 @@
 # Queue & Concurrency
 
-Generation runs through a recoverable, server-side queue. Drafts become database-backed jobs before dispatch, while a small in-memory scheduler enforces each provider record's concurrency limit.
+Generation runs through a recoverable, server-side queue. Studio saves drafts in the database before dispatch. Hosted providers, [Remix Runner](#remix-runner) and [ComfyUI](#comfyui-projects) have different scheduling rules.
 
 ## From Draft to Job
 
@@ -9,7 +9,7 @@ A draft has status `draft` and is not visible to the server worker. Starting one
 1. Validates that the jobs belong to the project and are startable.
 2. Estimates future storage at approximately 25 MB per pending job and checks the user's limit.
 3. Moves the selected `draft` or `failed` rows to `pending`.
-4. Enqueues those job IDs for the project's provider queues.
+4. Routes the selected jobs to the appropriate scheduler.
 
 Starting all drafts affects draft rows only. Existing pending/processing jobs are not duplicated.
 
@@ -23,7 +23,7 @@ Starting all drafts affects draft rows only. Existing pending/processing jobs ar
 | `completed` | Processing succeeded and the result was written to the album |
 | `failed` | Dispatch, provider execution, polling, or local processing failed |
 
-The Queue Monitor additionally derives operational states:
+Queue Monitor shows the following states for hosted providers. For [Runner jobs](#remix-runner), it uses the machine and task status.
 
 - **Waiting** — pending in the database but not currently in the in-memory queue.
 - **Queued** — waiting in a provider's in-memory queue.
@@ -40,11 +40,22 @@ Text, audio, and synchronous image/video calls finish within the worker executio
 
 ## Per-Provider Concurrency
 
-Concurrency is configured on each provider record, not globally by provider family. The scheduler keeps independent queues and active-slot counts per provider ID.
+Hosted providers use the concurrency configured on each provider record. The scheduler keeps independent queues and active-slot counts per provider ID.
 
 For example, one Google provider can run four jobs while a separate rate-limited provider runs one. A detached remote task continues to occupy its provider slot until it completes, fails, times out, or is reconciled after deletion.
 
 Changing a provider's configured concurrency affects subsequent scheduling; it does not cancel work already running remotely.
+
+## Remix Runner
+
+From 2.11.0, starting a [Runner job](/integrations/runner-jobs) puts a task in a persistent queue for your account. An eligible worker asks for a task when it has capacity. It sends progress and uploads the result. Studio does not poll Runner jobs on the detached provider schedule below.
+
+- **Capacity.** Each machine running [Remix Runner](https://github.com/ShinChven/remix-runner) takes one job at a time. Two compatible workers can run two jobs together. You add capacity by connecting machines, without changing **Parallel Tasks**.
+- **Matching.** Studio combines the last model lists received from registered machines. For the same model version, it offers the sizes and options they share and lists LoRAs available across them. One machine must have the exact version and every LoRA in a job to claim it.
+- **Before a claim.** **In queue** can mean the right machine is busy. **Waiting for a runner that supports this model** means no eligible worker is available. The account's [Give up after](/integrations/runner-jobs#give-up-after) timer (two hours by default) measures continuous absence. A compatible machine coming back clears that countdown, even if it is busy.
+- **After a claim.** The worker checks in while generating. If it loses contact past the [lost-runner limit](/operations/administration#runner-limits), Studio can reassign the task. A reconnecting worker may resume if another worker has yet to take it. Check the original job before submitting a duplicate.
+
+If **Uploading** ends without an album item, inspect the existing job. A failed save may be retried using a retained upload. [Diagnose waiting, failure and recovery](/integrations/runner-jobs#waiting-for-a-runner).
 
 ## Detached Polling and Timeouts
 
@@ -60,7 +71,7 @@ Transient polling errors do not immediately fail a task; polling continues until
 
 ## ComfyUI Projects
 
-[ComfyUI projects](/concepts/comfyui) have no provider record, so they do not use provider queues. A runner sends each project's jobs to its own ComfyUI instance, keeping at most two prompts waiting or running there at a time — one generating, the next ready — and polls ComfyUI's queue and history every two seconds.
+[ComfyUI projects](/concepts/comfyui) have no provider record, so they do not use provider queues. Studio sends each project's jobs to its own ComfyUI instance, keeping at most two prompts waiting or running there at a time — one generating, the next ready — and polls ComfyUI's queue and history every two seconds.
 
 - A prompt stops counting once ComfyUI has finished it, so the next job is sent while the result downloads.
 - A download is abandoned only when no data arrives for a minute, within 30 minutes overall.
@@ -72,11 +83,11 @@ ComfyUI jobs carry on after a server restart, and a retry reuses a result ComfyU
 
 ## Recovery After Restart
 
-On startup the recovery scan:
+After a Studio restart, a [Runner](#remix-runner) already working on a job gets a full lost-runner interval to reconnect. For hosted providers, Studio checks the saved job status.
 
-- Re-enqueues every `pending` job.
-- Resets `processing` jobs without a remote task ID to `pending`, because their synchronous process was interrupted.
-- Leaves `processing` jobs with a task ID in place, reserves their provider slots, and immediately polls them.
+- Studio re-enqueues every `pending` job.
+- Studio resets `processing` jobs without a remote task ID to `pending`, because their synchronous process was interrupted.
+- Studio leaves `processing` jobs with a task ID in place, reserves their provider slots, and immediately polls them.
 
 After each detached poll cycle the queue reconciles slot tracking with the database. It also heals untracked `processing` rows without task IDs by returning them to pending, while avoiding jobs that are genuinely executing in the current process.
 
@@ -89,8 +100,6 @@ Failed jobs retain their error and resolved configuration. Retry returns selecte
 Clearing a failed job removes the job record; it does not delete an album item that was already saved by a successful run.
 
 ## Queue Monitor
-
-For **Remix Runner** (from 2.11.0), check [Waiting for a runner](/integrations/runner-jobs#waiting-for-a-runner). The absence timer counts time without a compatible runner. A busy machine with matching capabilities is a different case. The remote polling intervals above and the ComfyUI queue have separate rules.
 
 Open **Projects → Queue Monitor** to view project and provider list panes, summary stat tiles, and an **Idle providers** summary:
 

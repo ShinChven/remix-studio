@@ -23,8 +23,8 @@ These changes are in source after the 2.11.0 tag. A server pinned to that tag la
 
 **Added**
 
-- **Remix Runner** — [Authorize a runner](/integrations/remix-runner) on your computer or Colab through a link, then [run and monitor image and video jobs](/integrations/runner-jobs) from your projects.
-- **Start and end frames** — [Open or close a video on your own picture](/integrations/remix-runner#start-and-end-frames) with runner models that support it, and choose which one a single image is.
+- **[Remix Runner](/integrations/runner)** — Run open image and video models on your own hardware. [Authorize a runner](/integrations/remix-runner) on your computer or Colab through a link, then [run and monitor image and video jobs](/integrations/runner-jobs) from your projects.
+- **Start and end frames** — [Open or close a video on your own picture](/integrations/runner-jobs#start-and-end-frames) with runner models that support it, and choose which one a single image is.
 - **Runner LoRAs (experimental)** — [Add a LoRA](/integrations/runner-jobs#add-a-lora) from your runner to a workflow, with its own strength.
 - **Hide from AI agents** — Keep the assistant and MCP clients out of a [library, project, album or campaign](/concepts/assistant#hiding-libraries-projects-and-campaigns).
 - **Import from a connected drive** — [Import a project bundle](/concepts/exports#from-a-connected-drive) from Google Drive or OneDrive without downloading it first.

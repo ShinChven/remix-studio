@@ -129,6 +129,16 @@ These tools are offered to external MCP clients only. The in-app assistant has n
 
 Models are resolved with the project's Civitai account and reused as they are when carried forward from `get_project`. `draft_jobs` drafts Civitai combinations like any other.
 
+### Prepare postcards for a Runner
+
+Use the [Coastal postcards workflow](/guide/first-project) with a registered machine. The client needs its own MCP access. A machine's Runner credential only authorizes the worker. For external writes, [preview and confirm each change](#write-confirmation-protocol). The built-in [Assistant example](/concepts/assistant#prepare-postcards-for-a-runner) uses its own approval settings.
+
+1. Call `list_available_models` with `{"category":"image","query":"RemixRunner"}`. Take `providerId` and `modelConfigId` from the same returned entry. Check [which machine can take it](/integrations/runner-jobs#get-a-model-into-the-picker). A listed version can be offline.
+2. Use `get_project` and `get_project_job_counts` with the project ID. Verify the two enabled text libraries, two eligible items each, **Shuffle** off and an empty draft list. If needed, use `update_project` to set the provider and model. Only add a [`runner_lora` step](#loras-on-a-remix-runner) if offered. Extra choices [change the count](/concepts/workflows#compare-or-combine-runner-loras).
+3. For the original four combinations, call `draft_jobs` with `{"projectId":"YOUR_PROJECT_ID","count":4}`, substituting the actual ID. Stop here. Check the returned project URL and review **Drafts**. Repeating the call adds more drafts.
+4. **Only after review**, start one job with `start_jobs` using `{"projectId":"YOUR_PROJECT_ID","count":1}`. This queues the **oldest draft** using its saved provider. Studio breaks ties by job ID, so the oldest draft may differ from the first row you see. Omitting `count` starts **all** drafts. To choose a particular row, use **Run Job** in Studio instead. Eligible Runners receive the prompt and references. Hosted generation or Colab can incur charges.
+5. Pass the returned `batchId` to `get_generation_batch`. Check for one successful job and one album result, with three drafts left in the project. On failure inspect [the original job](/integrations/runner-jobs#waiting-for-a-runner) before queuing another.
+
 ### LoRAs on a Remix Runner
 
 From 2.11.0, a Remix Runner model that takes LoRAs has `loras` in its `list_available_models` entry: `max`, the most one job can use, and `items` with each LoRA's `key`, `name`, `strength` and `trigger` words. Add one to a workflow with an item of type `runner_lora`, whose `loras` lists one or more by `key`, each with an optional `strength`. One item gives each job one of its LoRAs, and separate items all apply. The Civitai type `lora` does not work here. See [Add a LoRA](/integrations/runner-jobs#add-a-lora).
@@ -243,7 +253,7 @@ Important boundaries:
 - `update_library_item` can update text content only for a text library; batch updates change titles/tags only and accept at most 100 items.
 - `update_project` replaces the entire workflow when `workflowItems` is supplied. Call `get_project` immediately beforehand and carry forward every step that should remain.
 - `draft_jobs` takes its prompts, provider, model, and generation settings from the project itself — set them with `update_project` first. It creates at most 10000 drafts per call; call it again for larger batches.
-- `start_jobs` consumes drafts oldest first and runs generation against the user's provider, which costs credits. Omit `count` to start every draft.
+- `start_jobs` consumes drafts oldest first and runs generation against the saved provider, which may incur charges. Omit `count` to start every draft.
 - `clear_failed_jobs` deletes failed job records only — drafts, queued, running, and completed jobs are untouched, and album items already saved survive. A cleared failure can no longer be retried. `projectId` and `providerId` are alternatives, not filters to combine; omitting both clears every failed job in the account. Pending jobs in an affected project are re-enqueued, so a project stalled behind failures resumes on its own.
 - `tag_album_items` takes exactly one of `add`, `remove`, or `replace` per call. `replace` discards whatever other tags the items carried, and `replace: []` clears them entirely. Tags are normalised on write — trimmed, de-duplicated case-insensitively, capped at 64 characters each and 30 per item.
 - Export tools are confirmation-gated writes because the archive they produce consumes the user's storage quota. Polling with `task_id` goes through the same protocol.

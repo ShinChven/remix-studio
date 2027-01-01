@@ -15,10 +15,23 @@ Start with the symptom. Record the Studio version, page, action, time, relevant 
 
 - **No model appears.** Clear the picker search. Check the project output type and [enable a model](/concepts/providers#why-is-my-model-missing). For a local machine check the exact [Runner version and status](/integrations/runner-jobs#waiting-for-a-runner).
 - **Unexpected number of drafts.** Check disabled steps, tag filters and quantity. Compare [combination and shuffle behavior](/concepts/workflows#combination-mode). Editing a library affects future drafts.
-- **A job stays pending.** In [Queue Monitor](/concepts/queue#queue-monitor), compare occupied slots to the provider limit. A remote task may still be processing. Check the provider's task before resubmitting a request that may be billed twice.
+- **A job stays pending.** For [Runner](#remix-runner), check the exact model and worker status first. For hosted providers, compare occupied slots to the provider limit in [Queue Monitor](/concepts/queue#queue-monitor). A remote task may still be processing. Check the provider's task before resubmitting a request that may be billed twice.
 - **A job failed.** Check its saved provider and settings. Fix credentials or quota before retrying. If the model changed, make a fresh draft. For ComfyUI see [download retries](/concepts/queue#comfyui-projects).
 - **An agent cannot find a resource.** Check the account, tool picker and [resource visibility](/concepts/assistant#hiding-libraries-projects-and-campaigns). Auto mode cannot grant access.
 - **Storage limit reached.** Inspect estimated usage and [cleanup choices](/operations/administration#resolve-a-storage-warning). Stop before removing originals unless you have verified an independent copy.
+
+## Remix Runner
+
+Start in **Connected apps → Runners**. Open the machine's model count and compare the exact version with the draft. Check the original **Queue** row before pressing play again.
+
+| Symptom | First check and recovery |
+| --- | --- |
+| No Runners tab or no Runner in Add provider | Check [Studio 2.11.0 or later](/operations/upgrading#_2-11-0). [Authorize the machine](/integrations/remix-runner) to create the provider automatically. |
+| Server address rejected or unreachable | Check the [HTTPS origin](/integrations/remix-runner#choose-the-server-address) from the worker. Remove any page path. Localhost on a second machine points to that machine. |
+| **No model is ready** | Check the download, active version and [hardware requirements](/integrations/runner#what-you-need). Run `remix-runner doctor`. Verify the [model count](/integrations/runner-jobs#no-model-is-ready) even when the machine says **Idle**. |
+| Model visible but job waiting | A listing can outlast a connection. Check **Last seen**, the exact version and all LoRAs on a single worker. [Distinguish unavailable from busy](/integrations/runner-jobs#waiting-for-a-runner). |
+| Worker stopped accepting work | Read the machine's status. [Renew expired access](/integrations/remix-runner#when-access-ends) or fix the reported failure before choosing **Resume**. |
+| Uploaded but no album result | Check **Done** and the error on the original job. Fix storage problems and [retry a failed save](/integrations/runner-jobs#waiting-for-a-runner) before submitting a new render. |
 
 ## Import, delivery and publication
 

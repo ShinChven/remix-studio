@@ -4,6 +4,10 @@ A **provider** is a user-owned connection to an AI service. It stores credential
 
 ## Connect a provider
 
+**Using your own hardware?** Start in [Connected apps → Runners](/integrations/remix-runner) on Studio 2.11.0 or later. Your first registered machine creates the **Remix Runner** provider. Opening it from **Providers** takes you back to the machines. [Check the exact model version](/integrations/runner-jobs#get-a-model-into-the-picker) there.
+
+For a hosted service, follow these steps.
+
 1. Open **Providers**, add a provider and pick the service. Give the connection a recognizable name such as **Studio images**. This name appears in the model picker alongside the service.
 2. Supply the key for that account. Kling AI also needs a secret. Azure Foundry needs its resource URL. A saved connection marked **Needs a key** can be configured later. **Ready** checks the required fields, it does not verify the vendor balance or access to every model.
 3. Set **Parallel Tasks** conservatively and save. Open the provider profile, search by model name and enable the models you want available. Most built-in profiles start enabled. The two services below start with no enabled built-in models.
@@ -31,7 +35,7 @@ In **Add adapted OpenRouter models**, search by keyword or vendor, inspect the l
 | Assistant | Check the [chat provider list](/concepts/models#_6-multi-agent-assistant-models), an enabled text model and **Assistant Settings → Providers**. |
 | Auto-tagging | Check [vision eligibility](/concepts/albums#auto-tagging) and the selected text model in Account preferences. |
 | MCP | Use `search_available_models` for the intended output and provider. A saved keyless connection still needs credentials to generate. |
-| Remix Runner | From 2.11.0, the first runner supplies the provider automatically. Check [active models and matching versions](/integrations/runner-jobs). |
+| [Remix Runner](/integrations/runner) | From 2.11.0, the first runner supplies the provider automatically. Check [active models and matching versions](/integrations/runner-jobs). |
 
 Turning off a profile affects future selections. For an existing draft with a bad model, fix the connection or create a fresh draft with a working choice. Check the saved job details before retrying.
 
@@ -63,7 +67,9 @@ Use **Reuse configuration** on a prior job when you want its settings to become 
 
 ## Concurrency
 
-Concurrency belongs to the provider record. Two separate OpenAI connections can therefore have different limits and independent queues. A remote async task keeps its slot while being polled.
+For [Remix Runner](/concepts/queue#remix-runner), capacity comes from the connected machines. To run more jobs at once, connect another machine with the required models.
+
+For hosted services, concurrency belongs to the provider record. Two separate OpenAI connections can therefore have different limits and independent queues. A remote async task keeps its slot while being polled.
 
 Choose a conservative limit that matches vendor rate limits and your media-processing capacity. Increasing it can increase provider throttling, memory use, and simultaneous object-storage writes. See [Queue & Concurrency](/concepts/queue).
 

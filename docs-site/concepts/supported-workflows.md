@@ -25,7 +25,7 @@ Choose **Text** and a text model that accepts images. Set the system prompt to �
 
 ### Animate a reference
 
-Choose **Video** and a model that supports an image input. Add one image and “Keep the camera fixed while the clouds move.” Select an offered duration, resolution and aspect ratio. Set sound only when the model offers it. Check the reference and duration before starting. Watch **Queue** while the provider processes it and play the saved video in **Album**. A reference is not necessarily a first frame. For explicit start and end frames check the [Civitai engine table](/concepts/civitai#civitai-video).
+Choose **Video** and a model that supports an image input. Add one image and “Keep the camera fixed while the clouds move.” Select an offered duration, resolution and aspect ratio. Set sound only when the model offers it. Check the reference and duration before starting. Watch **Queue** while the provider processes it and play the saved video in **Album**. A reference is not necessarily a first frame. To control the opening and closing shots, try [two lighthouse frames with Runner](/integrations/runner-jobs#start-and-end-frames) or check the [Civitai engine table](/concepts/civitai#civitai-video).
 
 ### Give two speakers different voices
 

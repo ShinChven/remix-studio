@@ -1,28 +1,34 @@
 # Why It Feels Different
 
-Most AI generation tools optimize a single prompt box. Remix Studio separates reusable source material, draft composition, provider execution, durable results, and distribution. That separation is what makes large, repeatable content systems manageable.
-
-## Multi-Agent & MCP App Orchestration
-
-The built-in [Multi-Agent Assistant](/concepts/assistant) reads current libraries, project workflows, album summaries, model availability, storage, campaigns, and posts through the same account-scoped tools exposed over [MCP](/integrations/mcp)—and renders rich interactive [MCP Apps](/integrations/mcp#interactive-views-mcp-apps) inline under tool results. Single-agent turns and `/agents` multi-agent teams can inspect, plan with a live step tracker, launch tracked generation batches with event-driven auto-resume, and propose changes. Review [Ask, Auto and conversation approvals](/concepts/assistant#confirmation-and-approval-modes) before allowing writes.
-
-This makes the assistant an active multi-agent control surface over real workspace objects, not a disconnected chat box. What an agent or external MCP client changes appears immediately in open studio pages without reloading.
+A [postcard project](/guide/first-project) can start with a single lighthouse picture and grow into a collection. You can change the recipe without losing the earlier pictures or paying to generate every combination.
 
 ## Combination Engine
 
-Workflows mix fixed direct inputs with reusable text/image/video/audio libraries. Combination mode walks the Cartesian product; Shuffle samples independently from each library for a bounded draft count.
+Start with two subjects and two styles. Add **Woodcut** to the Styles library. The next time you compose, two subjects × three styles give you six possible drafts. Your original four drafts keep their saved prompts. Running an old draft still uses the style you saw when you reviewed it.
 
-Crucially, composition and execution are separate. You can inspect the resolved prompt, contexts, model, and settings before deciding which drafts deserve provider calls. See [Workflows & Combinations](/concepts/workflows).
+- To see every pairing, leave **Shuffle** off and set **Job Quantity** to six.
+- To see three samples, turn **Shuffle** on and enter three. The same pairing can appear twice.
+- To try just the woodcuts, tag the new style and [filter the Styles step](/concepts/workflows#filtering-a-library-step) to that tag. Check the preview shows one eligible style. With two subjects and Shuffle off, set quantity to two.
+
+Review **Drafts** before starting work. **Job Quantity** sets how many drafts you add. The rows you start determine how many jobs run.
+
+## Multi-Agent & MCP App Orchestration
+
+Ask the [Assistant to check the postcard workflow](/concepts/assistant#prepare-postcards-for-a-runner) before drafting. An external [MCP client](/integrations/mcp) can use the same tools. Changes appear in the open project, so you can review the drafts in Studio even if you prepared them in chat.
+
+For larger projects, use `/agents` to divide work among specialists. [MCP Apps](/integrations/mcp#interactive-views-mcp-apps) can show a batch's progress or the resulting pictures in the conversation. Check [approval settings](/concepts/assistant#confirmation-and-approval-modes) before allowing changes.
 
 ## Campaign Workspace
 
-Project output does not have to end as a downloaded file. Campaigns reuse generated/library media, prepare post copy in batches, process attachments, schedule posts, and retain per-channel results for X, Threads, Instagram, and DeviantArt. A failure on one target remains visible without hiding a success on another. Read [Campaigns](/concepts/campaigns).
+Use a finished postcard in a [campaign draft](/concepts/campaigns#prepare-two-posts-without-publishing). You can prepare captions and preview attachments before scheduling anything. If you later publish to several channels, Studio records the outcome for each one. Check which posts went live before retrying a failed delivery.
 
 ## Batch Execution
 
-Generation runs through a recoverable [queue](/concepts/queue) with concurrency per provider connection. Synchronous calls, remote async tasks, ComfyUI instances you host and Civitai's generation service all share the same job history; detached tasks are polled without occupying a browser tab, and pending/interrupted work is reconciled after restart. Turn on notifications and the browser tells you when a project's queue is done, even with the app closed.
+You can close the browser after starting a batch. The server manages the [queue](/concepts/queue). For hosted models it respects each provider's concurrency limit. For [Runner jobs](/concepts/queue#remix-runner), keep the machine running so it can take work. [Finish notifications](/concepts/projects#finish-notifications) tell you when the project queue empties.
 
-Exports, external deliveries, campaign media, and social posting use their own worker loops so a slow archive upload does not become a generation job.
+## Your Hardware as a Provider
+
+[Remix Runner](/integrations/runner) runs open image and video models on your own computer or a Google Colab GPU. You see the jobs in the same project queue as hosted generations. The machine only makes outgoing connections, so it can sit behind a home router while Studio runs elsewhere. Local runs use your own time and power. Colab uses paid compute units, even between jobs.
 
 ## Self-Hosted Control
 
@@ -32,7 +38,7 @@ Self-hosting also means operational responsibility: back up PostgreSQL **and** o
 
 ## Combination-Driven Workflow at a Glance
 
-If you have 3 subjects, 4 styles, and 2 reference images, the workflow has **24 possible combinations**. Set Job Quantity to 24 for one pass through the full set, or a smaller number for a prefix of that deterministic sequence.
+If you have 3 subjects, 4 styles, and 2 reference images, the workflow has **24 possible combinations**. Set Job Quantity to 24 for one pass through the full set, or a smaller number to take the first combinations in order.
 
 With Shuffle enabled, each draft randomly picks one item from every library step. Sampling is with replacement, so it bounds cost but does not promise unique combinations.
 

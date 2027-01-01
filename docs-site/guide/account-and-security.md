@@ -92,7 +92,7 @@ Personal access tokens are stored as hashes and displayed only at creation. Each
 
 Available from 2.11.0. See [Runner limits](/operations/administration#runner-limits) for administrator settings.
 
-A [runner](/integrations/remix-runner) signs in with a client ID and secret of its own. One authorized through a link has access for the time its user chose, 30 days by default; one added by hand has access until it is removed. The secret is stored as a hash, its access tokens last at most an hour, and they open only the runner API: never the web app, the open API or MCP. Pause, renew or remove runners under **Connected apps → Runners**.
+A [runner](/integrations/remix-runner) signs in with a client ID and secret of its own. One authorized through a link has access for the time its user chose, 30 days by default; one added by hand has access until it is removed. The secret is stored as a hash, its access tokens last at most an hour, and they open only the runner API: never the web app, the open API or MCP. Check expiry, pause or remove machines under **Connected apps → Runners**. [Renew from the machine](/integrations/remix-runner#when-access-ends).
 
 ## TV and Device Tokens
 

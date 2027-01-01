@@ -17,6 +17,8 @@ Choose the type according to the output you want:
 | **[ComfyUI Workflow](/concepts/comfyui)** | Images or video from your own ComfyUI | ComfyUI address, API-format workflow, input mappings, output format |
 | **[Civitai](/concepts/civitai)** | Images from Civitai checkpoints and LoRAs, or videos from Civitai's Wan and Hunyuan engines | Civitai account, checkpoint, LoRAs and embeddings, negative prompt, size, sampler, steps, CFG, seed |
 
+**Image** and **Video** projects can also generate on your own computer through [Remix Runner](/integrations/runner).
+
 Available controls come from the selected model profile. A project also stores a default provider/model, description, filename prefix, shuffle setting, and workflow.
 
 ## Choose what to reuse

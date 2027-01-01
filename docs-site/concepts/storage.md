@@ -60,6 +60,16 @@ Permanent deletion or Empty Trash removes the referenced storage objects and the
 
 See [Recycle Bin](/concepts/trash).
 
+## Files on a Runner
+
+When you [run a job](/integrations/runner-jobs#follow-one-image), the eligible machine receives the prompt and can fetch the job's reference files. On a cache miss, it tries a temporary signed storage link. If that link fails, it can request the bytes through Studio. A Colab runtime receives the same inputs as a computer you own.
+
+- **On the machine** — Model weights and LoRAs stay there. Runner can reuse downloaded references across jobs. Its reference cache defaults to 2 GB. To keep files only for the job, set `cache_gb = 0` in the [Runner configuration](https://github.com/ShinChven/remix-runner/blob/main/docs/configuration.md). Stop the worker before using `remix-runner cache clear` to empty its existing cache.
+- **In Studio** — The worker uploads its result. Studio saves media in object storage and the job and album records in PostgreSQL. Studio storage quotas still apply. Clearing the local cache leaves the album intact.
+- **On other services** — The [Assistant](/concepts/assistant#requirements-and-model-selection) and [auto-tagging](/concepts/albums#auto-tagging) can share material with their selected providers independently. Check these settings before working with private references.
+
+[Removing access](/integrations/remix-runner#take-access-away) stops the machine from taking more jobs. It does not erase its files. A Studio backup also excludes the machine's local model collection.
+
 ## Internal and Public Endpoints
 
 `S3_ENDPOINT` is the endpoint the Remix Studio server uses for S3 API calls. In a container network it may be private, such as `http://minio:9000`.

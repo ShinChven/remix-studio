@@ -4,7 +4,7 @@ import { defineConfig } from 'vitepress'
 export default defineConfig({
   title: 'Remix Studio',
   description:
-    'Self-hosted, multi-agent orchestrated AI content generation studio with full multimodal support across text, image, video, and audio — powered by interactive MCP Apps, reusable libraries, and campaign automation.',
+    'Create text, images, video and audio with Remix Studio. Compose drafts, choose a hosted provider or Remix Runner, and save results in your own workspace.',
   lang: 'en-US',
   // Served from a sub-path on GitHub Pages (e.g. /remix-studio/).
   // CI sets DOCS_BASE; local builds and root-domain hosts default to '/'.
@@ -31,7 +31,7 @@ export default defineConfig({
       {
         property: 'og:description',
         content:
-          'Self-hosted, multi-agent orchestrated AI content generation studio with full multimodal support across text, image, video, and audio — powered by interactive MCP Apps, reusable libraries, and campaign automation.',
+          'Create text, images, video and audio with Remix Studio. Compose drafts, choose a hosted provider or Remix Runner, and save results in your own workspace.',
       },
     ],
   ],
@@ -49,7 +49,12 @@ export default defineConfig({
       {
         text: 'Integrations',
         link: '/integrations/connected-apps',
-        activeMatch: '/integrations/',
+        activeMatch: '/integrations/(?!runner|remix-runner)',
+      },
+      {
+        text: 'Runner',
+        link: '/integrations/runner',
+        activeMatch: '/integrations/(runner|remix-runner)',
       },
       {
         text: 'Operations',
@@ -86,9 +91,9 @@ export default defineConfig({
           text: 'Start here',
           collapsed: false,
           items: [
+            { text: 'What Is Remix Studio', link: '/guide/introduction' },
             { text: 'Create your first project', link: '/guide/first-project' },
             { text: 'Studio navigation', link: '/guide/studio-navigation' },
-            { text: 'What Is Remix Studio', link: '/guide/introduction' },
             { text: 'Why It Feels Different', link: '/guide/why-different' },
             { text: 'Architecture', link: '/guide/architecture' },
           ],
@@ -155,6 +160,13 @@ export default defineConfig({
               link: '/integrations/mcp-http-client',
             },
             { text: 'Open API', link: '/integrations/open-api' },
+          ],
+        },
+        {
+          text: 'Remix Runner',
+          collapsed: false,
+          items: [
+            { text: 'Overview', link: '/integrations/runner' },
             { text: 'Authorizing a Runner', link: '/integrations/remix-runner' },
             { text: 'Run a job on your machine', link: '/integrations/runner-jobs' },
           ],
