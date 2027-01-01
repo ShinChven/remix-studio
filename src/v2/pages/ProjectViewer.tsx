@@ -93,6 +93,7 @@ import { usePaginationScroll } from '../lib/usePaginationScroll';
 import { useScrollMemory } from '../lib/useScrollMemory';
 import { TopBarActions, TopBarSlotContext } from '../shell/TopBarActions';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { useProjectActions } from '../components/project/useProjectActions';
 import { MergeProjectDialog } from '../components/project/MergeProjectDialog';
 import { EmptyState, LoadingState } from '../ui/Page';
 import { useToast } from '../ui/useToast';
@@ -437,7 +438,6 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
   const [startingDraftJobIds, setStartingDraftJobIds] = useState<Set<string>>(new Set());
   const [isRetryingQueueBatch, setIsRetryingQueueBatch] = useState(false);
   const [retryingQueueJobIds, setRetryingQueueJobIds] = useState<Set<string>>(new Set());
-  const [isTogglingArchive, setIsTogglingArchive] = useState(false);
   const [draftsProgress, setDraftsProgress] = useState<{ current: number; total: number; stage: 'composing' | 'saving' } | null>(null);
   const [promptLimitDialog, setPromptLimitDialog] = useState<PromptLimitDialogState | null>(null);
   // Libraries are held as summaries, without their items: the pickers' list
@@ -2379,26 +2379,12 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
   const albumItems = localAlbum;
   const isArchived = localProject.status === 'archived';
 
-  const handleToggleArchive = useCallback(async () => {
-    const nextStatus: 'active' | 'archived' = isArchived ? 'active' : 'archived';
-    setIsTogglingArchive(true);
-    try {
-      // Written on its own rather than through onUpdate, which re-sends the whole
-      // project (and would wipe workflow if triggered before workflow finishes loading).
-      await apiUpdateProject(localProject.id, { status: nextStatus });
-      setLocalProject((prev) => ({ ...prev, status: nextStatus }));
-      toast.success(
-        nextStatus === 'archived'
-          ? t('projectViewer.toasts.archived', { name: localProject.name })
-          : t('projectViewer.toasts.unarchived', { name: localProject.name })
-      );
-    } catch (e) {
-      console.error('Failed to toggle archive status:', e);
-      toast.error(t('projectViewer.toasts.archiveFailed'));
-    } finally {
-      setIsTogglingArchive(false);
-    }
-  }, [isArchived, localProject.id, localProject.name, t, toast]);
+  const projectActions = useProjectActions((projectId, patch) => {
+    // Undo can arrive after another project was opened.
+    setLocalProject((prev) => (prev.id === projectId ? { ...prev, ...patch } : prev));
+  });
+  const isTogglingArchive = projectActions.isToggling(localProject.id);
+  const handleToggleArchive = () => projectActions.toggleArchive(localProject);
 
   // Whether disabled workflow items are shown is a per-project preference stored on
   // the project, so hiding them on one device carries over to the next. Missing means
@@ -2514,6 +2500,29 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
   ];
   const disabledStepCount = (localProject.workflow || []).filter((item) => item.disabled).length;
   const openNotes = () => navigate(`/project/${project.id}/notes`);
+  const projectMenu = (
+    <ProjectMenu
+      project={localProject}
+      disabledCount={disabledStepCount}
+      showDisabledItems={showDisabledItems}
+      onToggleShowDisabledItems={() => void handleToggleShowDisabledItems()}
+      // A ComfyUI workflow's items are bound to its own graph's nodes, so they mean nothing elsewhere.
+      onImportWorkflow={isComfyProject ? undefined : () => setIsImportingWorkflow(true)}
+      onOpenInfo={() => setIsProjectInfoOpen(true)}
+      onOpenNotes={openNotes}
+      noteCount={localProject.noteCount}
+      onOpenAssets={() => projectActions.openAssets(localProject)}
+      onCopyReference={() => void projectActions.copyReference(localProject)}
+      onMoveToGroup={() => projectActions.moveToGroup(localProject)}
+      onDuplicate={() => setProjectFormMode('duplicate')}
+      onMerge={() => setShowMergeProject(true)}
+      onExport={() => projectActions.exportBundle(localProject)}
+      isExporting={projectActions.isExporting(localProject.id)}
+      onToggleArchive={() => void handleToggleArchive()}
+      isTogglingArchive={isTogglingArchive}
+      onDelete={() => setShowDeleteProjectModal(true)}
+    />
+  );
   const sectionNav = (
     <div className="v2-project__section-nav">
       <div className="v2-results-lead v2-hide-compact">
@@ -2532,23 +2541,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
                 {localProject.name}
               </Text>
             </button>
-            <ProjectMenu
-              projectId={localProject.id || project.id}
-              disabledCount={disabledStepCount}
-              showDisabledItems={showDisabledItems}
-              onToggleShowDisabledItems={() => void handleToggleShowDisabledItems()}
-              onImportWorkflow={isComfyProject ? undefined : () => setIsImportingWorkflow(true)}
-              onOpenInfo={() => setIsProjectInfoOpen(true)}
-              onOpenNotes={openNotes}
-              noteCount={localProject.noteCount}
-              onNavigateToAssets={() => navigate(`/project/${project.id}/assets`)}
-              onNavigateToDuplicate={() => setProjectFormMode('duplicate')}
-              onShowMergeProject={() => setShowMergeProject(true)}
-              onToggleArchive={handleToggleArchive}
-              isTogglingArchive={isTogglingArchive}
-              isArchived={isArchived}
-              onShowDeleteProject={() => setShowDeleteProjectModal(true)}
-            />
+            {projectMenu}
           </>
         )}
         <span className="v2-results-lead__divider" aria-hidden />
@@ -2666,17 +2659,8 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
           draftsProgress={draftsProgress}
           combinationsCount={combinationsCount}
           onNavigateToEdit={() => setProjectFormMode('edit')}
-          onNavigateToOrphans={() => navigate(`/project/${project.id}/assets`)}
-          onOpenNotes={openNotes}
-          noteCount={localProject.noteCount}
-          onNavigateToDuplicate={() => setProjectFormMode('duplicate')}
-          // A ComfyUI workflow's items are bound to its own graph's nodes, so they mean nothing elsewhere.
-          onImportWorkflow={isComfyProject ? undefined : () => setIsImportingWorkflow(true)}
+          projectMenu={projectMenu}
           onStartAssistantChat={handleStartAssistantChat}
-          onShowMergeProject={() => setShowMergeProject(true)}
-          onShowDeleteProject={() => setShowDeleteProjectModal(true)}
-          onToggleArchive={handleToggleArchive}
-          isTogglingArchive={isTogglingArchive}
           isArchived={isArchived}
           onAddWorkflowItem={addWorkflowItem}
           onDragStart={handleDragStart}
@@ -2912,6 +2896,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
       />
       <ConfirmDialog open={showDeleteSelectedModal} tone="danger" title={t('projectViewer.confirm.deleteSelectedDrafts.title')} message={t('projectViewer.confirm.deleteSelectedDrafts.message', { count: selectedDraftIds.size })} confirmLabel={t('projectViewer.confirm.deleteSelectedDrafts.confirm')} onClose={() => setShowDeleteSelectedModal(false)} onConfirm={deleteSelectedDrafts} />
       <ConfirmDialog open={showDeleteAllDraftsModal} tone="danger" title={t('projectViewer.confirm.deleteAllDrafts.title')} message={t('projectViewer.confirm.deleteAllDrafts.message', { count: draftJobs.length })} confirmLabel={t('projectViewer.confirm.deleteAllDrafts.confirm')} onClose={() => setShowDeleteAllDraftsModal(false)} onConfirm={deleteAllDrafts} />
+      {projectActions.dialogs}
       {projectFormMode && (
         <ProjectFormDialog
           projectId={projectFormMode === 'edit' ? localProject.id : undefined}

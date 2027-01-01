@@ -13,6 +13,8 @@ export interface ActionMenuItem {
   /** Error-colored item for destructive actions. */
   danger?: boolean;
   supportingText?: ReactNode;
+  /** A count or keyboard shortcut at the end of the row. */
+  trailingText?: ReactNode;
   /** Draws a divider before this item. */
   divider?: boolean;
   hidden?: boolean;
@@ -73,6 +75,7 @@ export function ActionMenu({ items, label, icon = 'more_vert', placement = 'bott
           href={item.href}
           target={item.target}
           supportingText={item.supportingText}
+          trailingText={item.trailingText}
           className={item.danger ? 'v2-menu-danger' : undefined}
           type={item.type}
           checked={item.checked}

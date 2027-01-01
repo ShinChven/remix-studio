@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent, type RefObject } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { civitaiModelItems, civitaiVideoEngine, isCivitaiVideo } from '../../../lib/civitai';
 import { Button, Icon, IconButton, LoadingIndicator, MenuDivider, MenuItem, Ripple, Text } from '../../../m3';
@@ -8,7 +8,6 @@ import { CivitaiModelStep } from './CivitaiModelStep';
 import { CivitaiSettingsPanel } from './CivitaiSettings';
 import { ComfySettingsPanel, ComfyWorkflowPanel } from './ComfyWorkflowPanel';
 import { HoverMenuButton } from '../../ui/HoverMenuButton';
-import { ProjectMenu } from './ProjectMenu';
 import { RunnerLoraStep } from './RunnerLoraStep';
 import type { DraftsProgress } from './RunDock';
 import { SettingsPanel } from './SettingsPanel';
@@ -37,16 +36,9 @@ export interface WorkflowPanelProps {
   draftsProgress: DraftsProgress | null;
   combinationsCount: number;
   onNavigateToEdit: () => void;
-  onNavigateToOrphans: () => void;
-  onOpenNotes?: () => void;
-  noteCount?: number;
-  onNavigateToDuplicate: () => void;
-  onImportWorkflow?: () => void;
+  /** The project's overflow menu, at the end of the header. */
+  projectMenu: ReactNode;
   onStartAssistantChat: () => void;
-  onShowMergeProject: () => void;
-  onShowDeleteProject: () => void;
-  onToggleArchive: () => Promise<void>;
-  isTogglingArchive: boolean;
   isArchived: boolean;
   onAddWorkflowItem: (type: 'text' | 'image' | 'video' | 'audio' | 'library') => void;
   onDragStart: (e: DragEvent, index: number) => void;
@@ -262,23 +254,7 @@ export function WorkflowPanel(props: WorkflowPanelProps) {
             selected={isExpanded}
             onClick={props.onToggleExpand}
           />
-          <ProjectMenu
-            projectId={projectId}
-            disabledCount={disabledCount}
-            showDisabledItems={props.showDisabledItems}
-            onToggleShowDisabledItems={props.onToggleShowDisabledItems}
-            onImportWorkflow={props.onImportWorkflow}
-            onOpenInfo={() => setInfoOpen(true)}
-            onOpenNotes={props.onOpenNotes}
-            noteCount={props.noteCount}
-            onNavigateToAssets={props.onNavigateToOrphans}
-            onNavigateToDuplicate={props.onNavigateToDuplicate}
-            onShowMergeProject={props.onShowMergeProject}
-            onToggleArchive={props.onToggleArchive}
-            isTogglingArchive={props.isTogglingArchive}
-            isArchived={props.isArchived}
-            onShowDeleteProject={props.onShowDeleteProject}
-          />
+          {props.projectMenu}
         </span>
       </header>
 

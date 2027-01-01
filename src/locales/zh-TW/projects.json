@@ -11,11 +11,9 @@
     "searchPlaceholder": "搜尋專案",
     "newProject": "新建專案",
     "noResultsFound": "未找到相符的專案",
-    "archiveProject": "封存專案",
-    "unarchiveProject": "取消封存",
     "archivedBadge": "已封存",
     "archivedToast": "已封存「{{name}}」",
-    "unarchivedToast": "已還原「{{name}}」",
+    "unarchivedToast": "已取消封存「{{name}}」",
     "archiveFailed": "變更封存狀態失敗，請再試一次。",
     "statusFilter": {
       "active": "進行中",

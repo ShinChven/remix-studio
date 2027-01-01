@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next';
-import { IconButton, MenuDivider, MenuItem } from '../../../m3';
-import { HoverMenuButton } from '../../ui/HoverMenuButton';
+import { ActionMenu } from '../../ui/ActionMenu';
+import type { Project } from '../../../types';
+import { projectActionItems, type ProjectActionHandlers } from './projectActions';
 
-export interface ProjectMenuProps {
-  projectId: string;
+export interface ProjectMenuProps extends ProjectActionHandlers {
+  project: Pick<Project, 'status'>;
   disabledCount: number;
   showDisabledItems: boolean;
   onToggleShowDisabledItems: () => void;
@@ -11,17 +12,11 @@ export interface ProjectMenuProps {
   onOpenInfo: () => void;
   onOpenNotes?: () => void;
   noteCount?: number;
-  onNavigateToDuplicate: () => void;
-  onNavigateToAssets: () => void;
-  onShowMergeProject: () => void;
-  onToggleArchive: () => Promise<void>;
-  isTogglingArchive: boolean;
-  isArchived: boolean;
-  onShowDeleteProject: () => void;
 }
 
-/** Shared project overflow menu rendered in WorkflowPanel and in the collapsed results bar. */
+/** The open project's menu, rendered in WorkflowPanel and in the collapsed results bar: what needs the open project, then the actions every project menu shares. */
 export function ProjectMenu({
+  project,
   disabledCount,
   showDisabledItems,
   onToggleShowDisabledItems,
@@ -29,62 +24,28 @@ export function ProjectMenu({
   onOpenInfo,
   onOpenNotes,
   noteCount,
-  onNavigateToDuplicate,
-  onNavigateToAssets,
-  onShowMergeProject,
-  onToggleArchive,
-  isTogglingArchive,
-  isArchived,
-  onShowDeleteProject,
+  ...actions
 }: ProjectMenuProps) {
   const { t } = useTranslation();
 
   return (
-    <HoverMenuButton
-      placement="bottom-end"
-      aria-label={t('v2.project.projectMenu')}
-      trigger={(p) => <IconButton {...p} icon="more_vert" size="sm" label={t('v2.project.projectMenu')} />}
-    >
-      <MenuItem
-        icon={showDisabledItems ? 'visibility_off' : 'visibility'}
-        disabled={disabledCount === 0}
-        trailingText={disabledCount > 0 ? `${disabledCount} · H` : 'H'}
-        onSelect={onToggleShowDisabledItems}
-      >
-        {t(showDisabledItems ? 'projectViewer.main.hideDisabledItems' : 'projectViewer.main.showDisabledItems')}
-      </MenuItem>
-      {onImportWorkflow && (
-        <MenuItem icon="download" onSelect={onImportWorkflow}>
-          {t('projectViewer.main.importWorkflow')}
-        </MenuItem>
-      )}
-      <MenuDivider />
-      <MenuItem icon="info" trailingText="I" onSelect={onOpenInfo}>
-        {t('v2.projectEditor.main.projectInfo', { defaultValue: 'Project info' })}
-      </MenuItem>
-      <MenuDivider />
-      {onOpenNotes && (
-        <MenuItem icon="sticky_note_2" trailingText={noteCount && noteCount > 0 ? String(noteCount) : undefined} onSelect={onOpenNotes}>
-          {t('v2.projectNotes.menuItem')}
-        </MenuItem>
-      )}
-      <MenuItem icon="perm_media" onSelect={onNavigateToAssets}>
-        {t('v2.projectAssets.menuItem')}
-      </MenuItem>
-      <MenuDivider />
-      <MenuItem icon="content_copy" onSelect={onNavigateToDuplicate}>
-        {t('v2.project.duplicateProject')}
-      </MenuItem>
-      <MenuItem icon="merge" onSelect={onShowMergeProject}>
-        {t('v2.project.mergeProject')}
-      </MenuItem>
-      <MenuItem icon={isArchived ? 'unarchive' : 'archive'} trailingText="A" disabled={isTogglingArchive} onSelect={() => void onToggleArchive()}>
-        {t(isArchived ? 'v2.project.unarchiveProject' : 'v2.project.archiveProject')}
-      </MenuItem>
-      <MenuDivider />
-      <MenuItem icon="delete" className="v2-menu-danger" onSelect={onShowDeleteProject}>
-        {t('v2.project.deleteProject')}
-      </MenuItem>
-    </HoverMenuButton>
+    <ActionMenu
+      openOnHover
+      label={t('v2.project.projectMenu')}
+      items={[
+        {
+          key: 'disabled-items',
+          icon: showDisabledItems ? 'visibility_off' : 'visibility',
+          label: t(showDisabledItems ? 'projectViewer.main.hideDisabledItems' : 'projectViewer.main.showDisabledItems'),
+          trailingText: disabledCount > 0 ? `${disabledCount} · H` : 'H',
+          disabled: disabledCount === 0,
+          onSelect: onToggleShowDisabledItems,
+        },
+        { key: 'import-workflow', icon: 'download', label: t('projectViewer.main.importWorkflow'), onSelect: onImportWorkflow, hidden: !onImportWorkflow },
+        { key: 'info', icon: 'info', label: t('v2.projectEditor.main.projectInfo', { defaultValue: 'Project info' }), trailingText: 'I', onSelect: onOpenInfo },
+        { key: 'notes', icon: 'sticky_note_2', label: t('v2.projectNotes.menuItem'), trailingText: noteCount ? String(noteCount) : undefined, onSelect: onOpenNotes, hidden: !onOpenNotes },
+        ...projectActionItems(t, project, { ...actions, archiveShortcut: 'A' }).map((item) => (item.key === 'assets' ? { ...item, divider: true } : item)),
+      ]}
+    />
   );
 }

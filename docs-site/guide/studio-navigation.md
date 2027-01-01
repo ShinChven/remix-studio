@@ -24,7 +24,7 @@ In a project, leave the text field or close the dialog first. These keys are ign
 | F | Switch between split and full-width workflow at widths of at least 1200 px |
 | W | Hide or restore the workflow pane at widths of at least 1200 px |
 | I | Open Project Info or close it after handling unsaved edits |
-| A | **Archive or restore the project**. If it disappears from the active list, filter Projects by Archived |
+| A | **[Archive or unarchive the project](/concepts/projects#archive-a-project)**. If it disappears from the active list, filter Projects by Archived |
 | R in the image lightbox | Review the workflow for reuse before replacing your editable settings |
 
 If the project opens at an unexpected page, check the tab, filters and search terms in the URL. A link to a filtered view still requires access to the underlying project. Clear the filters to check the whole collection.

@@ -294,7 +294,7 @@ const messages: V2Messages = {
     hideWorkflow: 'Masquer le workflow (W)',
     showWorkflow: 'Afficher le workflow (W)',
     archiveProject: 'Archiver le projet',
-    unarchiveProject: 'Restaurer le projet',
+    unarchiveProject: 'Désarchiver le projet',
     deleteProject: 'Supprimer le projet',
     buildWorkflowHint: 'Ajoutez du texte, des images ou une bibliothèque ci-dessous. Chaque combinaison devient un brouillon.',
   },

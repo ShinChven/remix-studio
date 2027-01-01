@@ -293,7 +293,7 @@ const en = {
     hideWorkflow: 'Hide workflow (W)',
     showWorkflow: 'Show workflow (W)',
     archiveProject: 'Archive project',
-    unarchiveProject: 'Restore project',
+    unarchiveProject: 'Unarchive project',
     deleteProject: 'Delete project',
     buildWorkflowHint: 'Add text, images or a library below. Every combination becomes a draft.',
   },

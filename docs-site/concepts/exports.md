@@ -79,7 +79,7 @@ Deleting an export removes both its database task and its export-bucket object. 
 
 An album export packages results. A **project bundle** packages the project itself — its settings, workflow, album metadata, and every media file those reference — into one portable ZIP that can be imported back later, or into a different Remix Studio installation.
 
-Export one from the **Projects** page: open a project card's menu and choose **Export Project**. The bundle is built by the same export worker and appears on the Exports page marked *Project Bundle*, so it can be downloaded, released to a drive, or sold like any other archive.
+Open a project card's menu on the **Projects** page, choose **Export project** and confirm. After 2.11.0 the same entry is on Home and in the menu inside a project. The bundle is built by the same export worker and appears on the Exports page marked *Project Bundle*, so it can be downloaded, released to a drive, or sold like any other archive.
 
 ### Bundle Layout
 

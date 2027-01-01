@@ -10,6 +10,7 @@ import type { AttachedImage, BoundContext } from '../components/assistant/Compos
 import { AssistantHero } from '../components/assistant/Hero';
 import { useAutoModeConfirm } from '../components/assistant/useAutoModeConfirm';
 import { CampaignCard, LibraryCard, ProjectCard } from '../components/EntityCards';
+import { useProjectActions } from '../components/project/useProjectActions';
 import { ProjectFormDialog } from '../components/ProjectFormDialog';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { EmptyState, LoadingState, Page } from '../ui/Page';
@@ -115,6 +116,8 @@ export function Home() {
     }
   };
 
+  const projectActions = useProjectActions(loadProjects);
+
   useLiveRefresh(
     () => true,
     async (events) => {
@@ -206,7 +209,9 @@ export function Home() {
               <div key={project.id} className="v2-shelf__item min-w-0">
                 <ProjectCard
                   project={project}
+                  actions={projectActions}
                   onStartAssistantChat={(p) => startChat({ id: p.id, name: p.name, type: 'project', subType: p.type || 'image' })}
+                  onOpenGroup={(groupId) => navigate(`/projects?${new URLSearchParams({ group: groupId, status: 'all' })}`)}
                   onDuplicate={(p) => setProjectForm({ copyFromId: p.id })}
                   onDelete={setDeleteTarget}
                 />
@@ -230,6 +235,7 @@ export function Home() {
         </div>
       )}
 
+      {projectActions.dialogs}
       {projectForm && (
         <ProjectFormDialog
           copyFromId={projectForm.copyFromId}

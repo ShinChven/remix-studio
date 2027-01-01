@@ -11,11 +11,9 @@
     "searchPlaceholder": "Search projects",
     "newProject": "New Project",
     "noResultsFound": "No matching projects found",
-    "archiveProject": "Archive Project",
-    "unarchiveProject": "Unarchive Project",
     "archivedBadge": "Archived",
     "archivedToast": "Archived \"{{name}}\"",
-    "unarchivedToast": "Restored \"{{name}}\"",
+    "unarchivedToast": "Unarchived \"{{name}}\"",
     "archiveFailed": "Failed to change archive status. Please try again.",
     "statusFilter": {
       "active": "Active",
@@ -43,7 +41,7 @@
     },
     "pagination": "Page {{current}} of {{total}}",
     "exportBundle": {
-      "action": "Export Project",
+      "action": "Export project",
       "queued": "Packaging \"{{name}}\" — track it on the Exports page.",
       "failed": "Failed to start the project export",
       "confirmTitle": "Export project?",
