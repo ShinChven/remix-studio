@@ -6,7 +6,7 @@ Choose the integration by what it should do. A script that only reads a library 
 | --- | --- | --- |
 | Read a library or add album media over HTTP | [Open API](/integrations/open-api) | Only the library or album read/write scopes you use |
 | Let an agent inspect projects and propose changes | [MCP](/integrations/mcp) | MCP tools, with a separate confirmation protocol for changes |
-| Run jobs on your machine | [Runner authorization](/integrations/remix-runner) | A dedicated runner credential per machine, from 2.11.0 |
+| Run jobs on your machine | [Remix Runner](/integrations/runner) | A dedicated runner credential per machine, from 2.11.0 |
 | Collect material from a browser or phone | [Browser extension](/integrations/chrome-extension) or [mobile share](/integrations/mobile-share) | Complete the handoff in the signed-in workspace |
 | Browse albums on a device | [TV, WebDAV and DLNA](/integrations/tv-and-devices) | Read-only device access under Account, scoped to projects |
 
@@ -17,7 +17,7 @@ For publishing accounts use [Campaign channels](/concepts/campaigns#connected-ch
 - **Connect** gives client setup instructions. **MCP tools** lists available operations and their inputs. Reviewing the list does not give a client access.
 - **Authorized apps** shows grants, scopes and recent use. Use OAuth for an application used by other people. Registering a client and approving access for your account are separate steps.
 - **Access tokens** is for personal scripts. Create a separate named token for each purpose. Copy the value immediately into the client's secret store. Lost values must be replaced.
-- **Runners** manages machines, active models and access expiry on builds with Runner support.
+- **Runners** shows your machines, model versions, access expiry and account wait limit. Use [Add runner](/integrations/remix-runner) for a machine, then [verify its model](/integrations/runner-jobs#get-a-model-into-the-picker). Each machine gets its own credential.
 
 ## Try a read-only client
 

@@ -6,7 +6,12 @@ Already signed in? Start below. Otherwise ask your host for an [invitation](/gui
 
 ## 1. Pick a way to make the image
 
-Open **Providers**. If you already have a connection with an enabled image model, keep it. Otherwise [add a provider](/concepts/providers#connect-a-provider) with credentials for image generation. Check its model list before continuing. From 2.11.0, a [connected Runner](/integrations/runner-jobs) with an active image model also works.
+Use an **Image** project for either path. You can do this in the web editor without setting up the Assistant.
+
+- **Hosted model.** Open **Providers**. Use a connection with an enabled image model, or [add a provider](/concepts/providers#connect-a-provider) with image generation credentials. You can use this path without a GPU.
+- **Your own machine or Colab.** With Studio 2.11.0 or later, [choose a machine](/integrations/runner#what-you-need) and [authorize Runner](/integrations/remix-runner). Check the [active image model](/integrations/runner-jobs#get-a-model-into-the-picker), then return here. Studio adds the provider for you.
+
+Already have a ComfyUI graph or want to use a Civitai checkpoint? [Compare project types](/integrations/runner#runner-comfyui-or-civitai) before continuing.
 
 ## 2. Make two text libraries
 
@@ -29,7 +34,7 @@ Each library should contain two items. Import appends entries. If you see four i
 ## 3. Compose four drafts
 
 1. Choose **Projects → New Project → Image**. Name it **Coastal postcards** and choose **Start Project**.
-2. Expand the settings bar below the workflow. Open the model button and pick an image model you can use. Choose a square size if offered. The available controls depend on the model.
+2. Expand the settings bar below the workflow. Open **Select Model** and check the provider as well as the model. For **Remix Runner**, match the version on your machine. Choose a square size if offered. The available controls depend on the model.
 
    [![Select Model shows the provider, search field and three image models with one selected](/first-project/model.png)](/first-project/model.png)
 
@@ -37,6 +42,8 @@ Each library should contain two items. Import appends entries. If you see four i
 4. Turn **Shuffle** off. Set **Job Quantity** to **4** using the number field or the displayed maximum. Choose **Add to drafts** once. Open **Drafts**.
 
 [![Subjects and Styles each contribute two items. The four draft rows have separate Run Job controls.](/first-project/draft.png)](/first-project/draft.png)
+
+**You can stop here.** Studio checks your [storage allowance](/concepts/storage#storage-analysis-and-limits) and saves the drafts. No generation request has gone out. Check the saved model and settings on a row. If you change the project model, add fresh drafts for the new choice.
 
 Each draft joins one subject and one style, separated by a blank line. The list may display the prompt on one line.
 
@@ -52,17 +59,20 @@ If the count differs, inspect both steps with **Browse and filter**. Check that 
 ## 4. Run one job
 
 ::: warning Before pressing play
-The selected provider receives the prompt and any references. A hosted provider may charge per generation. **Start all 4** submits the entire set.
+Check the provider on the draft. A hosted provider receives the prompt and references and may charge per generation. With Runner, any matching machine authorized on your account can receive them, including a connected Colab runtime. **Start all 4** submits the entire set.
 :::
 
-Choose **Run Job** (the play icon) on the lighthouse and paper collage row. Three drafts remain. Follow the submitted job in **Queue**. A fast job may already be in **Done**. Open **Album** for the saved output.
+Choose **Run Job** (the play icon) on the lighthouse and paper collage row. Three drafts remain. Follow the submitted job in **Queue**. If you use Runner, [expand the queue row for the log](/integrations/runner-jobs#follow-one-image). A fast job may already be in **Done**. That tab holds the job record. Open **Album** for the saved image.
 
 [![One selected lighthouse in Album, three remaining drafts, and one completed job. The bar below acts on the selection.](/first-project/album.png)](/first-project/album.png)
 
-If a job fails, read its error before retrying. For an empty model list, missing storage or a job that stays pending, use [Troubleshooting](/operations/troubleshooting). Editing the project won't change the saved settings on an existing draft.
+If a job fails, read its error before retrying. For an empty model list, missing storage or a job that stays pending, use [Troubleshooting](/operations/troubleshooting).
 
 ## 5. Keep the result
 
-Clear the selection, open the image card's menu and choose **Open Original**. Save the file from the browser. For a ZIP, select the item and choose the export action. To try another variation, choose **Reuse workflow** on the result and review the replacement before confirming. Change one step and add a new draft. The earlier image stays in the album.
+Clear the selection, open the image card's menu and choose **Open Original**. Save the file from the browser. You can stop here with one image and three drafts.
 
-Next, [compare and organize results](/concepts/albums), [export an archive](/concepts/exports), or [prepare campaign drafts](/concepts/campaigns#prepare-two-posts-without-publishing). For other project types, try the [text, video and audio examples](/concepts/supported-workflows#try-a-workflow).
+- **Compare styles.** Run the lighthouse and ink drawing draft when you're ready to submit a second job.
+- **Try a variation.** Choose **Reuse Workflow** on the result and review the replacement before confirming. Change one step, set **Job Quantity** to **1** and add a new draft. The earlier image stays in the album.
+
+Next, [organize the album](/concepts/albums), [export an archive](/concepts/exports) or [prepare campaign drafts](/concepts/campaigns#prepare-two-posts-without-publishing). For other project types, try the [text, video and audio examples](/concepts/supported-workflows#try-a-workflow).

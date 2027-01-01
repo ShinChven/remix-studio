@@ -38,13 +38,27 @@ The **Job Quantity** field controls how many drafts are actually created. The to
 
 Combination order is deterministic. If the requested quantity exceeds the number of unique combinations, the engine cycles from the beginning and creates repeated combinations with new job IDs and filename suffixes. Set the quantity to the displayed total or less when you require unique drafts.
 
+## Compare or combine Runner LoRAs
+
+A LoRA changes the look of an image or video. [Install a compatible LoRA](/integrations/runner-jobs#add-a-lora) on a Runner, then try this in [Coastal postcards](/guide/first-project) with **Qwen Image 2.1 Turbo** (experimental). Keep two subjects, two styles and **Shuffle** off.
+
+| Workflow | What goes into each draft | Job Quantity for one full set |
+| --- | --- | --- |
+| No LoRA | Subject and style | 2 × 2 = 4 |
+| One **LoRA** step, **Add another strength**, try 0.5 and 1 | One of the two strengths | 2 × 2 × 2 = 8 |
+| Two **LoRA** steps, each with one distinct LoRA | Both LoRAs together | 2 × 2 × 1 × 1 = 4 |
+
+Check the displayed total and set **Job Quantity** to match. Choose **Add to drafts** once. Expand two new rows to compare strengths before running any. If you pick the same LoRA in two steps, the later strength wins.
+
+Studio checks that each LoRA is offered when drafting. Your machines can each offer a different LoRA. To run a draft that uses both, [one machine must have both](/integrations/runner-jobs#waiting-for-a-runner) for that exact model version.
+
 ## Shuffle Mode
 
 With shuffle enabled, the engine creates exactly the requested number of samples. For every sample it:
 
 1. Keeps every non-empty direct step.
 2. Picks one random eligible item independently from each library step.
-3. Composes the resulting text and media contexts.
+3. Picks one option per enabled Runner LoRA step with choices and composes the resulting prompt, media and LoRAs.
 
 Sampling is with replacement, so the same combination can appear more than once. Shuffle is useful for exploration or when a full Cartesian product is too large; it is not a guarantee of unique or evenly distributed combinations.
 

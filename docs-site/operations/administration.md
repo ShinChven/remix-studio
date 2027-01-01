@@ -49,4 +49,6 @@ From 2.11.0, admins can open **Connected apps → Runners → Server settings fo
 | Waiting jobs per user | 1,000 | 1–100,000 waiting jobs |
 | Oldest accepted runner | 0.1.0 | Older clients must update |
 
-The personal [Give up after](/integrations/runner-jobs#waiting-for-a-runner) setting controls waiting for compatible hardware. Changing server heartbeat timing will not make an unsupported model available.
+The **Lost-runner limit** applies after a worker has claimed a job and stopped checking in. **Waiting jobs per user** limits queued Runner tasks per account. If someone hits that limit, let tasks finish and check for [missing model versions or LoRAs](/concepts/queue#remix-runner) before increasing it.
+
+The personal [Give up after](/integrations/runner-jobs#give-up-after) setting controls waiting for compatible hardware. Changing server heartbeat timing will not make an unsupported model available.

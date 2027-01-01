@@ -12,6 +12,16 @@ Other provider families may generate project assets without being available as a
 
 Your default assistant provider and model are saved on your account, while each conversation stores the provider/model pair it uses.
 
+## Prepare postcards for a Runner
+
+Runner can make the picture. The conversation still uses your selected chat model, which may receive project data and incur its own charges. Check the [machine's model list](/integrations/runner-jobs#get-a-model-into-the-picker) and the [chat permission mode](#confirmation-and-approval-modes) first.
+
+In [Coastal postcards](/guide/first-project), set up both library steps and select a Runner image model. Turn **Shuffle** off and stop before **Add to drafts**. Use **Copy ID for AI** on the project and paste the reference into the composer with this request.
+
+> Check this project's image model, the two library steps and the number of existing drafts. If it uses Remix Runner, Shuffle is off, there are four combinations and no drafts exist, prepare four drafts. Otherwise explain what needs attention. Leave all drafts unsubmitted.
+
+Review the proposed write in **Ask before writes** mode. Open the project's **Drafts** tab and check the four prompts. If you already have drafts, inspect them instead of asking for a second set. To run one specific row, use **Run Job** in Studio. For automation, [see the MCP example](/integrations/mcp#prepare-postcards-for-a-runner) for the oldest-first rule.
+
 ## Single-Agent Turns and Multi-Agent Teams
 
 Work directly with a single coordinator turn, or switch on **Multi-agent** mode when a task benefits from parallel specialist agents:

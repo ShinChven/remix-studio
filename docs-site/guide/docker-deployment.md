@@ -4,7 +4,9 @@ Remix Studio is designed for self-hosted and cloud-hosted deployments. Docker im
 
 Use a separate environment file for containerized deployments so your local `.env` can keep using host addresses like `localhost`.
 
-Once you can sign in, [create your first project](/guide/first-project) or [find settings and shortcuts](/guide/studio-navigation). If a control is missing, check [Troubleshooting](/operations/troubleshooting).
+Studio can run without a GPU. After signing in, [choose where generation happens](/integrations/runner#runner-comfyui-or-civitai). A separate computer can connect to Studio as a Runner. Check [which server address to use](/integrations/remix-runner#choose-the-server-address) if you work across machines.
+
+To try Studio, [create your first project](/guide/first-project) or [find settings and shortcuts](/guide/studio-navigation). If a control is missing, check [Troubleshooting](/operations/troubleshooting).
 
 ## 1. Clone the Repository
 
