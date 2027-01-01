@@ -13,6 +13,7 @@ Please open a ticket on [GitHub Issues](https://github.com/ShinChven/remix-studi
 These changes are in source after the 2.11.0 tag. A server pinned to that tag lacks them.
 
 - [Pick any file stored for a project](/concepts/projects#use-a-stored-file-in-a-workflow-step) for an image, video or audio workflow step, whether it is in use or not.
+- [Enlarge an image](/integrations/runner-jobs#enlarge-an-image) 2 or 4 times, or up to 4K, with an upscaling model on your own runner (experimental).
 
 ---
 

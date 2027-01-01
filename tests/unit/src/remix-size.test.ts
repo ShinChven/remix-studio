@@ -6,6 +6,7 @@ import {
   carryRatio,
   describeRatio,
   estimateOutputSize,
+  estimateUpscaledSize,
   matchRatio,
   normalizeImageFormat,
   parseQualityOption,
@@ -48,6 +49,13 @@ test('matches the source ratio, falling back to a free ratio when nothing fixed 
   assert.equal(matchRatio(undefined, GPT_RATIOS), 'auto');
   assert.equal(matchRatio(undefined, GEMINI_RATIOS), '1:1');
   assert.equal(matchRatio(1.5, undefined), undefined);
+});
+
+test('works out the size of an upscale', () => {
+  assert.deepEqual(estimateUpscaledSize({ width: 554, height: 300 }, '4x'), { width: 2216, height: 1200 });
+  assert.deepEqual(estimateUpscaledSize({ width: 554, height: 554 }, '4K'), { width: 4096, height: 4096 });
+  assert.deepEqual(estimateUpscaledSize({ width: 960, height: 540 }, '4K'), { width: 5461, height: 3072 });
+  assert.equal(estimateUpscaledSize({ width: 554, height: 554 }, undefined), undefined);
 });
 
 test('picks a pixel size one step above the target among the same shape', () => {

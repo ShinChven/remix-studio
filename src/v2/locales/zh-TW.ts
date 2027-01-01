@@ -683,10 +683,18 @@ const messages: V2Messages = {
     confirmRotateMessage: "舊密鑰會立即失效。重新註冊之前執行器會保持離線，目前的工作會回到佇列。新密鑰不會過期。",
     confirmRemove: "移除「{{name}}」？",
     confirmRemoveMessage: "這台機器將無法再連線，目前的工作會回到佇列。機器上的檔案會保留。",
+    upscale: {
+      scale: "放大倍數",
+      hint: "每個任務放大一張圖片或一部影片。保持原始比例，不使用提示詞，因此會忽略文字步驟。",
+      oneImage: "{{model}} 每個任務放大一張圖片。請只新增一個圖片步驟，不要新增影片或音訊步驟。",
+      oneVideo: "{{model}} 每個任務放大一部影片。請只新增一個影片步驟，不要新增圖片或音訊步驟。",
+      remixDescription: "每張圖片都會在此專案中產生一個放大它的草稿。啟動後草稿才會執行。",
+    },
     models: {
       count_one: "{{count}} 個模型",
       count_other: "{{count}} 個模型",
       sizes: "尺寸：{{list}}",
+      scales: "放大倍數：{{list}}",
       ratios: "長寬比：{{list}}",
       references: "參考檔案：{{list}}",
       none: "無",

@@ -682,10 +682,18 @@ const en = {
     confirmRotateMessage: "The old secret stops working at once. The runner goes offline until you register it again, and its current job returns to the queue. The new secret does not expire.",
     confirmRemove: "Remove “{{name}}”?",
     confirmRemoveMessage: "The machine can no longer connect, and its current job returns to the queue. Files on the machine stay.",
+    upscale: {
+      scale: "Scale",
+      hint: "Enlarges one image or video per job. It keeps the shape of the source and takes no prompt, so text steps are ignored.",
+      oneImage: "{{model}} enlarges one image per job. Add exactly one image step, without a video or audio step.",
+      oneVideo: "{{model}} enlarges one video per job. Add exactly one video step, without an image or audio step.",
+      remixDescription: "Each image becomes a draft in this project that enlarges it. Drafts run when you start them.",
+    },
     models: {
       count_one: "{{count}} model",
       count_other: "{{count}} models",
       sizes: "Sizes: {{list}}",
+      scales: "Scales: {{list}}",
       ratios: "Aspect ratios: {{list}}",
       references: "Reference files: {{list}}",
       none: "none",

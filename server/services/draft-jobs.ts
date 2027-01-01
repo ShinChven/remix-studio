@@ -64,8 +64,10 @@ export function buildJobSettings(project: Project, model: ModelConfig | undefine
     };
   }
 
+  // An upscale has the shape and length of its source.
+  const upscales = model?.task === 'upscale';
   const common: Partial<Job> = {
-    aspectRatio: resolveSupportedAspectRatio(project.aspectRatio, model?.options.aspectRatios)
+    aspectRatio: upscales ? undefined : resolveSupportedAspectRatio(project.aspectRatio, model?.options.aspectRatios)
       || '1024x1024',
     quality: resolveSupportedOption(project.quality, model?.options.qualities) || 'standard',
     background: resolveSupportedOption(project.background, model?.options.backgrounds),
@@ -74,7 +76,7 @@ export function buildJobSettings(project: Project, model: ModelConfig | undefine
   if (type === 'video') {
     return {
       ...common,
-      duration: project.duration || model?.options.durations?.[0] || 4,
+      duration: upscales ? undefined : project.duration || model?.options.durations?.[0] || 4,
       resolution: resolveSupportedOption(project.resolution, model?.options.resolutions) || '720p',
       sound: project.sound || 'on',
       singleFrame: project.singleFrame || 'start',
@@ -138,6 +140,8 @@ export type DraftProblem =
   | { code: 'civitai_prompt_required' }
   /** The project's video engine makes videos from text only, and a combination has an image. */
   | { code: 'civitai_text_only'; engine: string }
+  /** The project's model enlarges one file at a time, and a combination has none or several. */
+  | { code: 'upscale_one_input'; input: 'image' | 'video'; model: string }
   /** A LoRA step does not fit the project's model. */
   | RunnerLoraProblem;
 
@@ -157,10 +161,12 @@ export async function composeDraftJobs(
   const isComfy = project.type === 'comfyui';
   const loraProblem = isComfy ? undefined : runnerLoraProblem(workflow, project.type === 'civitai' ? undefined : model);
   if (loraProblem) return { jobs: [], missingLibraryIds: [], problem: loraProblem };
+  const upscales = (project.type ?? 'image') === model?.category && model?.task === 'upscale';
   const { combinations, missingLibraryIds } = await composeWorkflowCombinations(
     repository,
     userId,
-    isComfy ? workflow.filter((item) => item.comfyTarget) : workflow,
+    // An upscaler reads no text, so text steps would only repeat the same job.
+    isComfy ? workflow.filter((item) => item.comfyTarget) : upscales ? workflow.filter((item) => item.type !== 'text') : workflow,
     count,
     !!project.shuffle,
     random,
@@ -226,10 +232,21 @@ export async function composeDraftJobs(
     return { jobs, missingLibraryIds };
   }
 
+  if (upscales) {
+    const input = project.type === 'video' ? 'video' : 'image';
+    const fits = (combo: Combination) => {
+      const counts = { image: combo.imageContexts?.length ?? 0, video: combo.videoContexts?.length ?? 0, audio: combo.audioContexts?.length ?? 0 };
+      return counts[input] === 1 && counts.image + counts.video + counts.audio === 1;
+    };
+    if (combinations.length === 0 || !combinations.every(fits)) {
+      return { jobs: [], missingLibraryIds, problem: { code: 'upscale_one_input', input, model: model!.name } };
+    }
+  }
+
   const settings = buildJobSettings(project, model);
   const jobs: Job[] = combinations.map((combo, index) => ({
     id: crypto.randomUUID(),
-    prompt: combo.prompt,
+    prompt: upscales ? '' : combo.prompt,
     imageContexts: combo.imageContexts,
     videoContexts: combo.videoContexts,
     audioContexts: combo.audioContexts,

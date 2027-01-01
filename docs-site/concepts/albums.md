@@ -108,3 +108,5 @@ Remix one image from its album card menu, or select multiple images and launch *
 The remix dialog lets you adjust the prompt, choose an image model (defaulting to the project's model), and set the aspect ratio, size tier, background, and output format. Size options are normalized across model families—switching models carries your choice to the closest tier and defaults one tier above the source image—while **Match source** detects each image's original aspect ratio and format on the server before staging image-to-image draft jobs.
 
 When remixing a single image, **Edit image** opens the same crop and draw editor used on workflow image items. The edited copy is saved to the project and becomes the draft's input, with the source's size and format read from it; the undo button goes back to the original.
+
+To make a picture larger without changing it through a prompt, pick an [upscaling model on your own runner](/integrations/runner-jobs#enlarge-an-image) in this dialog (on main after 2.11.0).

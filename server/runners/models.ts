@@ -23,6 +23,7 @@ export function describeModel(manifest: ModelManifest): RunnerModel {
     qualities: options.qualities,
     resolutions: options.resolutions ?? [],
     inputs: Object.fromEntries(INPUT_TYPES.flatMap((type) => (inputLimits[type] ? [[type, inputLimits[type].maxFiles]] : []))),
+    ...(manifest.task ? { task: manifest.task } : {}),
     ...(manifest.loras ? { loras: manifest.loras.items.map((lora) => lora.name) } : {}),
   };
 }
@@ -101,6 +102,7 @@ export function combineManifests(manifests: ModelManifest[]): ModelConfig[] {
       generatorId: 'RemixRunner',
       modelId: key,
       category: first.category,
+      ...(first.task ? { task: first.task } : {}),
       options: {
         aspectRatios: intersect(group.map((m) => m.options.aspectRatios)),
         qualities: intersect(group.map((m) => m.options.qualities)),

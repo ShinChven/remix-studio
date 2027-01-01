@@ -271,6 +271,12 @@ export interface ModelConfig {
   inputLimits?: ModelInputLimits;
   /** Remix Runner models that take LoRAs: how many a job may use, and the ones the user's runners have. */
   loras?: { max: number; items: RunnerLora[] };
+  /**
+   * Remix Runner models that enlarge one image (or video) and take no prompt.
+   * Their qualities (or resolutions) are scales such as `4x`, or a size to reach
+   * such as `4K`, and the shape is the source's.
+   */
+  task?: 'upscale';
 }
 
 export type ModelInputType = 'image' | 'video' | 'audio';
@@ -4556,6 +4562,8 @@ export interface RunnerModel {
   resolutions: string[];
   /** Reference files it accepts, by type. */
   inputs: Partial<Record<ModelInputType, number>>;
+  /** Set when it enlarges a file; its sizes are then scales such as `4x`. */
+  task?: 'upscale';
   /** The names of the LoRAs it has for this model. Unset when the model takes none. */
   loras?: string[];
 }

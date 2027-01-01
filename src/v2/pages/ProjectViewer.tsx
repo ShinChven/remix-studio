@@ -1851,6 +1851,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
     const messages: Record<DraftProblem['code'], () => string> = {
       civitai_prompt_required: () => t('projectViewer.civitai.promptRequired'),
       civitai_text_only: () => t('projectViewer.civitai.video.textOnlyHint', { ...problem }),
+      upscale_one_input: () => t('input' in problem && problem.input === 'video' ? 'v2.runners.upscale.oneVideo' : 'v2.runners.upscale.oneImage', { ...problem }),
       lora_not_offered: () => t('v2.runners.loras.notOffered', { ...problem }),
       lora_limit: () => t('v2.runners.loras.limit', { ...problem }),
     };

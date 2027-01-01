@@ -10,6 +10,7 @@ import {
   carryRatio,
   describeRatio,
   estimateOutputSize,
+  estimateUpscaledSize,
   isFlexibleRatio,
   matchRatio,
   pickRemixQuality,
@@ -63,6 +64,10 @@ function storePrompt(prompt: string) {
 
 const imageModels = (provider: Provider | undefined) => (provider?.models || []).filter((m) => !m.category || m.category === 'image');
 
+/** An upscaler's `4K` is a slow choice next to its scales, so a tier of another model does not lead to it. */
+const startQuality = (model: Provider['models'][number] | undefined, previous: string | undefined) =>
+  model?.task === 'upscale' ? resolveSupportedOption(previous, model.options.qualities) : carryQuality(previous, model?.options.qualities);
+
 /**
  * Remixes album images with an image model: the prompt, model, size and format
  * apply to every image, and "match source" settings are resolved per image.
@@ -87,6 +92,8 @@ export function RemixDialog({ open, projectId, items, defaults, onClose, onDraft
 
   const provider = defaults.providers.find((p) => p.id === providerId);
   const model = imageModels(provider).find((m) => m.id === modelId);
+  // Enlarges the image as it is, without a prompt.
+  const upscales = model?.task === 'upscale';
   const ratioOptions = model?.options.aspectRatios;
   const qualityOptions = model?.options.qualities;
   const backgroundOptions = model?.options.backgrounds;
@@ -114,7 +121,7 @@ export function RemixDialog({ open, projectId, items, defaults, onClose, onDraft
     setProviderId(startProvider?.id || '');
     setModelId(startModel?.id || '');
     setRatio(REMIX_SOURCE);
-    setQuality(carryQuality(defaults.quality, startModel?.options.qualities));
+    setQuality(startQuality(startModel, defaults.quality));
     setBackground(resolveSupportedOption(defaults.background, startModel?.options.backgrounds));
     setFormat(REMIX_SOURCE);
     setError('');
@@ -138,7 +145,7 @@ export function RemixDialog({ open, projectId, items, defaults, onClose, onDraft
   // Once the sources are known, start one tier above them unless a tier was picked.
   useEffect(() => {
     if (!infos || qualityTouched.current) return;
-    setQuality(pickRemixQuality(qualityOptions, sourceMegapixels, defaults.quality));
+    setQuality(upscales ? startQuality(model, defaults.quality) : pickRemixQuality(qualityOptions, sourceMegapixels, defaults.quality));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [infos, modelId]);
 
@@ -149,13 +156,13 @@ export function RemixDialog({ open, projectId, items, defaults, onClose, onDraft
     setProviderId(nextProviderId);
     setModelId(nextModelId);
     if (ratio !== REMIX_SOURCE) setRatio(carryRatio(ratio, next.options.aspectRatios) ?? REMIX_SOURCE);
-    if (qualityTouched.current || !infos) setQuality(carryQuality(quality, next.options.qualities));
+    if (qualityTouched.current || !infos) setQuality(startQuality(next, quality));
     setBackground(resolveSupportedOption(background, next.options.backgrounds));
   };
 
   const effectiveRatio = ratio === REMIX_SOURCE ? (sourceRatio ? matchRatio(sourceRatio, ratioOptions, sourceMegapixels) : undefined) : ratio;
-  const output = estimateOutputSize(sourceRatio, effectiveRatio, quality);
-  const canSubmit = Boolean(model && prompt.trim()) && !submitting && items.length > 0;
+  const output = upscales ? (first && estimateUpscaledSize(first, quality)) : estimateOutputSize(sourceRatio, effectiveRatio, quality);
+  const canSubmit = Boolean(model && (upscales || prompt.trim())) && !submitting && items.length > 0;
 
   const submit = async () => {
     if (!canSubmit || !model) return;
@@ -165,7 +172,7 @@ export function RemixDialog({ open, projectId, items, defaults, onClose, onDraft
       const { created } = await createAlbumRemixDrafts(projectId, {
         itemIds,
         ...(single && edited ? { sourceImage: edited.key } : {}),
-        prompt: prompt.trim(),
+        prompt: upscales ? '' : prompt.trim(),
         providerId,
         modelConfigId: model.id,
         aspectRatio: ratio,
@@ -173,7 +180,7 @@ export function RemixDialog({ open, projectId, items, defaults, onClose, onDraft
         format,
         background,
       });
-      storePrompt(prompt.trim());
+      if (!upscales) storePrompt(prompt.trim());
       onDrafted(created);
       onClose();
     } catch (err) {
@@ -233,7 +240,7 @@ export function RemixDialog({ open, projectId, items, defaults, onClose, onDraft
       >
         <div className="flex flex-col gap-5">
           <Text variant="body-medium" className="text-on-surface-variant">
-            {t('v2.remix.description')}
+            {t(upscales ? 'v2.runners.upscale.remixDescription' : 'v2.remix.description')}
           </Text>
 
           <div className="v2-kv">
@@ -254,23 +261,25 @@ export function RemixDialog({ open, projectId, items, defaults, onClose, onDraft
             )}
           </div>
 
-          <TextField
-            variant="outlined"
-            multiline
-            rows={3}
-            maxRows={8}
-            label={t('v2.remix.prompt')}
-            value={prompt}
-            onValueChange={setPrompt}
-            fullWidth
-            supportingText={
-              prompt !== DEFAULT_REMIX_PROMPT ? (
-                <button type="button" className="v2-link" onClick={() => setPrompt(DEFAULT_REMIX_PROMPT)}>
-                  {t('v2.remix.resetPrompt')}
-                </button>
-              ) : undefined
-            }
-          />
+          {!upscales && (
+            <TextField
+              variant="outlined"
+              multiline
+              rows={3}
+              maxRows={8}
+              label={t('v2.remix.prompt')}
+              value={prompt}
+              onValueChange={setPrompt}
+              fullWidth
+              supportingText={
+                prompt !== DEFAULT_REMIX_PROMPT ? (
+                  <button type="button" className="v2-link" onClick={() => setPrompt(DEFAULT_REMIX_PROMPT)}>
+                    {t('v2.remix.resetPrompt')}
+                  </button>
+                ) : undefined
+              }
+            />
+          )}
 
           <SettingField label={t('projectViewer.settings.aiModel')}>
             <button type="button" className="v2-model-button m3-focus-ring" data-attention={!model ? '' : undefined} onClick={() => setSelectorOpen(true)}>
@@ -303,7 +312,7 @@ export function RemixDialog({ open, projectId, items, defaults, onClose, onDraft
           )}
 
           {model && qualityOptions && qualityOptions.length > 0 && quality && (
-            <SettingField label={t('v2.remix.size')} hint={output ? t('v2.remix.output', { width: output.width, height: output.height }) : undefined}>
+            <SettingField label={t(upscales ? 'v2.runners.upscale.scale' : 'v2.remix.size')} hint={output ? t('v2.remix.output', { width: output.width, height: output.height }) : undefined}>
               <ChoiceChips<string>
                 value={quality}
                 onChange={(next) => {

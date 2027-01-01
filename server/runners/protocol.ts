@@ -44,6 +44,10 @@ export const modelManifestSchema = z.object({
     audio: mediaLimit.optional(),
   }),
   outputs: z.array(z.enum(['image', 'video'])).min(1).max(2),
+  // "upscale" enlarges one file without a prompt; its qualities or resolutions are scales such as "4x",
+  // or a size to reach such as "4K".
+  // Left out by a model that makes something from a prompt.
+  task: z.literal('upscale').nullish(),
   // Left out by a model that takes no LoRAs.
   loras: z.object({
     max: z.number().int().min(1).max(20),
@@ -153,6 +157,7 @@ export interface TaskOptions {
 
 /** What RunnerTask.request holds. `storageKey` stays on the server. */
 export interface RunnerTaskRequest {
+  /** Empty for a model that enlarges. */
   prompt: string;
   options: TaskOptions;
   inputs: (TaskInput & { storageKey: string })[];

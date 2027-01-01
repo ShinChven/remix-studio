@@ -41,6 +41,19 @@ export const FRAMES_MODEL: ModelManifest = {
   inputLimits: { maxFiles: 2, image: { maxFiles: 2, roles: ['first_frame', 'last_frame'] } },
 };
 
+export const UPSCALE_MODEL: ModelManifest = {
+  id: 'made-up-upscaler',
+  name: 'Made-up Upscaler',
+  category: 'image',
+  version: 'v1',
+  revision: 'test-1',
+  backend: 'mlx',
+  task: 'upscale',
+  options: { aspectRatios: [], qualities: ['4x', '2x', '4K'], supportsReferenceImages: true },
+  inputLimits: { maxFiles: 1, image: { maxFiles: 1, roles: ['reference'] } },
+  outputs: ['image'],
+};
+
 export const modelKey = modelKeyOf;
 export const sha256 = (bytes: Buffer) => crypto.createHash('sha256').update(bytes).digest('hex');
 
@@ -136,14 +149,14 @@ export class FakeRunner {
     return { status: response.status, headers: response.headers, text, body: text ? JSON.parse(text) : null };
   }
 
-  complete = (task: { id: string; attempt: number }, seed = 7) =>
-    this.call('POST', `/tasks/${task.id}/complete`, { attempt: task.attempt, seed, width: 64, height: 64, stageSeconds: { denoise: 1 } });
+  complete = (task: { id: string; attempt: number }, seed = 7, size = { width: 64, height: 64 }) =>
+    this.call('POST', `/tasks/${task.id}/complete`, { attempt: task.attempt, seed, ...size, stageSeconds: { denoise: 1 } });
 
   fail = (task: { id: string; attempt: number }, code = 'generation_failed', retryable = true) =>
     this.call('POST', `/tasks/${task.id}/fail`, { attempt: task.attempt, code, message: `Failed: ${code}`, retryable });
 
-  async finish(task: { id: string; attempt: number }, bytes: Buffer): Promise<void> {
-    for (const response of [await this.upload(task, bytes), await this.complete(task)]) {
+  async finish(task: { id: string; attempt: number }, bytes: Buffer, size?: { width: number; height: number }): Promise<void> {
+    for (const response of [await this.upload(task, bytes), await this.complete(task, undefined, size)]) {
       if (response.status !== 204) throw new Error(`Finishing failed: ${response.status} ${response.text}`);
     }
   }

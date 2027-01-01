@@ -47,6 +47,10 @@ The sign-in requests, answers and security rules are in `mcp-oauth-implementatio
   for them refuses unknown options but ignores unknown fields elsewhere.
 - A LoRA step is a workflow item of type `lora` with `runnerLora` (`src/lib/runnerLoras.ts`, `RunnerLoraStep.tsx`), and
   `runner_lora` in MCP. It shares nothing with Civitai's LoRAs, which are type `model` items, and `lora` in MCP.
+- **Upscalers** have `task: 'upscale'` in their manifest and `ModelConfig`. They take exactly one file of their category
+  and no prompt, their qualities (or resolutions) are scales, and they have no aspect ratio or duration. A job is sent
+  without those, and the album item gets its ratio from the size the runner reports. Drafts drop text steps, and
+  `composeDraftJobs` answers `upscale_one_input` when a combination does not have exactly one file.
 - Results are saved two at a time, because making thumbnails needs the whole image in memory.
 
 ## Tests
