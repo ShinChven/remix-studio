@@ -5,7 +5,7 @@ import { PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import { authMiddleware, JwtPayload } from '../auth/auth';
-import { PostManager } from '../queue/post-manager';
+import { PostAlreadySendingError, PostManager } from '../queue/post-manager';
 import { ProviderRepository } from '../db/provider-repository';
 import { resolveChatProvider } from '../assistant/chat-provider-factory';
 import { S3Storage } from '../storage/s3-storage';
@@ -1258,6 +1258,7 @@ export function createPostsRouter(
 
       return c.json({ results, post: signedPost });
     } catch (error: any) {
+      if (error instanceof PostAlreadySendingError) return c.json({ error: error.message }, 409);
       console.error('Failed to send post:', error);
       return c.json({ error: error?.message || 'Failed to send post' }, 400);
     }

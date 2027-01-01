@@ -1,6 +1,7 @@
 import sharp from 'sharp';
 import { PrismaClient } from '@prisma/client';
 import { SocialChannelFactory, PreparedSocialMedia, PublishResult, MediaKind } from '../services/social';
+import { UncertainPublishError } from '../services/social/publish-request';
 import { decrypt, encrypt } from '../utils/crypto';
 import {
   DEVIANTART_IMAGE_MAX_BYTES,
@@ -29,6 +30,23 @@ const IMAGE_BYTE_BUDGETS: Record<string, number> = {
   deviantart: DEVIANTART_IMAGE_MAX_BYTES,
   instagram: INSTAGRAM_IMAGE_MAX_BYTES,
 };
+
+// A manual send runs its executions itself. Until this passes the queue leaves
+// them alone; after it, the queue picks up any the sender never reached.
+const MANUAL_SEND_HEAD_START_MS = 5 * 60 * 1000;
+// A send still marked as publishing after this was cut off, for example by a
+// restart. Longer than the slowest platform takes to process a post's videos.
+const STALE_PUBLISHING_MS = 60 * 60 * 1000;
+const INTERRUPTED_MESSAGE =
+  'Publishing was interrupted, and the post may already be live. Check the account before sending it again.';
+
+/** The post is still going out from an earlier send. */
+export class PostAlreadySendingError extends Error {
+  constructor() {
+    super('This post is already being sent. Wait for it to finish before sending it again.');
+    this.name = 'PostAlreadySendingError';
+  }
+}
 
 /**
  * The stored file to publish for one post media row. An image made by the
@@ -85,24 +103,15 @@ export class PostManager {
   }
 
   /**
-   * Fans out a single post to its campaign's connected social accounts by
-   * creating one PostExecution per account and flipping the post to
-   * 'completed'. Atomic via SELECT … FOR UPDATE so the scheduler and a
-   * manual /send call can't double-fan-out the same post.
-   *
-   * Throws on: post not found, inactive campaign, no connected accounts,
-   * media not yet ready.
-   * Returns silently (no executions) if the post was already fanned out.
-   */
-  /**
    * Fan out a post and immediately execute all resulting executions synchronously.
    * Returns per-account results so callers can report real success/failure.
    */
   async fanOutAndExecute(postId: string): Promise<{ results: Array<{ accountId: string; platform: string; ok: boolean; externalId?: string; error?: string }> }> {
-    const { executions } = await this.fanOutPost(postId);
+    const { executions } = await this.fanOutPost(postId, 'manual');
 
     const results: Array<{ accountId: string; platform: string; ok: boolean; externalId?: string; error?: string }> = [];
 
+    let stillSending = false;
     for (const exec of executions) {
       // Run execution and inspect the resulting DB state
       await this.executePost(exec);
@@ -110,14 +119,21 @@ export class PostManager {
         where: { id: exec.id },
         include: { socialAccount: true },
       });
+      // Waiting for its next try, or being published by another worker.
+      const unsettled = updated?.status === 'pending' || updated?.status === 'publishing';
+      if (unsettled) stillSending = true;
       results.push({
         accountId: exec.socialAccountId,
         platform: updated?.socialAccount?.platform ?? 'unknown',
         ok: updated?.status === 'posted',
         externalId: updated?.externalId ?? undefined,
-        error: updated?.errorMsg ?? undefined,
+        error: updated?.errorMsg
+          ?? (unsettled ? 'Not published yet. It will be tried again automatically.' : undefined),
       });
     }
+
+    // The queue finishes the remaining tries and then settles the post.
+    if (stillSending) return { results };
 
     // Set post status based on real execution results
     const anyPosted = results.some((r) => r.ok);
@@ -131,7 +147,18 @@ export class PostManager {
     return { results };
   }
 
-  async fanOutPost(postId: string): Promise<{ executions: any[] }> {
+  /**
+   * Creates one PostExecution per connected account and marks the post
+   * 'queued', under a lock on the post so each send is fanned out once.
+   *
+   * 'scheduled' returns no executions when the post is no longer due or is
+   * already going out. 'manual' may send a finished post again, but throws
+   * PostAlreadySendingError while an earlier send is unfinished.
+   *
+   * Also throws on: post not found, inactive campaign, no connected accounts,
+   * media not yet ready.
+   */
+  async fanOutPost(postId: string, trigger: 'manual' | 'scheduled'): Promise<{ executions: any[] }> {
     return this.prisma.$transaction(async (tx) => {
       const rows = await tx.$queryRaw<any[]>`
         SELECT * FROM "Post" WHERE id = ${postId} FOR UPDATE
@@ -141,6 +168,20 @@ export class PostManager {
       }
       const post = rows[0];
 
+      // The caller read the post before this lock, so check it again.
+      if (trigger === 'scheduled') {
+        const due = await tx.post.count({
+          where: { id: post.id, status: 'scheduled', scheduledAt: { lte: new Date() } },
+        });
+        if (due === 0) return { executions: [] };
+      }
+      const unfinished = await tx.postExecution.count({
+        where: { postId: post.id, status: { in: ['pending', 'publishing'] } },
+      });
+      if (unfinished > 0) {
+        if (trigger === 'scheduled') return { executions: [] };
+        throw new PostAlreadySendingError();
+      }
 
       const media = await tx.postMedia.findMany({ where: { postId: post.id } });
       const notReady = media.filter((m) => m.status !== 'ready');
@@ -176,7 +217,7 @@ export class PostManager {
             postId: post.id,
             socialAccountId: account.id,
             status: 'pending',
-            nextAttemptAt: new Date(),
+            nextAttemptAt: new Date(Date.now() + (trigger === 'manual' ? MANUAL_SEND_HEAD_START_MS : 0)),
           },
         });
         executions.push(exec);
@@ -209,7 +250,7 @@ export class PostManager {
 
       for (const post of posts) {
         try {
-          await this.fanOutPost(post.id);
+          await this.fanOutPost(post.id, 'scheduled');
         } catch (e) {
           console.error(`[PostManager] fanOutPost(${post.id}) failed:`, e);
         }
@@ -229,6 +270,8 @@ export class PostManager {
     this.isExecuting = true;
 
     try {
+      await this.failInterruptedExecutions();
+
       const executions = await this.prisma.$queryRaw<any[]>`
         SELECT * FROM "PostExecution"
         WHERE status = 'pending' AND "nextAttemptAt" <= NOW()
@@ -237,7 +280,7 @@ export class PostManager {
       `;
 
       for (const exec of executions) {
-        await this.executePost(exec);
+        if (!await this.executePost(exec)) continue;
         // After each execution, check if all executions for this post are settled
         // and update the parent Post status accordingly (async queue path)
         await this.settlePostStatus(exec.postId);
@@ -247,6 +290,24 @@ export class PostManager {
       console.error('[PostManager] Error in processExecutions:', e);
     } finally {
       this.isExecuting = false;
+    }
+  }
+
+  /** Settle sends that were cut off. They are not retried: the post may be live. */
+  private async failInterruptedExecutions() {
+    const stale = await this.prisma.postExecution.findMany({
+      where: { status: 'publishing', lastAttemptAt: { lt: new Date(Date.now() - STALE_PUBLISHING_MS) } },
+      select: { id: true, postId: true, attempts: true },
+      take: 100,
+    });
+    for (const exec of stale) {
+      const { count } = await this.prisma.postExecution.updateMany({
+        where: { id: exec.id, status: 'publishing', attempts: exec.attempts },
+        data: { status: 'failed', errorMsg: INTERRUPTED_MESSAGE },
+      });
+      if (count === 0) continue;
+      await this.settlePostStatus(exec.postId);
+      await this.publishPostChange(exec.postId);
     }
   }
 
@@ -285,7 +346,20 @@ export class PostManager {
     });
   }
 
-  async executePost(exec: any) {
+  /**
+   * Publishes one pending execution. Claiming it is a single conditional write,
+   * so of all the workers holding the same row only one publishes it. Returns
+   * false, having done nothing, when another worker has it.
+   */
+  async executePost(exec: any): Promise<boolean> {
+    const claim = { id: exec.id, status: 'publishing', attempts: exec.attempts + 1 };
+    const { count } = await this.prisma.postExecution.updateMany({
+      where: { id: exec.id, status: 'pending', attempts: exec.attempts },
+      data: { status: 'publishing', attempts: claim.attempts, lastAttemptAt: new Date() },
+    });
+    if (count === 0) return false;
+
+    let published: { externalId?: string; externalUrl?: string };
     try {
       const post = await this.prisma.post.findUnique({
         where: { id: exec.postId },
@@ -297,18 +371,9 @@ export class PostManager {
       if (!post) throw new Error('Post not found');
 
       if (post.campaign.status !== 'active') {
-        await this.failPostForInactiveCampaign(post.id);
-        return;
+        await this.failPostForInactiveCampaign(post.id, exec.id);
+        return true;
       }
-
-      await this.prisma.postExecution.update({
-        where: { id: exec.id },
-        data: {
-          status: 'publishing',
-          attempts: exec.attempts + 1,
-          lastAttemptAt: new Date()
-        }
-      });
 
       const account = await this.prisma.socialAccount.findUnique({ where: { id: exec.socialAccountId } });
       if (!account) throw new Error('Social Account not found');
@@ -350,7 +415,7 @@ export class PostManager {
           result = await channel.publish(post.textContent || '', mediaItems, { accessToken }, publishOptions);
         } catch (publishErr: any) {
           // Reactive refresh: if auth failed, refresh token and retry once
-          const isAuthError = publishErr.message && (
+          const isAuthError = !(publishErr instanceof UncertainPublishError) && publishErr.message && (
             publishErr.message.includes('401') ||
             publishErr.message.includes('403') ||
             publishErr.message.includes('Unauthorized') ||
@@ -386,38 +451,50 @@ export class PostManager {
         }
       }
 
-      await this.prisma.postExecution.update({
-        where: { id: exec.id },
-        data: {
-          status: 'posted',
-          externalId,
-          externalUrl,
-          publishedAt: new Date()
-        }
-      });
-
+      published = { externalId, externalUrl };
     } catch (e: any) {
       // 3.6 Retry & Backoff Strategy
       console.error(`[PostManager] Error executing post ${exec.id}:`, e);
 
       const maxRetries = 3;
-      if (exec.attempts < maxRetries) {
+      if (exec.attempts < maxRetries && !(e instanceof UncertainPublishError)) {
         const backoffMs = [1000, 2500, 5000][exec.attempts] || 5000;
-        await this.prisma.postExecution.update({
-          where: { id: exec.id },
+        await this.prisma.postExecution.updateMany({
+          where: claim,
           data: {
             status: 'pending',
             nextAttemptAt: new Date(Date.now() + backoffMs)
           }
         });
       } else {
-        await this.prisma.postExecution.update({
-          where: { id: exec.id },
+        await this.prisma.postExecution.updateMany({
+          where: claim,
           data: {
             status: 'failed',
             errorMsg: e.message
           }
         });
+      }
+      return true;
+    }
+
+    // Outside the block above: the post is live, so a failure to save that
+    // must never put it back in the queue.
+    await this.recordPublished(exec.id, published);
+    return true;
+  }
+
+  private async recordPublished(executionId: string, published: { externalId?: string; externalUrl?: string }) {
+    for (const delayMs of [500, 2000, 5000, null]) {
+      try {
+        await this.prisma.postExecution.update({
+          where: { id: executionId },
+          data: { status: 'posted', ...published, errorMsg: null, publishedAt: new Date() },
+        });
+        return;
+      } catch (e) {
+        console.error(`[PostManager] Execution ${executionId} was published as ${published.externalId} but could not be saved:`, e);
+        if (delayMs !== null) await new Promise((resolve) => setTimeout(resolve, delayMs));
       }
     }
   }
@@ -531,7 +608,8 @@ export class PostManager {
     return prepared;
   }
 
-  private async failPostForInactiveCampaign(postId: string) {
+  /** Other executions already publishing are left to report their own result. */
+  private async failPostForInactiveCampaign(postId: string, claimedExecutionId: string) {
     await this.prisma.$transaction(async (tx) => {
       await tx.post.update({
         where: { id: postId },
@@ -540,7 +618,7 @@ export class PostManager {
       await tx.postExecution.updateMany({
         where: {
           postId,
-          status: { in: ['pending', 'publishing'] },
+          OR: [{ status: 'pending' }, { id: claimedExecutionId, status: 'publishing' }],
         },
         data: {
           status: 'failed',

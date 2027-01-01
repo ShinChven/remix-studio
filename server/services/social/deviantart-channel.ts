@@ -1,4 +1,5 @@
 import { ISocialChannel, TokenSet, SocialProfile, PreparedSocialMedia, PublishResult, PublishOptions, MediaKind, selectDeviantArtMedia } from './index';
+import { sendPublishRequest, UncertainPublishError } from './publish-request';
 
 /**
  * DeviantArt social channel adapter.
@@ -173,7 +174,7 @@ export class DeviantArtChannel implements ISocialChannel {
       is_mature: 'false',
       is_ai_generated: String(aiGenerated),
     });
-    const response = await fetch(`${DeviantArtChannel.API}/stash/publish`, {
+    const data = await sendPublishRequest('DeviantArt', `${DeviantArtChannel.API}/stash/publish`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${accessToken}`,
@@ -181,13 +182,9 @@ export class DeviantArtChannel implements ISocialChannel {
         'User-Agent': DeviantArtChannel.USER_AGENT,
       },
       body: body.toString(),
-    });
-    if (!response.ok) {
-      throw new Error(await DeviantArtChannel.describeError(response, 'DeviantArt publish failed'));
-    }
-    const data = await response.json();
-    if (!data.deviationid) {
-      throw new Error(`DeviantArt publish failed: no deviation id in response (${JSON.stringify(data).slice(0, 300)})`);
+    }, (response) => DeviantArtChannel.describeError(response, 'DeviantArt publish failed'));
+    if (!data?.deviationid) {
+      throw new UncertainPublishError('DeviantArt', `no deviation id in response: ${JSON.stringify(data).slice(0, 300)}`);
     }
     return { externalId: data.deviationid, externalUrl: data.url || undefined };
   }

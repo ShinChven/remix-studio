@@ -47,7 +47,7 @@ Post status summarizes the whole post:
 | :--- | :--- |
 | `draft` | Editable and not scheduled |
 | `scheduled` | Waiting for its due time |
-| `queued` | Fan-out to channel execution records has begun |
+| `queued` | Being sent, or waiting for a channel's next retry |
 | `completed` | At least one channel execution posted successfully and all executions settled |
 | `failed` | Publishing could not produce a successful result |
 
@@ -65,7 +65,9 @@ When a scheduled post becomes due, the scheduler:
 
 Executions use retry/backoff metadata for transient failures and rate limits. Authentication failures trigger one reactive token refresh when the platform supports it. Final post status is calculated only after all executions settle.
 
-**Send Now** uses the same target-account fan-out without waiting for the schedule. Sending a completed post again creates another publishing attempt and may create another live social post.
+If a platform does not confirm whether a post went live, for example because the connection dropped, that channel is marked `failed` and is not retried. Check the account before sending the post again. The same applies to a send cut off by a server restart, which is marked `failed` after an hour.
+
+**Send Now** uses the same target-account fan-out without waiting for the schedule. While a post is still being sent or has a retry waiting, another **Send Now** is refused. Sending a completed post again creates another publishing attempt and may create another live social post.
 
 ## Batch Actions
 
