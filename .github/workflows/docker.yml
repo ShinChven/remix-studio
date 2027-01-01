@@ -174,7 +174,16 @@ jobs:
         run: |
           set -euo pipefail
           FIRST_TAG=$(jq -r '.tags[0]' <<< "$METADATA_JSON")
-          docker buildx imagetools inspect "$FIRST_TAG"
+          # GHCR can briefly return "not found" for a tag that was just pushed.
+          DEADLINE=$((SECONDS + 60))
+          until docker buildx imagetools inspect "$FIRST_TAG"; do
+            if [ "$SECONDS" -ge "$DEADLINE" ]; then
+              echo "::error::$FIRST_TAG is still not available after 60 seconds"
+              exit 1
+            fi
+            echo "$FIRST_TAG is not available yet, retrying in 5 seconds"
+            sleep 5
+          done
 
       - name: Zip Chrome Extension
         if: startsWith(github.ref, 'refs/tags/v')
