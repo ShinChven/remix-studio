@@ -124,7 +124,7 @@ function build(t) {
   arrow(380, 724, 408, 724);
   card(410, 676, 340, 96, 'list', 'Recoverable Queues', 'Batches · concurrency · auto-resume');
   arrow(750, 724, 778, 724);
-  card(780, 676, 380, 96, 'spark', 'Providers', 'Cloud models · ComfyUI · Civitai');
+  card(780, 676, 380, 96, 'spark', 'Providers', 'Cloud APIs · ComfyUI · Civitai · Remix Runner');
 
   // Row 5 — distribution
   arrow(970, 772, 970, 836);
@@ -137,7 +137,7 @@ function build(t) {
   chips(1160 - 24 - outW, 853, outChips);
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${FONT}" role="img" aria-labelledby="title">
-<title id="title">Remix Studio 2.0 architecture: Project Studio, the Multi-Agent Assistant, and MCP clients share one account-scoped tool layer and interactive MCP Apps views over a live workspace</title>
+<title id="title">Remix Studio 2.0 architecture. Project Studio, the assistant and MCP clients share a workspace. Queued jobs run through providers including cloud APIs, ComfyUI, Civitai and Remix Runner.</title>
 <defs>
 <marker id="hn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 z" fill="${t.arrow}"/></marker>
 <marker id="ha" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 z" fill="${t.accent}"/></marker>

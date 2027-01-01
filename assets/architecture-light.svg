@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="930" viewBox="0 0 1200 930" font-family="'Roboto Flex', Roboto, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-labelledby="title">
-<title id="title">Remix Studio 2.0 architecture: Project Studio, the Multi-Agent Assistant, and MCP clients share one account-scoped tool layer and interactive MCP Apps views over a live workspace</title>
+<title id="title">Remix Studio 2.0 architecture. Project Studio, the assistant and MCP clients share a workspace. Queued jobs run through providers including cloud APIs, ComfyUI, Civitai and Remix Runner.</title>
 <defs>
 <marker id="hn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 z" fill="#8b889c"/></marker>
 <marker id="ha" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 z" fill="#4f46e5"/></marker>
@@ -23,14 +23,14 @@
 <g transform="translate(415 103) scale(0.833)" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8.5 8.5 0 0 1-12.4 7.5L3 21l1.5-5.2A8.5 8.5 0 1 1 21 12z"/></g>
 <text x="458" y="111" font-size="18" font-weight="700" fill="#3730a3" text-anchor="start">Multi-Agent Assistant</text>
 <text x="458" y="131" font-size="13" font-weight="400" fill="#474656" text-anchor="start">Multi-agent · MCP Apps · any provider</text>
-<rect x="404" y="174" width="106" height="26" rx="13" fill="#e2dfff" stroke="none" stroke-width="0"/>
-<text x="457" y="191.5" font-size="12" font-weight="500" fill="#3730a3" text-anchor="middle">Multi-agent</text>
-<rect x="516" y="174" width="78" height="26" rx="13" fill="#e2dfff" stroke="none" stroke-width="0"/>
-<text x="555" y="191.5" font-size="12" font-weight="500" fill="#3730a3" text-anchor="middle">MCP Apps</text>
-<rect x="600" y="174" width="92" height="26" rx="13" fill="#e2dfff" stroke="none" stroke-width="0"/>
-<text x="646" y="191.5" font-size="12" font-weight="500" fill="#3730a3" text-anchor="middle">Web Search</text>
-<rect x="698" y="174" width="64" height="26" rx="13" fill="#e2dfff" stroke="none" stroke-width="0"/>
-<text x="730" y="191.5" font-size="12" font-weight="500" fill="#3730a3" text-anchor="middle">Skills</text>
+<rect x="404" y="174" width="99" height="26" rx="13" fill="#e2dfff" stroke="none" stroke-width="0"/>
+<text x="453.5" y="191.5" font-size="12" font-weight="500" fill="#3730a3" text-anchor="middle">Multi-agent</text>
+<rect x="509" y="174" width="78" height="26" rx="13" fill="#e2dfff" stroke="none" stroke-width="0"/>
+<text x="548" y="191.5" font-size="12" font-weight="500" fill="#3730a3" text-anchor="middle">MCP Apps</text>
+<rect x="593" y="174" width="92" height="26" rx="13" fill="#e2dfff" stroke="none" stroke-width="0"/>
+<text x="639" y="191.5" font-size="12" font-weight="500" fill="#3730a3" text-anchor="middle">Web Search</text>
+<rect x="691" y="174" width="64" height="26" rx="13" fill="#e2dfff" stroke="none" stroke-width="0"/>
+<text x="723" y="191.5" font-size="12" font-weight="500" fill="#3730a3" text-anchor="middle">Skills</text>
 <rect x="808" y="72" width="352" height="152" rx="20" fill="#f3f2ff" stroke="#a5b4fc" stroke-width="1.5"/>
 <rect x="830" y="94" width="38" height="38" rx="12" fill="#4f46e5" stroke="none" stroke-width="0"/>
 <g transform="translate(839 103) scale(0.833)" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v5M15 2v5M5.5 7h13v4a6.5 6.5 0 0 1-13 0z M12 17.5V22"/></g>
@@ -99,7 +99,7 @@
 <rect x="802" y="698" width="38" height="38" rx="12" fill="#eeecf6" stroke="none" stroke-width="0"/>
 <g transform="translate(811 707) scale(0.833)" fill="none" stroke="#1b1b24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2 5.5L19.5 10.5 14 12.5 12 18l-2-5.5L4.5 10.5 10 8.5z"/><path d="M19 17v4M17 19h4"/></g>
 <text x="854" y="715" font-size="18" font-weight="700" fill="#1b1b24" text-anchor="start">Providers</text>
-<text x="854" y="735" font-size="13" font-weight="400" fill="#474656" text-anchor="start">Cloud models · ComfyUI · Civitai</text>
+<text x="854" y="735" font-size="13" font-weight="400" fill="#474656" text-anchor="start">Cloud APIs · ComfyUI · Civitai · Remix Runner</text>
 <path d="M970 772 L970 836" stroke="#8b889c" stroke-width="1.6" fill="none" marker-end="url(#hn)"/>
 <text x="40" y="826" font-size="11.5" font-weight="700" fill="#6e6c7e" text-anchor="start" letter-spacing="1.6">DISTRIBUTION</text>
 <rect x="40" y="836" width="1120" height="60" rx="20" fill="#ffffff" stroke="#c7c4d6" stroke-width="1"/>
