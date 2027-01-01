@@ -130,6 +130,24 @@ Use **Add another strength** to compare two strengths in one step. Use separate 
 
 These LoRAs are separate from the ones in [Civitai projects](/concepts/civitai), which run on Civitai's servers.
 
+## Cancel a job
+
+::: info On main after 2.11.0
+Studio 2.11.0 has no **Cancel job**. There, deleting the job also stops the runner, but removes the job.
+:::
+
+You can stop a job while it waits for a runner or while a runner works on it.
+
+1. Open the project's **Queue**, point at the row and choose **Cancel job** (the stop icon). For several jobs, select them and choose **Cancel jobs**. For the job a machine is working on now, you can also use **Connected apps → Runners**, next to the project's name.
+2. Confirm with **Cancel job**. Progress made so far is lost.
+3. The job moves to **Drafts** with its prompt and settings. Run it again from there, or delete it.
+
+The runner program stops at its next check-in, normally within about 20 seconds, and then takes the next job. A machine that is offline finds out when it reconnects, and its late result is refused. A cancelled job does not count toward **Paused after failures**.
+
+If the message says **Nothing was cancelled: the work had already finished**, the result had already reached Studio. Look for it in **Album**. The button is missing on failed jobs, which have nothing to stop, and on jobs of other providers.
+
+To keep a machine from taking the next job, [pause it](/integrations/remix-runner#take-access-away) first.
+
 ## Waiting for a runner
 
 The picker shows the models each machine last reported. A model can stay visible after a machine goes offline. Open **Connected apps → Runners** and compare the exact version on the draft with the versions and LoRAs on each machine.

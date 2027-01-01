@@ -14,6 +14,7 @@ These changes are in source after the 2.11.0 tag. A server pinned to that tag la
 
 - [Pick any file stored for a project](/concepts/projects#use-a-stored-file-in-a-workflow-step) for an image, video or audio workflow step, whether it is in use or not.
 - [Enlarge an image](/integrations/runner-jobs#enlarge-an-image) 2 or 4 times, or up to 4K, with an upscaling model on your own runner (experimental).
+- [Cancel a job on your own runner](/integrations/runner-jobs#cancel-a-job), waiting or running. It goes back to **Drafts**, ready to run again.
 - [Select part of a prompt](/concepts/projects#draft) in a job's details. A click no longer selects the whole text, and **Copy** buttons copy all of it.
 - [Archive a project from Home](/concepts/projects#archive-a-project), with **Undo**. [Project menus](/concepts/projects#project-menus) on Home, the Projects page and inside a project now share the same actions, order and wording.
 - [Campaign posts no longer go out twice](/concepts/campaigns#scheduling-and-send-now) when sends overlap or a platform does not confirm a post. An unconfirmed post is marked `failed` and is not retried.

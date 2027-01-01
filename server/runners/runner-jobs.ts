@@ -100,16 +100,40 @@ export class RunnerJobs {
   /** Stop a project's tasks: it is going to the recycle bin, or being deleted. Its jobs become drafts again. */
   async cancelProject(userId: string, projectId: string): Promise<void> {
     await this.adding.get(userId);
-    const tasks = await this.prisma.runnerTask.findMany({ where: { userId, projectId, state: { in: ['queued', 'running'] } }, select: { id: true, jobId: true } });
-    if (tasks.length === 0) return;
-    await this.prisma.runnerTask.updateMany({
-      where: { id: { in: tasks.map((task) => task.id) }, state: { in: ['queued', 'running'] } },
-      data: { state: 'cancelled', finishedAt: new Date(), leaseExpiresAt: null },
+    await this.cancel(userId, { projectId });
+  }
+
+  /**
+   * Stop the tasks of single jobs, which become drafts again. A job whose result
+   * already arrived is left to finish. Returns the jobs that were stopped.
+   */
+  async cancelJobs(userId: string, jobIds: string[]): Promise<string[]> {
+    const tasks = await this.cancel(userId, { jobId: { in: jobIds } });
+    // One event per project, which also settles the batches these jobs were part of.
+    for (const projectId of new Set(tasks.map((task) => task.projectId))) {
+      this.projectEvents.notifyProjectChanged({ userId, projectId, reason: 'jobs.changed' });
+    }
+    return tasks.map((task) => task.jobId);
+  }
+
+  /** A runner working on one of these tasks hears of it with its next heartbeat or report. */
+  private async cancel(userId: string, where: Prisma.RunnerTaskWhereInput) {
+    const tasks = await this.prisma.$transaction(async (tx) => {
+      // Only tasks this statement stopped: one may complete at the same moment, and its result is kept.
+      const stopped = await tx.runnerTask.updateManyAndReturn({
+        where: { ...where, userId, state: { in: ['queued', 'running'] } },
+        data: { state: 'cancelled', finishedAt: new Date(), leaseExpiresAt: null, noRunnerSince: null, progress: Prisma.DbNull },
+        select: { id: true, jobId: true, projectId: true },
+      });
+      await tx.job.updateMany({
+        where: { taskId: { in: stopped.map((task) => task.id) }, userId, status: { in: ['pending', 'processing'] } },
+        data: { status: 'draft', taskId: null, error: null },
+      });
+      return stopped;
     });
-    await this.prisma.job.updateMany({
-      where: { id: { in: tasks.map((task) => task.jobId) }, userId, status: { in: ['pending', 'processing'] } },
-      data: { status: 'draft', taskId: null },
-    });
+    for (const task of tasks) this.lastProgressAt.delete(task.id);
+    if (tasks.length > 0) await this.queue.runnerChanged(userId);
+    return tasks;
   }
 
   /** Where each of a user's unfinished runner jobs stands, by job id. */

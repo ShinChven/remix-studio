@@ -54,6 +54,7 @@ From 2.11.0, starting a [Runner job](/integrations/runner-jobs) puts a task in a
 - **Matching.** Studio combines the last model lists received from registered machines. For the same model version, it offers the sizes and options they share and lists LoRAs available across them. One machine must have the exact version and every LoRA in a job to claim it.
 - **Before a claim.** **In queue** can mean the right machine is busy. **Waiting for a runner that supports this model** means no eligible worker is available. The account's [Give up after](/integrations/runner-jobs#give-up-after) timer (two hours by default) measures continuous absence. A compatible machine coming back clears that countdown, even if it is busy.
 - **After a claim.** The worker checks in while generating. If it loses contact past the [lost-runner limit](/operations/administration#runner-limits), Studio can reassign the task. A reconnecting worker may resume if another worker has yet to take it. Check the original job before submitting a duplicate.
+- **Cancelling.** [Cancel a job](/integrations/runner-jobs#cancel-a-job) before or after a claim and it becomes a draft again (on main after 2.11.0).
 
 If **Uploading** ends without an album item, inspect the existing job. A failed save may be retried using a retained upload. [Diagnose waiting, failure and recovery](/integrations/runner-jobs#waiting-for-a-runner).
 

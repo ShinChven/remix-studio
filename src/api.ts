@@ -4418,6 +4418,11 @@ export async function fetchRunnerJobs(projectId: string): Promise<RunnerJobStatu
   return (await runnerRequest<{ jobs: RunnerJobStatus[] }>('GET', `/api/runners/jobs?projectId=${encodeURIComponent(projectId)}`)).jobs;
 }
 
+/** Stop jobs on the user's own runners; they become drafts again. Returns the ones that were stopped. */
+export async function cancelRunnerJobs(jobIds: string[]): Promise<string[]> {
+  return (await runnerRequest<{ cancelled: string[] }>('POST', '/api/runners/jobs/cancel', { jobIds })).cancelled;
+}
+
 export async function fetchRunnerJobLogs(jobId: string): Promise<RunnerLogLine[]> {
   return (await runnerRequest<{ logs: RunnerLogLine[] }>('GET', `/api/runners/jobs/${encodeURIComponent(jobId)}/logs`)).logs;
 }

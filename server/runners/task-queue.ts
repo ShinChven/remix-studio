@@ -249,7 +249,7 @@ export class RunnerTaskQueue {
     void this.dispatch(task.userId);
   }
 
-  /** A runner was paused, resumed or otherwise changed by its owner. */
+  /** A runner was paused, resumed or otherwise changed by its owner, or had its task cancelled. */
   async runnerChanged(userId: string): Promise<void> {
     await this.refreshAvailability(userId);
     this.events.onRunnerChange(userId);

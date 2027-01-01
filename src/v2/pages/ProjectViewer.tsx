@@ -74,6 +74,7 @@ import { MediaPicker, type UniversalPickedItem } from '../components/MediaPicker
 import { ProjectFormDialog } from '../components/ProjectFormDialog';
 import { AlbumTab } from '../components/project/AlbumTab';
 import type { RemixDefaults } from '../components/project/RemixDialog';
+import { CancelJobsDialog } from '../components/runners/CancelJobsDialog';
 import { useRunnerJobs } from '../components/runners/useRunnerJobs';
 import { CompletedTab, DraftsTab, QueueTab } from '../components/project/JobTabs';
 import { LibraryPreviewDialog } from '../components/project/LibraryPreviewDialog';
@@ -363,6 +364,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
   /** Which project form is open: the one editing this project, or the one duplicating it. */
   const [projectFormMode, setProjectFormMode] = useState<'edit' | 'duplicate' | null>(null);
   const [itemToRemoveId, setItemToRemoveId] = useState<string | null>(null);
+  const [jobsToCancel, setJobsToCancel] = useState<string[] | null>(null);
   const [jobToDeleteId, setJobToDeleteId] = useState<string | null>(null);
   const [configToReuse, setConfigToReuse] = useState<JobConfiguration | null>(null);
 
@@ -2744,6 +2746,7 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
               toggleQueueSelection={toggleQueueSelection}
               retrySelectedQueue={retrySelectedQueue}
               deleteSelectedQueue={() => setShowDeleteQueueSelectedModal(true)}
+              cancelJobs={setJobsToCancel}
               isRetryingQueueBatch={isRetryingQueueBatch}
               retryingQueueJobIds={retryingQueueJobIds}
               clearAllFailed={() => setShowClearAllFailedModal(true)}
@@ -2929,6 +2932,14 @@ function ProjectViewer({ project, onUpdate: onUpdateProp, onDelete }: Props) {
         />
       )}
       <ConfirmDialog open={showDeleteProjectModal} tone="danger" title={t('projectViewer.confirm.deleteProject.title')} message={t('projectViewer.confirm.deleteProject.message', { name: localProject.name })} confirmLabel={t('projectViewer.confirm.deleteProject.confirm')} onClose={() => setShowDeleteProjectModal(false)} onConfirm={onDelete} />
+      <CancelJobsDialog
+        jobIds={jobsToCancel}
+        onClose={() => setJobsToCancel(null)}
+        onCancelled={async () => {
+          await reconcileJobsAfterMutation();
+          queueSelection.clear();
+        }}
+      />
       <ConfirmDialog
         open={jobToDeleteId !== null}
         tone="danger"
