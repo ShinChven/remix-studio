@@ -39,6 +39,13 @@ The assistant can bind projects, libraries, campaigns, and posts as `@` context,
   <img alt="Remix Studio 2.0 architecture. Project Studio, the assistant and MCP clients share a workspace. Queued jobs run through providers including cloud APIs, ComfyUI, Civitai and Remix Runner." src="assets/architecture-light.svg" width="100%">
 </picture>
 
+[Remix Runner](https://github.com/ShinChven/remix-runner) makes the images and videos on your own machines. Runners with the same model share a batch.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/runner-dark.svg">
+  <img alt="How Remix Runner works. Jobs wait in the Remix Studio queue. Each runner asks for work, makes the image or video on your machine and uploads the result to the album. Runners with the same model share a batch." src="assets/runner-light.svg" width="100%">
+</picture>
+
 ## From Intent to Distribution
 
 - **Rebuilt studio interface** — Dynamic themes from a seed color or image palette, `Cmd/Ctrl+K` global search with `@` settings jump, responsive list panes, and image remixing across model-normalized size tiers.
