@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog, Text } from '../../../m3';
 import type { WorkflowItem } from '../../../types';
+import { useCopy } from '../../lib/useCopy';
 
 /** Full-size editor for one text step of the workflow. */
 export function PromptEditDialog({ item, onClose, onSave }: { item: WorkflowItem | null; onClose: () => void; onSave: (value: string) => void }) {
   const { t } = useTranslation();
+  const copyText = useCopy();
   const [value, setValue] = useState('');
 
   useEffect(() => {
@@ -26,6 +28,9 @@ export function PromptEditDialog({ item, onClose, onSave }: { item: WorkflowItem
           <Text variant="label-small" className="me-auto uppercase tracking-widest text-on-surface-variant">
             {t('projectViewer.promptModal.characterCount', { count: value.length })}
           </Text>
+          <Button variant="text" icon="content_copy" disabled={!value} onClick={() => void copyText(value)}>
+            {t('projectViewer.common.copy')}
+          </Button>
           <Button variant="text" onClick={onClose}>
             {t('projectViewer.common.cancel')}
           </Button>

@@ -153,7 +153,7 @@ export function TrashItemDialog({ item, items, onNavigate, onClose, onRestore, o
               </DetailBlock>
             )}
             {kind === 'text' && item.textContent && item.prompt && (
-              <DetailBlock label={t('v2.trash.facts.prompt')}>
+              <DetailBlock label={t('v2.trash.facts.prompt')} copy={item.prompt}>
                 <Text as="p" variant="body-small" className="v2-trash-dialog__prompt-text">
                   {item.prompt}
                 </Text>

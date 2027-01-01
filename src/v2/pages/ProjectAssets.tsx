@@ -397,7 +397,7 @@ export function ProjectAssets() {
                   <Text as="span" variant="label-small" className="text-on-surface-variant uppercase">
                     {variant.role} · {formatBytes(variant.size)}
                   </Text>
-                  <code className="text-xs break-all select-all font-mono">{variant.key}</code>
+                  <code className="text-xs break-all font-mono">{variant.key}</code>
                 </div>
               ))}
             </div>

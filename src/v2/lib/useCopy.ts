@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
+import { copyText } from '../../lib/resource-ref';
 import { useToast } from '../ui/useToast';
 
 /** Copies text and says so, or says that the browser refused. Resolves to whether it worked. */
@@ -9,7 +10,7 @@ export function useCopy() {
   return useCallback(
     async (text: string, copiedMessage?: string, failedMessage?: string): Promise<boolean> => {
       try {
-        await navigator.clipboard.writeText(text);
+        await copyText(text);
         toast.success(copiedMessage ?? t('v2.common.copied'));
         return true;
       } catch (error) {

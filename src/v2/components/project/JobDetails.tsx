@@ -3,8 +3,9 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { imageDisplayUrl } from '../../../api';
 import { civitaiModelPageUrl, civitaiResourceLabel, civitaiSchedulerLabel, civitaiVideoEngine, isCivitaiEmbedding, isCivitaiVideo } from '../../../lib/civitai';
-import { Text } from '../../../m3';
+import { IconButton, Text } from '../../../m3';
 import type { CivitaiGenerationConfig, Job, JobLora } from '../../../types';
+import { useCopy } from '../../lib/useCopy';
 import { RunnerJobLog } from '../runners/RunnerJobLog';
 
 /** Runner models are the only ones whose id names a version: "model@version". */
@@ -12,20 +13,29 @@ const isRunnerJob = (job: Job) => job.modelConfigId?.includes('@') ?? false;
 
 export type OpenLightbox = (data: { images: string[]; index: number }) => void;
 
-/** A labelled block inside an expanded job. */
-export function DetailBlock({ label, tone, children }: { label: ReactNode; tone?: 'error' | 'success'; children: ReactNode }) {
+function CopyButton({ text }: { text: string }) {
+  const { t } = useTranslation();
+  const copy = useCopy();
+  return <IconButton icon="content_copy" size="xs" label={t('mediaShare.common.copy')} tooltip onClick={() => void copy(text)} />;
+}
+
+/** A labelled block inside an expanded job. `copy` is the text its copy button writes. */
+export function DetailBlock({ label, tone, copy, children }: { label: ReactNode; tone?: 'error' | 'success'; copy?: string; children: ReactNode }) {
   return (
     <div className="v2-detail-block" data-tone={tone}>
-      <Text as="div" variant="label-small" className="v2-detail-block__label">
-        {label}
-      </Text>
+      <div className="v2-detail-block__heading">
+        <Text as="div" variant="label-small" className="v2-detail-block__label">
+          {label}
+        </Text>
+        {copy && <CopyButton text={copy} />}
+      </div>
       {children}
     </div>
   );
 }
 
-/** Rows of label → value, for parameters a job ran with. */
-export function ParamTable({ label, rows }: { label: ReactNode; rows: Array<{ label: ReactNode; value: ReactNode }> }) {
+/** Rows of label → value, for parameters a job ran with. A row with `copy` gets its own copy button. */
+export function ParamTable({ label, rows }: { label: ReactNode; rows: Array<{ label: ReactNode; value: ReactNode; copy?: string }> }) {
   if (rows.length === 0) return null;
   return (
     <DetailBlock label={label}>
@@ -33,7 +43,14 @@ export function ParamTable({ label, rows }: { label: ReactNode; rows: Array<{ la
         {rows.map((row, index) => (
           <div key={index} className="v2-param-table__row">
             <span className="v2-param-table__key">{row.label}</span>
-            <span className="v2-param-table__value">{row.value}</span>
+            {row.copy ? (
+              <div className="v2-param-table__copyable">
+                <span className="v2-param-table__value">{row.value}</span>
+                <CopyButton text={row.copy} />
+              </div>
+            ) : (
+              <span className="v2-param-table__value">{row.value}</span>
+            )}
           </div>
         ))}
       </div>
@@ -45,14 +62,14 @@ export function ParamTable({ label, rows }: { label: ReactNode; rows: Array<{ la
 export function ComfyJobInputs({ job }: { job: Job }) {
   const { t } = useTranslation();
   const values = (job.comfyInputs || []).filter((input) => input.kind === 'text');
-  return <ParamTable label={t('projectViewer.comfy.jobInputs')} rows={values.map((input) => ({ label: `#${input.nodeId} ${input.input}`, value: input.value }))} />;
+  return <ParamTable label={t('projectViewer.comfy.jobInputs')} rows={values.map((input) => ({ label: `#${input.nodeId} ${input.input}`, value: input.value, copy: String(input.value ?? '') }))} />;
 }
 
 /** The checkpoint, resources and parameters of a Civitai generation, including its seed. */
 export function CivitaiParamsTable({ params, sourceCount }: { params?: CivitaiGenerationConfig; sourceCount: number }) {
   const { t } = useTranslation();
   if (!params) return null;
-  const rows: Array<{ label: string; value: ReactNode }> = [];
+  const rows: Array<{ label: string; value: ReactNode; copy?: string }> = [];
   const video = isCivitaiVideo(params);
   if (video) {
     const engine = civitaiVideoEngine(params.video?.engine);
@@ -76,7 +93,7 @@ export function CivitaiParamsTable({ params, sourceCount }: { params?: CivitaiGe
   for (const resource of params.resources || []) {
     rows.push({ label: resource.type || t('projectViewer.civitai.resource'), value: isCivitaiEmbedding(resource) ? civitaiResourceLabel(resource) : `${civitaiResourceLabel(resource)} · ${resource.strength ?? 1}` });
   }
-  if (params.negativePrompt) rows.push({ label: t('projectViewer.civitai.negativePrompt'), value: params.negativePrompt });
+  if (params.negativePrompt) rows.push({ label: t('projectViewer.civitai.negativePrompt'), value: params.negativePrompt, copy: params.negativePrompt });
   if (video) {
     const s = params.video || {};
     if (s.width && s.height) rows.push({ label: t('projectViewer.civitai.size'), value: `${s.width} × ${s.height}` });
@@ -111,14 +128,14 @@ export function JobDetails({ job, onLightbox, showResultText, showError, showMet
   const meta = [job.aspectRatio, job.quality, job.format, job.size ? `${(job.size / 1024).toFixed(1)} KB` : null, job.updatedAt || job.createdAt ? new Date(job.updatedAt || job.createdAt || 0).toLocaleString(uiLocale()) : null].filter(Boolean) as string[];
   return (
     <div className="v2-job-details">
-      <DetailBlock label={t('projectViewer.common.fullPrompt')}>
+      <DetailBlock label={t('projectViewer.common.fullPrompt')} copy={job.prompt}>
         <div className="v2-code-block">{job.prompt}</div>
       </DetailBlock>
       <ComfyJobInputs job={job} />
       <CivitaiParamsTable params={job.civitaiParams} sourceCount={job.imageContexts?.length ?? 0} />
       <ParamTable label={t('v2.runners.loras.used')} rows={loraRows(job.loras)} />
       {showResultText && job.resultText && (
-        <DetailBlock label={t('projectViewer.common.generatedText')} tone="success">
+        <DetailBlock label={t('projectViewer.common.generatedText')} tone="success" copy={job.resultText}>
           <div className="v2-code-block">{job.resultText}</div>
         </DetailBlock>
       )}
@@ -161,7 +178,7 @@ export function JobDetails({ job, onLightbox, showResultText, showError, showMet
         </DetailBlock>
       )}
       {showError && job.status === 'failed' && (
-        <DetailBlock label={t('projectViewer.queue.errorDetails')} tone="error">
+        <DetailBlock label={t('projectViewer.queue.errorDetails')} tone="error" copy={job.error}>
           <pre className="v2-error-text">{job.error || t('projectViewer.queue.unknownError')}</pre>
         </DetailBlock>
       )}
