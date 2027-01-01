@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="560" viewBox="0 0 1200 560" font-family="'Roboto Flex', Roboto, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-labelledby="title">
+<title id="title">How Remix Runner works. Jobs wait in the Remix Studio queue. Each runner asks for work, makes the image or video on your machine and uploads the result to the album. Runners with the same model share a batch.</title>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1 L9 5 L1 9 z" fill="#ff8f86"/></marker>
+<clipPath id="picture"><rect width="50" height="50" rx="12"/></clipPath>
+</defs>
+<rect x="0.5" y="0.5" width="1199" height="559" rx="28" fill="#161112" stroke="#33282a"/>
+<text x="40" y="56" font-size="11.5" font-weight="700" fill="#a39190" text-anchor="start" letter-spacing="1.6">REMIX STUDIO</text>
+<rect x="40" y="72" width="290" height="320" rx="20" fill="#1f1819" stroke="#463739"/>
+<text x="64" y="110" font-size="18" font-weight="700" fill="#f1e6e5" text-anchor="start">Queue</text>
+<text x="64" y="131" font-size="13" font-weight="400" fill="#c9b9b7" text-anchor="start">One batch of jobs, waiting</text>
+<rect x="64" y="160" width="34" height="34" rx="9" fill="#33282a" stroke="#8c4649"/>
+<path d="M73 172h16M73 177h16M73 182h9" stroke="#8d7674" stroke-width="1.8" stroke-linecap="round"/>
+<rect x="116" y="160" width="34" height="34" rx="9" fill="#33282a" stroke="#8c4649"/>
+<path d="M125 172h16M125 177h16M125 182h9" stroke="#8d7674" stroke-width="1.8" stroke-linecap="round"/>
+<rect x="168" y="160" width="34" height="34" rx="9" fill="#33282a" stroke="#8c4649"/>
+<path d="M177 172h16M177 177h16M177 182h9" stroke="#8d7674" stroke-width="1.8" stroke-linecap="round"/>
+<rect x="220" y="160" width="34" height="34" rx="9" fill="#33282a" stroke="#8c4649"/>
+<path d="M229 172h16M229 177h16M229 182h9" stroke="#8d7674" stroke-width="1.8" stroke-linecap="round"/>
+<rect x="272" y="160" width="34" height="34" rx="9" fill="#33282a" stroke="#8c4649"/>
+<path d="M281 172h16M281 177h16M281 182h9" stroke="#8d7674" stroke-width="1.8" stroke-linecap="round"/>
+<rect x="64" y="214" width="34" height="34" rx="9" fill="#33282a" stroke="#8c4649"/>
+<path d="M73 226h16M73 231h16M73 236h9" stroke="#8d7674" stroke-width="1.8" stroke-linecap="round"/>
+<rect x="116" y="214" width="34" height="34" rx="9" fill="#33282a" stroke="#8c4649"/>
+<path d="M125 226h16M125 231h16M125 236h9" stroke="#8d7674" stroke-width="1.8" stroke-linecap="round"/>
+<rect x="168" y="214" width="34" height="34" rx="9" fill="#33282a" stroke="#8c4649"/>
+<path d="M177 226h16M177 231h16M177 236h9" stroke="#8d7674" stroke-width="1.8" stroke-linecap="round"/>
+<rect x="220" y="214" width="34" height="34" rx="9" fill="#33282a" stroke="#8c4649"/>
+<path d="M229 226h16M229 231h16M229 236h9" stroke="#8d7674" stroke-width="1.8" stroke-linecap="round"/>
+<rect x="272" y="214" width="34" height="34" rx="9" fill="#33282a" stroke="#8c4649"/>
+<path d="M281 226h16M281 231h16M281 236h9" stroke="#8d7674" stroke-width="1.8" stroke-linecap="round"/>
+<rect x="64" y="268" width="34" height="34" rx="9" fill="#33282a" stroke="#8c4649"/>
+<path d="M73 280h16M73 285h16M73 290h9" stroke="#8d7674" stroke-width="1.8" stroke-linecap="round"/>
+<rect x="116" y="268" width="34" height="34" rx="9" fill="#33282a" stroke="#8c4649"/>
+<path d="M125 280h16M125 285h16M125 290h9" stroke="#8d7674" stroke-width="1.8" stroke-linecap="round"/>
+<rect x="168" y="268" width="34" height="34" rx="9" fill="#33282a" stroke="#8c4649"/>
+<path d="M177 280h16M177 285h16M177 290h9" stroke="#8d7674" stroke-width="1.8" stroke-linecap="round"/>
+<rect x="220" y="268" width="34" height="34" rx="9" fill="#33282a" stroke="#8c4649"/>
+<path d="M229 280h16M229 285h16M229 290h9" stroke="#8d7674" stroke-width="1.8" stroke-linecap="round"/>
+<rect x="272" y="268" width="34" height="34" rx="9" fill="#33282a" stroke="#8c4649"/>
+<path d="M281 280h16M281 285h16M281 290h9" stroke="#8d7674" stroke-width="1.8" stroke-linecap="round"/>
+<rect x="64" y="322" width="34" height="34" rx="9" fill="#33282a" stroke="#8c4649"/>
+<path d="M73 334h16M73 339h16M73 344h9" stroke="#8d7674" stroke-width="1.8" stroke-linecap="round"/>
+<rect x="116" y="322" width="34" height="34" rx="9" fill="#33282a" stroke="#8c4649"/>
+<path d="M125 334h16M125 339h16M125 344h9" stroke="#8d7674" stroke-width="1.8" stroke-linecap="round"/>
+<rect x="168" y="322" width="34" height="34" rx="9" fill="#33282a" stroke="#8c4649"/>
+<path d="M177 334h16M177 339h16M177 344h9" stroke="#8d7674" stroke-width="1.8" stroke-linecap="round"/>
+<rect x="220" y="322" width="34" height="34" rx="9" fill="#33282a" stroke="#8c4649"/>
+<path d="M229 334h16M229 339h16M229 344h9" stroke="#8d7674" stroke-width="1.8" stroke-linecap="round"/>
+<rect x="272" y="322" width="34" height="34" rx="9" fill="#33282a" stroke="#8c4649"/>
+<path d="M281 334h16M281 339h16M281 344h9" stroke="#8d7674" stroke-width="1.8" stroke-linecap="round"/>
+<text x="390" y="200" font-size="13" font-weight="600" fill="#f1e6e5" text-anchor="middle">Runner asks,</text>
+<text x="390" y="217" font-size="13" font-weight="600" fill="#f1e6e5" text-anchor="middle">gets a job</text>
+<path d="M342 236 L436 236" stroke="#ff8f86" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<text x="450" y="56" font-size="11.5" font-weight="700" fill="#a39190" text-anchor="start" letter-spacing="1.6">REMIX RUNNER · YOUR MACHINES</text>
+<rect x="450" y="72" width="300" height="320" rx="20" fill="#2b1b1d" stroke="#8c4649" stroke-width="1.5"/>
+<text x="474" y="110" font-size="18" font-weight="700" fill="#ff8f86" text-anchor="start">Same model on each</text>
+<text x="474" y="131" font-size="13" font-weight="400" fill="#c9b9b7" text-anchor="start">Each takes the next job when free</text>
+<rect x="466" y="148" width="268" height="50" rx="14" fill="#1f1819" stroke="#463739"/>
+<rect x="472" y="154" width="38" height="38" rx="12" fill="#33282a" stroke="none"/>
+<g transform="translate(481 163) scale(0.833)" fill="none" stroke="#ff8f86" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="12" rx="2.5"/><circle cx="8" cy="11" r="2.8"/><circle cx="16" cy="11" r="2.8"/><path d="M6 17v3M10 17v3"/></g>
+<text x="522" y="169" font-size="13.5" font-weight="700" fill="#f1e6e5" text-anchor="start">Runner 1</text>
+<path d="M523 183h150" stroke="#57383a" stroke-width="4" stroke-linecap="round"/><path d="M523 183h112.5" stroke="#ff8f86" stroke-width="4" stroke-linecap="round"/>
+<rect x="692" y="156" width="34" height="34" rx="9" fill="#33282a" stroke="#8c4649"/>
+<path d="M701 168h16M701 173h16M701 178h9" stroke="#8d7674" stroke-width="1.8" stroke-linecap="round"/>
+<rect x="466" y="206" width="268" height="50" rx="14" fill="#1f1819" stroke="#463739"/>
+<rect x="472" y="212" width="38" height="38" rx="12" fill="#33282a" stroke="none"/>
+<g transform="translate(481 221) scale(0.833)" fill="none" stroke="#ff8f86" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="12" rx="2.5"/><circle cx="8" cy="11" r="2.8"/><circle cx="16" cy="11" r="2.8"/><path d="M6 17v3M10 17v3"/></g>
+<text x="522" y="227" font-size="13.5" font-weight="700" fill="#f1e6e5" text-anchor="start">Runner 2</text>
+<path d="M523 241h150" stroke="#57383a" stroke-width="4" stroke-linecap="round"/><path d="M523 241h60" stroke="#ff8f86" stroke-width="4" stroke-linecap="round"/>
+<rect x="692" y="214" width="34" height="34" rx="9" fill="#33282a" stroke="#8c4649"/>
+<path d="M701 226h16M701 231h16M701 236h9" stroke="#8d7674" stroke-width="1.8" stroke-linecap="round"/>
+<rect x="466" y="264" width="268" height="50" rx="14" fill="#1f1819" stroke="#463739"/>
+<rect x="472" y="270" width="38" height="38" rx="12" fill="#33282a" stroke="none"/>
+<g transform="translate(481 279) scale(0.833)" fill="none" stroke="#ff8f86" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="12" rx="2.5"/><circle cx="8" cy="11" r="2.8"/><circle cx="16" cy="11" r="2.8"/><path d="M6 17v3M10 17v3"/></g>
+<text x="522" y="285" font-size="13.5" font-weight="700" fill="#f1e6e5" text-anchor="start">Runner 3</text>
+<path d="M523 299h150" stroke="#57383a" stroke-width="4" stroke-linecap="round"/><path d="M523 299h90" stroke="#ff8f86" stroke-width="4" stroke-linecap="round"/>
+<rect x="692" y="272" width="34" height="34" rx="9" fill="#33282a" stroke="#8c4649"/>
+<path d="M701 284h16M701 289h16M701 294h9" stroke="#8d7674" stroke-width="1.8" stroke-linecap="round"/>
+<rect x="466" y="322" width="268" height="50" rx="14" fill="none" stroke="#8c4649" stroke-width="1.5" stroke-dasharray="5 5"/>
+<text x="600" y="352" font-size="13.5" font-weight="600" fill="#ff8f86" text-anchor="middle">+ Add a runner to go faster</text>
+<text x="810" y="200" font-size="13" font-weight="600" fill="#f1e6e5" text-anchor="middle">Uploads</text>
+<text x="810" y="217" font-size="13" font-weight="600" fill="#f1e6e5" text-anchor="middle">the result</text>
+<path d="M762 236 L856 236" stroke="#ff8f86" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<text x="870" y="56" font-size="11.5" font-weight="700" fill="#a39190" text-anchor="start" letter-spacing="1.6">REMIX STUDIO</text>
+<rect x="870" y="72" width="290" height="320" rx="20" fill="#1f1819" stroke="#463739"/>
+<text x="894" y="110" font-size="18" font-weight="700" fill="#f1e6e5" text-anchor="start">Album</text>
+<text x="894" y="131" font-size="13" font-weight="400" fill="#c9b9b7" text-anchor="start">Images and videos, in your project</text>
+<g transform="translate(894 160)" clip-path="url(#picture)"><path d="M0 0h50v50H0z" fill="#f8c9c2"/><circle cx="35" cy="14" r="5" fill="#fff" fill-opacity=".85"/><path d="M0 29q12-11 25-2t25-3v26H0z" fill="#e0685c"/><path d="M0 40q14-9 27-2t23-3v15H0z" fill="#96322f"/></g>
+<g transform="translate(958 160)" clip-path="url(#picture)"><path d="M0 0h50v50H0z" fill="#f3c6dd"/><circle cx="35" cy="14" r="5" fill="#fff" fill-opacity=".85"/><path d="M0 29q12-11 25-2t25-3v26H0z" fill="#c64f8a"/><path d="M0 40q14-9 27-2t23-3v15H0z" fill="#702450"/></g>
+<g transform="translate(1022 160)" clip-path="url(#picture)"><path d="M0 0h50v50H0z" fill="#c5e6cd"/><circle cx="35" cy="14" r="5" fill="#fff" fill-opacity=".85"/><path d="M0 29q12-11 25-2t25-3v26H0z" fill="#52a56b"/><path d="M0 40q14-9 27-2t23-3v15H0z" fill="#1d5630"/></g>
+<g transform="translate(1086 160)" clip-path="url(#picture)"><path d="M0 0h50v50H0z" fill="#fbe0a8"/><circle cx="35" cy="14" r="5" fill="#fff" fill-opacity=".85"/><path d="M0 29q12-11 25-2t25-3v26H0z" fill="#e0a63c"/><path d="M0 40q14-9 27-2t23-3v15H0z" fill="#835413"/></g>
+<g transform="translate(894 224)" clip-path="url(#picture)"><path d="M0 0h50v50H0z" fill="#bfe5df"/><circle cx="35" cy="14" r="5" fill="#fff" fill-opacity=".85"/><path d="M0 29q12-11 25-2t25-3v26H0z" fill="#4fa69b"/><path d="M0 40q14-9 27-2t23-3v15H0z" fill="#1c544f"/></g>
+<g transform="translate(958 224)" clip-path="url(#picture)"><path d="M0 0h50v50H0z" fill="#f8c9c2"/><circle cx="35" cy="14" r="5" fill="#fff" fill-opacity=".85"/><path d="M0 29q12-11 25-2t25-3v26H0z" fill="#e0685c"/><path d="M0 40q14-9 27-2t23-3v15H0z" fill="#96322f"/></g>
+<g transform="translate(1022 224)" clip-path="url(#picture)"><path d="M0 0h50v50H0z" fill="#f3c6dd"/><circle cx="35" cy="14" r="5" fill="#fff" fill-opacity=".85"/><path d="M0 29q12-11 25-2t25-3v26H0z" fill="#c64f8a"/><path d="M0 40q14-9 27-2t23-3v15H0z" fill="#702450"/></g>
+<g transform="translate(1086 224)" clip-path="url(#picture)"><path d="M0 0h50v50H0z" fill="#c5e6cd"/><circle cx="35" cy="14" r="5" fill="#fff" fill-opacity=".85"/><path d="M0 29q12-11 25-2t25-3v26H0z" fill="#52a56b"/><path d="M0 40q14-9 27-2t23-3v15H0z" fill="#1d5630"/></g>
+<g transform="translate(894 288)" clip-path="url(#picture)"><path d="M0 0h50v50H0z" fill="#fbe0a8"/><circle cx="35" cy="14" r="5" fill="#fff" fill-opacity=".85"/><path d="M0 29q12-11 25-2t25-3v26H0z" fill="#e0a63c"/><path d="M0 40q14-9 27-2t23-3v15H0z" fill="#835413"/></g>
+<rect x="958" y="288" width="50" height="50" rx="12" fill="none" stroke="#463739" stroke-dasharray="4 4"/>
+<rect x="1022" y="288" width="50" height="50" rx="12" fill="none" stroke="#463739" stroke-dasharray="4 4"/>
+<rect x="1086" y="288" width="50" height="50" rx="12" fill="none" stroke="#463739" stroke-dasharray="4 4"/>
+<rect x="40" y="424" width="360" height="96" rx="20" fill="#1f1819" stroke="#463739"/>
+<rect x="60" y="453" width="38" height="38" rx="12" fill="#33282a" stroke="none"/>
+<g transform="translate(69 462) scale(0.833)" fill="none" stroke="#ff8f86" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="11" rx="2"/><path d="M2 19h20"/></g>
+<text x="112" y="468" font-size="16" font-weight="700" fill="#f1e6e5" text-anchor="start">Use what you have</text>
+<text x="112" y="489" font-size="13" font-weight="400" fill="#c9b9b7" text-anchor="start">Mac · Linux with NVIDIA · Google Colab</text>
+<rect x="420" y="424" width="360" height="96" rx="20" fill="#1f1819" stroke="#463739"/>
+<rect x="440" y="453" width="38" height="38" rx="12" fill="#33282a" stroke="none"/>
+<g transform="translate(449 462) scale(0.833)" fill="none" stroke="#ff8f86" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></g>
+<text x="492" y="468" font-size="16" font-weight="700" fill="#f1e6e5" text-anchor="start">No open ports</text>
+<text x="492" y="489" font-size="13" font-weight="400" fill="#c9b9b7" text-anchor="start">Runners only make outgoing connections</text>
+<rect x="800" y="424" width="360" height="96" rx="20" fill="#1f1819" stroke="#463739"/>
+<rect x="820" y="453" width="38" height="38" rx="12" fill="#33282a" stroke="none"/>
+<g transform="translate(829 462) scale(0.833)" fill="none" stroke="#ff8f86" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></g>
+<text x="872" y="468" font-size="16" font-weight="700" fill="#f1e6e5" text-anchor="start">Matched by model</text>
+<text x="872" y="489" font-size="13" font-weight="400" fill="#c9b9b7" text-anchor="start">Jobs go to runners with that exact version</text>
+</svg>

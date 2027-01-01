@@ -36,7 +36,14 @@ The assistant can bind projects, libraries, campaigns, and posts as `@` context,
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-dark.svg">
-  <img alt="Remix Studio 2.0 architecture: Project Studio, the Multi-Agent Assistant, and MCP clients share one account-scoped tool layer and interactive MCP Apps views over a live workspace" src="assets/architecture-light.svg" width="100%">
+  <img alt="Remix Studio 2.0 architecture. Project Studio, the assistant and MCP clients share a workspace. Queued jobs run through providers including cloud APIs, ComfyUI, Civitai and Remix Runner." src="assets/architecture-light.svg" width="100%">
+</picture>
+
+[Remix Runner](https://github.com/ShinChven/remix-runner) makes the images and videos on your own machines. Runners with the same model share a batch.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/runner-dark.svg">
+  <img alt="How Remix Runner works. Jobs wait in the Remix Studio queue. Each runner asks for work, makes the image or video on your machine and uploads the result to the album. Runners with the same model share a batch." src="assets/runner-light.svg" width="100%">
 </picture>
 
 ## From Intent to Distribution
@@ -48,6 +55,7 @@ The assistant can bind projects, libraries, campaigns, and posts as `@` context,
 - **Compose at scale** — Mix fixed inputs with library-backed choices. Run the Cartesian product for exhaustive coverage or use shuffle mode for bounded exploration: 3 subjects × 4 styles × 2 references becomes 24 reviewable drafts.
 - **Review before execution** — Remix Studio separates composition from provider calls. Inspect resolved prompts, media contexts, model settings, and workflow snapshots, then queue only the drafts worth running.
 - **Run resiliently across providers** — Model profiles drive valid controls for text, image, video, audio, and music workflows. Database-backed jobs, per-provider concurrency, detached polling, restart recovery, tracked generation batches with event-driven assistant auto-resume, and browser push notifications keep pipelines moving.
+- **Run models on your own machine** — [Remix Runner](https://shinchven.github.io/remix-studio/integrations/runner) turns your Mac, NVIDIA machine or a Google Colab GPU into a provider for open image and video models, with outgoing connections only and no provider bill per image.
 - **Bring your own pipeline** — Batch an API-format ComfyUI workflow on a GPU you host, or generate images and videos with any checkpoint and LoRA on Civitai; every input combines and shuffles like a regular workflow step.
 - **Organise results** — Results inherit the tags of the library items they came from, a vision model can tag albums and libraries for you, and **Copy ID for AI** or **Start chat with AI** hands the assistant or an agent the exact item you mean.
 - **Ultra HDR for image albums** — Give album images a gain map that lifts highlights on HDR screens and leaves the original untouched everywhere else. Turn it on per project for every new image, or tune each picture in the Ultra HDR studio with side-by-side, split and multi-look comparisons, cinema presets and your own. Download single Ultra HDR JPEGs or export the album as Ultra HDR, with EXIF, colour profile and XMP kept.
@@ -77,7 +85,7 @@ Find detailed setup, configuration, and operations guidance on the [documentatio
 - [Projects and albums](https://shinchven.github.io/remix-studio/concepts/projects), including ComfyUI, Civitai, remixing, and notifications
 - [Ultra HDR](https://shinchven.github.io/remix-studio/concepts/ultra-hdr) gain maps and the HDR studio
 - [TV, WebDAV & DLNA](https://shinchven.github.io/remix-studio/integrations/tv-and-devices)
-- [Authorizing a runner](https://shinchven.github.io/remix-studio/integrations/remix-runner) to run models on your own computer
+- [Remix Runner](https://shinchven.github.io/remix-studio/integrations/runner) to run models on your own computer
 - [Local development](https://shinchven.github.io/remix-studio/guide/local-development) or [Docker deployment](https://shinchven.github.io/remix-studio/guide/docker-deployment)
 - [What's new in 2.11.0](https://shinchven.github.io/remix-studio/whats-new)
 
