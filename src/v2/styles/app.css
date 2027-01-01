@@ -4417,6 +4417,8 @@
   .v2-project { grid-template-columns: 1fr; padding: 0; gap: 0; }
   .v2-project__workflow, .v2-project__results { border-radius: 0; }
   .v2-project__mobile-toggle { display: inline-flex; }
+  /* The selection toolbar takes the switch's place at the bottom edge until the selection is cleared. */
+  body:has(.v2-float-bar__dock:not([hidden])) .v2-project__mobile-toggle { visibility: hidden; }
   .v2-project__section-nav { display: none; }
   .v2-project[data-mobile-view="workflow"] .v2-project__results,
   .v2-project[data-layout="workflow-full"] .v2-project__results { display: none; }
@@ -6552,10 +6554,6 @@
   .v2-batch-sources__label { text-align: center; }
   .v2-batch-sources__buttons { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .v2-batch-sources__buttons .m3-button { width: 100%; min-width: 0; }
-}
-@media (max-width: 1199.98px) {
-  /* Above the floating workflow/jobs switch. */
-  .v2-project .v2-float-bar { bottom: 88px; }
 }
 
 /* ---------- Assistant settings ---------- */

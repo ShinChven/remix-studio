@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, cx, IconButton, Text, Toolbar } from '../../m3';
+import { Button, cx, IconButton, Portal, Text, Toolbar } from '../../m3';
 import { useFitLevel } from '../lib/useFitLevel';
 import { ActionMenu, type ActionMenuItem } from './ActionMenu';
 
@@ -32,19 +32,16 @@ export function useEscapeClears(active: boolean, onClear: () => void, onDelete?:
 }
 
 // Floating toolbars on screen; the snackbar rises above the highest of them.
-const liftingBars = new Set<HTMLElement>();
+const docks = new Set<HTMLElement>();
 let liftFrame = 0;
 const SNACKBAR_GAP = 8;
 
 function updateSnackbarLift() {
   liftFrame = 0;
   let offset = 0;
-  for (const bar of liftingBars) {
-    const toolbar = bar.querySelector<HTMLElement>('.m3-toolbar');
-    if (!toolbar) continue;
-    const rect = toolbar.getBoundingClientRect();
-    if (rect.height === 0 || rect.bottom <= 0 || rect.top >= window.innerHeight) continue;
-    offset = Math.max(offset, window.innerHeight - rect.top + SNACKBAR_GAP);
+  for (const dock of docks) {
+    if (dock.hidden) continue;
+    offset = Math.max(offset, window.innerHeight - dock.getBoundingClientRect().top + SNACKBAR_GAP);
   }
   const root = document.documentElement;
   if (offset > 0) root.style.setProperty('--m3-snackbar-offset', `${Math.round(offset)}px`);
@@ -55,46 +52,60 @@ function scheduleSnackbarLift() {
   if (!liftFrame) liftFrame = window.requestAnimationFrame(updateSnackbarLift);
 }
 
-/** Keeps the snackbar above this floating toolbar while it is shown, so neither covers the other. */
-function useSnackbarLift(bar: HTMLElement | null) {
-  useEffect(() => {
-    if (!bar) return;
-    liftingBars.add(bar);
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(scheduleSnackbarLift);
-    observer?.observe(bar);
-    const toolbar = bar.querySelector('.m3-toolbar');
-    if (toolbar) observer?.observe(toolbar);
-    // The toolbar slides in; measure again once it settles.
-    bar.addEventListener('animationend', scheduleSnackbarLift, true);
-    window.addEventListener('resize', scheduleSnackbarLift);
-    window.addEventListener('scroll', scheduleSnackbarLift, true);
-    scheduleSnackbarLift();
-    return () => {
-      liftingBars.delete(bar);
-      observer?.disconnect();
-      bar.removeEventListener('animationend', scheduleSnackbarLift, true);
-      window.removeEventListener('resize', scheduleSnackbarLift);
-      window.removeEventListener('scroll', scheduleSnackbarLift, true);
+/**
+ * Docks a toolbar to the bottom edge of the page area, centred on the list its anchor sits in,
+ * and keeps the snackbar above it. Hidden while the list itself is.
+ */
+function useDock(anchor: HTMLElement | null, dock: HTMLElement | null) {
+  useLayoutEffect(() => {
+    if (!anchor || !dock) return;
+    const body = anchor.closest<HTMLElement>('.m3-scaffold__body');
+    const place = () => {
+      const list = anchor.getBoundingClientRect();
+      const floor = body ? body.getBoundingClientRect().bottom : window.innerHeight;
+      dock.hidden = list.width === 0;
+      dock.style.left = `${list.left}px`;
+      dock.style.width = `${list.width}px`;
+      dock.style.setProperty('--_floor', `${Math.max(0, window.innerHeight - floor)}px`);
       scheduleSnackbarLift();
     };
-  }, [bar]);
+    docks.add(dock);
+    place();
+    // The list moves when it or the page area beside the navigation changes size.
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
+    observer?.observe(anchor);
+    observer?.observe(dock);
+    if (body) observer?.observe(body);
+    window.addEventListener('resize', place);
+    return () => {
+      docks.delete(dock);
+      observer?.disconnect();
+      window.removeEventListener('resize', place);
+      scheduleSnackbarLift();
+    };
+  }, [anchor, dock]);
 }
 
 /**
- * A floating toolbar (M3 Expressive) that rides the foot of its list. Put it last in the list's
- * section: it sticks to the bottom of the scroller and never grows wider than the section. While
- * shown, it lifts the snackbar above itself.
+ * A floating toolbar (M3 Expressive) at the bottom edge of the window, however short its list is.
+ * Put it last in the list's section: it is centred on the section and never grows wider than it.
+ * While shown, it lifts the snackbar above itself.
  */
 export function FloatBar({ children, label, className, fit }: { children: ReactNode; label: string; className?: string; fit?: { ref: (element: HTMLDivElement | null) => void; level: number } }) {
-  const [bar, setBar] = useState<HTMLDivElement | null>(null);
-  useSnackbarLift(bar);
+  const [anchor, setAnchor] = useState<HTMLDivElement | null>(null);
+  const [dock, setDock] = useState<HTMLDivElement | null>(null);
+  useDock(anchor, dock);
   return (
-    <div ref={setBar} className={cx('v2-float-bar', className)}>
-      <div ref={fit?.ref} className="v2-float-bar__fit" data-fit={fit?.level ?? 0}>
-        <Toolbar type="floating" color="vibrant" aria-label={label}>
-          {children}
-        </Toolbar>
-      </div>
+    <div ref={setAnchor} className="v2-float-bar">
+      <Portal>
+        <div ref={setDock} className={cx('v2-float-bar__dock', className)}>
+          <div ref={fit?.ref} className="v2-float-bar__fit" data-fit={fit?.level ?? 0}>
+            <Toolbar type="floating" color="vibrant" aria-label={label}>
+              {children}
+            </Toolbar>
+          </div>
+        </div>
+      </Portal>
     </div>
   );
 }
@@ -127,7 +138,7 @@ export interface SelectionBarProps {
 }
 
 /**
- * What can be done with the selection, in a floating toolbar at the foot of the list. Escape or
+ * What can be done with the selection, in a floating toolbar at the bottom of the window. Escape or
  * the close button clears. Where the list is narrow it gives up Select all's label first, then
  * the actions' labels, then all but the prominent actions (the rest move into its menu), so it
  * never spills over the edge.

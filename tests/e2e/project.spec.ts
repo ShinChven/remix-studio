@@ -87,3 +87,34 @@ test('a click on a job prompt leaves the text selectable, and the copy buttons c
   await editor.getByRole('button', { name: 'Copy', exact: true }).click();
   await expect.poll(clipboard).toBe('an edited prompt');
 });
+
+test('the selection toolbar sits at the bottom edge of the window, with the snackbar above it', async ({ page, request }) => {
+  const projectId = `e2e-select-${Date.now()}`;
+  const workflow = [{ id: 'wf-1', type: 'text', value: 'a lighthouse at dusk' }];
+  const providerId = await createMockProvider(request);
+  expect((await request.post('/api/projects', { data: { id: projectId, name: 'E2E Selection', type: 'image', createdAt: Date.now(), workflow, jobs: [], album: [] } })).ok()).toBe(true);
+  expect((await request.put(`/api/projects/${projectId}`, { data: { providerId, modelConfigId: 'openai-gpt-image-1-mini', workflow } })).ok()).toBe(true);
+  expect((await request.post(`/api/projects/${projectId}/jobs/generate`, { data: { count: 2, seed: 1 } })).ok()).toBe(true);
+
+  const toolbar = page.getByRole('toolbar', { name: /selected/ });
+  const gapBelow = () => toolbar.evaluate((element) => Math.round(window.innerHeight - element.getBoundingClientRect().bottom));
+
+  // One short list on a page of its own, and one in a project pane, at each window size.
+  for (const path of ['/providers', `/project/${projectId}?tab=draft`]) {
+    for (const size of [{ width: 1440, height: 1000 }, { width: 800, height: 1000 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(size);
+      await page.goto(path);
+      const box = page.locator('main input[type="checkbox"]').first();
+      await expect(box).toBeAttached();
+      await box.evaluate((element: HTMLInputElement) => element.click());
+      await expect(toolbar).toBeVisible();
+      await expect.poll(gapBelow, { message: `${path} at ${size.width}` }).toBe(16);
+      const bounds = (await toolbar.boundingBox())!;
+      expect(bounds.x).toBeGreaterThanOrEqual(0);
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(size.width);
+      await expect.poll(() => page.locator('.m3-snackbar-host').evaluate((element) => Math.round(window.innerHeight - element.getBoundingClientRect().bottom))).toBe(16 + 64 + 8);
+      await page.keyboard.press('Escape');
+      await expect(toolbar).toHaveCount(0);
+    }
+  }
+});
