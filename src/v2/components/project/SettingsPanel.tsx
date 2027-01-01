@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Icon, Ripple, Select, Switch, Text, TextField } from '../../../m3';
-import { DEFAULT_AUDIO_PROJECT_CONFIG, GEMINI_CATALOG_DEFAULT_VOICE, GEMINI_TTS_VOICES, parseAudioProjectConfig, resolveAudioGenerationKind, serializeAudioProjectConfig, type AudioProjectConfig, type AudioTtsProjectConfig, type Project, type Provider, type UltraHdrParams } from '../../../types';
+import { DEFAULT_AUDIO_PROJECT_CONFIG, GEMINI_CATALOG_DEFAULT_VOICE, GEMINI_TTS_VOICES, parseAudioProjectConfig, resolveAudioGenerationKind, resolveSupportedOption, serializeAudioProjectConfig, type AudioProjectConfig, type AudioTtsProjectConfig, type Project, type Provider, type UltraHdrParams } from '../../../types';
 import { useModelDescriptions } from '../../lib/modelDescriptions';
 import { ChoiceChips, RatioGlyph, SettingField } from '../../ui/ChoiceChips';
 import { ProviderLogo } from '../ProviderLogo';
@@ -53,6 +53,8 @@ export function SettingsPanel(props: SettingsPanelProps) {
   const isVideo = localProject.type === 'video';
   const frameRoles = model?.inputLimits?.image?.roles ?? [];
   const takesFrames = frameRoles.includes('first_frame') && frameRoles.includes('last_frame') && !frameRoles.includes('reference');
+  // Enlarges one file: no shape, length or prompt of its own, and its sizes are scales.
+  const upscales = model?.task === 'upscale';
   const isAudio = localProject.type === 'audio';
   const audioKind = resolveAudioGenerationKind(model);
   const audioConfig = isAudio ? parseAudioProjectConfig(localProject.systemPrompt, model) : DEFAULT_AUDIO_PROJECT_CONFIG;
@@ -103,16 +105,16 @@ export function SettingsPanel(props: SettingsPanelProps) {
     </>
   ) : isVideo ? (
     <>
-      <DockChip>{localProject.aspectRatio || '16:9'}</DockChip>
-      <DockChip>{localProject.resolution || '720p'}</DockChip>
-      <DockChip>{localProject.duration ?? 4}s</DockChip>
+      {!upscales && <DockChip>{localProject.aspectRatio || '16:9'}</DockChip>}
+      <DockChip>{upscales ? resolveSupportedOption(localProject.resolution, model?.options.resolutions) : localProject.resolution || '720p'}</DockChip>
+      {!upscales && <DockChip>{localProject.duration ?? 4}s</DockChip>}
       {model?.options.sounds && model.options.sounds.length > 0 && <DockChip>{t('projectViewer.settings.soundValue', { value: localProject.sound || 'on' })}</DockChip>}
       {takesFrames && localProject.singleFrame === 'end' && <DockChip>{t('projectViewer.settings.endFrame')}</DockChip>}
     </>
   ) : (
     <>
-      <DockChip>{localProject.aspectRatio || '1:1'}</DockChip>
-      <DockChip>{localProject.quality || '1K'}</DockChip>
+      {!upscales && <DockChip>{localProject.aspectRatio || '1:1'}</DockChip>}
+      <DockChip>{upscales ? resolveSupportedOption(localProject.quality, model?.options.qualities) : localProject.quality || '1K'}</DockChip>
       <DockChip>{(localProject.format || 'png').toUpperCase()}</DockChip>
       {model?.options.stepsOptions && <DockChip>S={localProject.steps ?? (model.options.stepsOptions[0] || 20)}</DockChip>}
       {model?.options.guidanceOptions && <DockChip>G={localProject.guidance ?? (model.options.guidanceOptions[0] || 3.5)}</DockChip>}
@@ -146,15 +148,19 @@ export function SettingsPanel(props: SettingsPanelProps) {
         </div>
       ) : isVideo ? (
         <>
-          <SettingField label={t('projectViewer.settings.aspectRatio')}>
-            <ChoiceChips stacked value={localProject.aspectRatio || model?.options.aspectRatios?.[0] || '16:9'} onChange={(aspectRatio) => set({ aspectRatio })} options={ratios(['16:9', '9:16', '1:1'])} />
+          {!upscales && (
+            <SettingField label={t('projectViewer.settings.aspectRatio')}>
+              <ChoiceChips stacked value={localProject.aspectRatio || model?.options.aspectRatios?.[0] || '16:9'} onChange={(aspectRatio) => set({ aspectRatio })} options={ratios(['16:9', '9:16', '1:1'])} />
+            </SettingField>
+          )}
+          <SettingField label={upscales ? t('v2.runners.upscale.scale') : t('projectViewer.settings.resolution')} hint={upscales ? t('v2.runners.upscale.hint') : undefined}>
+            <ChoiceChips value={(upscales ? resolveSupportedOption(localProject.resolution, model?.options.resolutions) : localProject.resolution) || model?.options.resolutions?.[0] || '720p'} onChange={(resolution) => set({ resolution })} options={(model?.options.resolutions || ['720p', '1080p']).map((value) => ({ value }))} />
           </SettingField>
-          <SettingField label={t('projectViewer.settings.resolution')}>
-            <ChoiceChips value={localProject.resolution || model?.options.resolutions?.[0] || '720p'} onChange={(resolution) => set({ resolution })} options={(model?.options.resolutions || ['720p', '1080p']).map((value) => ({ value }))} />
-          </SettingField>
-          <SettingField label={t('projectViewer.settings.durationSeconds')}>
-            <ChoiceChips value={localProject.duration ?? (model?.options.durations?.[0] || 4)} onChange={(duration) => set({ duration })} options={(model?.options.durations || [4, 6, 8]).map((value) => ({ value, label: `${value}s` }))} />
-          </SettingField>
+          {!upscales && (
+            <SettingField label={t('projectViewer.settings.durationSeconds')}>
+              <ChoiceChips value={localProject.duration ?? (model?.options.durations?.[0] || 4)} onChange={(duration) => set({ duration })} options={(model?.options.durations || [4, 6, 8]).map((value) => ({ value, label: `${value}s` }))} />
+            </SettingField>
+          )}
           {takesFrames && (
             <SettingField label={t('projectViewer.settings.singleFrame')}>
               <ChoiceChips
@@ -269,11 +275,13 @@ export function SettingsPanel(props: SettingsPanelProps) {
         </>
       ) : (
         <>
-          <SettingField label={t('projectViewer.settings.aspectRatio')}>
-            <ChoiceChips stacked value={localProject.aspectRatio || model?.options.aspectRatios?.[0] || '1024x1024'} onChange={(aspectRatio) => set({ aspectRatio })} options={ratios(['1:1', '4:3', '3:4', '16:9', '9:16', '2:3', '3:2'])} />
-          </SettingField>
-          <SettingField label={t('projectViewer.settings.quality')}>
-            <ChoiceChips value={localProject.quality || model?.options.qualities?.[0] || 'standard'} onChange={(quality) => set({ quality })} options={(model?.options.qualities || ['standard', 'hd']).map((value) => ({ value }))} />
+          {!upscales && (
+            <SettingField label={t('projectViewer.settings.aspectRatio')}>
+              <ChoiceChips stacked value={localProject.aspectRatio || model?.options.aspectRatios?.[0] || '1024x1024'} onChange={(aspectRatio) => set({ aspectRatio })} options={ratios(['1:1', '4:3', '3:4', '16:9', '9:16', '2:3', '3:2'])} />
+            </SettingField>
+          )}
+          <SettingField label={upscales ? t('v2.runners.upscale.scale') : t('projectViewer.settings.quality')} hint={upscales ? t('v2.runners.upscale.hint') : undefined}>
+            <ChoiceChips value={(upscales ? resolveSupportedOption(localProject.quality, model?.options.qualities) : localProject.quality) || model?.options.qualities?.[0] || 'standard'} onChange={(quality) => set({ quality })} options={(model?.options.qualities || ['standard', 'hd']).map((value) => ({ value }))} />
           </SettingField>
           {model?.options.backgrounds && model.options.backgrounds.length > 0 && (
             <SettingField label={t('projectViewer.settings.background')}>

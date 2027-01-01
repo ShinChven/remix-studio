@@ -17,6 +17,7 @@ import type { ImageProcessor } from '../queue/image-processor';
 import type { QueuedJob } from '../queue/queue-manager';
 import type { VideoProcessor } from '../queue/video-processor';
 import type { S3Storage } from '../storage/s3-storage';
+import { describeRatio } from '../../src/lib/remix-size';
 import { Semaphore } from '../utils/concurrency';
 import { loraKeyOf, splitModelKey } from './models';
 import type { CompleteRequest, RunnerProgress, RunnerTaskRequest } from './protocol';
@@ -219,16 +220,16 @@ export class RunnerJobs {
     const output = queued.projectType === 'video' ? 'video' : 'image';
     if (queued.projectType && queued.projectType !== output) throw new Error('Remix Runner models make images and videos, not this kind of project.');
     if (model && model.category !== output) throw new Error(`${model.name} does not make ${output}s.`);
-    if (!job.prompt?.trim()) throw new Error('Write a prompt first.');
+    const upscales = model?.task === 'upscale';
+    if (!upscales && !job.prompt?.trim()) throw new Error('Write a prompt first.');
 
     const options = model?.options;
     const aspectRatio = resolveSupportedAspectRatio(queued.aspectRatio || job.aspectRatio, options?.aspectRatios) || '1:1';
-    const settings = output === 'image'
-      ? { aspectRatio, quality: resolveSupportedOption(queued.quality || job.quality, options?.qualities) || options?.qualities?.[0] || '2K' }
+    const settings: Pick<Job, 'aspectRatio' | 'quality' | 'resolution' | 'duration'> = output === 'image'
+      ? { ...(upscales ? {} : { aspectRatio }), quality: resolveSupportedOption(queued.quality || job.quality, options?.qualities) || options?.qualities?.[0] || '2K' }
       : {
-          aspectRatio,
+          ...(upscales ? {} : { aspectRatio, duration: queued.duration ?? job.duration ?? options?.durations?.[0] }),
           resolution: resolveSupportedOption(queued.resolution || job.resolution, options?.resolutions) || options?.resolutions?.[0],
-          duration: queued.duration ?? job.duration ?? options?.durations?.[0],
         };
 
     const sources: { type: ModelInputType; source: string }[] = [
@@ -251,7 +252,7 @@ export class RunnerJobs {
     const loras = job.loras ?? [];
     if (model && loras.length > 0) checkLoras(model, loras);
     const request: RunnerTaskRequest = {
-      prompt: job.prompt, inputs, output: { type: output },
+      prompt: upscales ? '' : job.prompt, inputs, output: { type: output },
       options: { ...settings, ...(loras.length > 0 ? { loras: loras.map(({ key, strength }) => ({ key, strength })) } : {}) },
       ...(loras.length > 0 ? { loraNames: loras.map((lora) => lora.name) } : {}),
     };
@@ -267,12 +268,16 @@ export class RunnerJobs {
       const job = await this.projects.getJob(userId, projectId, jobId);
       if (!job || job.taskId !== task.id) return;
       const bytes = await this.storage.read(task.outputKey);
+      const request = task.request as unknown as RunnerTaskRequest;
+      const result = task.result as unknown as CompleteRequest | null;
+      // An upscale was asked for without a shape or length: it has those of its source.
+      const aspectRatio = request.options.aspectRatio || !result ? job.aspectRatio : describeRatio(result.width, result.height);
       const shared = {
-        userId, projectId, job, aspectRatio: job.aspectRatio, modelConfigId: job.modelConfigId, providerId: job.providerId,
-        runner: { name: task.runnerName ?? '', seed: (task.result as unknown as CompleteRequest | null)?.seed, ...(job.loras ? { loras: job.loras } : {}) },
+        userId, projectId, job, aspectRatio, modelConfigId: job.modelConfigId, providerId: job.providerId,
+        runner: { name: task.runnerName ?? '', seed: result?.seed, ...(job.loras ? { loras: job.loras } : {}) },
       };
-      if ((task.request as unknown as RunnerTaskRequest).output.type === 'video') {
-        await this.videoProcessor.processCompletedVideo({ ...shared, videoBytes: bytes, mimeType: task.outputMimeType ?? undefined, resolution: job.resolution, duration: job.duration });
+      if (request.output.type === 'video') {
+        await this.videoProcessor.processCompletedVideo({ ...shared, videoBytes: bytes, mimeType: task.outputMimeType ?? undefined, resolution: job.resolution, duration: request.options.duration });
       } else {
         await this.imageProcessor.processCompletedImage({ ...shared, imageBytes: bytes, format: job.format, quality: job.quality });
       }
@@ -318,6 +323,9 @@ function checkLoras(model: ModelConfig, loras: JobLora[]): void {
 }
 
 function checkInputCounts(model: ModelConfig, types: ModelInputType[]): void {
+  if (model.task === 'upscale' && (types.length !== 1 || types[0] !== model.category)) {
+    throw new Error(`${model.name} enlarges one ${model.category} at a time: attach exactly one ${model.category} and nothing else.`);
+  }
   const limits = model.inputLimits;
   if (!limits) return;
   for (const type of ['image', 'video', 'audio'] as const) {

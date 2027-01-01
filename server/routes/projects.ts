@@ -1052,12 +1052,12 @@ export function createProjectRouter(repository: IRepository, userRepository: Use
       if ((project.type ?? 'image') !== 'image') return c.json({ error: 'Remix works on image projects only' }, 400);
 
       const prompt = typeof body?.prompt === 'string' ? body.prompt.trim() : '';
-      if (!prompt) return c.json({ error: 'prompt is required' }, 400);
       const providerId = typeof body?.providerId === 'string' ? body.providerId : '';
       const modelConfigId = typeof body?.modelConfigId === 'string' ? body.modelConfigId : '';
       const provider = providerId ? await providerRepository.getPublicProvider(user.userId, providerId) : null;
       const model = provider?.models.find((m) => m.id === modelConfigId);
       if (!model || (model.category && model.category !== 'image')) return c.json({ error: 'Pick an image model' }, 400);
+      if (!prompt && model.task !== 'upscale') return c.json({ error: 'prompt is required' }, 400);
       const format = typeof body?.format === 'string' ? body.format : REMIX_SOURCE;
       if (format !== REMIX_SOURCE && !normalizeImageFormat(format)) return c.json({ error: 'format must be png, jpeg, webp or source' }, 400);
 

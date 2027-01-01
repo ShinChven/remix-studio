@@ -2546,6 +2546,7 @@ Staged files are kept for 24 hours and count toward the storage quota until then
       promptLimit?: unknown;
       options?: unknown;
       loras?: ModelConfig['loras'];
+      task?: ModelConfig['task'];
     }> = [];
     const unusable: Array<{
       providerType: string;
@@ -2572,6 +2573,7 @@ Staged files are kept for 24 hours and count toward the storage quota until then
           promptLimit: m.promptLimit,
           options: m.options,
           ...(m.loras ? { loras: m.loras } : {}),
+          ...(m.task ? { task: m.task } : {}),
         });
       }
     }
@@ -2701,7 +2703,7 @@ Staged files are kept for 24 hours and count toward the storage quota until then
       civitaiAccounts: savedProviders
         .filter((provider) => provider.type === 'Civitai')
         .map((provider) => ({ providerId: provider.id, name: provider.name })),
-      note: 'Pass providerId and modelConfigId from a usableModels entry directly to create_project_with_workflow. For a specific model or family (e.g. "sora", "flux", "claude", "mai-image"), prefer search_available_models(query=...) so large catalogs are never missed due to pagination. For a Civitai project (type "civitai") pass a civitaiAccounts providerId and no modelConfigId; its checkpoint and LoRAs are workflow items.',
+      note: 'Pass providerId and modelConfigId from a usableModels entry directly to create_project_with_workflow. For a specific model or family (e.g. "sora", "flux", "claude", "mai-image"), prefer search_available_models(query=...) so large catalogs are never missed due to pagination. For a Civitai project (type "civitai") pass a civitaiAccounts providerId and no modelConfigId; its checkpoint and LoRAs are workflow items. A model with "task": "upscale" enlarges one image or video per job and takes no prompt: give the project one image (or video) item, and pick the scale, such as 4x or 4K, with quality (or resolution).',
     };
   }
 
@@ -4452,6 +4454,9 @@ Returns the project's "url" — share it so the user can review the drafts befor
         };
       }
 
+      if (problem?.code === 'upscale_one_input') {
+        return errorResult(`${problem.model} enlarges one ${problem.input} per job and takes no prompt. Leave exactly one enabled ${problem.input} item, or one library of ${problem.input}s, with update_project.`);
+      }
       if (problem?.code === 'lora_not_offered') {
         return errorResult(`No runner has the LoRA "${problem.lora}" for ${problem.model || 'this project\'s model'}. Remove or disable its "runner_lora" item, or pick another model, with update_project.`);
       }

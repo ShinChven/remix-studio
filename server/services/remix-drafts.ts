@@ -75,6 +75,7 @@ export async function readImageInfo(storage: ImageSource, key: string): Promise<
 }
 
 export interface RemixRequest {
+  /** Ignored by a model that only enlarges. */
   prompt: string;
   providerId: string;
   model: ModelConfig;
@@ -115,6 +116,8 @@ export function buildRemixJobs(
 ): Job[] {
   const now = Date.now();
   const { model } = request;
+  const upscales = model.task === 'upscale';
+  const prompt = upscales ? '' : request.prompt;
   const quality = resolveSupportedOption(request.quality, model.options.qualities) || request.quality || 'standard';
   const background = resolveSupportedOption(request.background ?? project.background, model.options.backgrounds);
   return items.map((item, index) => {
@@ -124,17 +127,17 @@ export function buildRemixJobs(
       : normalizeImageFormat(request.format) ?? 'png';
     const input = request.inputImage && items.length === 1 ? request.inputImage : item.imageUrl;
     const workflowSnapshot: WorkflowItem[] = [
-      { id: crypto.randomUUID(), type: 'text', value: request.prompt, order: 0 },
-      { id: crypto.randomUUID(), type: 'image', value: input, order: 1 },
+      ...(prompt ? [{ id: crypto.randomUUID(), type: 'text' as const, value: prompt, order: 0 }] : []),
+      { id: crypto.randomUUID(), type: 'image', value: input, order: prompt ? 1 : 0 },
     ];
     return {
       id: crypto.randomUUID(),
-      prompt: request.prompt,
+      prompt,
       imageContexts: [input],
       status: 'draft',
       providerId: request.providerId,
       modelConfigId: model.id,
-      aspectRatio: resolveRemixRatio(request, info, item),
+      aspectRatio: upscales ? undefined : resolveRemixRatio(request, info, item),
       quality,
       background,
       format,

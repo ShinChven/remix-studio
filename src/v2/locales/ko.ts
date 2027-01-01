@@ -683,10 +683,18 @@ const messages: V2Messages = {
     confirmRotateMessage: "이전 시크릿은 즉시 작동을 멈춥니다. 다시 등록할 때까지 러너는 오프라인이 되고 현재 작업은 대기열로 돌아갑니다. 새 시크릿은 만료되지 않습니다.",
     confirmRemove: "‘{{name}}’을(를) 삭제할까요?",
     confirmRemoveMessage: "이 컴퓨터는 더 이상 연결할 수 없으며 현재 작업은 대기열로 돌아갑니다. 컴퓨터의 파일은 그대로 남습니다.",
+    upscale: {
+      scale: "배율",
+      hint: "작업마다 이미지나 동영상 하나를 확대합니다. 원본 비율을 유지하고 프롬프트를 사용하지 않으므로 텍스트 단계는 무시됩니다.",
+      oneImage: "{{model}}은(는) 작업마다 이미지 하나를 확대합니다. 이미지 단계를 정확히 하나만 추가하고 동영상이나 오디오 단계는 빼세요.",
+      oneVideo: "{{model}}은(는) 작업마다 동영상 하나를 확대합니다. 동영상 단계를 정확히 하나만 추가하고 이미지나 오디오 단계는 빼세요.",
+      remixDescription: "각 이미지는 이를 확대하는 초안으로 이 프로젝트에 추가됩니다. 초안은 시작하면 실행됩니다.",
+    },
     models: {
       count_one: "모델 {{count}}개",
       count_other: "모델 {{count}}개",
       sizes: "크기: {{list}}",
+      scales: "배율: {{list}}",
       ratios: "화면 비율: {{list}}",
       references: "참조 파일: {{list}}",
       none: "없음",

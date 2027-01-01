@@ -19,6 +19,7 @@ Use Remix Runner when Studio should send a job to one of your computers. For a g
 | --- | --- | --- | --- |
 | MiniMax H3 Image | Images | Reference images | The Mac int8 version is the tested one. Mac bf16 and NVIDIA, including Colab, are experimental. |
 | Qwen Image 2.1 | Images, 1K or 2K | Up to 10 reference images | Experimental. Only the Mac Turbo version has been run, at 1K. **Turbo** needs 8 steps in place of 40, so start with it. |
+| SeedVR2 3B upscaler | One image, [2 or 4 times larger, or up to 4K](#enlarge-an-image) | Exactly one image, no prompt | Experimental, Mac only. Needs a Studio newer than 2.11.0. |
 | MiniMax H3 Video | Videos with sound, 1 to 15 seconds | Up to 9 reference images, or a start and end frame in the versions named **Start/End Frame** | Experimental. The NVIDIA versions have not been run on a real graphics card. |
 | LTX-2.5 Video | Videos with sound, 1 to 20 seconds | A start frame, an end frame, both or none. No reference images. | Experimental. Only the Mac int4 version has been run, on small clips. |
 
@@ -29,6 +30,40 @@ For a video, check that the model fits your machine before you download tens of 
 In a **video** project, choose **Remix Runner** and the model, and begin with a short clip at 360p. The longest clip a Mac can make gets shorter as the picture gets larger. A clip over that limit fails with a message that names the longest length that works. Close other large apps first: on a Mac, LTX-2.5 does not check whether a clip fits in memory.
 
 To open or close a video on your own picture, see [Start and end frames](/integrations/remix-runner#start-and-end-frames). To give it a style, a character or an object, see [LoRAs](#add-a-lora).
+
+## Enlarge an image
+
+::: info On main after 2.11.0
+Remix Studio 2.11.0 does not know upscalers: it lists one like any other model and asks for a prompt. Update Studio first, then install the model on a Remix Runner that has it.
+:::
+
+An upscaler makes one image larger and adds fine detail. The detail is invented to look right, so keep your original where accuracy matters, and check small text in the result. It runs on your own machine, so no provider charges for it.
+
+1. On a Mac with Apple Silicon and 32 GB of memory or more, install the extra libraries in the runner's folder, then the model, about 7.3 GB. Restart the runner afterwards:
+
+   ```bash
+   uv tool install --python 3.12 --editable '.[mlx,upscale]'
+   ```
+
+   ```bash
+   remix-runner models deploy seedvr2-3b@fp16
+   ```
+
+2. In an **image** project, choose **Remix Runner** and **SeedVR2 3B upscaler**. The settings show **Scale** in place of an aspect ratio and quality.
+3. Choose the **Scale**:
+   - **4x** or **2x** multiplies the width and height. The result can have at most 16.8 megapixels, so a 1024 × 1024 image fits at 4x, and one of 2048 × 2048 at 2x.
+   - **4K** fills those 16.8 megapixels in the shape of your image: 4096 × 4096 for a square, 5462 × 3072 for 16:9. The model usually runs twice for it, which adds more detail and takes longer. On an M1 Max, a small square image took about 4 minutes.
+4. Add one image step, or a library of images to enlarge each of them. Text steps are ignored.
+5. Choose **Add to drafts**, then **Run Job**. The album item keeps the shape of the source, and its details show the new width and height.
+
+For pictures already in an album, choose **Remix** on one or on several, then pick the upscaler as the model. The dialog drops the prompt and shows the size a single image comes out at.
+
+| What you see | What to do |
+| --- | --- |
+| "… enlarges one image per job" | No drafts were made. Leave exactly one image step or image library on, and turn off video and audio steps. |
+| The job fails with "too large to enlarge 4x" | Choose the scale the message names, or start from a smaller image. |
+| **4K** fails with "already about 4K or larger" or "too small for 4K" | The first image needs no enlarging. For the second, choose **4x**. |
+| The upscaler asks for a prompt | This Studio is 2.11.0 or older. Update it. |
 
 ## Add a LoRA
 

@@ -177,6 +177,13 @@ export function estimateOutputSize(sourceRatio: number | undefined, ratio: strin
   return { width, height: Math.round(width / r) };
 }
 
+/** The size an upscaler's choice comes out at: `4x` of the source, or a tier such as `4K` filled in its shape. */
+export function estimateUpscaledSize(source: { width: number; height: number }, choice: string | undefined): { width: number; height: number } | undefined {
+  const scale = Number(choice?.match(/^(\d+(?:\.\d+)?)x$/i)?.[1]);
+  if (scale) return { width: Math.round(source.width * scale), height: Math.round(source.height * scale) };
+  return estimateOutputSize(source.width / source.height, undefined, choice);
+}
+
 const COMMON_RATIOS: Array<[number, number]> = [[1, 1], [4, 3], [3, 2], [16, 9], [5, 4], [21, 9], [2, 1], [3, 1], [4, 1], [9, 19.5], [9, 20]];
 
 /**

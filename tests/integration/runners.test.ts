@@ -5,7 +5,7 @@ import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { createAssistantToolDefinitions } from '../../server/mcp/tool-definitions';
 import { resetRateLimit } from '../../server/utils/rate-limiter';
-import { FRAMES_MODEL, FakeRunner, IMAGE_MODEL, VIDEO_MODEL, modelKey, sha256 } from '../support/fake-runner';
+import { FRAMES_MODEL, FakeRunner, IMAGE_MODEL, UPSCALE_MODEL, VIDEO_MODEL, modelKey, sha256 } from '../support/fake-runner';
 import { MOCK_PNG_BASE64 } from '../support/mock-provider.mjs';
 import { createTestApp, uid, type TestApp, type TestClient, type TestUser } from '../support/test-app';
 
@@ -555,6 +555,81 @@ describe('LoRAs', () => {
     const drafted = await api.post(`/api/projects/${projectId}/jobs/generate`, { count: 1 });
     expect(drafted.text).toContain('lora_not_offered');
     expect(await jobsOf(projectId)).toHaveLength(0);
+  });
+});
+
+describe('upscaling', () => {
+  async function upscaleProject(images: number) {
+    const { user, api } = await newUser();
+    const runner = await FakeRunner.online(ctx, api, 'upscale-box', [UPSCALE_MODEL, IMAGE_MODEL]);
+    const projectId = uid('project');
+    await api.post('/api/projects', { id: projectId, name: 'Upscale project', type: 'image' });
+    const keys = await Promise.all(Array.from({ length: images }, async () => {
+      const key = `${user.id}/${projectId}/${uid('ref')}.png`;
+      await ctx.storage.save(key, PNG, 'image/png');
+      return key;
+    }));
+    const updated = await api.put(`/api/projects/${projectId}`, {
+      providerId: await providerOf(user), modelConfigId: modelKey(UPSCALE_MODEL), aspectRatio: '1:1', quality: '2K',
+      workflow: [
+        { id: uid('wf'), type: 'text', value: 'left from another model' },
+        ...keys.map((value) => ({ id: uid('wf'), type: 'image', value })),
+      ],
+    });
+    expect(updated.status, updated.text).toBe(200);
+    return { user, api, runner, projectId };
+  }
+  const start = (api: TestClient, projectId: string) => api.post(`/api/projects/${projectId}/jobs/start`, { mode: 'allDrafts' });
+
+  test('sends one image and a scale without a prompt or shape, and records the shape it got', async () => {
+    const { api, runner, projectId } = await upscaleProject(1);
+    const [provider] = (await api.get('/api/providers')).body.filter((candidate: { type: string }) => candidate.type === 'RemixRunner');
+    expect(provider.models.map((model: { id: string; task?: string }) => [model.id, model.task])).toEqual([[modelKey(UPSCALE_MODEL), 'upscale'], [modelKey(IMAGE_MODEL), undefined]]);
+    expect((await api.post(`/api/projects/${projectId}/jobs/generate`, { count: 1, seed: 1 })).body).toMatchObject({ success: true });
+    await start(api, projectId);
+    const task = (await runner.claim(5000))!;
+    expect(task).toMatchObject({ prompt: '', options: { quality: '4x' }, output: { type: 'image' } });
+    expect(task.options).not.toHaveProperty('aspectRatio');
+    expect(task.inputs.map((input) => input.role)).toEqual(['reference']);
+    const wide = await sharp({ create: { width: 96, height: 54, channels: 3, background: '#336699' } }).png().toBuffer();
+    await runner.finish(task, wide, { width: 96, height: 54 });
+    const [item] = await albumWith(projectId, 1);
+    expect(item).toMatchObject({ width: 96, height: 54, aspectRatio: '16:9', quality: '4x', prompt: '' });
+  });
+
+  test.each([0, 2])('refuses drafts with %i images', async (images) => {
+    const { api, projectId } = await upscaleProject(images);
+    const drafted = await api.post(`/api/projects/${projectId}/jobs/generate`, { count: 1, seed: 1 });
+    expect(drafted.body.problem).toEqual({ code: 'upscale_one_input', input: 'image', model: UPSCALE_MODEL.name });
+    expect(await jobsOf(projectId)).toEqual([]);
+  });
+
+  test('remixes album images without a prompt, which other models still need', async () => {
+    const { user, api, runner, projectId } = await upscaleProject(1);
+    await api.post(`/api/projects/${projectId}/jobs/generate`, { count: 1, seed: 1 });
+    await start(api, projectId);
+    await runner.finish((await runner.claim(5000))!, PNG);
+    const [item] = await albumWith(projectId, 1);
+    const remix = (model: typeof IMAGE_MODEL) => providerOf(user).then((providerId) => api.post(`/api/projects/${projectId}/album/remix`, {
+      itemIds: [item.id], prompt: '', providerId, modelConfigId: modelKey(model), quality: '2x', format: 'source',
+    }));
+    expect((await remix(IMAGE_MODEL)).body.error).toBe('prompt is required');
+    const remixed = await remix(UPSCALE_MODEL);
+    expect(remixed.status, remixed.text).toBe(200);
+    const draft = (await jobsOf(projectId)).find((job) => job.status === 'draft')!;
+    expect(draft).toMatchObject({ prompt: '', quality: '2x', aspectRatio: null });
+    await start(api, projectId);
+    expect(await runner.claim(5000)).toMatchObject({ prompt: '', options: { quality: '2x' } });
+  });
+
+  test('sends 4K as it is, and starts from 4x when the project has a size the model lacks', async () => {
+    for (const [quality, sent] of [['4K', '4K'], ['2K', '4x']]) {
+      const { api, runner, projectId } = await upscaleProject(1);
+      await api.put(`/api/projects/${projectId}`, { quality });
+      await api.post(`/api/projects/${projectId}/jobs/generate`, { count: 1, seed: 1 });
+      await start(api, projectId);
+      expect((await runner.claim(5000))!.options.quality).toBe(sent);
+    }
   });
 });
 

@@ -934,6 +934,7 @@ export interface PromptLimitOverflow {
 export type DraftProblem =
   | { code: 'civitai_prompt_required' }
   | { code: 'civitai_text_only'; engine: string }
+  | { code: 'upscale_one_input'; input: 'image' | 'video'; model: string }
   | RunnerLoraProblem;
 
 /**

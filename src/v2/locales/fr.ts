@@ -683,10 +683,18 @@ const messages: V2Messages = {
     confirmRotateMessage: "L’ancien secret cesse aussitôt de fonctionner. Le runner reste hors ligne jusqu’à ce que vous l’enregistriez à nouveau, et sa tâche en cours retourne dans la file. Le nouveau secret n’expire pas.",
     confirmRemove: "Supprimer « {{name}} » ?",
     confirmRemoveMessage: "La machine ne pourra plus se connecter et sa tâche en cours retourne dans la file. Les fichiers de la machine sont conservés.",
+    upscale: {
+      scale: "Agrandissement",
+      hint: "Agrandit une image ou une vidéo par tâche. Le format de la source est conservé et aucun prompt n’est utilisé : les étapes de texte sont ignorées.",
+      oneImage: "{{model}} agrandit une image par tâche. Ajoutez exactement une étape d’image, sans étape vidéo ni audio.",
+      oneVideo: "{{model}} agrandit une vidéo par tâche. Ajoutez exactement une étape vidéo, sans étape d’image ni audio.",
+      remixDescription: "Chaque image devient un brouillon de ce projet qui l’agrandit. Les brouillons s’exécutent quand vous les lancez.",
+    },
     models: {
       count_one: "{{count}} modèle",
       count_other: "{{count}} modèles",
       sizes: "Tailles : {{list}}",
+      scales: "Agrandissements : {{list}}",
       ratios: "Formats d’image : {{list}}",
       references: "Fichiers de référence : {{list}}",
       none: "aucun",
