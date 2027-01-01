@@ -8,16 +8,14 @@ import {
   fetchProjectGroups,
   fetchProjects,
   restoreTrashedProjects,
-  startProjectBundleExport,
-  updateProject,
 } from '../../api';
 import { Button, Tab, TabGroup, TabPanel, Tabs } from '../../m3';
 import type { Project, ProjectGroup } from '../../types';
 import { ProjectCard } from '../components/EntityCards';
+import { useProjectActions } from '../components/project/useProjectActions';
 import { ProjectFormDialog } from '../components/ProjectFormDialog';
 import { GroupCard } from '../components/projects/GroupCard';
 import { GroupFormDialog } from '../components/projects/GroupFormDialog';
-import { MoveToGroupDialog } from '../components/projects/MoveToGroupDialog';
 import { ProjectsHero } from '../components/projects/ProjectsHero';
 import { useAction } from '../lib/useAction';
 import { useAssistantChat } from '../lib/useAssistantChat';
@@ -55,8 +53,6 @@ export function Projects() {
   const size = list.pageSize === 'all' ? 24 : list.pageSize;
 
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null);
-  const [exportTarget, setExportTarget] = useState<Project | null>(null);
-  const [moveTarget, setMoveTarget] = useState<Project | null>(null);
   const [projectForm, setProjectForm] = useState<{ copyFromId?: string; defaultGroupId?: string } | null>(null);
   const [groupForm, setGroupForm] = useState<{ groupId?: string } | null>(null);
   const [disbandTarget, setDisbandTarget] = useState<ProjectGroup | null>(null);
@@ -111,6 +107,8 @@ export function Projects() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, groupFilter, projects.error]);
 
+  const projectActions = useProjectActions(() => projects.reload(true));
+
   const items = projects.data?.items ?? [];
   const total = projects.data?.total ?? 0;
   const groupItems = groups.data?.items ?? [];
@@ -125,25 +123,6 @@ export function Projects() {
   const openGroup = (groupId: string) => {
     list.set({ view: 'projects', group: groupId, status: 'all', q: undefined, page: undefined });
   };
-
-  const toggleArchive = (project: Project) => {
-    const next = project.status === 'archived' ? 'active' : 'archived';
-    void action.run(
-      async () => {
-        await updateProject(project.id, { status: next });
-        await projects.reload(true);
-      },
-      { key: project.id, success: next === 'archived' ? t('projects.archivedToast', { name: project.name }) : t('projects.unarchivedToast', { name: project.name }), error: t('projects.archiveFailed') },
-    );
-  };
-
-  const exportBundle = (project: Project) =>
-    action.run(() => startProjectBundleExport(project.id, `${project.name}_Project`), {
-      key: `export:${project.id}`,
-      success: t('projects.exportBundle.queued', { name: project.name }),
-      successOptions: { action: { label: t('sidebar.exports'), onClick: () => navigate('/exports') } },
-      error: t('projects.exportBundle.failed'),
-    });
 
   const tabs = (
     <Tabs value={view} onChange={(next) => switchView(next as ViewMode)} aria-label={t('projects.title')}>
@@ -258,14 +237,10 @@ export function Projects() {
                 <ProjectCard
                   key={project.id}
                   project={project}
-                  isToggling={action.isBusy(project.id)}
-                  isExporting={action.isBusy(`export:${project.id}`)}
+                  actions={projectActions}
                   onStartAssistantChat={(p) => startChat({ id: p.id, name: p.name, type: 'project', subType: p.type || 'image' })}
-                  onToggleArchive={toggleArchive}
-                  onMoveToGroup={setMoveTarget}
                   onOpenGroup={openGroup}
                   onDuplicate={(item) => setProjectForm({ copyFromId: item.id, defaultGroupId: item.groupId ?? undefined })}
-                  onExportBundle={setExportTarget}
                   onDelete={setDeleteTarget}
                 />
               ))}
@@ -345,15 +320,7 @@ export function Projects() {
           }}
         />
       )}
-      {moveTarget && (
-        <MoveToGroupDialog
-          project={moveTarget}
-          onClose={() => setMoveTarget(null)}
-          onMoved={() => {
-            void projects.reload(true);
-          }}
-        />
-      )}
+      {projectActions.dialogs}
       <ConfirmDialog
         open={!!disbandTarget}
         tone="danger"
@@ -374,18 +341,6 @@ export function Projects() {
           );
         }}
         onClose={() => setDisbandTarget(null)}
-      />
-      <ConfirmDialog
-        open={!!exportTarget}
-        icon="archive"
-        title={t('projects.exportBundle.confirmTitle')}
-        message={t('projects.exportBundle.confirmMessage', { name: exportTarget?.name })}
-        confirmLabel={t('projects.exportBundle.confirm')}
-        cancelLabel={t('projectViewer.common.cancel', { defaultValue: 'Cancel' })}
-        onConfirm={async () => {
-          if (exportTarget) await exportBundle(exportTarget);
-        }}
-        onClose={() => setExportTarget(null)}
       />
       <ConfirmDialog
         open={!!deleteTarget}

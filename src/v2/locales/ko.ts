@@ -294,7 +294,7 @@ const messages: V2Messages = {
     hideWorkflow: '워크플로 숨기기 (W)',
     showWorkflow: '워크플로 표시 (W)',
     archiveProject: '프로젝트 보관',
-    unarchiveProject: '프로젝트 복원',
+    unarchiveProject: '프로젝트 보관 해제',
     deleteProject: '프로젝트 삭제',
     buildWorkflowHint: '아래에서 텍스트, 이미지 또는 라이브러리를 추가하세요. 각 조합이 초안이 됩니다.',
   },

@@ -294,7 +294,7 @@ const messages: V2Messages = {
     hideWorkflow: '隱藏工作流程 (W)',
     showWorkflow: '顯示工作流程 (W)',
     archiveProject: '封存專案',
-    unarchiveProject: '還原專案',
+    unarchiveProject: '取消封存專案',
     deleteProject: '刪除專案',
     buildWorkflowHint: '在下方加入文字、圖片或素材庫，每種組合都會產生一份草稿。',
   },

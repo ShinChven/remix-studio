@@ -2106,7 +2106,8 @@
 .v2-group-card__description { color: inherit; opacity: 0.85; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 .v2-group-card__meta { display: flex; align-items: center; gap: 6px; opacity: 0.9; font-size: 0.75rem; margin-top: 2px; }
 .v2-group-card__actions { position: absolute; inset-block-start: 10px; inset-inline-end: 10px; z-index: 2; }
-.v2-card-group-link { position: relative; z-index: 2; display: inline-flex; align-items: center; gap: 4px; max-width: 140px; padding: 1px 6px; border: 0; border-radius: var(--md-sys-shape-corner-full); background: color-mix(in srgb, var(--md-sys-color-surface) 22%, transparent); color: inherit; cursor: pointer; font: inherit; }
+/* The card content lets clicks through to the card; this link takes its own. */
+.v2-card-group-link { pointer-events: auto; position: relative; z-index: 2; display: inline-flex; align-items: center; gap: 4px; max-width: 140px; padding: 1px 6px; border: 0; border-radius: var(--md-sys-shape-corner-full); background: color-mix(in srgb, var(--md-sys-color-surface) 22%, transparent); color: inherit; cursor: pointer; font: inherit; }
 .v2-card-group-link:hover { background: color-mix(in srgb, var(--md-sys-color-surface) 38%, transparent); }
 .v2-group-pick-row { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px; border: 0; border-radius: var(--md-sys-shape-corner-large); background: transparent; color: var(--md-sys-color-on-surface); cursor: pointer; overflow: hidden; }
 .v2-group-pick-row:hover { background: var(--md-sys-color-surface-container-high); }

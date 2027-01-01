@@ -11,11 +11,9 @@
     "searchPlaceholder": "搜索项目",
     "newProject": "新建项目",
     "noResultsFound": "未找到匹配的项目",
-    "archiveProject": "归档项目",
-    "unarchiveProject": "取消归档",
     "archivedBadge": "已归档",
     "archivedToast": "已归档 “{{name}}”",
-    "unarchivedToast": "已恢复 “{{name}}”",
+    "unarchivedToast": "已取消归档 “{{name}}”",
     "archiveFailed": "更改归档状态失败，请重试。",
     "statusFilter": {
       "active": "进行中",

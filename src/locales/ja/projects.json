@@ -11,11 +11,9 @@
     "searchPlaceholder": "プロジェクトを検索",
     "newProject": "新規プロジェクト",
     "noResultsFound": "名称またはIDに一致するプロジェクトは見つかりませんでした。",
-    "archiveProject": "プロジェクトをアーカイブ",
-    "unarchiveProject": "アーカイブ解除",
     "archivedBadge": "アーカイブ済み",
     "archivedToast": "「{{name}}」をアーカイブしました",
-    "unarchivedToast": "「{{name}}」を復元しました",
+    "unarchivedToast": "「{{name}}」のアーカイブを解除しました",
     "archiveFailed": "アーカイブ状態の変更に失敗しました。もう一度お試しください。",
     "statusFilter": {
       "active": "進行中",

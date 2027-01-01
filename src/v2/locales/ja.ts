@@ -294,7 +294,7 @@ const messages: V2Messages = {
     hideWorkflow: 'ワークフローを隠す (W)',
     showWorkflow: 'ワークフローを表示 (W)',
     archiveProject: 'プロジェクトをアーカイブ',
-    unarchiveProject: 'プロジェクトを復元',
+    unarchiveProject: 'プロジェクトのアーカイブを解除',
     deleteProject: 'プロジェクトを削除',
     buildWorkflowHint: '下からテキスト、画像、ライブラリを追加します。組み合わせごとに下書きが作られます。',
   },

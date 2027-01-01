@@ -11,11 +11,9 @@
     "searchPlaceholder": "Rechercher des projets",
     "newProject": "Nouveau projet",
     "noResultsFound": "Aucun projet correspondant trouvé",
-    "archiveProject": "Archiver le projet",
-    "unarchiveProject": "Désarchiver le projet",
     "archivedBadge": "Archivé",
     "archivedToast": "« {{name}} » archivé",
-    "unarchivedToast": "« {{name}} » restauré",
+    "unarchivedToast": "« {{name}} » désarchivé",
     "archiveFailed": "Échec du changement de statut d'archive. Veuillez réessayer.",
     "statusFilter": {
       "active": "Actifs",
