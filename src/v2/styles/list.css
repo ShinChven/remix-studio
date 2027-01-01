@@ -143,19 +143,20 @@
 .v2-list-bar[data-fit="5"] .v2-section-nav { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 
 /* ---------- Floating toolbar ---------- */
-/* Takes no room of its own: it rides the foot of the list without moving a row. */
-.v2-float-bar {
-  position: sticky;
-  bottom: var(--md-sys-measurement-space200);
-  z-index: 5;
+/* Marks the list a toolbar belongs to, and takes no room in it. */
+.v2-float-bar { height: 0; }
+/* 16dp above the bottom edge whatever the length of the list; the left edge and width follow the list (see FloatBar). */
+.v2-float-bar__dock {
+  position: fixed;
+  bottom: calc(var(--_floor, 0px) + max(var(--md-sys-measurement-space200), env(safe-area-inset-bottom)));
+  z-index: var(--m3-z-navigation);
   display: flex;
-  height: 0;
-  align-items: flex-end;
+  box-sizing: border-box;
   justify-content: center;
-  margin-top: auto;
   padding-inline: var(--md-sys-measurement-space150);
   pointer-events: none;
 }
+.v2-float-bar__dock[hidden] { display: none; }
 /* As wide as the list, so its overflow tells whether the toolbar fits; clicks pass through beside the toolbar. */
 .v2-float-bar__fit { display: flex; min-width: 0; flex: 1 1 auto; justify-content: safe center; pointer-events: none; }
 .v2-float-bar__fit > .m3-toolbar {
@@ -177,8 +178,8 @@
 }
 .v2-float-bar__actions > * { flex-shrink: 0; }
 .v2-float-bar__progress { width: 120px; flex-shrink: 1; }
-.v2-float-bar .m3-button[data-variant="text"].v2-button-danger,
-.v2-float-bar .m3-icon-button.v2-icon-danger { --_label: var(--md-sys-color-error); --_icon: var(--md-sys-color-error); }
+.v2-float-bar__dock .m3-button[data-variant="text"].v2-button-danger,
+.v2-float-bar__dock .m3-icon-button.v2-icon-danger { --_label: var(--md-sys-color-error); --_icon: var(--md-sys-color-error); }
 /* Moves without scaling: a scaled toolbar would measure narrower than it is while it enters. */
 @keyframes v2-float-bar-in { from { opacity: 0; translate: 0 16px; } }
 @media (prefers-reduced-motion: reduce) { .v2-float-bar__fit > .m3-toolbar { animation: none; } }

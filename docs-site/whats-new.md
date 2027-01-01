@@ -16,6 +16,7 @@ These changes are in source after the 2.11.0 tag. A server pinned to that tag la
 - [Enlarge an image](/integrations/runner-jobs#enlarge-an-image) 2 or 4 times, or up to 4K, with an upscaling model on your own runner (experimental).
 - [Select part of a prompt](/concepts/projects#draft) in a job's details. A click no longer selects the whole text, and **Copy** buttons copy all of it.
 - [Campaign posts no longer go out twice](/concepts/campaigns#scheduling-and-send-now) when sends overlap or a platform does not confirm a post. An unconfirmed post is marked `failed` and is not retried.
+- The selection toolbar stays at the bottom edge of the window, even under a short list.
 
 ---
 
