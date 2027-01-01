@@ -9,6 +9,7 @@ import {
   type SocialProfile,
   type TokenSet,
 } from './index';
+import { sendPublishRequest, UncertainPublishError } from './publish-request';
 
 /**
  * Instagram, through the Instagram API with Instagram Login. Posting needs an
@@ -203,15 +204,13 @@ export class InstagramChannel implements ISocialChannel {
     await this.waitForContainer(creationId, accessToken);
 
     const params = new URLSearchParams({ creation_id: creationId, access_token: accessToken });
-    const response = await fetch(this.api(`${igId}/media_publish`), {
+    const published = await sendPublishRequest('Instagram', this.api(`${igId}/media_publish`), {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: params.toString(),
-    });
-    if (!response.ok) {
-      throw new Error(await InstagramChannel.describeError(response, 'Failed to publish Instagram post'));
-    }
-    const { id } = await response.json();
+    }, (response) => InstagramChannel.describeError(response, 'Failed to publish Instagram post'));
+    const id = published?.id;
+    if (!id) throw new UncertainPublishError('Instagram', 'no post id in response');
     return { externalId: String(id), externalUrl: await this.fetchPermalink(String(id), accessToken) };
   }
 

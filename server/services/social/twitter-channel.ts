@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { ISocialChannel, TokenSet, SocialProfile, PreparedSocialMedia, PublishResult, PublishOptions, MediaKind, selectXMedia } from './index';
+import { sendPublishRequest, UncertainPublishError } from './publish-request';
 
 export class TwitterChannel implements ISocialChannel {
   platformName = 'twitter';
@@ -131,22 +132,17 @@ export class TwitterChannel implements ISocialChannel {
       if (options.aiGenerated) payload.made_with_ai = true;
     }
 
-    const response = await fetch('https://api.x.com/2/tweets', {
+    const data = await sendPublishRequest('X', 'https://api.x.com/2/tweets', {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${tokens.accessToken}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(payload),
-    });
+    }, async (response) => `Failed to publish tweet: ${response.status} ${await response.text()}`);
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`Failed to publish tweet: ${response.status} ${errorText}`);
-    }
-
-    const data = await response.json();
-    const externalId = data.data.id;
+    const externalId = data?.data?.id;
+    if (!externalId) throw new UncertainPublishError('X', 'no post id in response');
     return { externalId, externalUrl: `https://x.com/i/web/status/${externalId}` };
   }
 

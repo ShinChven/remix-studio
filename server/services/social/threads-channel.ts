@@ -1,4 +1,5 @@
 import { ISocialChannel, TokenSet, SocialProfile, PreparedSocialMedia, PublishResult, PublishOptions, MediaKind, selectThreadsMedia, THREADS_MAX_CAROUSEL_ITEMS } from './index';
+import { sendPublishRequest, UncertainPublishError } from './publish-request';
 
 /**
  * Threads (Meta) social channel adapter.
@@ -264,15 +265,12 @@ export class ThreadsChannel implements ISocialChannel {
 
   private async publishContainer(creationId: string, accessToken: string): Promise<string> {
     const params = new URLSearchParams({ creation_id: creationId, access_token: accessToken });
-    const response = await fetch(`${ThreadsChannel.GRAPH}/me/threads_publish`, {
+    const data = await sendPublishRequest('Threads', `${ThreadsChannel.GRAPH}/me/threads_publish`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: params.toString(),
-    });
-    if (!response.ok) {
-      throw new Error(`Failed to publish Threads container: ${response.status} ${await response.text()}`);
-    }
-    const data = await response.json();
+    }, async (response) => `Failed to publish Threads container: ${response.status} ${await response.text()}`);
+    if (!data?.id) throw new UncertainPublishError('Threads', 'no post id in response');
     return data.id;
   }
 
